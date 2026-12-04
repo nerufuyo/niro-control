@@ -23,6 +23,13 @@ export const WORKSPACE_API = 1;
 export const profileDir = () => GLib.build_filenamev([GLib.get_user_config_dir(), 'niro', 'tile-profiles']);
 export const backupDir = () => GLib.build_filenamev([GLib.get_user_state_dir(), 'niro', 'tile-backups']);
 
+/** A saved file as an object: a half-copied or hand-edited one reads as empty, so one bad file cannot stop the page that lists them. */
+const readObject = file => {
+    try {
+        const data = JSON.parse(read(file) ?? '{}');
+        return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+    } catch (_e) { return {}; }
+};
 const read = file => { try { return new TextDecoder().decode(Gio.File.new_for_path(file).load_contents(null)[1]); } catch (_e) { return null; } };
 function write(file, text) {
     GLib.mkdir_with_parents(GLib.path_get_dirname(file), 0o755);
@@ -337,7 +344,10 @@ export class TileBackend {
     }
 
     backups() {
-        return this._names(backupDir()).sort().reverse().map(f => ({file: f, ...JSON.parse(read(GLib.build_filenamev([backupDir(), f])) ?? '{}')}));
+        return this._names(backupDir()).sort().reverse().map(f => {
+            const data = readObject(GLib.build_filenamev([backupDir(), f]));
+            return {file: f, ...data, saved: String(data.saved ?? '')};
+        });
     }
 
     /** Puts back the settings as they were before the newest change. */
@@ -381,8 +391,8 @@ export class TileBackend {
 
     profiles() {
         return this._names(profileDir()).sort().map(f => {
-            const data = JSON.parse(read(GLib.build_filenamev([profileDir(), f])) ?? '{}');
-            return {name: data.name ?? f.replace(/\.json$/, ''), file: f, saved: data.saved ?? '', layout: data.settings?.layout ?? ''};
+            const data = readObject(GLib.build_filenamev([profileDir(), f]));
+            return {name: data.name ?? f.replace(/\.json$/, ''), file: f, saved: String(data.saved ?? ''), layout: data.settings?.layout ?? ''};
         });
     }
 

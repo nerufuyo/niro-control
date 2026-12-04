@@ -2379,8 +2379,8 @@ export const CATALOG: Item[] = [
   "menu": "Dock",
   "group": "Appearance",
   "title": "Icon size",
-  "help": "Size of dock icons in pixels (16-96)",
-  "detail": "Size of dock icons in pixels (16-96)",
+  "help": "Size of dock icons in pixels (16-128)",
+  "detail": "Size of dock icons in pixels (16-128)",
   "source": "dock",
   "key": "icon-size",
   "type": "i",
@@ -2389,8 +2389,8 @@ export const CATALOG: Item[] = [
   "kind": "slider",
   "digits": 0,
   "step": 1,
-  "min": 16,
-  "max": 128
+  "min": 16.0,
+  "max": 128.0
  },
  {
   "id": "dock.auto-hide",
@@ -2591,8 +2591,8 @@ export const CATALOG: Item[] = [
   "kind": "stepper",
   "digits": 0,
   "step": 1,
-  "min": 0,
-  "max": 1000,
+  "min": 0.0,
+  "max": 1000.0,
   "advanced": true
  },
  {
@@ -2600,8 +2600,8 @@ export const CATALOG: Item[] = [
   "menu": "Dock",
   "group": "Motion",
   "title": "Magnification framerate",
-  "help": "Target framerate for magnification animation in Hz (30, 60, or 120)",
-  "detail": "Target framerate for magnification animation in Hz (30, 60, or 120)",
+  "help": "Target framerate for magnification animation in Hz (15 to 144)",
+  "detail": "Target framerate for magnification animation in Hz (15 to 144)",
   "source": "dock",
   "key": "magnification-framerate",
   "type": "i",
@@ -2610,8 +2610,8 @@ export const CATALOG: Item[] = [
   "kind": "stepper",
   "digits": 0,
   "step": 1,
-  "min": 15,
-  "max": 144,
+  "min": 15.0,
+  "max": 144.0,
   "advanced": true
  },
  {

@@ -1417,7 +1417,7 @@ export const INDEX = [
   "menu": "Dock",
   "group": "Appearance",
   "title": "Icon size",
-  "help": "Size of dock icons in pixels (16-96)",
+  "help": "Size of dock icons in pixels (16-128)",
   "key": "icon-size",
   "kind": "slider",
   "managed": false
@@ -1547,7 +1547,7 @@ export const INDEX = [
   "menu": "Dock",
   "group": "Motion",
   "title": "Magnification framerate",
-  "help": "Target framerate for magnification animation in Hz (30, 60, or 120)",
+  "help": "Target framerate for magnification animation in Hz (15 to 144)",
   "key": "magnification-framerate",
   "kind": "stepper",
   "managed": false

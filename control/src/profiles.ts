@@ -48,7 +48,9 @@ function writeJson(path: string, value: unknown) {
     GLib.mkdir_with_parents(GLib.path_get_dirname(path), 0o755);
     const tmp = `${path}.tmp`;
     GLib.file_set_contents(tmp, encoder.encode(JSON.stringify(value, null, 2) + '\n'));
-    GLib.rename(tmp, path);
+    // rename() answers -1 on a full or read-only disk: a backup or the crash journal that was not written must not look written.
+    if (GLib.rename(tmp, path) !== 0)
+        throw new Error(`could not write ${path}`);
 }
 
 const jsonFiles = (dir: string): string[] => {
@@ -172,6 +174,8 @@ export class ProfileEngine {
                 done.push(change);
             } catch (e) {
                 const rollbackErrors = [];
+                // The item that failed may be half written (a shortcut list, a dictionary of several keys): put it back too.
+                try { this.writeItem(byId.get(change.id), before.values[change.id]); } catch (_e) { /* it was never written */ }
                 for (const w of done.reverse()) {
                     try {
                         this.writeItem(byId.get(w.id), before.values[w.id]);
