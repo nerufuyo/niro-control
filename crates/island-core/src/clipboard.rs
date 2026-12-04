@@ -24,6 +24,9 @@ pub enum PinError {
 
 /// Longest text accepted, in bytes; anything bigger is likely a file copied by accident.
 pub const MAX_TEXT_BYTES: usize = 512 * 1024;
+/// Files in one copy, and the longest URI: the list is written to disk and sent to the shell on every change.
+pub const MAX_URIS: usize = 100;
+pub const MAX_URI_BYTES: usize = 4096;
 
 /// Characters of text shown in previews: what a card shows, and no more, as any program can read the
 /// list. The full text is only sent to GNOME Shell when the item is copied again.
@@ -96,6 +99,9 @@ impl Clip {
     pub fn from_uris(uris: Vec<String>) -> Result<Self, ClipError> {
         if uris.is_empty() || !uris.iter().all(|uri| uri.starts_with("file://")) {
             return Err(ClipError::NotLocalFiles);
+        }
+        if uris.len() > MAX_URIS || uris.iter().any(|uri| uri.len() > MAX_URI_BYTES) {
+            return Err(ClipError::TooLarge);
         }
         Ok(Self::Files { uris })
     }
@@ -446,6 +452,9 @@ mod tests {
     #[test]
     fn files_must_be_local() {
         assert_eq!(Clip::from_uris(vec![]), Err(ClipError::NotLocalFiles));
+        let many = (0..=MAX_URIS).map(|i| format!("file:///{i}")).collect();
+        assert_eq!(Clip::from_uris(many), Err(ClipError::TooLarge));
+        assert_eq!(Clip::from_uris(vec![format!("file:///{}", "a".repeat(MAX_URI_BYTES))]), Err(ClipError::TooLarge));
         assert_eq!(
             Clip::from_uris(vec!["file:///a".into(), "https://b".into()]),
             Err(ClipError::NotLocalFiles)

@@ -455,6 +455,10 @@ fn square_texture(path: &Path, whole: bool) -> Option<gdk::Texture> {
     let scale = f64::from(side) / f64::from(width.min(height));
     let scaled_width = ((f64::from(width) * scale).round() as i32).max(side);
     let scaled_height = ((f64::from(height) * scale).round() as i32).max(side);
+    // A 60000 x 1 strip would be decoded at 15 million pixels wide: no thumbnail (the file's icon shows) for such an image.
+    if scaled_width > 8 * side || scaled_height > 8 * side {
+        return None;
+    }
     let pixbuf =
         gdk_pixbuf::Pixbuf::from_file_at_scale(path, scaled_width, scaled_height, false).ok()?;
     let square = pixbuf
