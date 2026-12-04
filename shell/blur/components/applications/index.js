@@ -43,7 +43,9 @@ export const ApplicationsBlur = class ApplicationsBlur {
         this.niro = null;
         if (Gio.SettingsSchemaSource.get_default()?.lookup('org.niro.control', true)) {
             this.niro = new Gio.Settings({ schema_id: 'org.niro.control' });
-            this.niro_changed = this.niro.connect('changed', () => this.set_opacity());
+            // only the keys window_effect() reads: any other write to org.niro.control must not reconcile every blurred window
+            const read = new Set(['universal-enabled', 'app-rules', 'safe-mode', 'blur', 'performance-mode', 'affect-thirdparty', 'legacy-global-fade']);
+            this.niro_changed = this.niro.connect('changed', (_s, key) => { if (read.has(key)) this.set_opacity(); });
             this.a11y = new Gio.Settings({ schema_id: 'org.gnome.desktop.a11y.interface' });
             this.a11y_changed = this.a11y.connect('changed::high-contrast', () => this.set_opacity());
         }

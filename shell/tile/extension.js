@@ -516,7 +516,8 @@ export default class Tile extends Extension {
         const actor = win.get_compositor_private();
         if (!actor || !this._settings.get_boolean('animate') || !St.Settings.get().enable_animations)
             return;
-        const dx = from.x - to.x, dy = from.y - to.y;
+        // A glide still running leaves the picture offset from the frame: start from where it is drawn, not from the old frame.
+        const dx = from.x - to.x + actor.translation_x, dy = from.y - to.y + actor.translation_y;
         if (!dx && !dy)
             return;
         actor.remove_all_transitions();

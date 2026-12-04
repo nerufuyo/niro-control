@@ -226,7 +226,8 @@ export default class NiroSearch extends Extension {
                 }
                 if (typeof args !== 'object' || Array.isArray(args) || args === null)
                     args = {__bad: true};
-                this._caller(invocation.get_sender()).then(caller => this._run(id, args, 'external', caller)).then(reply);
+                this._caller(invocation.get_sender()).then(caller => this._run(id, args, 'external', caller)).then(reply)
+                    .catch(e => reply({ok: false, code: 'error', error: String(e?.message ?? e)}));  // the caller always gets an answer
             },
         };
         this._dbus = Gio.DBusExportedObject.wrapJSObject(DBUS_XML, impl);
@@ -291,8 +292,19 @@ export default class NiroSearch extends Extension {
             return outcome;
         }
         if (source === 'external') this._inflight.set(key, 0);
-        const outcome = await this._dispatch(id, args, source, caller);
-        if (source === 'external') this._inflight.set(key, GLib.get_monotonic_time());
+        let outcome;
+        try {
+            outcome = await this._dispatch(id, args, source, caller);
+        } finally {
+            // Also when dispatch throws: a key left at 0 would refuse this request as a duplicate for good.
+            if (source === 'external') {
+                const done = GLib.get_monotonic_time();
+                this._inflight.set(key, done);
+                if (this._inflight.size > 64)
+                    for (const [k, at] of this._inflight)
+                        if (at !== 0 && done - at >= 1500000) this._inflight.delete(k);
+            }
+        }
         if (!outcome.ok && outcome.code !== 'declined') Main.notify('Niro Search', outcome.error);
         else if (outcome.ok && source === 'external') Main.notify('Niro Search', outcome.message);
         return outcome;

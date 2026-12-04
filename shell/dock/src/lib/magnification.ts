@@ -171,6 +171,7 @@ export class Magnification {
     this._springs.length = children.length;
     const sigma = this._falloffDistance * 0.62;
     let settled = true;
+    let springsRest = true;
     for (let i = 0; i < children.length; i++) {
       const spring = this._springs[i];
       const target = pointerNear
@@ -181,6 +182,13 @@ export class Magnification {
       else spring.reset(target);
       this._currentScales[i] = spring.value;
       if (!spring.settled || Math.abs(spring.value - MIN_SCALE) > 0.002) settled = false;
+      if (!spring.settled) springsRest = false;
+    }
+    // Pointer parked on the dock with every spring at rest and the glide caught up: nothing moves until the next
+    // motion event (which kicks the loop again), so stop requesting frames.
+    if (pointerNear && springsRest && Math.abs(rawX - localX) < 0.25) {
+      this._stopTimeline();
+      return;
     }
     if (!pointerNear && settled) {
       this._snapAllToMin();

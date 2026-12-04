@@ -215,6 +215,10 @@ export class NiroSync {
 .island-start-pill, .island-start-pill:hover { background-color: ${accent}; }
 .island-power-danger { color: ${d.onDark}; }
 `;
+        // Every key of org.niro.control comes through _apply: reloading the stylesheet restyles the whole shell, so only when it changed.
+        if (css === this._accentCss && this._accentFile)
+            return;
+        this._accentCss = css;
         GLib.file_set_contents(path, css);
         const theme = St.ThemeContext.get_for_stage(global.stage).get_theme();
         const file = Gio.File.new_for_path(path);

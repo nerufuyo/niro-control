@@ -212,6 +212,7 @@ export const Island = GObject.registerClass({
         this._view = null;
         this._pointerAtMorph = null;
         this._axisLag = 0;
+        this._lagHeld = null;
         /** Whether the shown view follows its surface's edges both ways (it only changes size) or only from past them (it came in
          * on this move): see `_followViews`. */
         this._pinSigned = false;
@@ -497,8 +498,10 @@ export const Island = GObject.registerClass({
             const lagging = heightLags ? this._height : this._width;
             const wanted = lagging.target;
             lagging.setTarget(lagging.value);
+            this._lagHeld = {spring: lagging, wanted};
             this._axisLag = GLib.timeout_add(GLib.PRIORITY_DEFAULT, plan.heightDelay || plan.widthDelay, () => {
                 this._axisLag = 0;
+                this._lagHeld = null;
                 lagging.setTarget(wanted);
                 this._driver?.start();
                 return GLib.SOURCE_REMOVE;
@@ -523,6 +526,7 @@ export const Island = GObject.registerClass({
         if (this._axisLag)
             GLib.source_remove(this._axisLag);
         this._axisLag = 0;
+        this._lagHeld = null;
     }
 
     /** Away in the top edge at once, without the motion of `setAutoHidden(true)`: for coming in from there next (the reveal over a
@@ -670,6 +674,10 @@ export const Island = GObject.registerClass({
      * the one to grow from. With `views`, the shown view's fade and slide end too, the others hidden: a copy of
      * the island (see mirror.js) shown again after a while out of sight. Not on an island that warms views up. */
     settle({views = false} = {}) {
+        // An axis still held back would be sprung later, a jump after the shape was meant to be there at once.
+        const held = this._axisLag ? this._lagHeld : null;
+        this._cancelAxisLag();
+        held?.spring.setTarget(held.wanted);
         for (const spring of this._springs)
             spring.reset(spring.target);
         if (views) {

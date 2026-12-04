@@ -410,8 +410,10 @@ export class IconManager {
     this._reload();
   }
 
-  reload(): void {
-    this._reload();
+  /** A workspace switch: the running apps and minimized thumbnails of the new workspace, diffed in place (no icon rebuilt). */
+  refreshWorkspace(): void {
+    this._doWindowChange();
+    this.syncMinimized(false);
   }
 
   setMediaIndicatorEnabled(enabled: boolean): void {
@@ -2333,12 +2335,20 @@ export class IconManager {
     if (!this._minimizedEnabled && this._minItems.size === 0) return;
     const wanted = this._wantedMinimized();
     const ids = new Set(wanted.map((win) => win.get_id()));
+    let changed = false;
     for (const [id, item] of [...this._minItems]) {
-      if (!ids.has(id)) this._removeMinItem(id, item, animate);
+      if (!ids.has(id)) {
+        this._removeMinItem(id, item, animate);
+        changed = true;
+      }
     }
     for (const win of wanted) {
-      if (!this._minItems.has(win.get_id())) this._addMinItem(win, animate ? 0 : -1);
+      if (!this._minItems.has(win.get_id())) {
+        this._addMinItem(win, animate ? 0 : -1);
+        changed = true;
+      }
     }
+    if (!changed) return;
     this._updateMinSeparator();
     this._refreshAllIndicators();
     if (this._onIconsChanged) this._onIconsChanged();

@@ -392,7 +392,7 @@ export class DockManager {
     });
     this._signals.connect(global.workspace_manager, "workspace-switched", () => {
       if (settings.get_int("dock-workspace-mode") === 1) {
-        iconManager.reload();
+        iconManager.refreshWorkspace();
       }
     });
     this._signals.connect(settings, "changed::media-indicator", () => {
@@ -1230,7 +1230,10 @@ export class DockManager {
 
   private _focusAppByIndex(index: number): void {
     if (!this._iconManager) return;
-    const actors = this._iconManager.getIconActors();
+    // Only app icons count: the separator, the app button and minimized thumbnails would shift every Super+N after them.
+    const actors = this._iconManager
+      .getIconActors()
+      .filter((a) => (a as unknown as Record<string, unknown>)._appData);
     if (index >= actors.length) return;
 
     const data = (actors[index] as unknown as Record<string, unknown>)._appData as
