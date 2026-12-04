@@ -25,14 +25,14 @@ export const COMPONENTS: StudioComponent[] = [
     {id: 'panel', label: 'Panel look', preview: 'look', ids: ['niro.accent', 'niro.tint', 'niro.color-scheme', 'niro.opacity', 'niro.blur', 'niro.blur-strength']},
 ];
 
-/** The Dock settings the motion presets write. */
-export const MOTION_KEYS = ['dock.animation-duration', 'dock.bounce-on-launch'];
+/** The settings the motion presets write: the Dock's, and the island's fade and slide speed. */
+export const MOTION_KEYS = ['dock.animation-duration', 'dock.bounce-on-launch', 'island.motion-preset'];
 export const ALL_IDS = [...new Set([...COMPONENTS.flatMap(c => c.ids), ...MOTION_KEYS])];
 
 /** Which parts of the desktop read an animation setting today (checked in the sources, not assumed). */
 export const MOTION_CONSUMERS = [
     {component: 'Dock', consumes: true, how: 'animation-duration (ms) and bounce-on-launch: the presets write both.'},
-    {component: 'Island', consumes: false, how: 'No animation setting exists; it only follows the system animations switch.'},
+    {component: 'Island', consumes: true, how: 'motion-preset: the presets write it and its fades and slides scale (Reduced gives off); its springs keep their own feel.'},
     {component: 'Windows', consumes: false, how: 'Tile has an on/off "slide into tiles" switch and no duration; the presets do not touch it.'},
     {component: 'Control panel', consumes: false, how: 'Its page crossfade follows the system animations switch.'},
 ];
@@ -49,7 +49,9 @@ export function motionPlan(preset: string, reduced = false) {
         'dock.animation-duration': motion.duration('normal', 'dock'),
         // a bounce is a jump with overshoot: Minimal is the one preset without it
         'dock.bounce-on-launch': !reduced && preset !== 'minimal',
-    } as Record<string, number | boolean>;
+        // the island's own names for the same presets; 'off' is its instant fades and slides
+        'island.motion-preset': reduced ? 'off' : preset,
+    } as Record<string, number | boolean | string>;
 }
 
 /** Which preset the Dock's current values are, or 'custom'. 0 ms with bounce off reads as reduced motion. */

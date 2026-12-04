@@ -19,6 +19,7 @@ import {roundCorners} from '../glass.js';
 import * as Theme from '../theme.js';
 import {icon, label, setEnabled} from '../widgets.js';
 import {Page} from './page.js';
+import {dur} from '../motion.js';
 
 /** Sizes in CSS pixels (see `px`). */
 const PREVIEW_HEIGHT = 128;
@@ -138,7 +139,7 @@ class WindowPreview extends St.Widget {
 
     /** Shows the "go to the call" mark while the pointer is over it. */
     set hovered(hovered) {
-        this._hover.ease({opacity: hovered ? 255 : 0, duration: 150});
+        this._hover.ease({opacity: hovered ? 255 : 0, duration: dur(150)});
     }
 
     /** Starts the live copy and follows the window as it moves or resizes. */

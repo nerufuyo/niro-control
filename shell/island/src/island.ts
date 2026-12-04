@@ -416,7 +416,7 @@ export const Island = GObject.registerClass({
     _breathe() {
         this._glow.remove_transition('opacity');
         if (!this._breathing) {
-            this._glow.ease({opacity: 255, duration: 200, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+            this._glow.ease({opacity: 255, duration: dur(200), mode: Clutter.AnimationMode.EASE_OUT_QUAD});
             return;
         }
         this._glow.opacity = 255;

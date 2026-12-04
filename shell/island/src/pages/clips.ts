@@ -18,6 +18,7 @@ import {VERTICAL, onUiScale, uiScale} from '../compat.js';
 import * as Format from '../format.js';
 import {icon, iconButton, label, scrollSideways, wrapLines} from '../widgets.js';
 import {SHELF_CAPACITY} from './files.js';
+import {dur} from '../motion.js';
 
 /** island-daemon keeps 20 recent items and up to 10 pinned ones. */
 const MAX_CARDS = 30;
@@ -317,9 +318,9 @@ export const ClipsView = GObject.registerClass({
         const x = this._selected * (width + spacing);
         const adjustment = this._scroll.hadjustment;
         if (x < adjustment.value)
-            adjustment.ease(x, {duration: 150, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+            adjustment.ease(x, {duration: dur(150), mode: Clutter.AnimationMode.EASE_OUT_QUAD});
         else if (x + width > adjustment.value + adjustment.page_size)
-            adjustment.ease(x + width - adjustment.page_size, {duration: 150, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+            adjustment.ease(x + width - adjustment.page_size, {duration: dur(150), mode: Clutter.AnimationMode.EASE_OUT_QUAD});
     }
 
     /** Chooses the selected card, as Enter does. */
@@ -390,7 +391,7 @@ export const ClipsView = GObject.registerClass({
         card.add_child(feedback);
         card._feedback = feedback;
 
-        card.connect('notify::hover', () => actions.ease({opacity: card.hover ? 255 : 0, duration: 120}));
+        card.connect('notify::hover', () => actions.ease({opacity: card.hover ? 255 : 0, duration: dur(120)}));
         card.connect('button-release-event', (_actor, event) => {
             if (event.get_button() !== Clutter.BUTTON_PRIMARY)
                 return Clutter.EVENT_PROPAGATE;
@@ -429,7 +430,7 @@ export const ClipsView = GObject.registerClass({
             onComplete: () => feedback.ease({
                 opacity: 0,
                 delay: Math.max(0, until - Date.now()),
-                duration: 200,
+                duration: dur(200),
                 onComplete: () => feedback.hide(),
             }),
         });
@@ -608,7 +609,7 @@ export const ClipsView = GObject.registerClass({
             this._daemon.call('clipboard', 'Remove', item.id);
             card._removed = true;
             card.reactive = false;
-            card.ease({opacity: 0, scale_x: 0.9, scale_y: 0.9, duration: 150});
+            card.ease({opacity: 0, scale_x: 0.9, scale_y: 0.9, duration: dur(150)});
         }));
         return actions;
     }

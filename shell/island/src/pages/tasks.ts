@@ -12,6 +12,7 @@ import St from 'gi://St';
 import {VERTICAL} from '../compat.js';
 import {icon, iconButton, label, wrapLines} from '../widgets.js';
 import {Page} from './page.js';
+import {dur} from '../motion.js';
 
 /** How long the dot takes to pop into the ring. */
 const TICK_MS = 200;
@@ -183,7 +184,7 @@ class TasksPage extends Page {
     _revealNew() {
         this.later('reveal-new', 40, () => {
             const adjustment = this._scroll.vadjustment;
-            adjustment.ease(adjustment.upper - adjustment.page_size, {duration: 200, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+            adjustment.ease(adjustment.upper - adjustment.page_size, {duration: dur(200), mode: Clutter.AnimationMode.EASE_OUT_QUAD});
         });
     }
 
@@ -336,7 +337,7 @@ class TasksPage extends Page {
             }
         }, {size: 9, accessibleName: 'Delete reminder'});
         remove.opacity = 0;
-        onHover(row, hovered => remove.ease({opacity: hovered ? 255 : 0, duration: 120}));
+        onHover(row, hovered => remove.ease({opacity: hovered ? 255 : 0, duration: dur(120)}));
         content.add_child(remove);
         column.add_child(content);
         column.add_child(new St.Widget({style_class: 'island-reminder-line'}));

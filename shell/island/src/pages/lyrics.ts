@@ -13,6 +13,7 @@ import {motionOn} from '../motion.js';
 import {VERTICAL} from '../compat.js';
 import * as Playback from '../playback.js';
 import {icon, label, wrapFixedLines} from '../widgets.js';
+import {dur} from '../motion.js';
 
 /** Where the current line sits in the view, from the top. */
 const ANCHOR = 0.36;
@@ -80,7 +81,7 @@ class PauseDots extends St.BoxLayout {
                 scale_y: 1.35,
                 opacity: 255,
                 delay: i * 180,
-                duration: 600,
+                duration: dur(600),
                 mode: Clutter.AnimationMode.EASE_IN_OUT_SINE,
                 autoReverse: true,
                 repeatCount: -1,

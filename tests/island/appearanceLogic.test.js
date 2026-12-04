@@ -180,14 +180,15 @@ test('motion presets map onto the Dock keys; reduced gives 0 and no bounce; pres
     const ms = p => motionPlan(p)['dock.animation-duration'];
     assert.ok(ms('minimal') < ms('smooth') && ms('smooth') < ms('dynamic') && ms('dynamic') < ms('cinematic'));
     assert.deepEqual(Object.keys(motionPlan('smooth')), MOTION_KEYS);
-    assert.deepEqual(motionPlan('cinematic', true), {'dock.animation-duration': 0, 'dock.bounce-on-launch': false});
+    assert.deepEqual(motionPlan('cinematic', true), {'dock.animation-duration': 0, 'dock.bounce-on-launch': false, 'island.motion-preset': 'off'});
+    assert.equal(motionPlan('dynamic')['island.motion-preset'], 'dynamic');
     assert.equal(motionPlan('minimal')['dock.bounce-on-launch'], false);
     assert.equal(motionPlan('nope'), null);
     // the Dock's defaults (200 ms, bounce on) are Smooth
     assert.equal(detectPreset(200, true), 'smooth');
     assert.equal(detectPreset(0, false), 'reduced');
     assert.equal(detectPreset(333, true), 'custom');
-    assert.deepEqual(MOTION_CONSUMERS.filter(c => c.consumes).map(c => c.component), ['Dock']);
+    assert.deepEqual(MOTION_CONSUMERS.filter(c => c.consumes).map(c => c.component), ['Dock', 'Island']);
 });
 
 test('defaults are read from the catalog text by type', () => {

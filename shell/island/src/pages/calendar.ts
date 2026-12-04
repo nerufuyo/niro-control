@@ -21,6 +21,7 @@ import {icon, iconButton, label} from '../widgets.js';
 import * as WorldClocks from '../worldClocks.js';
 import {Page} from './page.js';
 import {onHover} from './tasks.js';
+import {dur} from '../motion.js';
 
 /** The month grid's height, shared by its rows: what the page has under the title and weekdays (39 of its
  * 144 inside); sizes in CSS pixels (see `px`). Five weeks fill it, six take smaller days (`island-cal-six-weeks`).
@@ -858,7 +859,7 @@ export const CalendarPage = GObject.registerClass({
         const top = row.y, bottom = row.y + row.height;
         const value = Math.min(Math.max(adjustment.value, bottom - adjustment.page_size), top);
         if (value !== adjustment.value)
-            adjustment.ease(value, {duration: 200, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+            adjustment.ease(value, {duration: dur(200), mode: Clutter.AnimationMode.EASE_OUT_QUAD});
     }
 
     /** Either the day's events (or "No events"), the world clocks, or where new events go. */
@@ -1036,7 +1037,7 @@ export const CalendarPage = GObject.registerClass({
                 }
             }, {size: REMOVE_SIZE - 6, accessibleName: 'Remove event'});
             remove.opacity = 0;
-            onHover(row, hovered => remove.ease({opacity: hovered ? 255 : 0, duration: 120}));
+            onHover(row, hovered => remove.ease({opacity: hovered ? 255 : 0, duration: dur(120)}));
             row.add_child(remove);
         } else if (removable) {
             // As wide as the ×: its icon and padding (see .island-task-remove).

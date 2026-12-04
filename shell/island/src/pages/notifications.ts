@@ -15,6 +15,7 @@ import * as Format from '../format.js';
 import {notificationIcon, plainBody} from '../notifications.js';
 import {Lines, WrapLayout, icon, iconButton, isSymbolic, label, ownIcon, pillButton, setButtonIcon, wrapLines} from '../widgets.js';
 import {Page} from './page.js';
+import {dur} from '../motion.js';
 
 /** A card offers at most this many of its notification's buttons ("Mark as read", "Accept"). */
 const MAX_ACTIONS = 3;
@@ -230,9 +231,9 @@ class NotificationsPage extends Page {
         });
         row.connect('notify::hover', () => {
             tools.show();
-            tools.ease({opacity: row.hover ? 255 : 0, duration: 120,
+            tools.ease({opacity: row.hover ? 255 : 0, duration: dur(120),
                 onComplete: () => (tools.visible = row.hover)});
-            time.ease({opacity: row.hover ? 0 : 255, duration: 120});
+            time.ease({opacity: row.hover ? 0 : 255, duration: dur(120)});
         });
         return row;
     }
