@@ -89,6 +89,8 @@ export class Magnification {
         this._kick();
         return Clutter.EVENT_PROPAGATE;
       });
+    // The row can change under a pointer resting on it (an icon comes or goes, the dock is centred again), and no motion event says so.
+    this._signals.connect(this._container, "notify::allocation", () => this._kick());
   }
   stop() {
     this._signals.disconnectAll();
@@ -184,12 +186,6 @@ export class Magnification {
       if (!spring.settled || Math.abs(spring.value - MIN_SCALE) > 0.002) settled = false;
       if (!spring.settled) springsRest = false;
     }
-    // Pointer parked on the dock with every spring at rest and the glide caught up: nothing moves until the next
-    // motion event (which kicks the loop again), so stop requesting frames.
-    if (pointerNear && springsRest && Math.abs(rawX - localX) < 0.25) {
-      this._stopTimeline();
-      return;
-    }
     if (!pointerNear && settled) {
       this._snapAllToMin();
       this._stopTimeline();
@@ -210,6 +206,10 @@ export class Magnification {
       Math.min(1, (peakScale - MIN_SCALE) / (this._maxScale - MIN_SCALE)),
     );
     this._apply(children, widths, ideal * progress);
+    // Pointer parked on the dock with every spring at rest and the glide caught up: nothing moves until the next motion
+    // event or a change of the row (both kick the loop again), so stop asking for frames. After the apply, so the
+    // frame left on screen is the exact rest pose (a spring snaps onto its target as it comes to rest).
+    if (pointerNear && springsRest && Math.abs(rawX - localX) < 0.25) this._stopTimeline();
   }
   // Apply scales and push neighbours apart so enlarged icons never overlap; row stays centred.
   _apply(children: InstanceType<typeof St.BoxLayout>[], widths: number[], growth = 0) {

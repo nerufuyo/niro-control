@@ -75,7 +75,8 @@ export default class Tile extends Extension {
         this._ratios = new Map();         // monitor: Dwindle's split shares, made by resizing
         this._weights = new Map();        // monitor: the sizes of Horizontal and Vertical's tiles, made by resizing
         this._shape = new Map();          // monitor: which layout and count those belong to; another and they are forgotten
-        this._placed = new WeakSet();     // windows the tiling has put in a tile: one of them maximized afterwards stays maximized
+        this._placed = new WeakMap();     // window: the tile the tiling last put it in. One of them maximized afterwards stays maximized
+        this._from = new WeakMap();       // window: where its frame was when the tiling asked it to move, until it has moved
         this._map = parseLayoutMap(this._settings.get_string('layout-map'));
         this._rules = parseRules(this._settings.get_string('window-rules'));
         this._profile = null;             // the active profile id, read from Niro Control's state file (only while a rule asks for it)
@@ -165,6 +166,7 @@ export default class Tile extends Extension {
         this._stopGhost();
         this._ratios = this._weights = this._shape = null;
         this._placed = null;
+        this._from = null;
         this._preexisting = null;
         this._map = null;
         this._rules = null;
@@ -427,6 +429,7 @@ export default class Tile extends Extension {
             }
             const ids = [w.connect('workspace-changed', () => this._schedule())];
             ids.push(w.connect('notify::title', () => { if (this._wantsOpacity) this._schedule(); }));   // a rule may match on the title
+            ids.push(w.connect('position-changed', () => this._glide(w)));
             // maximizing or full screen takes a window out of the tiling and back: looked at when its size changes
             ids.push(w.connect('size-changed', () => {
                 const now = `${isMaximized(w)}|${w.fullscreen}`;
@@ -485,12 +488,17 @@ export default class Tile extends Extension {
     _place(win, r) {
         if (isMaximized(win))
             unmaximize(win);
-        this._placed.add(win);
+        this._placed.set(win, r);
         const now = win.get_frame_rect();
         if (now.x === r.x && now.y === r.y && now.width === r.width && now.height === r.height)
             return;
+        // only a window that changes place glides (and a move that never came is not mistaken for a later one)
+        if (now.x !== r.x || now.y !== r.y)
+            this._from.set(win, now);
+        else
+            this._from.delete(win);
         win.move_resize_frame(true, r.x, r.y, r.width, r.height);
-        this._glide(win, now, r);
+        this._glide(win);
         this._holdMinimum(win, r);
     }
 
@@ -501,25 +509,37 @@ export default class Tile extends Extension {
     _holdMinimum(win, r) {
         GLib.timeout_add(GLib.PRIORITY_DEFAULT, 120, () => {
             try {
-                if (this._settings && this._placed?.has(win) && win.get_compositor_private()) {
+                // only while `r` is still its tile: put in another one since, the window would be taken back to this corner
+                if (this._settings && this._placed?.get(win) === r && win.get_compositor_private()) {
                     const f = win.get_frame_rect();
-                    if ((f.width > r.width || f.height > r.height) && (f.x !== r.x || f.y !== r.y))
+                    if ((f.width > r.width || f.height > r.height) && (f.x !== r.x || f.y !== r.y)) {
+                        this._from.set(win, f);   // glides there, like any other move
                         win.move_frame(true, r.x, r.y);
+                    }
                 }
             } catch (_e) { /* the window is gone */ }
             return GLib.SOURCE_REMOVE;
         });
     }
 
-    /** The window glides from where it was to where it went, rather than jumping: its picture is moved back and let go. */
-    _glide(win, from, to) {
+    /**
+     * The window glides from where it was to where it went, rather than jumping: its picture is moved back and let go. A window that is
+     * resized as well only moves once it has drawn its new size (Wayland), so its `position-changed` calls this again: moving the picture
+     * back before the window itself has moved would draw it a whole move away on the other side.
+     */
+    _glide(win) {
+        const from = this._from?.get(win);
         const actor = win.get_compositor_private();
-        if (!actor || !this._settings.get_boolean('animate') || !St.Settings.get().enable_animations)
+        if (!from || !actor)
+            return;
+        const to = win.get_frame_rect();
+        if (to.x === from.x && to.y === from.y)
+            return;   // not moved yet
+        this._from.delete(win);
+        if (!this._settings.get_boolean('animate') || !St.Settings.get().enable_animations)
             return;
         // A glide still running leaves the picture offset from the frame: start from where it is drawn, not from the old frame.
         const dx = from.x - to.x + actor.translation_x, dy = from.y - to.y + actor.translation_y;
-        if (!dx && !dy)
-            return;
         actor.remove_all_transitions();
         actor.translation_x = dx;
         actor.translation_y = dy;
@@ -535,6 +555,7 @@ export default class Tile extends Extension {
         if (!this._settings?.get_boolean('enabled') || !this._order.includes(win) || !this._eligible(win))
             return;
         if (op === Meta.GrabOp.MOVING) {
+            this._from.delete(win);   // carried by hand now: its moves are not the tiling's
             this._dragging = win;
             this._startGhost();
         } else if (RESIZING.has(op)) {
