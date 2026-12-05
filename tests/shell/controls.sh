@@ -47,6 +47,11 @@ echo "DISCONNECTED \"$(state "d[\"active\"]")\""
 ev "$C pg._join(pg._wifi.networks.find(n => n.ssid === \"Home\")); 1" >/dev/null; sleep 3
 echo "SAVEDJOIN $(state "d[\"active\"]") $(state "[l for l in d[\"log\"] if \"connection up id Home\" in l] != []")"
 echo "AUTOJOINED $(state "d[\"meta\"][\"Cafe Latte\"][\"auto\"]")"
+# A password bar takes the keyboard: it is not raised in an island that closed while the network was being tried.
+ev "$C c.collapse(); 1" >/dev/null; sleep 1.5
+ev "$C pg._join(pg._wifi.networks.find(n => n.ssid === \"Kantor-5G\")); 1" >/dev/null; sleep 3
+echo "CLOSEDASK $(ev "$C pg.active + \" \" + pg._prompt.visible")"
+ev "$C c._toggleFromKeyboard(\"controls\"); 1" >/dev/null; sleep 2
 ev "$C pg._join(pg._wifi.networks.find(n => n.ssid === \"Kantor-5G\")); 1" >/dev/null; sleep 4
 echo "KEYRING $(ev "$C pg._prompt.visible + \" \" + pg._promptEntry.hint_text")"
 ev "$C pg._promptEntry.text = \"correct\"; pg._submitPassword(); 1" >/dev/null; sleep 4
@@ -61,7 +66,7 @@ echo "CHARGING $(ev "$C [pw._batteryCard.visible, pw._percent.text, pw._statusTi
 ev "$C Object.assign(pw._battery, {percent: 14, state: \"discharging\", timeToEmpty: 2700, timeToFull: 0}); pw._battery.emit(\"changed\"); 1" >/dev/null; sleep 1
 echo "LOW $(ev "$C [pw._percent.text, pw._statusTitle.text, pw._statusDetail.text, pw._percent.style_class, pw._level._fill.style_class].join(\"|\")")"
 echo "HEIGHTS $(ev "$C [pg.pageHeight, pw.pageHeight, pg.minHeight, pw.minHeight].join(\",\")")"
-kill %1' 2>&1 | grep -E "^(PAGES|TILES|SLIDERS|WIFI|WIFIROWS|SIGNALS|NOLEAVE|KNOWNMAP|ASKED|WRONG|NOTSAVED|JOINED|CONNECTED|DISCONNECTED|SAVEDJOIN|AUTOJOINED|KEYRING|KEYRINGJOIN|FORGOT|NOBATTERY|CHARGING|LOW|HEIGHTS) " > "$WORK/out.txt"
+kill %1' 2>&1 | grep -E "^(PAGES|TILES|SLIDERS|WIFI|WIFIROWS|SIGNALS|NOLEAVE|KNOWNMAP|ASKED|WRONG|NOTSAVED|JOINED|CONNECTED|DISCONNECTED|SAVEDJOIN|AUTOJOINED|CLOSEDASK|KEYRING|KEYRINGJOIN|FORGOT|NOBATTERY|CHARGING|LOW|HEIGHTS) " > "$WORK/out.txt"
 FAILS=0
 check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected [$3], got [$2]"; FAILS=$((FAILS+1)); fi; }
 got() { grep -E "^$1 " "$WORK/out.txt" | head -1 | cut -d" " -f2-; }
@@ -81,6 +86,7 @@ check "the joined network is first and active" "$(got CONNECTED)" "Cafe Latte tr
 check "Disconnect leaves it" "$(got DISCONNECTED)" '""'
 check "a saved network joins with no password" "$(got SAVEDJOIN)" "Home True"
 check "a network joined by hand is joined by itself from then on" "$(got AUTOJOINED)" "True"
+check "no password bar in an island that closed meanwhile" "$(got CLOSEDASK)" "false false"
 check "a saved network whose password is in a keyring asks for it, not 'wrong password'" "$(got KEYRING)" "true Password for Kantor-5G"
 check "that password joins, is kept for the whole computer, the network joins by itself, and no copy is made" "$(got KEYRINGJOIN)" "Kantor-5G False True 1"
 check "Forget removes a saved network" "$(got FORGOT)" "False"
