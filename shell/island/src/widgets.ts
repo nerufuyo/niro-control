@@ -1132,16 +1132,16 @@ class VolumeGlyph extends St.Widget {
                 opacity: on ? 255 : 0,
                 scale_x: on ? 1 : 0.6,
                 scale_y: on ? 1 : 0.6,
-                delay: on && stagger ? index * WAVE_STAGGER_MS : 0,
-                duration: WAVE_MS,
+                delay: on && stagger ? dur(index * WAVE_STAGGER_MS) : 0,
+                duration: dur(WAVE_MS),
                 mode: on ? Clutter.AnimationMode.EASE_OUT_CUBIC : Clutter.AnimationMode.EASE_IN_QUAD,
             });
         });
         const [body, off] = this._muted ? [0, 255] : [255, 0];
         if (!restsAt(this._body, 'opacity', body))
-            this._body.ease({opacity: body, duration: WAVE_MS});
+            this._body.ease({opacity: body, duration: dur(WAVE_MS)});
         if (!restsAt(this._off, 'opacity', off))
-            this._off.ease({opacity: off, duration: WAVE_MS});
+            this._off.ease({opacity: off, duration: dur(WAVE_MS)});
     }
 });
 

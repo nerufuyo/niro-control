@@ -80,7 +80,7 @@ class PauseDots extends St.BoxLayout {
                 scale_x: 1.35,
                 scale_y: 1.35,
                 opacity: 255,
-                delay: i * 180,
+                delay: dur(i * 180),
                 duration: dur(600),
                 mode: Clutter.AnimationMode.EASE_IN_OUT_SINE,
                 autoReverse: true,
@@ -291,7 +291,7 @@ class LyricsPane extends St.Widget {
                             opacity,
                             scale_x: scale,
                             scale_y: scale,
-                            duration: LINE_EASE_MS,
+                            duration: dur(LINE_EASE_MS),
                             mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
                         });
                     }
@@ -345,6 +345,6 @@ class LyricsPane extends St.Widget {
         const value = Math.max(adjustment.lower,
             Math.min(adjustment.upper - adjustment.page_size, middle - adjustment.page_size * ANCHOR));
         adjustment.remove_transition('value');
-        adjustment.ease(value, {duration: SCROLL_EASE_MS, mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
+        adjustment.ease(value, {duration: dur(SCROLL_EASE_MS), mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
     }
 });

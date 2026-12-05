@@ -12,6 +12,7 @@ import St from 'gi://St';
 import {VERTICAL, onUiScale} from '../compat.js';
 import {isShelfCopy} from '../downloads.js';
 import {DropLight} from '../dropLight.js';
+import {dur} from '../motion.js';
 import {Thumbnails} from '../thumbnails.js';
 import {icon, iconButton, label, pillButton, setEnabled} from '../widgets.js';
 import {ClipsView} from './clips.js';
@@ -288,7 +289,7 @@ export const ShelfPage = GObject.registerClass({
             shown.show();
             shown.ease({
                 opacity: 255,
-                duration: TAB_FADE_MS,
+                duration: dur(TAB_FADE_MS),
                 mode: Clutter.AnimationMode.EASE_OUT_QUAD,
                 // Laid out and settled: the helper can measure the tab now.
                 onComplete: () => this.emit('helper-area-changed'),

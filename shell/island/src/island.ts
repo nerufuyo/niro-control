@@ -422,7 +422,7 @@ export const Island = GObject.registerClass({
         this._glow.opacity = 255;
         if (this._glow.mapped && motionOn()) {
             // A few breaths, then still and bright: nothing redrawn while it waits on.
-            this._glow.ease({opacity: BREATH_OPACITY, duration: BREATH_MS, mode: Clutter.AnimationMode.EASE_IN_OUT_SINE,
+            this._glow.ease({opacity: BREATH_OPACITY, duration: dur(BREATH_MS), mode: Clutter.AnimationMode.EASE_IN_OUT_SINE,
                 repeatCount: 2 * BREATHS - 1, autoReverse: true});
         }
     }

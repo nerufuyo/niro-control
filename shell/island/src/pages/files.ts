@@ -349,7 +349,7 @@ export const FilesView = GObject.registerClass({
             tile.connect('notify::hover', () => {
                 save.reactive = tile.hover;
                 save.remove_transition('opacity');
-                save.ease({opacity: tile.hover ? 255 : 0, duration: SAVE_FADE_MS, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+                save.ease({opacity: tile.hover ? 255 : 0, duration: dur(SAVE_FADE_MS), mode: Clutter.AnimationMode.EASE_OUT_QUAD});
             });
         }
         tile.accessible_name = item.name;

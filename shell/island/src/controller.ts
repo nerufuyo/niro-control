@@ -403,6 +403,8 @@ export class Controller {
             this._island.syncHover();
             if (!this._alert)
                 this._nextAlert();
+            else
+                this._render();
         });
         // A window that may now cover the island's display, or no longer: see `_syncScanout`. Again once its
         // animation (minimizing, say) is over, as some signals come as it starts.
@@ -1655,7 +1657,8 @@ export class Controller {
         // An alert moves by its priority: a critical one snappy, a routine one calm (see surfaceMotion.ts alertMotion).
         this._island.morph(size, view, {spring: presentation === 'peek' ? this._alertSpring() : null});
         this._expanded.setActive(presentation === 'expanded');
-        this._voice.setActive(presentation === 'voice');
+        // (hidden behind a full-screen window, nothing of it is drawn: its frames stop)
+        this._voice.setActive(presentation === 'voice' && this._island.visible);
         // A new alert under the pointer: its × shows (or not) at once.
         this._syncClose();
         this._syncTint();

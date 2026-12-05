@@ -14,6 +14,7 @@ import St from 'gi://St';
 
 import {VERTICAL} from '../compat.js';
 import * as Format from '../format.js';
+import {dur} from '../motion.js';
 import * as Palette from '../palette.js';
 import {icon, label} from '../widgets.js';
 import {Page} from './page.js';
@@ -188,17 +189,17 @@ class UsagePage extends Page {
 
     /** The bars grow in from `from` (0..1 of the way) over what is left of the fill. */
     _fill(from = 0) {
-        this._fillStart = GLib.get_monotonic_time() - from * FILL_MS * 1000;
+        this._fillStart = GLib.get_monotonic_time() - from * dur(FILL_MS) * 1000;
         for (const bar of this._bars) {
             bar.sweep = from;
-            bar.ease_property('sweep', 1, {duration: FILL_MS * (1 - from), mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
+            bar.ease_property('sweep', 1, {duration: dur(FILL_MS) * (1 - from), mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
         }
     }
 
     /** How far the fill in progress has come (0..1), or 1 with none. */
     _filled() {
         const elapsed = (GLib.get_monotonic_time() - (this._fillStart ?? 0)) / 1000;
-        return Math.min(1, elapsed / FILL_MS);
+        return Math.min(1, elapsed / Math.max(1, dur(FILL_MS)));
     }
 
     /** Brings "Updated 14:32" and "resets in 12m" up to date. */
