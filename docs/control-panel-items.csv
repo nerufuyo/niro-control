@@ -78,7 +78,6 @@ Island,Appearance and Behavior,Display the island is on,select,Primary / Active 
 Island,Appearance and Behavior,Island height,stepper,24–40,30,"How far the closed island hangs below the top bar, in pixels, when it is not inside the top bar.",notch-depth,island.notch-depth
 Island,Appearance and Behavior,Space below the island,switch,,true,"With the closed island inside the top bar: the top bar is a little taller than the island, so the island stops just short of the windows below.",notch-gap,island.notch-gap
 Island,Alerts,Show volume and brightness in the island,switch,,true,,replace-osd,island.replace-osd
-Island,Alerts,"Show battery, network, Bluetooth and Caps Lock alerts",switch,,true,"Before 0.7, one switch for all four; now each has its own (alert-power, alert-network, alert-bluetooth, alert-caps-lock), and this one is only read…",system-alerts,island.system-alerts
 Island,Alerts,Show charging and battery alerts,switch,,true,,alert-power,island.alert-power
 Island,Alerts,Show network alerts,switch,,true,,alert-network,island.alert-network
 Island,Alerts,Show Bluetooth alerts,switch,,true,,alert-bluetooth,island.alert-bluetooth

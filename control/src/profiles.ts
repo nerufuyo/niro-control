@@ -390,7 +390,7 @@ export class ProfileEngine {
         for (const file of jsonFiles(this.backupsDir)) {
             try {
                 const b = readJson(file);
-                if (b.format === BACKUP_FORMAT) out.push({file, createdAt: b.createdAt, label: b.label, count: Object.keys(b.settings).length});
+                if (b.format === BACKUP_FORMAT && typeof b.label === 'string' && typeof b.createdAt === 'string') out.push({file, createdAt: b.createdAt, label: b.label, count: Object.keys(b.settings).length});
             } catch (_e) {
                 // not a backup
             }

@@ -527,7 +527,7 @@ export function tilingPage(model, ctx) {
                 const mk = (icon, tip, fn) => { const b = new Gtk.Button({icon_name: icon, valign: Gtk.Align.CENTER, css_classes: ['flat'], tooltip_text: tip}); b.update_property([Gtk.AccessibleProperty.LABEL], [`${tip}: ${p.name}`]); b.connect('clicked', fn); row.add_suffix(b); };
                 mk('document-open-symbolic', 'Load', () => { const c2 = attempt('Could not load the profile', () => backend.loadProfile(p.name)); if (c2) { toast(c2.length ? `"${p.name}" loaded` : `"${p.name}": nothing differs`); live(); refreshers.forEach(f => f()); } });
                 mk('document-save-as-symbolic', 'Export', () => picker(true, p.name, path => attempt('Could not export', () => { backend.exportProfile(p.name, path); toast(`Written ${path}`); })));
-                mk('user-trash-symbolic', 'Delete', () => { attempt('Could not delete', () => backend.deleteProfile(p.name)); draw(); });
+                mk('user-trash-symbolic', 'Delete', () => ask(`Delete the profile "${p.name}"?`, 'The saved setup is removed for good. The current layout is not changed.', 'Delete', () => { attempt('Could not delete', () => backend.deleteProfile(p.name)); draw(); }));
                 list.append(row);
             }
         };

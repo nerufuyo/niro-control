@@ -200,7 +200,7 @@ export function appearanceStudioPage(model, ctx, io = {}) {
     }
 
     // ---- Motion: presets written onto the Dock's own settings
-    const motion = settingsSection('Motion', 'Presets set the Dock\'s animation time and launch bounce. Nothing else reads a motion setting yet (see below).');
+    const motion = settingsSection('Motion', 'Presets set the Dock\'s animation time and launch bounce, and the Island\'s fades and slides (see below).');
     const presetNames = [...PRESET_ORDER.map(p => PRESET_LABELS[p]), 'Custom values'];
     const dropdown = Gtk.DropDown.new_from_strings(presetNames);
     dropdown.set_valign(Gtk.Align.CENTER);

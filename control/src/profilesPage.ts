@@ -266,7 +266,12 @@ export function profilesPage(engine: ProfileEngine, ctx) {
             }));
             const del = new Gtk.Button({icon_name: 'user-trash-symbolic', css_classes: ['flat'], valign: Gtk.Align.CENTER, tooltip_text: 'Delete this backup'});
             del.update_property([Gtk.AccessibleProperty.LABEL], [`Delete backup ${b.label}`]);
-            del.connect('clicked', () => attempt('Not deleted', () => { engine.deleteBackup(b.file); refresh(); }));
+            del.connect('clicked', () => {   // (a backup is what brings settings back: not removed by one stray click)
+                const d = Adw.AlertDialog.new(`Delete the backup "${b.label}"?`, 'The file is removed for good. Your current settings are not changed.');
+                d.add_response('cancel', 'Cancel'); d.add_response('go', 'Delete'); d.set_response_appearance('go', Adw.ResponseAppearance.DESTRUCTIVE);
+                d.connect('response', (_d, r) => r === 'go' && attempt('Not deleted', () => { engine.deleteBackup(b.file); refresh(); }));
+                d.present(ctx.window);
+            });
             row.add_suffix(restore); row.add_suffix(del);
             backupsExpander.add_row(row); backupRows.push(row);
         }

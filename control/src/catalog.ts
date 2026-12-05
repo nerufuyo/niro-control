@@ -1354,20 +1354,6 @@ export const CATALOG: Item[] = [
   "kind": "switch"
  },
  {
-  "id": "island.system-alerts",
-  "menu": "Island",
-  "group": "Alerts",
-  "title": "Show battery, network, Bluetooth and Caps Lock alerts",
-  "help": "Before 0.7, one switch for all four; now each has its own (alert-power, alert-network, alert-bluetooth, alert-caps-lock), and this one is only read…",
-  "detail": "Before 0.7, one switch for all four; now each has its own (alert-power, alert-network, alert-bluetooth, alert-caps-lock), and this one is only read once to carry an \"off\" over.",
-  "source": "island",
-  "key": "system-alerts",
-  "type": "b",
-  "default": "true",
-  "unit": "",
-  "kind": "switch"
- },
- {
   "id": "island.alert-power",
   "menu": "Island",
   "group": "Alerts",
@@ -3824,11 +3810,7 @@ export const CATALOG: Item[] = [
   "type": "as",
   "default": "[\"<Super><Alt>g\"]",
   "unit": "",
-  "kind": "shortcut",
-  "depends": {
-   "id": "tile.enabled",
-   "op": "on"
-  }
+  "kind": "shortcut"
  },
  {
   "id": "tile.shortcut-layout",
