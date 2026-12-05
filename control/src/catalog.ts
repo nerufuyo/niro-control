@@ -2582,25 +2582,6 @@ export const CATALOG: Item[] = [
   "advanced": true
  },
  {
-  "id": "dock.magnification-framerate",
-  "menu": "Dock",
-  "group": "Motion",
-  "title": "Magnification framerate",
-  "help": "Target framerate for magnification animation in Hz (15 to 144)",
-  "detail": "Target framerate for magnification animation in Hz (15 to 144)",
-  "source": "dock",
-  "key": "magnification-framerate",
-  "type": "i",
-  "default": "60",
-  "unit": "fps",
-  "kind": "stepper",
-  "digits": 0,
-  "step": 1,
-  "min": 15.0,
-  "max": 144.0,
-  "advanced": true
- },
- {
   "id": "dock.icon-spacing",
   "menu": "Dock",
   "group": "Appearance",

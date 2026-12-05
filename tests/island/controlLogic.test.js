@@ -8,17 +8,17 @@ import {canonicalAccel, decodeEntities, dependencyBlocks, dependencyMet, findCon
 
 const csv = readFileSync(new URL('../../docs/control-panel-items.csv', import.meta.url), 'utf8').trim().split('\n').slice(1);
 
-test('the catalog has all 242 settings, once each, in step with the CSV', () => {
-    assert.equal(CATALOG.length, 242);
-    assert.equal(new Set(CATALOG.map(i => i.id)).size, 242);
-    assert.equal(csv.length, 242);
+test('the catalog has all 241 settings, once each, in step with the CSV', () => {
+    assert.equal(CATALOG.length, 241);
+    assert.equal(new Set(CATALOG.map(i => i.id)).size, 241);
+    assert.equal(csv.length, 241);
 });
 
 test('every menu and group the design names is there with the right number of items', () => {
     const count = (menu, group) => CATALOG.filter(i => i.menu === menu && (!group || i.group === group)).length;
-    assert.deepEqual(['Look', 'Island', 'Dock', 'Windows', 'Search'].map(m => count(m)), [25, 88, 46, 45, 38]);
+    assert.deepEqual(['Look', 'Island', 'Dock', 'Windows', 'Search'].map(m => count(m)), [25, 88, 45, 45, 38]);
     assert.equal(count('Dock', 'Appearance') + count('Dock', 'Motion') + count('Dock', 'Applications and Indicators')
-        + count('Dock', 'Windows and Media') + count('Dock', 'Shortcuts'), 46);
+        + count('Dock', 'Windows and Media') + count('Dock', 'Shortcuts'), 45);
     assert.equal(count('Windows', 'Window Blur') + count('Windows', 'Rounded Corners'), 19);
     const island = new Set(CATALOG.filter(i => i.menu === 'Island').map(i => i.group));
     assert.deepEqual([...island].sort(), ['AI Agents', 'AI Usage', 'Alerts', 'Appearance and Behavior', 'Clipboard', 'Focus', 'Music',

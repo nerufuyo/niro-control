@@ -1533,16 +1533,6 @@ export const INDEX = [
   "managed": false
  },
  {
-  "id": "dock.magnification-framerate",
-  "menu": "Dock",
-  "group": "Motion",
-  "title": "Magnification framerate",
-  "help": "Target framerate for magnification animation in Hz (15 to 144)",
-  "key": "magnification-framerate",
-  "kind": "stepper",
-  "managed": false
- },
- {
   "id": "dock.icon-spacing",
   "menu": "Dock",
   "group": "Appearance",

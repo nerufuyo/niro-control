@@ -33,7 +33,6 @@ export class Magnification {
     enabled: boolean,
     maxScale: number,
     falloffDistance = 100,
-    _framerate = 60,
   ) {
     this._signals = new SignalManager();
     this._container = container;
@@ -62,9 +61,6 @@ export class Magnification {
     if (active === this._active) return;
     this._active = active;
     this._onActivity?.(active);
-  }
-  setFramerate(_fps: number) {
-    /* animation now follows the compositor's frame clock */
   }
   setPivotPoint(x: number, y: number) {
     this._pivotX = x;

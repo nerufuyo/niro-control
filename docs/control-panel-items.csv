@@ -152,7 +152,6 @@ Dock,Applications and Indicators,Show running indicators,switch,,true,Show a sma
 Dock,Applications and Indicators,Running indicator style,select,"Dots, one per window / Bar",0,"0 = dots per window (macOS style), 1 = horizontal bar",running-indicator-style,dock.running-indicator-style
 Dock,Motion,Bounce on launch,switch,,true,Play a bounce animation on the dock icon when a new app is launched,bounce-on-launch,dock.bounce-on-launch
 Dock,Motion,Animation duration,stepper,0–1000,200,"Duration of the show/hide animation in milliseconds (0 = instant, max 1000)",animation-duration,dock.animation-duration
-Dock,Motion,Magnification framerate,stepper,15–144,60,Target framerate for magnification animation in Hz (15 to 144),magnification-framerate,dock.magnification-framerate
 Dock,Appearance,Space between icons,slider,0–24,6,"The gap between two icons in the dock, in pixels (0-24)",icon-spacing,dock.icon-spacing
 Dock,Appearance,Dock padding,slider,2–40,10,"The room between the dock's edge and its first and last icon, in pixels (2-40)",dock-padding,dock.dock-padding
 Dock,Appearance,Icon theme,select,System default,,The icon theme the dock's icons come from.,icon-theme,dock.icon-theme

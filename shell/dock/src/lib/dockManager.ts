@@ -230,7 +230,6 @@ export class DockManager {
       settings.get_boolean("magnification-enabled"),
       settings.get_double("magnification-scale"),
       settings.get_int("magnification-falloff"),
-      settings.get_int("magnification-framerate"),
     );
     this._magnification = magnification;
     magnification.setOnExtent((w) => {
@@ -337,9 +336,6 @@ export class DockManager {
       if (this._visibility) {
         this._visibility.updateAnimationDuration(settings.get_int("animation-duration"));
       }
-    });
-    this._signals.connect(settings, "changed::magnification-framerate", () => {
-      magnification.setFramerate(settings.get_int("magnification-framerate"));
     });
     this._signals.connect(settings, "changed::icon-quality", () => {
       iconManager.setQuality(settings.get_int("icon-quality"));

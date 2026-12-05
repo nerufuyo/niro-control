@@ -77,8 +77,8 @@
     <key name="magnification-framerate" type="i">
       <default>60</default>
       <range min="15" max="144"/>
-      <summary>Magnification framerate</summary>
-      <description>Target framerate for magnification animation in Hz (15 to 144)</description>
+      <summary>Deprecated: magnification framerate</summary>
+      <description>No longer used: the animation follows the compositor's frame clock</description>
     </key>
     <key name="icon-spacing" type="i">
       <default>6</default>
