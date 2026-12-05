@@ -233,12 +233,17 @@ export function buildWindow(app) {
     bp.add_setter(contentHeader, 'decoration-layout', LEFT); // narrow: the sidebar is hidden, the buttons move to the page's header
     bp.connect('apply', () => split.set_show_content(true)); // narrow: start on the page, the back arrow shows the modules
     // narrow: the sections list of Island and Dock becomes a menu above the page (watched by hand: breakpoints are one at a time)
-    let narrow = null;
-    window.add_tick_callback(() => {
+    // (looked at when the page is given a new size: a tick callback kept the frame clock running, 60 times a second, for as long as the window was open)
+    let narrow = null, looking = false;
+    const lookAtWidth = () => {
+        looking = false;
         const now = window.get_width() > 0 && window.get_width() <= 660;
         if (now !== narrow) { narrow = now; model.narrow.forEach(([widget, prop, value]) => widget.set_property(prop, now ? value : !value)); }
-        return GLib.SOURCE_CONTINUE;
-    });
+        return GLib.SOURCE_REMOVE;
+    };
+    const sizeWatch = new Gtk.DrawingArea({can_target: false});   // (empty: it only hears when the page is allocated)
+    sizeWatch.connect('resize', () => { if (!looking) { looking = true; GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, lookAtWidth); } });
+    pageBox.prepend(sizeWatch);
     window.add_breakpoint(bp);
 
     // keyboard: Ctrl+F searches, Ctrl+1…9 switch to the first nine modules in sidebar order (the tooltip of a row says its number), Esc leaves the search

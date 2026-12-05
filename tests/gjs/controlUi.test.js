@@ -86,6 +86,16 @@ if (!Gtk.init_check()) {
     }
     const page = resultsPage(model, searchItems(CATALOG, 'blur'), 'blur');
     if (!page) fail('no results page');
+    // a result row is built once and moved to the next results: one per query stayed alive for good (its settings signals hold it)
+    resultsPage(model, searchItems(CATALOG, 'blu'), 'blu');
+    const rowsNow = () => [...model.rows.values()].reduce((n, r) => n + r.length, 0), rowsBefore = rowsNow();
+    resultsPage(model, searchItems(CATALOG, 'blur'), 'blur');
+    const last = resultsPage(model, searchItems(CATALOG, 'blu'), 'blu');
+    if (rowsNow() !== rowsBefore) fail(`searching built the rows again (${rowsBefore} -> ${rowsNow()})`);
+    const shown = new Set(), seen = w => { if (w.get_name) shown.add(w.get_name()); for (let c = w.get_first_child(); c; c = c.get_next_sibling()) seen(c); };
+    seen(last);
+    const lacking = searchItems(CATALOG, 'blu').filter(i => !shown.has(i.id)).map(i => i.id);
+    if (lacking.length) fail(`the latest results lack a row for: ${lacking.join(', ')}`);
     // a shortcut another setting uses is refused, and a setting's own shortcut is not a conflict with itself
     const {findConflict} = await import('../../control/build/logic.js');
     const music = model.binding(CATALOG.find(i => i.id === 'island.shortcut-music'));
