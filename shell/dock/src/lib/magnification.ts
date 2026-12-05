@@ -91,6 +91,12 @@ export class Magnification {
       });
     // The row can change under a pointer resting on it (an icon comes or goes, the dock is centred again), and no motion event says so.
     this._signals.connect(this._container, "notify::allocation", () => this._kick());
+    // A dock that hides while magnified (the Overview, auto-hide) would come back with the bump where the pointer no longer is.
+    this._signals.connect(this._container, "notify::visible", () => {
+      if (this._container.visible) return;
+      this._stopTimeline();
+      this._snapAllToMin();
+    });
   }
   stop() {
     this._signals.disconnectAll();
@@ -201,15 +207,25 @@ export class Magnification {
     }
     let peakScale = MIN_SCALE;
     for (const sc of this._currentScales) peakScale = Math.max(peakScale, sc);
-    const progress = Math.max(
-      0,
-      Math.min(1, (peakScale - MIN_SCALE) / (this._maxScale - MIN_SCALE)),
-    );
+    // (a largest scale of 1.0, which the settings offer as "no magnification", leaves nothing to grow: 0, not 0 / 0)
+    const span = this._maxScale - MIN_SCALE;
+    const progress = span > 0 ? Math.max(0, Math.min(1, (peakScale - MIN_SCALE) / span)) : 0;
     this._apply(children, widths, ideal * progress);
     // Pointer parked on the dock with every spring at rest and the glide caught up: nothing moves until the next motion
     // event or a change of the row (both kick the loop again), so stop asking for frames. After the apply, so the
     // frame left on screen is the exact rest pose (a spring snaps onto its target as it comes to rest).
-    if (pointerNear && springsRest && Math.abs(rawX - localX) < 0.25) this._stopTimeline();
+    if (pointerNear && springsRest && Math.abs(rawX - localX) < 0.25 && this._hearsPointer(px, py))
+      this._stopTimeline();
+  }
+  /**
+   * Whether the dock itself is told when the pointer moves on: only then may the loop stop while a bump shows. Beside the dock (the
+   * strip above it and the gap below still count as near) or under a menu's grab no event reaches it, and the bump would stay
+   * for good after the pointer has gone.
+   */
+  _hearsPointer(px: number, py: number): boolean {
+    if (global.stage.get_grab_actor()) return false;
+    const hit = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, px, py);
+    return hit !== null && this._container.contains(hit);
   }
   // Apply scales and push neighbours apart so enlarged icons never overlap; row stays centred.
   _apply(children: InstanceType<typeof St.BoxLayout>[], widths: number[], growth = 0) {

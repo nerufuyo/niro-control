@@ -643,6 +643,8 @@ export class IconManager {
   }
 
   private _reload(): void {
+    // Not before start(), which ends with the real one: the settings applied first would each rebuild every icon.
+    if (!this._favoriteSettings) return;
     if (this._dragging) {
       // Rebuilding the container mid-drag would destroy the drag actor; the
       // dock is stable enough to survive until the drag settles.
@@ -1264,22 +1266,9 @@ export class IconManager {
     const actor = this._icons.get(appId);
     if (!actor || actor.get_parent() !== this._container) return;
 
-    // A cancelled drop re-appends the icon at the end of the container.
-    // Recompute its slot from the stored order rather than from the current
-    // child order, which the append has just disturbed.
-    const positionInFavorites = this._favorites.indexOf(appId);
-    if (positionInFavorites < 0) return;
-    let desired = 0;
-    for (let i = 0; i < positionInFavorites; i++) {
-      if (this._icons.has(this._favorites[i])) desired++;
-    }
-
-    const current = this._container.get_children().indexOf(actor);
-    if (current === desired) return;
-
-    this._container.remove_child(actor);
-    this._container.insert_child_at_index(actor, desired);
-    this._positionAppButton();
+    // A cancelled drop re-appends the icon at the end of the container: the stored order says where it belongs.
+    if (this._favorites.indexOf(appId) < 0) return;
+    this._reorderFavoriteActors(this._favorites);
   }
 
   private _handleDragOver(
@@ -1524,10 +1513,8 @@ export class IconManager {
   }
 
   private _bounce(actor: IconActor): void {
-    // Reduced motion: no jump. Rapid app switching: a bounce still running is cut short, so jumps never stack on each other.
+    // Reduced motion: no jump. Rapid app switching: easing again replaces the bounce still running, from where the icon is, so jumps never stack.
     if (!animationsEnabled()) return;
-    actor.remove_transition("translation_y");
-    actor.translation_y = 0;
     const baseY = 0;
     const up = -28;
     const small = -10;
@@ -1660,7 +1647,7 @@ export class IconManager {
         return GLib.SOURCE_REMOVE;
       }
       menu.open(BoxPointer.PopupAnimation.FULL);
-      menuManager.ignoreRelease();
+      (menuManager as { ignoreRelease?: () => void }).ignoreRelease?.(); // (gone in GNOME 50)
       return GLib.SOURCE_REMOVE;
     });
   }
