@@ -425,6 +425,29 @@ async fn a_run_past_its_deadline_is_stopped_as_timed_out() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_delay_longer_than_the_run_deadline_is_waited_out() {
+    let rig = rig_at(
+        Paths::under(&root("long-delay")),
+        Arc::new(Fake::default()),
+        Arc::new(AtomicI64::new(1_767_603_600_000)),
+        true,
+        SchedulerConfig { cooldown_ms: 0, timeout_ms: 2_000, ..SchedulerConfig::default() },
+    );
+    let wf = workflow(
+        "patient",
+        json!({"type": "manual"}),
+        &["settings"],
+        json!([{"kind": "delay", "id": "d", "seconds": 30, "next": "a"},
+               {"kind": "action", "id": "a", "name": "profile.apply", "args": {"id": "everyday"}, "next": null}]),
+    );
+    assert!(rig.flow.save_json(&wf).await.0);
+    let run: u64 = rig.flow.run_now("patient").unwrap().parse().unwrap();
+    tokio::time::sleep(Duration::from_secs(35)).await;
+    assert_eq!(finished(&rig, run).await, RunStatus::Ok, "the wait counted against the deadline: {:?}", history(&rig)[0]["error"]);
+    assert_eq!(rig.fake.calls.lock().unwrap().len(), 1);
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_delay_step_waits_and_a_cancel_during_it_works() {
     let rig = rig("delay", true);
     let wf = workflow(

@@ -750,10 +750,15 @@ impl<E: Executor> Flow<E> {
                 Next::Done => return End::Done(done),
                 Next::Stuck(why) => return End::Failed(why),
                 Next::Branch { .. } => done += 1,
-                Next::Wait { seconds, .. } => match self.guarded(job, tokio::time::sleep(Duration::from_secs(seconds))).await {
-                    Ok(()) => done += 1,
-                    Err(stopped) => return End::Stopped(stopped),
-                },
+                Next::Wait { seconds, .. } => {
+                    // A delay is allowed up to an hour (see niro_flow::MAX_PATH_DELAY_SECS) and a run is stopped as timed out
+                    // after two minutes: the deadline moves by the wait, or a delay past it could never be finished.
+                    self.lock().scheduler.extend(job, seconds.saturating_mul(1000));
+                    match self.guarded(job, tokio::time::sleep(Duration::from_secs(seconds))).await {
+                        Ok(()) => done += 1,
+                        Err(stopped) => return End::Stopped(stopped),
+                    }
+                }
                 Next::Action { step, name, args } => {
                     let outcome = self.action(wf, &mut policy, &list, job, &name, &args).await;
                     let failure = outcome.as_ref().err().map(|e| e.to_string());
