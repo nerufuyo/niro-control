@@ -2131,13 +2131,16 @@ export class IconManager {
   private _showDownloadBar(): void {
     const bar = this._downloadBar;
     if (!bar) return;
-    bar.remove_all_transitions();
     if (this._downloading === 0) {
+      bar.remove_all_transitions();
       bar.visible = false;
       return;
     }
-    bar.visible = true;
-    bar.opacity = 255;
+    // Looked at again every second or so while the file grows: a bar already showing keeps its pulse (it was set back to full, mid-fade, each time).
+    if (!bar.visible) {
+      bar.visible = true;
+      bar.opacity = 255;
+    }
     // A timer, not a chain of animations: with animations switched off an animation ends at once and would call itself without end.
     if (this._downloadPulse) return;
     this._downloadPulse = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 800, () => {
