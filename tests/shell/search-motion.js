@@ -115,6 +115,7 @@ global.__searchMotion = 'running';
     check('a press outside the panel dismisses it and releases the grab', !s._live() && !s._grab && Main.modalCount === 0, 'state ' + s._sm.state + ', modal ' + Main.modalCount);
     await sleep(900);
     new Gio.Settings({schema_id: 'org.gnome.desktop.wm.keybindings'}).set_strv('switch-input-source', ['XF86Keyboard']);
+    await sleep(400);   // the shell takes the freed key to its new binding before the next redraw: a chord sent at once still goes to the old one
     const chord = () => { const t = GLib.get_monotonic_time(); kbd.notify_keyval(t, 0xffeb, C.KeyState.PRESSED); kbd.notify_keyval(t + 2000, 0x20, C.KeyState.PRESSED); kbd.notify_keyval(t + 6000, 0x20, C.KeyState.RELEASED); kbd.notify_keyval(t + 8000, 0xffeb, C.KeyState.RELEASED); };
     chord(); await sleep(700);
     const openedByChord = s._live();
