@@ -268,7 +268,11 @@ export class WifiNetworks extends Signals.EventEmitter {
     _exec(argv) {
         return new Promise(resolve => {
             try {
-                const proc = Gio.Subprocess.new(argv, Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE);
+                // nmcli's messages are matched below ("no network with ssid", a wrong password): in the person's language they would not be
+                const launcher = new Gio.SubprocessLauncher({flags: Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE});
+                launcher.setenv('LC_ALL', 'C.UTF-8', true);
+                launcher.unsetenv('LANGUAGE');
+                const proc = launcher.spawnv(argv);
                 proc.communicate_utf8_async(null, null, (p, result) => {
                     try {
                         const [, out, err] = p.communicate_utf8_finish(result);
@@ -391,7 +395,7 @@ export class WifiNetworks extends Signals.EventEmitter {
 
     /** Forgets a saved network: the next join asks for its password again. */
     async forget(ssid) {
-        await this._exec(['nmcli', 'connection', 'delete', 'id', ssid]);
+        await this._exec(['nmcli', 'connection', 'delete', 'id', this.known.get(ssid) ?? ssid]);
         this.error = null;
         if (!this._destroyed)
             await this.refresh();
@@ -409,6 +413,7 @@ export class Bluetooth extends Signals.EventEmitter {
         super();
         this.available = false;
         this._client = null;
+        this._watched = [];   // [device, ...handler ids]: let go of at destroy()
         import('gi://GnomeBluetooth?version=3.0').then(module => {
             if (this._destroyed)
                 return;
@@ -436,8 +441,8 @@ export class Bluetooth extends Signals.EventEmitter {
             // Watched for a change of its own (connected, battery), once.
             if (!device._islandWatched) {
                 device._islandWatched = true;
-                device.connect('notify::connected', () => this._sync());
-                device.connect('notify::battery-percentage', () => this._sync());
+                this._watched.push([device, device.connect('notify::connected', () => this._sync()),
+                    device.connect('notify::battery-percentage', () => this._sync())]);
             }
             if (device.paired || device.connected) {
                 devices.push({
@@ -485,6 +490,10 @@ export class Bluetooth extends Signals.EventEmitter {
             this._ids.forEach(id => this._client.disconnect(id));
             this._listIds.forEach(id => this._devices.disconnect(id));
         }
+        for (const [device, ...ids] of this._watched)
+            ids.forEach(id => device.disconnect(id));
+        this._watched = [];
+        this._client = this._devices = null;
     }
 }
 

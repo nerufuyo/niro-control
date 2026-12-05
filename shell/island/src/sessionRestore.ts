@@ -61,6 +61,7 @@ export class SessionRestore {
     constructor(settings) {
         this._settings = settings;
         this._saveId = 0;
+        this._written = null;   // the windows as last written: the next save waits for them to change
         this._launchId = 0;
         this._restoring = false;
         this._pending = new Map();
@@ -154,10 +155,23 @@ export class SessionRestore {
         if (!this.enabled || this._restoring)
             return;
         try {
+            const state = this.snapshot();
+            // Only the time would differ: no write, and no wait for the disk, for windows that are as they were
+            const apps = JSON.stringify(state.apps);
+            if (apps === this._written)
+                return;
             const path = stateFile();
             GLib.mkdir_with_parents(GLib.path_get_dirname(path), 0o755);
-            const bytes = new TextEncoder().encode(JSON.stringify(this.snapshot(), null, 1));
-            Gio.File.new_for_path(path).replace_contents(bytes, null, false, Gio.FileCreateFlags.REPLACE_DESTINATION, null);
+            const bytes = new GLib.Bytes(new TextEncoder().encode(JSON.stringify(state, null, 1)));
+            // Off the compositor's thread (the file is replaced whole, so a crash leaves the old one)
+            Gio.File.new_for_path(path).replace_contents_bytes_async(bytes, null, false, Gio.FileCreateFlags.REPLACE_DESTINATION, null, (file, result) => {
+                try {
+                    file.replace_contents_finish(result);
+                    this._written = apps;
+                } catch (e) {
+                    console.warn(`Island: could not save the session: ${e.message}`);
+                }
+            });
         } catch (e) {
             console.warn(`Island: could not save the session: ${e.message}`);
         }
@@ -170,7 +184,10 @@ export class SessionRestore {
         try {
             const [ok, bytes] = Gio.File.new_for_path(stateFile()).load_contents(null);
             const state = ok ? JSON.parse(new TextDecoder().decode(bytes)) : null;
-            return Array.isArray(state?.apps) ? state : null;
+            // (an entry that is not an app with windows is left out: one damaged line must not keep the island from starting)
+            return Array.isArray(state?.apps)
+                ? {...state, apps: state.apps.filter(entry => entry && typeof entry.id === 'string' && Array.isArray(entry.windows))}
+                : null;
         } catch (_e) {
             return null;
         }

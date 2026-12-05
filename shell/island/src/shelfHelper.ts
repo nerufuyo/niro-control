@@ -301,6 +301,7 @@ export class ShelfHelper extends Signals.EventEmitter {
     /** Where the window goes ({rect, area}: the tab inside it) once the island's shape covers both, else null.
      * The whole island, so a drop lands anywhere; an older helper covers it only while a file comes in. */
     _wantedRect() {
+        this._awaitingBody = false;   // (set again below only when it is still so: an early return left the last answer, and the recheck timer going)
         const page = this._page;
         const area = page.helperArea;
         // Fully shown, the island's fade in over too: the window, which doesn't fade with it, would come

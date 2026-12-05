@@ -71,3 +71,63 @@ test('a restore cut short carries on after the unlock, saving nothing and starti
     assert.deepEqual(started, ['a', 'b']);
     assert.equal(files.has('marker'), true);
 });
+
+test('the session is written when the windows change, not again for the same ones, and a damaged line does not stop the restore', () => {
+    const files = new Map([['state/niro/session.json', JSON.stringify({apps: [null, 5, {id: 'x'}, {id: 'a', windows: [{}]}]})]]);
+    const timers = new Map();
+    let next = 0;
+    let writes = 0;
+    const started = [];
+    let place = {x: 0, y: 0, width: 800, height: 600};
+    const win = {skip_taskbar: false, window_type: 0, get_frame_rect: () => place, is_on_all_workspaces: () => false, get_workspace: () => ({index: () => 0}),
+        get_monitor: () => 0, is_maximized: () => false, is_fullscreen: () => false, minimized: false};
+    const file = path => ({
+        load_contents: () => {
+            if (path === '/proc/self/stat')
+                return [true, new TextEncoder().encode('1 (gnome-shell) S')];
+            if (!files.has(path))
+                throw new Error('none');
+            return [true, new TextEncoder().encode(files.get(path))];
+        },
+        replace_contents_bytes_async: (bytes, _etag, _backup, _flags, _cancel, done) => {
+            writes++;
+            files.set(path, new TextDecoder().decode(bytes.data));
+            done({replace_contents_finish: () => true}, null);
+        },
+    });
+    const deps = {
+        Gio: {File: {new_for_path: file}, FileCreateFlags: {}},
+        GLib: {
+            build_filenamev: parts => parts.join('/'), get_user_state_dir: () => 'state', getenv: () => 'marker',
+            path_get_dirname: p => p, mkdir_with_parents: () => {}, get_monotonic_time: () => 0,
+            timeout_add: (_priority, _ms, run) => (timers.set(++next, run), next),
+            Source: {remove: id => timers.delete(id)},
+            Bytes: class { constructor(data) { this.data = data; } },
+        },
+        Meta: {WindowType: {NORMAL: 0}},
+        Shell: {
+            AppState: {STOPPED: 0},
+            AppSystem: {get_default: () => ({connect: () => 1, disconnect: () => {},
+                lookup_app: id => ({state: 0, get_windows: () => [], activate: () => started.push(id)})})},
+            WindowTracker: {get_default: () => ({get_window_app: () => ({get_id: () => 'w', get_app_info: () => ({})})})},
+        },
+        maximize: () => {},
+        global: {window_manager: {connect: () => 1, disconnect: () => {}}, display: {connect: () => 1, disconnect: () => {}},
+            get_window_actors: () => [{meta_window: win}]},
+    };
+    const js = readFileSync(new URL('../../shell/island/src/sessionRestore.ts', import.meta.url), 'utf8')
+        .replace(/^import[\s\S]*?;$/gm, '').replace('export class', 'class');
+    const SessionRestore = new Function(...Object.keys(deps), `${js}\nreturn SessionRestore;`)(...Object.values(deps));
+    const settings = {connect: () => 1, disconnect: () => {}, get_boolean: () => true, get_int: () => 1, get_strv: () => []};
+
+    const restore = new SessionRestore(settings); // the damaged lines are skipped; "a" is still to start
+    timers.values().next().value(); // the delay
+    assert.deepEqual(started, ['a']);
+    restore._restoring = false;
+    restore.save();
+    restore.save(); // the same windows: nothing more is written
+    assert.equal(writes, 1);
+    place = {x: 10, y: 0, width: 800, height: 600}; // one is moved
+    restore.save();
+    assert.equal(writes, 2);
+});
