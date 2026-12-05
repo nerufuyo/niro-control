@@ -51,7 +51,12 @@ export function shellServices(ext, watchers) {
         },
         pactl: args => run(['pactl', ...args]),
         osd: (icon, label, level) => {
-            try { Main.osdWindowManager.show(-1, Gio.ThemedIcon.new(icon), label || null, level, 1); } catch (e) { throw new Error(`the on-screen display is not available (${e.message})`); }
+            try {
+                const osd = Main.osdWindowManager, gicon = Gio.ThemedIcon.new(icon);
+                // GNOME 49 and later: showAll(icon, label, level, max); before, show(monitor, icon, label, level, max) with -1 for every display
+                if (typeof osd.showAll === 'function') osd.showAll(gicon, label || null, level, 1);
+                else osd.show(-1, gicon, label || null, level, 1);
+            } catch (e) { throw new Error(`the on-screen display is not available (${e.message})`); }
         },
         privacyLive: async () => ({
             wayland: Meta.is_wayland_compositor?.() ?? true,

@@ -124,7 +124,7 @@ export function permissionsPage(model, ctx, backend = new DBusPermissionsBackend
     const unsubscribe = flow.subscribe(render);
     const ensure = () => { if (loaded) return Promise.resolve(); loaded = true; render(); return flow.refresh(); };
     const holder = new Gtk.Box({vexpand: true}); holder.append(stack);
-    holder.connect('map', () => { if (!loaded) ensure(); });
+    holder.connect('map', () => { if (!loaded) ensure(); else if (!busy()) flow.refresh(true); });
     const dispose = () => { disposed = true; unsubscribe(); };
     render();
     return {widget: holder, ensure, flow, dispose, stack, requestGrant};

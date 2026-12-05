@@ -10,6 +10,7 @@ import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 
+import {dur} from '../motion.js';
 import {VERTICAL, onUiScale, uiScale} from '../compat.js';
 import {icon, iconButton, label, pillButton, wrapLines} from '../widgets.js';
 
@@ -343,13 +344,13 @@ export const PhoneView = GObject.registerClass({
             row._timer = 0;
             row.ease({
                 opacity: 0,
-                duration: FADE_MS,
+                duration: dur(FADE_MS),
                 mode: Clutter.AnimationMode.EASE_OUT_QUAD,
                 onComplete: () => {
                     // Its height made fixed first, so it folds from where it is.
                     const [, natural] = row.get_preferred_height(row.width);
                     row.height = natural;
-                    row.ease({height: 0, duration: FOLD_MS, mode: Clutter.AnimationMode.EASE_OUT_QUAD, onComplete: () => this._gone(row)});
+                    row.ease({height: 0, duration: dur(FOLD_MS), mode: Clutter.AnimationMode.EASE_OUT_QUAD, onComplete: () => this._gone(row)});
                 },
             });
             return GLib.SOURCE_REMOVE;

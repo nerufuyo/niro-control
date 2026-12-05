@@ -97,6 +97,12 @@ const fakePerm = (init = []) => {
     need(root, 'perm-grant:tool:file'); need(root, 'perm-history');
     if (!has(root, /Not enforced yet/)) fail('the page does not say the settings are not enforced');
     if (!has(root, /Arguments and content are never recorded/)) fail('the history promise is missing');
+    // read again when the page is shown again (a quiet refresh): what Search changed on its own screen meanwhile is there, with no loading screen in between
+    b.st.grants.push({subject: 'other', capability: 'network', scope: 'always'});
+    const again = page.flow.refresh(true);
+    if (page.stack.get_visible_child_name() !== 'main') fail('reading again went through the loading screen');
+    await again; await settle(); need(root, 'perm-grant:other:network');
+    b.st.grants.pop(); await page.flow.refresh(true); await settle();
     // allowing: the confirmation is asked and refusing it writes nothing
     await page.requestGrant('other', 'network', 'always'); await settle();
     if (asked !== 1 || b.st.calls.length) fail('a refused confirmation still wrote');

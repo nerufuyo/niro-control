@@ -12,6 +12,7 @@ import St from 'gi://St';
 import {VERTICAL} from '../compat.js';
 import {icon, iconButton, label, wrapLines} from '../widgets.js';
 import {Page} from './page.js';
+import {dur} from '../motion.js';
 
 /** How long the dot takes to pop into the ring. */
 const TICK_MS = 200;
@@ -183,7 +184,7 @@ class TasksPage extends Page {
     _revealNew() {
         this.later('reveal-new', 40, () => {
             const adjustment = this._scroll.vadjustment;
-            adjustment.ease(adjustment.upper - adjustment.page_size, {duration: 200, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+            adjustment.ease(adjustment.upper - adjustment.page_size, {duration: dur(200), mode: Clutter.AnimationMode.EASE_OUT_QUAD});
         });
     }
 
@@ -275,7 +276,7 @@ class TasksPage extends Page {
         row.ease({
             height,
             opacity: 255,
-            duration: ARRIVE_MS,
+            duration: dur(ARRIVE_MS),
             mode: Clutter.AnimationMode.EASE_OUT_QUAD,
             onStopped: () => {
                 if (gone)
@@ -336,7 +337,7 @@ class TasksPage extends Page {
             }
         }, {size: 9, accessibleName: 'Delete reminder'});
         remove.opacity = 0;
-        onHover(row, hovered => remove.ease({opacity: hovered ? 255 : 0, duration: 120}));
+        onHover(row, hovered => remove.ease({opacity: hovered ? 255 : 0, duration: dur(120)}));
         content.add_child(remove);
         column.add_child(content);
         column.add_child(new St.Widget({style_class: 'island-reminder-line'}));
@@ -358,7 +359,7 @@ class TasksPage extends Page {
             dot.ease({
                 scale_x: shown ? 1 : 0,
                 scale_y: shown ? 1 : 0,
-                duration: TICK_MS,
+                duration: dur(TICK_MS),
                 mode: shown ? Clutter.AnimationMode.EASE_OUT_BACK : Clutter.AnimationMode.EASE_OUT_QUAD,
             });
         };
@@ -370,7 +371,7 @@ class TasksPage extends Page {
             title.remove_style_class_name('done');
             pop(false);
             strike.remove_transition('scale-x');
-            strike.ease({scale_x: 0, duration: STRIKE_MS, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+            strike.ease({scale_x: 0, duration: dur(STRIKE_MS), mode: Clutter.AnimationMode.EASE_OUT_QUAD});
             return;
         }
         // The text's own width, as laid out (cut short with … when long); measured before restyling.
@@ -387,7 +388,7 @@ class TasksPage extends Page {
         strike.remove_transition('scale-x');
         strike.ease({
             scale_x: box > 0 ? Math.min(1, textWidth / box) : 1,
-            duration: STRIKE_MS,
+            duration: dur(STRIKE_MS),
             mode: Clutter.AnimationMode.EASE_OUT_QUAD,
         });
         this.later(name, LINGER_MS, () => {
@@ -397,7 +398,7 @@ class TasksPage extends Page {
             row.ease({
                 opacity: 0,
                 height: 0,
-                duration: LEAVE_MS,
+                duration: dur(LEAVE_MS),
                 mode: Clutter.AnimationMode.EASE_OUT_QUAD,
                 onStopped: () => {
                     // Already settled by `onDeactivate`, whose rebuild is what stopped this; or Island stopped.

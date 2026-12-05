@@ -13,7 +13,10 @@
     "dock.bounce-on-launch": false,
     "island.auto-hide": "always",
     "island.fullscreen-alerts": "off",
-    "island.system-alerts": false,
+    "island.alert-power": false,
+    "island.alert-network": false,
+    "island.alert-bluetooth": false,
+    "island.alert-caps-lock": false,
     "island.event-alerts": false,
     "island.privacy-indicators": true,
     "blur.unblur-when-fullscreen": true

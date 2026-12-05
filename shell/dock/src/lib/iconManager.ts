@@ -410,8 +410,10 @@ export class IconManager {
     this._reload();
   }
 
-  reload(): void {
-    this._reload();
+  /** A workspace switch: the running apps and minimized thumbnails of the new workspace, diffed in place (no icon rebuilt). */
+  refreshWorkspace(): void {
+    this._doWindowChange();
+    this.syncMinimized(false);
   }
 
   setMediaIndicatorEnabled(enabled: boolean): void {
@@ -641,6 +643,8 @@ export class IconManager {
   }
 
   private _reload(): void {
+    // Not before start(), which ends with the real one: the settings applied first would each rebuild every icon.
+    if (!this._favoriteSettings) return;
     if (this._dragging) {
       // Rebuilding the container mid-drag would destroy the drag actor; the
       // dock is stable enough to survive until the drag settles.
@@ -1262,22 +1266,9 @@ export class IconManager {
     const actor = this._icons.get(appId);
     if (!actor || actor.get_parent() !== this._container) return;
 
-    // A cancelled drop re-appends the icon at the end of the container.
-    // Recompute its slot from the stored order rather than from the current
-    // child order, which the append has just disturbed.
-    const positionInFavorites = this._favorites.indexOf(appId);
-    if (positionInFavorites < 0) return;
-    let desired = 0;
-    for (let i = 0; i < positionInFavorites; i++) {
-      if (this._icons.has(this._favorites[i])) desired++;
-    }
-
-    const current = this._container.get_children().indexOf(actor);
-    if (current === desired) return;
-
-    this._container.remove_child(actor);
-    this._container.insert_child_at_index(actor, desired);
-    this._positionAppButton();
+    // A cancelled drop re-appends the icon at the end of the container: the stored order says where it belongs.
+    if (this._favorites.indexOf(appId) < 0) return;
+    this._reorderFavoriteActors(this._favorites);
   }
 
   private _handleDragOver(
@@ -1522,10 +1513,8 @@ export class IconManager {
   }
 
   private _bounce(actor: IconActor): void {
-    // Reduced motion: no jump. Rapid app switching: a bounce still running is cut short, so jumps never stack on each other.
+    // Reduced motion: no jump. Rapid app switching: easing again replaces the bounce still running, from where the icon is, so jumps never stack.
     if (!animationsEnabled()) return;
-    actor.remove_transition("translation_y");
-    actor.translation_y = 0;
     const baseY = 0;
     const up = -28;
     const small = -10;
@@ -1658,7 +1647,7 @@ export class IconManager {
         return GLib.SOURCE_REMOVE;
       }
       menu.open(BoxPointer.PopupAnimation.FULL);
-      menuManager.ignoreRelease();
+      (menuManager as { ignoreRelease?: () => void }).ignoreRelease?.(); // (gone in GNOME 50)
       return GLib.SOURCE_REMOVE;
     });
   }
@@ -2142,13 +2131,16 @@ export class IconManager {
   private _showDownloadBar(): void {
     const bar = this._downloadBar;
     if (!bar) return;
-    bar.remove_all_transitions();
     if (this._downloading === 0) {
+      bar.remove_all_transitions();
       bar.visible = false;
       return;
     }
-    bar.visible = true;
-    bar.opacity = 255;
+    // Looked at again every second or so while the file grows: a bar already showing keeps its pulse (it was set back to full, mid-fade, each time).
+    if (!bar.visible) {
+      bar.visible = true;
+      bar.opacity = 255;
+    }
     // A timer, not a chain of animations: with animations switched off an animation ends at once and would call itself without end.
     if (this._downloadPulse) return;
     this._downloadPulse = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 800, () => {
@@ -2333,12 +2325,20 @@ export class IconManager {
     if (!this._minimizedEnabled && this._minItems.size === 0) return;
     const wanted = this._wantedMinimized();
     const ids = new Set(wanted.map((win) => win.get_id()));
+    let changed = false;
     for (const [id, item] of [...this._minItems]) {
-      if (!ids.has(id)) this._removeMinItem(id, item, animate);
+      if (!ids.has(id)) {
+        this._removeMinItem(id, item, animate);
+        changed = true;
+      }
     }
     for (const win of wanted) {
-      if (!this._minItems.has(win.get_id())) this._addMinItem(win, animate ? 0 : -1);
+      if (!this._minItems.has(win.get_id())) {
+        this._addMinItem(win, animate ? 0 : -1);
+        changed = true;
+      }
     }
+    if (!changed) return;
     this._updateMinSeparator();
     this._refreshAllIndicators();
     if (this._onIconsChanged) this._onIconsChanged();

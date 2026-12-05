@@ -136,22 +136,25 @@ export function dockPreview(read) {
         }
         cr.restore();
         state.along = {start}; state.g = g;
+        kick();
     };
-    const v = view(read, DOCK_IDS, 'Hover the dock: icons grow as they do on screen', draw, 230);
-    const motion = new Gtk.EventControllerMotion();
-    motion.connect('motion', (_c, x, y) => { const g = state.g; if (!g) return; state.hover = g.vertical ? y : x; });
-    motion.connect('leave', () => (state.hover = null));
-    v.area.add_controller(motion);
-    // The icons ease toward their size over the dock's own animation time.
-    v.area.add_tick_callback((area, clock) => {
+    // The icons ease toward their size over the dock's own animation time: frames are asked for while they move, not for as long as the page is open.
+    let tick = 0;
+    const ease = (area) => {
         const g = state.g;
-        if (!g) return GLib.SOURCE_CONTINUE;
+        if (!g) return (tick = 0, GLib.SOURCE_REMOVE);
         const goal = targets(g, state.along), ms = Math.max(30, read('dock.animation-duration') ?? 200), dt = 16 / ms;
         let moving = false;
         state.scales = state.scales.map((s, i) => { const n = s + (goal[i] - s) * Math.min(1, dt * 3); if (Math.abs(n - s) > 0.001) moving = true; return n; });
         if (moving) area.queue_draw();
-        return GLib.SOURCE_CONTINUE;
-    });
+        return moving ? GLib.SOURCE_CONTINUE : (tick = 0, GLib.SOURCE_REMOVE);
+    };
+    const kick = () => { if (!tick) tick = v.area.add_tick_callback(ease); };
+    const v = view(read, DOCK_IDS, 'Hover the dock: icons grow as they do on screen', draw, 230);
+    const motion = new Gtk.EventControllerMotion();
+    motion.connect('motion', (_c, x, y) => { const g = state.g; if (!g) return; state.hover = g.vertical ? y : x; kick(); });
+    motion.connect('leave', () => { state.hover = null; kick(); });
+    v.area.add_controller(motion);
     return v;
 }
 

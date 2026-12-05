@@ -107,6 +107,25 @@ global.__searchMotion = 'running';
     if (s._sm.state === 'Closed') { s._open(); await sleep(700); }
     key(0xff1b); await sleep(900);
     check('Escape still works afterwards', s._sm.state === 'Closed' && Main.modalCount === 0);
+    // ---- a press outside the panel dismisses it (under the modal grab only the panel hears it); the shortcut that opened it closes it
+    const ptr = seat.create_virtual_device(C.InputDeviceType.POINTER_DEVICE);
+    const press = (x, y) => { const t = GLib.get_monotonic_time(); ptr.notify_absolute_motion(t, x, y); ptr.notify_button(t + 1000, C.BUTTON_PRIMARY, C.ButtonState.PRESSED); ptr.notify_button(t + 5000, C.BUTTON_PRIMARY, C.ButtonState.RELEASED); };
+    s._open(); await sleep(700);
+    press(20, Main.layoutManager.primaryMonitor.height - 20); await sleep(120);
+    check('a press outside the panel dismisses it and releases the grab', !s._live() && !s._grab && Main.modalCount === 0, 'state ' + s._sm.state + ', modal ' + Main.modalCount);
+    await sleep(900);
+    new Gio.Settings({schema_id: 'org.gnome.desktop.wm.keybindings'}).set_strv('switch-input-source', ['XF86Keyboard']);
+    await sleep(400);   // the shell takes the freed key to its new binding before the next redraw: a chord sent at once still goes to the old one
+    const chord = () => { const t = GLib.get_monotonic_time(); kbd.notify_keyval(t, 0xffeb, C.KeyState.PRESSED); kbd.notify_keyval(t + 2000, 0x20, C.KeyState.PRESSED); kbd.notify_keyval(t + 6000, 0x20, C.KeyState.RELEASED); kbd.notify_keyval(t + 8000, 0xffeb, C.KeyState.RELEASED); };
+    chord(); await sleep(700);
+    const openedByChord = s._live();
+    chord(); await sleep(150);
+    check('Super+Space opens the palette and pressing it again closes it', openedByChord && !s._live() && !s._grab, 'opened ' + openedByChord + ', state after the second press ' + s._sm.state);
+    await sleep(900);
+    // a hint that a provider sets is shown (it used to be wiped by the line that clears the status after collecting)
+    s._open(); s._entry.set_text('ha lamp'); await sleep(500);
+    check('a hint from a provider stays on screen', s._status.visible && /Home Assistant/.test(s._status.text), 'status ' + s._status.visible + ' ' + s._status.text);
+    s._close(); await sleep(900);
     let runs = 0;
     const origRun = s._registry.run.bind(s._registry);
     s._registry.run = function (...a) { runs++; return origRun(...a); };

@@ -436,29 +436,6 @@ export default class DockPreferences extends ExtensionPreferences {
     });
     perfGroup.add(qualityRow);
 
-    // Framerate
-    const fpsModel = new Gtk.StringList({ strings: ["30", "60", "120"] });
-    const fpsRow = new Adw.ComboRow({
-      title: "Framerate",
-      subtitle: "Set animation framerate. Higher is smoother but uses more CPU",
-      model: fpsModel,
-      selected:
-        settings.get_int("magnification-framerate") === 120
-          ? 2
-          : settings.get_int("magnification-framerate") === 60
-            ? 1
-            : 0,
-    });
-    this._signals.connect(fpsRow, "notify::selected", () => {
-      const values = [30, 60, 120];
-      settings.set_int("magnification-framerate", values[fpsRow.selected]);
-    });
-    this._signals.connect(settings, "changed::magnification-framerate", () => {
-      const v = settings.get_int("magnification-framerate");
-      fpsRow.selected = v === 120 ? 2 : v === 60 ? 1 : 0;
-    });
-    perfGroup.add(fpsRow);
-
     // Disconnect all tracked signals when the window is closed.
     this._signals.connect(window, "close-request", () => this._signals.disconnectAll());
   }

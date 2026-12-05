@@ -32,4 +32,9 @@ test('rounded corners drop a closed window\'s connections', async () => {
     disableEffect();
     assert.equal(stale, 0);
     assert.equal(wm.live.size + display.live.size, 0);
+    enableEffect();
+    actor.handlers.destroy();                           // closed while minimized or on another workspace: only its own destroy comes
+    assert.deepEqual([actor, texture, actor.metaWindow].map(o => o.live.size), [0, 0, 0]);
+    disableEffect();
+    assert.equal(stale, 0);
 });

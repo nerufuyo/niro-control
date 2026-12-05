@@ -38,9 +38,7 @@ export class EmojiCategory {
     this.emojiButtons = []; // used for searching, and for updating the size/style
     this._nbColumns = 10; // some random default value
     this.id = id;
-    this.emojis = this.emojiCopy.sqlite.select_by_group(
-      EMOJIS_CATEGORIES[this.id],
-    );
+    this.emojis = []; // read when the category is first opened (see _openCategory)
 
     this.super_item.visible = false;
     this.super_item.reactive = false;
@@ -90,7 +88,6 @@ export class EmojiCategory {
 
     this._built = false; // will be true once the user opens the category
     this._loaded = false; // will be true once loaded
-    this.load();
   }
 
   /**
@@ -211,6 +208,13 @@ export class EmojiCategory {
     this.emojiCopy.clearCategories();
     this.super_item.label.text = this.categoryName;
 
+    // Not at enable(): eleven queries and 3000 buttons there held the Shell for a tenth of a second at login and at every unlock.
+    if (!this._loaded) {
+      this.emojis = this.emojiCopy.sqlite.select_by_group(
+        EMOJIS_CATEGORIES[this.id],
+      );
+      this.load();
+    }
     if (!this._built) {
       this.build();
       this.updateStyle();

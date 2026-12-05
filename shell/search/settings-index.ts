@@ -793,16 +793,6 @@ export const INDEX = [
   "managed": false
  },
  {
-  "id": "island.system-alerts",
-  "menu": "Island",
-  "group": "Alerts",
-  "title": "Show battery, network, Bluetooth and Caps Lock alerts",
-  "help": "Before 0.7, one switch for all four; now each has its own (alert-power, alert-network, alert-bluetooth, alert-caps-lock), and this one is only read…",
-  "key": "system-alerts",
-  "kind": "switch",
-  "managed": false
- },
- {
   "id": "island.alert-power",
   "menu": "Island",
   "group": "Alerts",
@@ -1417,7 +1407,7 @@ export const INDEX = [
   "menu": "Dock",
   "group": "Appearance",
   "title": "Icon size",
-  "help": "Size of dock icons in pixels (16-96)",
+  "help": "Size of dock icons in pixels (16-128)",
   "key": "icon-size",
   "kind": "slider",
   "managed": false
@@ -1539,16 +1529,6 @@ export const INDEX = [
   "title": "Animation duration",
   "help": "Duration of the show/hide animation in milliseconds (0 = instant, max 1000)",
   "key": "animation-duration",
-  "kind": "stepper",
-  "managed": false
- },
- {
-  "id": "dock.magnification-framerate",
-  "menu": "Dock",
-  "group": "Motion",
-  "title": "Magnification framerate",
-  "help": "Target framerate for magnification animation in Hz (30, 60, or 120)",
-  "key": "magnification-framerate",
   "kind": "stepper",
   "managed": false
  },

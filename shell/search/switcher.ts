@@ -48,7 +48,8 @@ export class Switcher {
         this._grab = Main.pushModal(this._shade, {actionMode: Shell.ActionMode.POPUP});
         if (!this._grab || (this._grab.get_seat_state?.() !== undefined && this._grab.get_seat_state() === Clutter.GrabState.NONE)) { this.close(); return; }
         this._shade.connect('key-press-event', (_a, event) => this._key(event));
-        this._shade.connect('button-press-event', (_a, event) => { if (event.get_source() === this._shade) this.close(); return Clutter.EVENT_STOP; });
+        // (a press on a card stops at the card, so one that gets here missed them all; `event.get_source()` is null for a press)
+        this._shade.connect('button-press-event', () => { this.close(); return Clutter.EVENT_STOP; });
         global.stage.set_key_focus(this._shade);
         this._paint();
     }

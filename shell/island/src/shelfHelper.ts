@@ -14,6 +14,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as Signals from 'resource:///org/gnome/shell/misc/signals.js';
 
 import {px, uiScale} from './compat.js';
+import {dur} from './motion.js';
 
 const BUS_NAME = 'org.niro.island.ShelfWindow';
 const OBJECT_PATH = '/org/niro/island/ShelfWindow';
@@ -300,6 +301,7 @@ export class ShelfHelper extends Signals.EventEmitter {
     /** Where the window goes ({rect, area}: the tab inside it) once the island's shape covers both, else null.
      * The whole island, so a drop lands anywhere; an older helper covers it only while a file comes in. */
     _wantedRect() {
+        this._awaitingBody = false;   // (set again below only when it is still so: an early return left the last answer, and the recheck timer going)
         const page = this._page;
         const area = page.helperArea;
         // Fully shown, the island's fade in over too: the window, which doesn't fade with it, would come
@@ -361,7 +363,7 @@ export class ShelfHelper extends Signals.EventEmitter {
                     // Over the tab's own tiles, the same to the pixel: they stay, whole, until it is in (`helperActive`).
                     actor.ease({
                         opacity: 255,
-                        duration: FADE_IN_MS,
+                        duration: dur(FADE_IN_MS),
                         mode: Clutter.AnimationMode.EASE_OUT_QUAD,
                         onStopped: () => this._windowIn(window),
                     });

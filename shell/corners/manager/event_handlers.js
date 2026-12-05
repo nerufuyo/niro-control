@@ -43,7 +43,9 @@ export function onAddEffect(actor) {
 }
 export function onRemoveEffect(actor) {
     const name = ROUNDED_CORNERS_EFFECT;
-    unwrapActor(actor)?.remove_effect_by_name(name);
+    // (at its own destroy the actor has let go of its window already, and takes its effects with it)
+    if (actor.metaWindow)
+        unwrapActor(actor)?.remove_effect_by_name(name);
     // Remove shadow actor
     const shadow = actor.rwcCustomData?.shadow;
     if (shadow) {

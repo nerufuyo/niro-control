@@ -15,7 +15,7 @@ import St from 'gi://St';
 
 import {onUiScale, px, uiScale} from './compat.js';
 import * as Theme from './theme.js';
-import {motionOn} from './motion.js';
+import {dur, motionOn} from './motion.js';
 
 let iconDir = null;
 /** Icons by name, made once: a GIcon never changes, and looking for the file is a disk access. */
@@ -225,7 +225,7 @@ export function revealClose(button, shown) {
     button._shown = shown;
     button.reactive = button.can_focus = shown;
     button.remove_transition('opacity');
-    button.ease({opacity: shown ? 255 : 0, duration: shown ? 140 : 100, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+    button.ease({opacity: shown ? 255 : 0, duration: dur(shown ? 140 : 100), mode: Clutter.AnimationMode.EASE_OUT_QUAD});
 }
 
 /** The music bars move about this often (ms), whatever the display. A timer, not a timeline: a running
@@ -321,7 +321,7 @@ export function setEnabled(button, enabled) {
     button.can_focus = enabled;
     const opacity = enabled ? 255 : Theme.translucent() ? DISABLED_OPACITY_SEE_THROUGH : DISABLED_OPACITY;
     if (!restsAt(button, 'opacity', opacity))
-        button.ease({opacity, duration: 150});
+        button.ease({opacity, duration: dur(150)});
 }
 
 /** Whether `actor`'s `property` is `value`, with no ease under way: Clutter would still run one to it. */
@@ -472,7 +472,7 @@ export const Ring = GObject.registerClass({
         this._sweeping = fill;
         this.ease_property('progress', fill.progress, {
             delay: this._progress > 0 ? 0 : fill.delay,
-            duration: this._progress > 0 ? 300 : 1000,
+            duration: dur(this._progress > 0 ? 300 : 1000),
             mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
             onStopped: () => {
                 if (this._sweeping === fill)
@@ -484,7 +484,7 @@ export const Ring = GObject.registerClass({
                 scale_x: 1,
                 scale_y: 1,
                 delay: this._progress > 0 ? 0 : fill.delay,
-                duration: 450,
+                duration: dur(450),
                 mode: Clutter.AnimationMode.EASE_OUT_BACK,
             });
         }
@@ -595,7 +595,7 @@ class Bars extends St.BoxLayout {
             if (playing)
                 this._bounce(index);
             else if (this.mapped)
-                bar.ease({scale_y: this._rest(index), duration: 200});
+                bar.ease({scale_y: this._rest(index), duration: dur(200)});
             else
                 bar.scale_y = this._rest(index);
         });
@@ -1132,16 +1132,16 @@ class VolumeGlyph extends St.Widget {
                 opacity: on ? 255 : 0,
                 scale_x: on ? 1 : 0.6,
                 scale_y: on ? 1 : 0.6,
-                delay: on && stagger ? index * WAVE_STAGGER_MS : 0,
-                duration: WAVE_MS,
+                delay: on && stagger ? dur(index * WAVE_STAGGER_MS) : 0,
+                duration: dur(WAVE_MS),
                 mode: on ? Clutter.AnimationMode.EASE_OUT_CUBIC : Clutter.AnimationMode.EASE_IN_QUAD,
             });
         });
         const [body, off] = this._muted ? [0, 255] : [255, 0];
         if (!restsAt(this._body, 'opacity', body))
-            this._body.ease({opacity: body, duration: WAVE_MS});
+            this._body.ease({opacity: body, duration: dur(WAVE_MS)});
         if (!restsAt(this._off, 'opacity', off))
-            this._off.ease({opacity: off, duration: WAVE_MS});
+            this._off.ease({opacity: off, duration: dur(WAVE_MS)});
     }
 });
 
@@ -1191,7 +1191,7 @@ class LevelBar extends St.Widget {
             return;
         this._fill.remove_transition('width');
         if (this.mapped)
-            this._fill.ease({width: fill, duration: 160, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+            this._fill.ease({width: fill, duration: dur(160), mode: Clutter.AnimationMode.EASE_OUT_QUAD});
         else
             this._fill.width = fill;
     }
@@ -1218,7 +1218,7 @@ class LevelBar extends St.Widget {
         this._fill.ease({
             width: Math.round(this._width * this._level),
             delay,
-            duration: 500,
+            duration: dur(500),
             mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
         });
     }
@@ -1298,7 +1298,7 @@ export const Slider = GObject.registerClass({
     _syncKnob() {
         if (this._thick)
             return;
-        this._knob.ease({opacity: this.hover || this._grab ? 255 : 0, duration: 120});
+        this._knob.ease({opacity: this.hover || this._grab ? 255 : 0, duration: dur(120)});
     }
 
     /** Track, fill and knob laid out by hand, the knob centred on the value. */
@@ -1403,7 +1403,7 @@ class PrivacyDots extends St.BoxLayout {
                 dot.set_scale(0.4, 0.4);
                 dot.opacity = 0;
                 dot.show();
-                dot.ease({scale_x: 1, scale_y: 1, opacity: 255, duration: 250, mode: Clutter.AnimationMode.EASE_OUT_BACK});
+                dot.ease({scale_x: 1, scale_y: 1, opacity: 255, duration: dur(250), mode: Clutter.AnimationMode.EASE_OUT_BACK});
             } else {
                 dot.hide();
             }

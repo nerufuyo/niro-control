@@ -230,7 +230,6 @@ export class DockManager {
       settings.get_boolean("magnification-enabled"),
       settings.get_double("magnification-scale"),
       settings.get_int("magnification-falloff"),
-      settings.get_int("magnification-framerate"),
     );
     this._magnification = magnification;
     magnification.setOnExtent((w) => {
@@ -320,9 +319,9 @@ export class DockManager {
     this._signals.connect(global.display, "in-fullscreen-changed", () => this._syncFullscreen());
     // The windows are hidden while the Overview is up, which is no full screen: looked at again as it goes.
     this._signals.connect(Main.overview, "hidden", () => this._syncFullscreen());
-    this._signals.connect(settings, "changed::magnification-enabled", () => {
-      magnification.setEnabled(settings.get_boolean("magnification-enabled"));
-    });
+    this._signals.connect(settings, "changed::magnification-enabled", () =>
+      this._syncMagnification(),
+    );
     this._signals.connect(settings, "changed::magnification-scale", () => {
       magnification.setMaxScale(settings.get_double("magnification-scale"));
       iconManager.setMagnificationScale(settings.get_double("magnification-scale"));
@@ -337,9 +336,6 @@ export class DockManager {
       if (this._visibility) {
         this._visibility.updateAnimationDuration(settings.get_int("animation-duration"));
       }
-    });
-    this._signals.connect(settings, "changed::magnification-framerate", () => {
-      magnification.setFramerate(settings.get_int("magnification-framerate"));
     });
     this._signals.connect(settings, "changed::icon-quality", () => {
       iconManager.setQuality(settings.get_int("icon-quality"));
@@ -392,7 +388,7 @@ export class DockManager {
     });
     this._signals.connect(global.workspace_manager, "workspace-switched", () => {
       if (settings.get_int("dock-workspace-mode") === 1) {
-        iconManager.reload();
+        iconManager.refreshWorkspace();
       }
     });
     this._signals.connect(settings, "changed::media-indicator", () => {
@@ -779,9 +775,19 @@ export class DockManager {
     });
   }
 
+  /** Magnification knows the horizontal row only: on a side dock the icons would all grow together and spread sideways. */
+  private _syncMagnification(): void {
+    const vertical =
+      this._dockPosition === POSITIONS.LEFT || this._dockPosition === POSITIONS.RIGHT;
+    this._magnification?.setEnabled(
+      !vertical && (this._settings?.get_boolean("magnification-enabled") ?? false),
+    );
+  }
+
   private _onAppClicked(app: Shell.App): void {
     this._syncIconGeometry(app);
-    const firstWindow = this._findFirstWindow(app);
+    // (`get_windows()` is in order of use, this workspace first: the window stack, bottom first, would pick the oldest one)
+    const firstWindow = app.get_windows()[0] ?? null;
 
     if (firstWindow) {
       if (firstWindow.has_focus() && !firstWindow.minimized) {
@@ -804,6 +810,7 @@ export class DockManager {
 
   // macOS keeps the icon jumping until the app's window is up (at most 10 s).
   private _launchBounce(app: Shell.App): void {
+    if (!this._settings?.get_boolean("bounce-on-launch")) return;
     const id = app.get_id();
     this._recentlyLaunched.add(id); // the focus-change bounce would be a second jump
     const started = Date.now();
@@ -839,19 +846,6 @@ export class DockManager {
         this._mediaManager.previous();
         break;
     }
-  }
-
-  private _findFirstWindow(app: Shell.App) {
-    const tracker = Shell.WindowTracker.get_default();
-    const windows = global.get_window_actors();
-    for (const wa of windows) {
-      const metaWin = wa.get_meta_window();
-      if (!metaWin) continue;
-      if (tracker.get_window_app(metaWin) === app) {
-        return metaWin;
-      }
-    }
-    return null;
   }
 
   private _onFocusAppChanged(): void {
@@ -1149,6 +1143,7 @@ export class DockManager {
     const isVertical =
       this._dockPosition === POSITIONS.LEFT || this._dockPosition === POSITIONS.RIGHT;
     setVertical(this._container, isVertical);
+    this._syncMagnification();
 
     // Update magnification pivot point based on position
     if (this._magnification) {
@@ -1230,7 +1225,10 @@ export class DockManager {
 
   private _focusAppByIndex(index: number): void {
     if (!this._iconManager) return;
-    const actors = this._iconManager.getIconActors();
+    // Only app icons count: the separator, the app button and minimized thumbnails would shift every Super+N after them.
+    const actors = this._iconManager
+      .getIconActors()
+      .filter((a) => (a as unknown as Record<string, unknown>)._appData);
     if (index >= actors.length) return;
 
     const data = (actors[index] as unknown as Record<string, unknown>)._appData as

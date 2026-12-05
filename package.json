@@ -2,7 +2,7 @@
   "name": "niro-control",
   "private": true,
   "type": "module",
-  "version": "1.0.0",
+  "version": "1.6.4",
   "description": "GNOME Shell extensions for Fedora 45 and Ubuntu 24.04 on Wayland: a top-bar island, macOS-style dock, Spotlight-like app search, tiling window manager, window blur and rounded corners, with one control panel.",
   "keywords": ["gnome-shell","gnome-shell-extension","dock","app-launcher","tiling-window-manager","fedora","ubuntu","wayland"],
   "workspaces": [

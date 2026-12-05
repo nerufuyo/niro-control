@@ -107,6 +107,7 @@ function buildCompat(model, ctx) {
     const list = new Gtk.ListBox({selection_mode: Gtk.SelectionMode.NONE, css_classes: ['boxed-list']});
     list.update_property([Gtk.AccessibleProperty.LABEL], ['Applications and their appearance rules']);
     let rules = parseRules(niro?.get_string('app-rules') ?? '{}');
+    const fresh = () => parseRules(niro?.get_string('app-rules') ?? '{}');   // (a rule written meanwhile, by a backup or a profile, is kept)
     const save = next => { rules = next; niro?.set_string('app-rules', serializeRules(rules)); Gio.Settings.sync(); applyFilter(); };
     const rows = [];
     for (const info of Gio.AppInfo.get_all().filter(a => a.should_show()).sort((a, b) => a.get_name().localeCompare(b.get_name()))) {
@@ -141,12 +142,12 @@ function buildCompat(model, ctx) {
             busy = false;
         };
         show(); row.set_subtitle(GLib.markup_escape_text(row._status_text(), -1));
-        drop.connect('notify::selected', () => { if (busy) return; save(setRule(rules, wm, drop.get_selected() === 1 ? {mode: 'exclude'} : null)); show(); });
-        fade.connect('notify::active', () => { if (busy) return; save(setRule(rules, wm, fade.get_active() ? {mode: 'fade', opacity: amount.get_value()} : null)); show(); });
-        amount.connect('value-changed', () => { if (busy || !fade.get_active()) return; save(setRule(rules, wm, {mode: 'fade', opacity: amount.get_value()})); });
+        drop.connect('notify::selected', () => { if (busy) return; save(setRule(fresh(), wm, drop.get_selected() === 1 ? {mode: 'exclude'} : null)); show(); });
+        fade.connect('notify::active', () => { if (busy) return; save(setRule(fresh(), wm, fade.get_active() ? {mode: 'fade', opacity: amount.get_value()} : null)); show(); });
+        amount.connect('value-changed', () => { if (busy || !fade.get_active()) return; save(setRule(fresh(), wm, {mode: 'fade', opacity: amount.get_value()})); });
         const reset = new Gtk.Button({icon_name: 'edit-undo-symbolic', css_classes: ['flat', 'circular'], valign: Gtk.Align.CENTER, tooltip_text: 'Restore this application to the global appearance'});
         reset.update_property([Gtk.AccessibleProperty.LABEL], [`Restore ${info.get_name()} to the global appearance`]);
-        reset.connect('clicked', () => { save(setRule(rules, wm, null)); show(); });
+        reset.connect('clicked', () => { save(setRule(fresh(), wm, null)); show(); });
         row.add_suffix(fadeBox); row.add_suffix(drop); row.add_suffix(reset);
         list.append(row); rows.push(row);
     }

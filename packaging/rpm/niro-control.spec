@@ -43,7 +43,8 @@ glib-compile-schemas %{_datadir}/glib-2.0/schemas >/dev/null 2>&1 || :
 fc-cache %{_datadir}/fonts/island >/dev/null 2>&1 || :
 dconf update >/dev/null 2>&1 || :
 gtk-update-icon-cache -q -t -f %{_datadir}/icons/hicolor >/dev/null 2>&1 || :
-systemctl --global enable island-daemon.service >/dev/null 2>&1 || :
+# Only on a first install: an upgrade must not switch back on what an administrator turned off.
+[ $1 -eq 1 ] && systemctl --global enable island-daemon.service >/dev/null 2>&1 || :
 # The daily update timer is installed but stays off until the user switches it on (Settings → About).
 %systemd_post niro-control-update.timer
 

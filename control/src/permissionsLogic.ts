@@ -113,8 +113,9 @@ export function createPermissionsFlow(backend: PermBackend) {
     const emit = () => listeners.forEach(f => f());
     const fail = (e: any) => { const p = classifyError(e); s.view = p.kind === 'error' ? 'error' : 'unavailable'; s.message = p.message; };
 
-    async function refresh() {
-        s.view = 'loading'; s.message = ''; emit();
+    /** `quiet`: read again without the loading screen (the page was shown again; Search may have changed a grant on its own screen meanwhile). */
+    async function refresh(quiet = false) {
+        if (!quiet || s.view !== 'ready') { s.view = 'loading'; s.message = ''; emit(); }
         try {
             const l = await backend.list();
             s.enforced = l.enforced; s.grants = l.grants;

@@ -292,7 +292,7 @@ export const ExpandedView = GObject.registerClass({
         const open = this._tabs[this._index] === entry;
         const opacity = TAB_OPACITY[open ? 'open' : tab.hover ? 'hover' : 'idle'];
         if (tabIcon.opacity !== opacity)
-            easeTo(tabIcon, {opacity}, 150);
+            easeTo(tabIcon, {opacity}, dur(150));
     }
 
     /** Lights the open page's tab and shows which pages have news. */
@@ -334,8 +334,9 @@ export const ExpandedView = GObject.registerClass({
             nameClip.remove_all_transitions();
             name.remove_all_transitions();
             if (animate) {
-                easeTo(nameClip, {width}, SLIDE_DURATION, Clutter.AnimationMode.EASE_OUT_CUBIC);
-                easeTo(name, {opacity: open ? 255 : 0}, SLIDE_DURATION);
+                // (with the pages' own slide, which it opens with: under any preset the two keep step)
+                easeTo(nameClip, {width}, dur(SLIDE_DURATION), Clutter.AnimationMode.EASE_OUT_CUBIC);
+                easeTo(name, {opacity: open ? 255 : 0}, dur(SLIDE_DURATION));
             } else {
                 nameClip.width = width;
                 name.opacity = open ? 255 : 0;
@@ -520,6 +521,8 @@ export const ExpandedView = GObject.registerClass({
         const next = this.page;
         this._endOpenWarm();
 
+        // A page flipped back to while it is still sliding out comes in from where it is, not from nothing (its exit's end would reset it).
+        const back = next.get_transition('opacity') ? {x: next.translation_x, opacity: next.opacity} : null;
         previous.setActive(false);
         previous.remove_all_transitions();
         next.remove_all_transitions();
@@ -541,8 +544,8 @@ export const ExpandedView = GObject.registerClass({
                     previous.opacity = 255;
                 },
             });
-            next.opacity = 0;
-            slideBy(next, 'x', direction * distance, 0, {duration: dur(SLIDE_DURATION)});
+            next.opacity = back?.opacity ?? 0;
+            slideBy(next, 'x', back?.x ?? direction * distance, 0, {duration: dur(SLIDE_DURATION)});
             next.ease({
                 opacity: 255,
                 duration: dur(SLIDE_DURATION),
@@ -653,8 +656,10 @@ export const ExpandedView = GObject.registerClass({
             return;
         }
         const scale = uiScale();
-        this._tabsBox.translation_x = state.left;
-        const across = roomGate(state.width, state.finalWidth, {edge: GATE_EDGE * scale, ramp: GATE_RAMP * scale});
+        // Already shown in a new size (the lyrics opened or closed): the view glides to its place by itself (see Island `_onViewWidth`),
+        // so its tabs ride with it and its header is there all along; only a view coming in is pinned to the edge and waits for room.
+        this._tabsBox.translation_x = state.resizing ? 0 : state.left;
+        const across = state.resizing ? 1 : roomGate(state.width, state.finalWidth, {edge: GATE_EDGE * scale, ramp: GATE_RAMP * scale});
         const down = roomGate(state.height, state.finalHeight, {edge: BOTTOM_PADDING * scale, ramp: GATE_RAMP * scale});
         this._gates = {header: across, page: across * down};
         // Room for the content: it fades in over its own short time from then (a gate alone would be a pop). Room gone: ready to again.
@@ -722,14 +727,15 @@ export const ExpandedView = GObject.registerClass({
         sync();
     }
 
-    /** Moves the header's right side in by what is past the island's edge; done once nothing is. */
+    /** Keeps the header's right side at the island's edge: in by what is past it (widening), out by what is left of it (narrowing, the view
+     * narrower than the surface that has not caught up). Done once the edge is at the view's. */
     _syncRoom() {
         const room = this._room;
         const shown = this.mapped && room.page === this.page;
-        const past = shown ? Math.max(0, Math.round(this._width - (room.stage.width - this.x - this.translation_x))) : 0;
-        this._status.translation_x = -past;
-        room.page.uncover(past);
-        if (past || (shown && Math.abs(this.translation_x) >= 0.5))
+        const over = shown ? Math.round(this._width - (room.stage.width - this.x - this.translation_x)) : 0;
+        this._status.translation_x = -over;
+        room.page.uncover(Math.max(0, over));
+        if (over || (shown && Math.abs(this.translation_x) >= 0.5))
             return;
         room.stage.disconnect(room.stageId);
         room.ids.forEach(id => this.disconnect(id));

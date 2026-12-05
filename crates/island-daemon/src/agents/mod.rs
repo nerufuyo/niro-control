@@ -350,17 +350,22 @@ impl Limiter {
     }
 }
 
-/// Whether GNOME's screen is locked (its ScreenSaver says so within a second); unknown counts as not.
-async fn screen_locked(bus: &zbus::Connection) -> bool {
+/// Whether GNOME Shell has the Island extension running now (it says so within a second); unknown counts as not.
+/// Not on the lock screen either, where GNOME stops the extensions.
+async fn island_active(bus: &zbus::Connection) -> bool {
     let call = bus.call_method(
-        Some("org.gnome.ScreenSaver"),
-        "/org/gnome/ScreenSaver",
-        Some("org.gnome.ScreenSaver"),
-        "GetActive",
-        &(),
+        Some("org.gnome.Shell"),
+        "/org/gnome/Shell",
+        Some("org.gnome.Shell.Extensions"),
+        "GetExtensionInfo",
+        &("island@niro.local",),
     );
     match tokio::time::timeout(Duration::from_secs(1), call).await {
-        Ok(Ok(reply)) => reply.body().deserialize::<bool>().unwrap_or(false),
+        // 1: active (GNOME Shell's ExtensionState).
+        Ok(Ok(reply)) => reply
+            .body()
+            .deserialize::<HashMap<String, zbus::zvariant::OwnedValue>>()
+            .is_ok_and(|info| info.get("state").and_then(|state| f64::try_from(state).ok()) == Some(1.0)),
         _ => false,
     }
 }
@@ -368,7 +373,7 @@ async fn screen_locked(bus: &zbus::Connection) -> bool {
 /// Whether the island is there to answer asks, as the extension last said (see `SetPresent`).
 #[derive(Debug, Clone, Default, PartialEq)]
 enum Island {
-    /// Never told (an older extension never says): taken as there, as before.
+    /// Never told (an older extension never says): there if GNOME Shell runs the extension (see `island_active`).
     #[default]
     Unknown,
     /// There, in GNOME Shell on this bus name: the name leaving the bus takes the island with it.
@@ -519,8 +524,10 @@ impl AgentsService {
         if island == Island::Gone {
             return Ok(String::new());
         }
-        // Never told (island-daemon restarted meanwhile): the screen locked has no island either.
-        if island == Island::Unknown && screen_locked(connection).await {
+        // Never told (island-daemon restarted meanwhile, or an older extension): GNOME Shell knows whether Island runs.
+        // Switched off, not loaded on this GNOME, the screen locked: nobody would answer, and the AI would wait
+        // the whole of `ANSWER_WITHIN` before asking in its terminal.
+        if island == Island::Unknown && !island_active(connection).await {
             return Ok(String::new());
         }
         let dbus = zbus::fdo::DBusProxy::new(connection).await.ok();
@@ -539,7 +546,11 @@ impl AgentsService {
             asks.island.shell()
         };
         let shown = serde_json::to_string(&request).unwrap_or_default();
-        Self::asking(&emitter, &shown).await?;
+        if let Err(err) = Self::asking(&emitter, &shown).await {
+            // Never shown: its place must not stay taken, or MAX_WAITING of these send every ask to the terminal.
+            self.asks().waiting.remove(&request.id);
+            return Err(err.into());
+        }
         let asker = header.sender().map(|name| name.to_owned());
         let watched: Vec<UniqueName<'static>> = asker.into_iter().chain(shell).collect();
         let decision = wait_for_answer(dbus.as_ref(), &watched, answered).await;

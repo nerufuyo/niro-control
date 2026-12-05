@@ -405,12 +405,9 @@ class Editor {
 
     write(path) {
         const surface = this.render();
-        const lower = path.toLowerCase();
-        if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) {
-            Gdk.pixbuf_get_from_surface(surface, 0, 0, surface.getWidth(), surface.getHeight()).savev(path, 'jpeg', ['quality'], ['95']);
-        } else {
-            surface.writeToPNG(path);
-        }
+        // (cairo's writeToPNG drops its own error: "Saved" where nothing could be written. The pixbuf writer throws, and the caller says so)
+        const jpeg = /\.jpe?g$/i.test(path);
+        Gdk.pixbuf_get_from_surface(surface, 0, 0, surface.getWidth(), surface.getHeight()).savev(path, jpeg ? 'jpeg' : 'png', jpeg ? ['quality'] : [], jpeg ? ['95'] : []);
     }
 
     save() {

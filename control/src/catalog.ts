@@ -1354,20 +1354,6 @@ export const CATALOG: Item[] = [
   "kind": "switch"
  },
  {
-  "id": "island.system-alerts",
-  "menu": "Island",
-  "group": "Alerts",
-  "title": "Show battery, network, Bluetooth and Caps Lock alerts",
-  "help": "Before 0.7, one switch for all four; now each has its own (alert-power, alert-network, alert-bluetooth, alert-caps-lock), and this one is only read…",
-  "detail": "Before 0.7, one switch for all four; now each has its own (alert-power, alert-network, alert-bluetooth, alert-caps-lock), and this one is only read once to carry an \"off\" over.",
-  "source": "island",
-  "key": "system-alerts",
-  "type": "b",
-  "default": "true",
-  "unit": "",
-  "kind": "switch"
- },
- {
   "id": "island.alert-power",
   "menu": "Island",
   "group": "Alerts",
@@ -2379,8 +2365,8 @@ export const CATALOG: Item[] = [
   "menu": "Dock",
   "group": "Appearance",
   "title": "Icon size",
-  "help": "Size of dock icons in pixels (16-96)",
-  "detail": "Size of dock icons in pixels (16-96)",
+  "help": "Size of dock icons in pixels (16-128)",
+  "detail": "Size of dock icons in pixels (16-128)",
   "source": "dock",
   "key": "icon-size",
   "type": "i",
@@ -2389,8 +2375,8 @@ export const CATALOG: Item[] = [
   "kind": "slider",
   "digits": 0,
   "step": 1,
-  "min": 16,
-  "max": 128
+  "min": 16.0,
+  "max": 128.0
  },
  {
   "id": "dock.auto-hide",
@@ -2591,27 +2577,8 @@ export const CATALOG: Item[] = [
   "kind": "stepper",
   "digits": 0,
   "step": 1,
-  "min": 0,
-  "max": 1000,
-  "advanced": true
- },
- {
-  "id": "dock.magnification-framerate",
-  "menu": "Dock",
-  "group": "Motion",
-  "title": "Magnification framerate",
-  "help": "Target framerate for magnification animation in Hz (30, 60, or 120)",
-  "detail": "Target framerate for magnification animation in Hz (30, 60, or 120)",
-  "source": "dock",
-  "key": "magnification-framerate",
-  "type": "i",
-  "default": "60",
-  "unit": "fps",
-  "kind": "stepper",
-  "digits": 0,
-  "step": 1,
-  "min": 15,
-  "max": 144,
+  "min": 0.0,
+  "max": 1000.0,
   "advanced": true
  },
  {
@@ -3824,11 +3791,7 @@ export const CATALOG: Item[] = [
   "type": "as",
   "default": "[\"<Super><Alt>g\"]",
   "unit": "",
-  "kind": "shortcut",
-  "depends": {
-   "id": "tile.enabled",
-   "op": "on"
-  }
+  "kind": "shortcut"
  },
  {
   "id": "tile.shortcut-layout",

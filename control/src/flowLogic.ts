@@ -348,7 +348,7 @@ export function createFlow(backend: FlowBackend) {
             return {ok: true, value};
         } catch (e) {
             const f = toView(e);
-            if (f.kind === 'error') s.notice = {kind: 'error', text: `${label}: ${f.message}`};
+            s.notice = {kind: 'error', text: `${label}: ${f.message}`};   // (also when the page falls back to its status screen: an editor left open shows it)
             return {ok: false};
         } finally {
             s.busy = null; emit();

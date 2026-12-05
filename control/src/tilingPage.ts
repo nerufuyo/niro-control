@@ -527,7 +527,7 @@ export function tilingPage(model, ctx) {
                 const mk = (icon, tip, fn) => { const b = new Gtk.Button({icon_name: icon, valign: Gtk.Align.CENTER, css_classes: ['flat'], tooltip_text: tip}); b.update_property([Gtk.AccessibleProperty.LABEL], [`${tip}: ${p.name}`]); b.connect('clicked', fn); row.add_suffix(b); };
                 mk('document-open-symbolic', 'Load', () => { const c2 = attempt('Could not load the profile', () => backend.loadProfile(p.name)); if (c2) { toast(c2.length ? `"${p.name}" loaded` : `"${p.name}": nothing differs`); live(); refreshers.forEach(f => f()); } });
                 mk('document-save-as-symbolic', 'Export', () => picker(true, p.name, path => attempt('Could not export', () => { backend.exportProfile(p.name, path); toast(`Written ${path}`); })));
-                mk('user-trash-symbolic', 'Delete', () => { attempt('Could not delete', () => backend.deleteProfile(p.name)); draw(); });
+                mk('user-trash-symbolic', 'Delete', () => ask(`Delete the profile "${p.name}"?`, 'The saved setup is removed for good. The current layout is not changed.', 'Delete', () => { attempt('Could not delete', () => backend.deleteProfile(p.name)); draw(); }));
                 list.append(row);
             }
         };
@@ -718,7 +718,6 @@ export function tilingPage(model, ctx) {
         const recheck = new Gtk.Button({label: 'Check again', css_classes: ['flat'], valign: Gtk.Align.CENTER});
         recheck.connect('clicked', () => { live(); run(); });
         checks.set_header_suffix(recheck);
-        run();
         const raw = group('Configuration', 'The data behind the pages, as JSON. It is checked before it is saved, and a change is backed up first.');
         const editor = (title, key, fallback) => {
             const exp = new Adw.ExpanderRow({title});
@@ -770,7 +769,9 @@ export function tilingPage(model, ctx) {
         const reload = new Gtk.Button({label: 'Reload', css_classes: ['flat'], valign: Gtk.Align.CENTER});
         reload.connect('clicked', readLog);
         log.set_header_suffix(reload);
-        readLog();
+        // the checks and the journal are read when the section is first shown: they block for 0.2 s or more, and every start of the panel paid for them
+        let read = false;
+        checks.connect('map', () => { if (!read) { read = true; run(); readLog(); } });
         const logBox = new Gtk.ScrolledWindow({child: logView, min_content_height: 140, vexpand: false});
         const stateGroup = group('Live state', 'What the extension reports over D-Bus (org.niro.Tile).');
         const stateView = new Gtk.TextView({editable: false, monospace: true, wrap_mode: Gtk.WrapMode.WORD_CHAR, css_classes: ['card'], top_margin: 8, bottom_margin: 8, left_margin: 8, right_margin: 8});

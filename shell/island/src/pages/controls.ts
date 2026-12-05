@@ -338,7 +338,7 @@ class ControlsPage extends Page {
             return;
         this._cancelPrompt();
         const result = await this._wifi.join(network);
-        if (result === 'needs-password')
+        if (result === 'needs-password' && this.active)   // (closed meanwhile: the island must not take the keyboard)
             this._askPassword(network);
     }
 

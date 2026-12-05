@@ -315,6 +315,24 @@ async fn off_means_no_timer_no_events_no_runs() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_clock_set_back_within_the_day_starts_no_schedule_early() {
+    let rig = rig("clock-back", true);
+    let schedule = workflow("later", json!({"type": "schedule", "at": "10:00"}), &["settings"], json!([{"kind": "action", "id": "a", "name": "profile.apply", "args": {"id": "everyday"}, "next": null}]));
+    assert!(rig.flow.save_json(&schedule).await.0);
+    rig.flow.tick(); // 09:00
+    rig.wall.fetch_add(30 * 60_000, Ordering::SeqCst); // 09:30
+    rig.flow.tick();
+    rig.wall.fetch_sub(20 * 60_000, Ordering::SeqCst); // back to 09:10
+    rig.flow.tick();
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert_eq!(history(&rig).len(), 0, "10:00 has not come");
+    rig.wall.fetch_add(50 * 60_000, Ordering::SeqCst); // 10:00
+    rig.flow.tick();
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert_eq!(history(&rig).len(), 1);
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_schedule_fires_once_a_minute_and_once_a_day_even_after_a_restart() {
     let rig = rig("tick", true);
     let schedule = workflow("night", json!({"type": "schedule", "at": "09:01"}), &["settings"], json!([{"kind": "action", "id": "a", "name": "profile.apply", "args": {"id": "everyday"}, "next": null}]));
@@ -404,6 +422,29 @@ async fn a_run_past_its_deadline_is_stopped_as_timed_out() {
     let run: u64 = rig.flow.run_now("coding").unwrap().parse().unwrap();
     assert_eq!(finished(&rig, run).await, RunStatus::Cancelled);
     assert_eq!(history(&rig)[0]["error"], "timed out");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_delay_longer_than_the_run_deadline_is_waited_out() {
+    let rig = rig_at(
+        Paths::under(&root("long-delay")),
+        Arc::new(Fake::default()),
+        Arc::new(AtomicI64::new(1_767_603_600_000)),
+        true,
+        SchedulerConfig { cooldown_ms: 0, timeout_ms: 2_000, ..SchedulerConfig::default() },
+    );
+    let wf = workflow(
+        "patient",
+        json!({"type": "manual"}),
+        &["settings"],
+        json!([{"kind": "delay", "id": "d", "seconds": 30, "next": "a"},
+               {"kind": "action", "id": "a", "name": "profile.apply", "args": {"id": "everyday"}, "next": null}]),
+    );
+    assert!(rig.flow.save_json(&wf).await.0);
+    let run: u64 = rig.flow.run_now("patient").unwrap().parse().unwrap();
+    tokio::time::sleep(Duration::from_secs(35)).await;
+    assert_eq!(finished(&rig, run).await, RunStatus::Ok, "the wait counted against the deadline: {:?}", history(&rig)[0]["error"]);
+    assert_eq!(rig.fake.calls.lock().unwrap().len(), 1);
 }
 
 #[tokio::test(start_paused = true)]

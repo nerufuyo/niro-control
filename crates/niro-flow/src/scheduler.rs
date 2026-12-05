@@ -177,6 +177,13 @@ impl Scheduler {
         }
     }
 
+    /// Gives the job `ms` more before its deadline: a delay step waits on purpose, and a wait is not work running too long.
+    pub fn extend(&mut self, job_id: u64, ms: u64) {
+        if let Some(job) = self.running.get_mut(&job_id) {
+            job.deadline_ms = job.deadline_ms.saturating_add(ms);
+        }
+    }
+
     /// Jobs past their deadline: removed from the running set and their cancel flag set.
     pub fn reap_expired(&mut self, now_ms: u64) -> Vec<Job> {
         let ids: Vec<u64> = self.running.values().filter(|j| now_ms >= j.deadline_ms).map(|j| j.id).collect();

@@ -119,6 +119,9 @@ function applyEffectTo(actor) {
     // example, when using Dash to Dock, all opened windows will be invisible
     // *unless they are pinned in the dock*. So yeah, GNOME is magic.
     connect(actor, 'notify::size', () => handlers.onSizeChanged(actor));
+    // The Shell's own `destroy` (above) only comes for a window closed while it shows. One closed while minimized or on another
+    // workspace would leave its shadow in the window group, with its texture, for the rest of the session.
+    connect(actor, 'destroy', () => removeEffectFrom(actor));
     connect(texture, 'size-changed', () => {
         handlers.onSizeChanged(actor);
     }, actor);

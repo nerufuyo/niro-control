@@ -393,7 +393,10 @@ export const VoiceView = GObject.registerClass({
         this._start = 0;
         this._lastTick = 0;
         this._flow = 0;
-        this.connect('destroy', () => this._timeline.stop());
+        this.connect('destroy', () => {
+            this._timeline.stop();
+            this._stopStill();
+        });
         /** The parts shown at the last `fit`, so ones new since fade in. */
         this._shownParts = new Set();
         this.setState({phase: 'listening'});
@@ -908,16 +911,34 @@ export const VoiceView = GObject.registerClass({
         if (active && !this._timeline.is_playing()) {
             this._start = Date.now();
             this._lastTick = 0;
+            // The clock starts over; what it is doing was set before the view showed, and stays.
+            const form = this._face.bot.form;
             this._face.restart();
+            this._face.setForm(form);
             if (motionOn()) {
+                this._stopStill();
                 this._timeline.start();
             } else {
+                // No frames will come: its look is settled at once, and how long it has been working is kept by a slow timer.
+                for (let t = 1 / 30; t <= 0.7; t += 1 / 30)
+                    this._face.bot.step(t, {x: 0, y: 0});
                 this._face.queue_repaint();
                 this.emit('frame', 0, STILL_LEVEL, 0);
+                this._stillTimer ||= GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
+                    this._syncStill();
+                    return GLib.SOURCE_CONTINUE;
+                });
             }
         } else if (!active) {
             this._timeline.stop();
+            this._stopStill();
         }
+    }
+
+    _stopStill() {
+        if (this._stillTimer)
+            GLib.source_remove(this._stillTimer);
+        this._stillTimer = 0;
     }
 
     // While it works with no new step for a while: how long it has been at it, once a second.

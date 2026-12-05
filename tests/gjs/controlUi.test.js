@@ -46,7 +46,7 @@ for (const item of CATALOG) {
     });
     bound++;
 }
-if (bound !== 243) fail(`bound ${bound} items, expected 243`);
+if (bound !== 241) fail(`bound ${bound} items, expected 241`);
 
 // dictionary fields keep their siblings: changing the radius leaves the rest of the setting as it was
 const radius = bindingFor(CATALOG.find(i => i.id === 'corners.global-rounded-corner-settings.borderRadius'), stores);
@@ -86,6 +86,16 @@ if (!Gtk.init_check()) {
     }
     const page = resultsPage(model, searchItems(CATALOG, 'blur'), 'blur');
     if (!page) fail('no results page');
+    // a result row is built once and moved to the next results: one per query stayed alive for good (its settings signals hold it)
+    resultsPage(model, searchItems(CATALOG, 'blu'), 'blu');
+    const rowsNow = () => [...model.rows.values()].reduce((n, r) => n + r.length, 0), rowsBefore = rowsNow();
+    resultsPage(model, searchItems(CATALOG, 'blur'), 'blur');
+    const last = resultsPage(model, searchItems(CATALOG, 'blu'), 'blu');
+    if (rowsNow() !== rowsBefore) fail(`searching built the rows again (${rowsBefore} -> ${rowsNow()})`);
+    const shown = new Set(), seen = w => { if (w.get_name) shown.add(w.get_name()); for (let c = w.get_first_child(); c; c = c.get_next_sibling()) seen(c); };
+    seen(last);
+    const lacking = searchItems(CATALOG, 'blu').filter(i => !shown.has(i.id)).map(i => i.id);
+    if (lacking.length) fail(`the latest results lack a row for: ${lacking.join(', ')}`);
     // a shortcut another setting uses is refused, and a setting's own shortcut is not a conflict with itself
     const {findConflict} = await import('../../control/build/logic.js');
     const music = model.binding(CATALOG.find(i => i.id === 'island.shortcut-music'));
@@ -147,7 +157,7 @@ if (Gtk.init_check()) {
     model.setMode('advanced', false);
     const advanced = rowsNow();
     model.setMode('simple', false);
-    if (simple.names.size !== 243 || advanced.names.size !== 243) fail(`rows: simple ${simple.names.size}, advanced ${advanced.names.size}`);
+    if (simple.names.size !== 241 || advanced.names.size !== 241) fail(`rows: simple ${simple.names.size}, advanced ${advanced.names.size}`);
     if (JSON.stringify(engine.capture()) !== values) fail('switching mode changed a value');
     if (model.advancedWidgets.length < 5) fail('the Advanced groups were not found');
     // in Simple mode the advanced groups are hidden and a hint says how many are; in Advanced the reverse

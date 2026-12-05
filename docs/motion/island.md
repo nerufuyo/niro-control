@@ -68,6 +68,7 @@ Runtime, a hermetic headless GNOME 51 with this checkout's island, own HOME/XDG/
 | `island-steps-motion.sh` + `island-motion.py` | geometry every frame through compact, expanded, immersive, split, dismiss; the springs' value and velocity read in one call before and after each retarget (identical); no frame off its own velocity; width leads growing, height leads shrinking; overshoot about 3.3 % |
 | `island-steps-content.sh` + `island-reveal.py` | split zone wait, music reveal order, reverse retreat, retreat turned round, ghost fade, alert spring and reveal by priority, 60 volume events applied as 17 |
 | `island-steps-clip.sh` + `island-clip.py` | every painted frame's actor boxes: the first sign, clock, first tab and page never cut by the surface's clip while 25 % visible, never move more than the edge moved in a frame; 20 flips and retargets mid-flight; `MODE=minimal` and `MODE=off` |
+| `island-steps-views.sh` + `island-views.py` | the open island changing width (the lyrics opened and closed, a page of another width) on every painted frame: the header and the page never blank, the first tab and the status stay near their edge and move at most 6 px against it in a frame; a page flipped back to 40 ms after it left comes back from where it was, not from nothing |
 | `island-steps-reduced.sh` | full / minimal / off / GNOME animations off: overshoot, axis order, stagger, instant |
 | `island-steps-lifecycle.sh` + `island-lifecycle.py` | disable and enable five times with something live each time (the last mid-morph) |
 

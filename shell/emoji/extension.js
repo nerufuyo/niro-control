@@ -298,8 +298,8 @@ export default class EmojiCopy extends Extension {
   }
 
   clearCategories() {
-    for (let i = 0; i < 9; i++) {
-      this.emojiCategories[i].getButton().set_checked(false);
+    for (const category of this.emojiCategories) {
+      category.getButton().set_checked(false);
     }
 
     let items = this.super_btn.menu._getMenuItems();

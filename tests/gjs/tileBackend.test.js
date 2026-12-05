@@ -8,7 +8,7 @@ GLib.setenv('XDG_CONFIG_HOME', `${tmp}/config`, true);
 GLib.setenv('XDG_STATE_HOME', `${tmp}/state`, true);
 // (run.sh starts this with no session bus to talk to: the real session's extension, if it runs, must not answer)
 
-const {TileBackend, MANAGED, profileDir} = await import('../../control/build/tileBackend.js');
+const {TileBackend, MANAGED, profileDir, reportsActive} = await import('../../control/build/tileBackend.js');
 const {Stores} = await import('../../control/build/store.js');
 
 const fail = m => { throw new Error(m); };
@@ -69,6 +69,10 @@ eq(b.importProfile(out), 'Work desk_', 'imported by the name inside');
 eq(b.importProfile(out), 'Work desk_-2', 'a second import does not overwrite');
 eq(b.profiles().map(p => p.name), ['Work desk_-2', 'Work desk_'], 'both are there, each under its own name');
 b.deleteProfile('Work desk_-2');
+// a file with a name that is no text must not stop the list (the page shows each name)
+GLib.file_set_contents(`${profileDir()}/odd.json`, JSON.stringify({name: 42, settings: {layout: 'grid'}}));
+eq(b.profiles().map(p => p.name), ['Work desk_', 'odd'], 'a name that is no text falls back to the file name');
+b.deleteProfile('odd');
 const badFile = `${tmp}/bad.json`;
 Gio.File.new_for_path(badFile).replace_contents(new TextEncoder().encode('{"version":1,"name":"bad","settings":{"layout":"zig"}}'), null, false, 0, null);
 throws(() => b.importProfile(badFile), /not a layout/, 'a bad profile is refused');
@@ -92,6 +96,8 @@ for (let i = 0; i < 25; i++) b.change({'gap-inner': i % 2 ? 5 : 6}, `n${i}`);
 eq(b.backups().length <= 20, true, 'at most twenty backups');
 
 // the diagnostics say what they see
+// gnome-extensions says INACTIVE for an extension that is off, and in Indonesian "Diaktifkan" (enabled) for the label of the next line
+eq([reportsActive('  Kondisi: ACTIVE'), reportsActive('  State: INACTIVE'), reportsActive('  Diaktifkan: Ya\n  Kondisi: INITIALIZED'), reportsActive('')], [true, false, false, false], 'extension state');
 const checks = b.doctor();
 eq(checks.find(c => c.name === 'settings schema found').ok, true, 'doctor: schema');
 eq(checks.find(c => c.name === 'settings are valid').ok, true, 'doctor: valid');

@@ -226,7 +226,8 @@ export default class NiroSearch extends Extension {
                 }
                 if (typeof args !== 'object' || Array.isArray(args) || args === null)
                     args = {__bad: true};
-                this._caller(invocation.get_sender()).then(caller => this._run(id, args, 'external', caller)).then(reply);
+                this._caller(invocation.get_sender()).then(caller => this._run(id, args, 'external', caller)).then(reply)
+                    .catch(e => reply({ok: false, code: 'error', error: String(e?.message ?? e)}));  // the caller always gets an answer
             },
         };
         this._dbus = Gio.DBusExportedObject.wrapJSObject(DBUS_XML, impl);
@@ -291,8 +292,19 @@ export default class NiroSearch extends Extension {
             return outcome;
         }
         if (source === 'external') this._inflight.set(key, 0);
-        const outcome = await this._dispatch(id, args, source, caller);
-        if (source === 'external') this._inflight.set(key, GLib.get_monotonic_time());
+        let outcome;
+        try {
+            outcome = await this._dispatch(id, args, source, caller);
+        } finally {
+            // Also when dispatch throws: a key left at 0 would refuse this request as a duplicate for good.
+            if (source === 'external') {
+                const done = GLib.get_monotonic_time();
+                this._inflight.set(key, done);
+                if (this._inflight.size > 64)
+                    for (const [k, at] of this._inflight)
+                        if (at !== 0 && done - at >= 1500000) this._inflight.delete(k);
+            }
+        }
         if (!outcome.ok && outcome.code !== 'declined') Main.notify('Niro Search', outcome.error);
         else if (outcome.ok && source === 'external') Main.notify('Niro Search', outcome.message);
         return outcome;
@@ -362,6 +374,7 @@ export default class NiroSearch extends Extension {
         let outcome;
         this._viaAdaptive = Boolean(result.adaptiveRule);
         try { outcome = await this._run(result.action, result.args, 'ui'); } finally { this._once.end(); this._viaAdaptive = false; }
+        if (!this._registry) return;                           // switched off meanwhile (a Suspend or Lock screen disables it)
         if (outcome.ok && result.adaptiveRule) { try { this._ad?.engine.recordOutcome(result.adaptiveRule, 'accepted'); this._lastSuggestion = null; } catch (_e) { /* history only */ } }
         if (outcome.ok) {
             if (result.calc && this._vars) {                       // a sum was used: its result is `ans`, and a named one is kept for later sums
@@ -407,6 +420,7 @@ export default class NiroSearch extends Extension {
         this._adaptive = this._adaptiveSuggestion();       // before the palette takes the focus: it is about the window that had it
         this._grab = Main.pushModal(this._box, {actionMode: Shell.ActionMode.POPUP});
         if (!this._grab) return;
+        this._allowShortcuts(Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW | Shell.ActionMode.POPUP);
         this._applyLook();
         const monitor = Main.layoutManager.currentMonitor;
         this._monitor = monitor;
@@ -427,7 +441,8 @@ export default class NiroSearch extends Extension {
         this._entry.grab_key_focus();                      // keys work from the first frame: the animation never gates typing
         this._motion.open();
         this._drawMotion();
-        this._outside = global.stage.connect('button-press-event', (_s, event) => {
+        // (on the panel, not the stage: under the modal grab a press outside it is delivered to the grab actor alone)
+        this._outside = this._box.connect('button-press-event', (_s, event) => {
             const [x, y] = event.get_coords();
             const [bx, by] = this._box.get_transformed_position();
             const [bw, bh] = this._box.get_size();
@@ -436,12 +451,17 @@ export default class NiroSearch extends Extension {
         });
     }
 
+    /** The shortcuts that close the palette (Search's own and the snip one) work while it is up only if GNOME is told they do. */
+    _allowShortcuts(modes) {
+        for (const name of ['search-shortcut', 'snip-shortcut']) Main.wm.allowKeybinding(name, modes);
+    }
+
     /** Hands the keyboard back and forgets the moment's data at once; what is left of the panel is only a fade. */
     _release() {
         this._unwatchIsland();
         this._fit = null;
-        if (this._outside) { global.stage.disconnect(this._outside); this._outside = 0; }
-        if (this._grab) { Main.popModal(this._grab); this._grab = null; }
+        if (this._outside) { this._box?.disconnect(this._outside); this._outside = 0; }
+        if (this._grab) { Main.popModal(this._grab); this._grab = null; this._allowShortcuts(Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW); }
         this._stopRest();
         this._stopSearch('_findRun'); this._stopSearch('_grepRun');
         this._typed = null;
@@ -771,7 +791,7 @@ export default class NiroSearch extends Extension {
 
     /** The person's own processes whose name contains `needle` (one `ps`, once per name). */
     _listProcesses(needle) {
-        if (this._procs.has(needle)) return;
+        if (this._procs.has(needle) || !this._ready()) return;
         this._procs.set(needle, []);
         try {
             const proc = Gio.Subprocess.new(['ps', '-u', GLib.get_user_name(), '-o', 'pid=,comm='], Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE);
@@ -1106,6 +1126,7 @@ export default class NiroSearch extends Extension {
     _refresh() {
         const query = this._entry.get_text();
         if (query !== this._typed) this._rest(query);
+        this._status.visible = false;                         // (a provider below may set a hint of its own)
         let results = [];
         let failure = null;
         try { results = this._collect(query); } catch (e) { failure = e.message; }
@@ -1124,10 +1145,11 @@ export default class NiroSearch extends Extension {
         this._rows = [];
         this._rowByKey.clear();
         this._motion?.dropHighlights();
-        this._status.visible = false;
         if (failure) {
             this._say(`Search failed: ${failure}`);
-        } else if (!results.length) {
+        } else if (results.length) {
+            this._status.visible = false;
+        } else if (!this._status.visible) {
             this._say((this._rateBusy || (this._held && !this._rested)) && moneyQuery(query) ? 'Looking up the exchange rate…' : query.trim() ? `Nothing matches "${query.trim()}". Try an app name, a setting, "profile", or a sum like 2 + 2.` : 'Start typing to search.');
         }
         let section = null;

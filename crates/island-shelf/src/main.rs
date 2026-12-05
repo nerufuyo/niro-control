@@ -66,14 +66,19 @@ fn start_service(app: &gtk::Application) -> Result<(), glib::Error> {
     let connection = gio::bus_get_sync(gio::BusType::Session, None::<&gio::Cancellable>)?;
     service::register(&connection, ShelfWindow::new(app))?;
     let app = app.clone();
-    // The name stays owned for as long as the process runs.
-    gio::bus_own_name_on_connection(
-        &connection,
+    // The name stays owned for as long as the process runs. On the session's own connection (the one just used), not
+    // `bus_own_name_on_connection`: gio's wrapper of that one panics, and so aborts with a core dump, when the bus
+    // goes away (logging out) and the name is lost with no connection left.
+    gio::bus_own_name(
+        gio::BusType::Session,
         APP_ID,
         gio::BusNameOwnerFlags::DO_NOT_QUEUE,
         |_, _| {},
-        move |_, name| {
-            log::info!("{name} is taken; another island-shelf is running");
+        |_, _| {},
+        move |connection, name| {
+            if connection.is_some() {
+                log::info!("{name} is taken; another island-shelf is running");
+            }
             app.quit();
         },
     );

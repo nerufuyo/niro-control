@@ -20,9 +20,19 @@ const BUS = 'org.niro.Tile', PATH = '/org/niro/Tile';
 /** The version of the groups / snapshots D-Bus methods this backend speaks (shell/tile/workspace.js API). */
 export const WORKSPACE_API = 1;
 
+/** Whether `gnome-extensions info` says the extension runs. The state stays English in every language ("Kondisi: ACTIVE"), and INACTIVE has ACTIVE inside. */
+export const reportsActive = (info: string) => /(?<![A-Za-z])ACTIVE(?![A-Za-z])/.test(info);
+
 export const profileDir = () => GLib.build_filenamev([GLib.get_user_config_dir(), 'niro', 'tile-profiles']);
 export const backupDir = () => GLib.build_filenamev([GLib.get_user_state_dir(), 'niro', 'tile-backups']);
 
+/** A saved file as an object: a half-copied or hand-edited one reads as empty, so one bad file cannot stop the page that lists them. */
+const readObject = file => {
+    try {
+        const data = JSON.parse(read(file) ?? '{}');
+        return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+    } catch (_e) { return {}; }
+};
 const read = file => { try { return new TextDecoder().decode(Gio.File.new_for_path(file).load_contents(null)[1]); } catch (_e) { return null; } };
 function write(file, text) {
     GLib.mkdir_with_parents(GLib.path_get_dirname(file), 0o755);
@@ -337,7 +347,10 @@ export class TileBackend {
     }
 
     backups() {
-        return this._names(backupDir()).sort().reverse().map(f => ({file: f, ...JSON.parse(read(GLib.build_filenamev([backupDir(), f])) ?? '{}')}));
+        return this._names(backupDir()).sort().reverse().map(f => {
+            const data = readObject(GLib.build_filenamev([backupDir(), f]));
+            return {file: f, ...data, saved: String(data.saved ?? '')};
+        });
     }
 
     /** Puts back the settings as they were before the newest change. */
@@ -381,8 +394,8 @@ export class TileBackend {
 
     profiles() {
         return this._names(profileDir()).sort().map(f => {
-            const data = JSON.parse(read(GLib.build_filenamev([profileDir(), f])) ?? '{}');
-            return {name: data.name ?? f.replace(/\.json$/, ''), file: f, saved: data.saved ?? '', layout: data.settings?.layout ?? ''};
+            const data = readObject(GLib.build_filenamev([profileDir(), f]));
+            return {name: typeof data.name === 'string' ? data.name : f.replace(/\.json$/, ''), file: f, saved: String(data.saved ?? ''), layout: data.settings?.layout ?? ''};
         });
     }
 
@@ -448,7 +461,7 @@ export class TileBackend {
             return out;
         const extension = GLib.find_program_in_path('gnome-extensions') !== null
             ? new TextDecoder().decode(GLib.spawn_command_line_sync('gnome-extensions info tile@niro.local')[1]) : '';
-        add('extension active', /ACTIVE|Aktif|Kondisi: ACTIVE/i.test(extension) || this.live, /ACTIVE/i.test(extension) ? 'tile@niro.local' : 'not reported active');
+        add('extension active', reportsActive(extension) || this.live, reportsActive(extension) ? 'tile@niro.local' : 'not reported active');
         add('shell answers on D-Bus (org.niro.Tile)', this.live, this.live ? '' : 'log out and in, or: gnome-extensions enable tile@niro.local');
         const problems = this.validate(this.current());
         add('settings are valid', problems.length === 0, problems.join('; '));

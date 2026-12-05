@@ -16,6 +16,7 @@ import St from 'gi://St';
 import {VERTICAL, onUiScale, px, uiScale} from '../compat.js';
 import {isShelfCopy} from '../downloads.js';
 import {Lines, icon, iconButton, label} from '../widgets.js';
+import {dur} from '../motion.js';
 
 /** The shelf holds this many files (as island-daemon enforces). */
 export const SHELF_CAPACITY = 6;
@@ -348,7 +349,7 @@ export const FilesView = GObject.registerClass({
             tile.connect('notify::hover', () => {
                 save.reactive = tile.hover;
                 save.remove_transition('opacity');
-                save.ease({opacity: tile.hover ? 255 : 0, duration: SAVE_FADE_MS, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+                save.ease({opacity: tile.hover ? 255 : 0, duration: dur(SAVE_FADE_MS), mode: Clutter.AnimationMode.EASE_OUT_QUAD});
             });
         }
         tile.accessible_name = item.name;
@@ -438,7 +439,7 @@ export const FilesView = GObject.registerClass({
         this._copy(item);
         copied.remove_all_transitions();
         copied.opacity = 255;
-        copied.ease({opacity: 0, delay: COPIED_MS, duration: 200});
+        copied.ease({opacity: 0, delay: COPIED_MS, duration: dur(200)});
     }
 
     /** Copies the file: a PNG as the image (chats paste it as one), anything else as a file. */

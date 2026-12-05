@@ -1,2 +1,11 @@
 #!/bin/sh
+# Removed (or purged): what postinst compiled and enabled is undone, so no stale schema or dconf default stays behind.
+case "$1" in
+remove|purge)
+  systemctl --global disable island-daemon.service >/dev/null 2>&1 || true
+  glib-compile-schemas /usr/share/glib-2.0/schemas >/dev/null 2>&1 || true
+  dconf update >/dev/null 2>&1 || true
+  gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor >/dev/null 2>&1 || true
+  ;;
+esac
 exit 0

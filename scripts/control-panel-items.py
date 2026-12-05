@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the control panel's catalog from the schemas: docs/control-panel-items.{md,csv} and control/src/catalog.ts.
 
-Every setting the panel shows is one item here (243 in all). The schemas are the source of truth for keys, types, ranges and
+Every setting the panel shows is one item here (241 in all). The schemas are the source of truth for keys, types, ranges and
 defaults; this script adds what a person sees (title, help, group), the control to use, and a few UI-only hints
 (advanced, managed by Look, depends on). Run it again after a schema changes (`make catalog`)."""
 import csv, json, re, xml.etree.ElementTree as ET
@@ -18,7 +18,7 @@ SCHEMAS = {
     'tile': (next((EXT / 'tile/schemas').glob('*.gschema.xml')), 'org.gnome.shell.extensions.tile'),
     'emoji': (next((EXT / 'emoji/schemas').glob('*.gschema.xml')), 'org.gnome.shell.extensions.emoji-copy'),
 }
-INTERNAL = {'update-shown', 'prefs-page', 'focus-dnd-owned', 'focus-dnd-declined', 'agents-announced', 'app-usage-clear',
+INTERNAL = {'system-alerts', 'update-shown', 'prefs-page', 'focus-dnd-owned', 'focus-dnd-declined', 'agents-announced', 'app-usage-clear',
             'event-calendar', 'clipboard-ignored-apps', 'check-updates'}
 UNITS = {'icon-size': 'px', 'dock-border-radius': 'px', 'preview-scale': 'px', 'animation-duration': 'ms', 'hover-delay': 'ms',
          'notch-depth': 'px', 'auto-hide-delay': 's', 'event-alert-minutes': 'min', 'show-threshold': 'px', 'icon-spacing': 'px', 'dock-padding': 'px',
@@ -166,7 +166,7 @@ for name, k in schema_keys('island').items():
     items.append(build('island', 'Island', name, island_group(name), k))
 # Dock: Focus app 1 to 10 is one item (ten shortcuts)
 for name, k in schema_keys('dock').items():
-    if name == 'disabled-system-docks': continue  # the dock's own bookkeeping
+    if name == 'disabled-system-docks' or re.match(r'(Internal|Deprecated)', clean(k.findtext('summary'))): continue  # the dock's own bookkeeping, and keys no longer used
     if re.match(r'focus-app-(\d+)$', name):
         if name != 'focus-app-1': continue
         it = build('dock', 'Dock', name, 'Shortcuts', k)
@@ -245,7 +245,7 @@ LAYOUT_LABELS = {'dwindle': 'Dwindle (BSP)', 'master-left': 'Master left', 'mast
 for it in items:
     if it['id'] == 'tile.layout':
         for o in it['options']: o['label'] = LAYOUT_LABELS[o['value']]
-    if it['source'] == 'tile' and it['key'] not in ('enabled',):
+    if it['source'] == 'tile' and it['key'] not in ('enabled', 'shortcut-toggle'):   # (the shortcut is what switches tiling on: it must stay usable while off)
         it['depends'] = dict(id='tile.enabled', op='on')
     if it['id'] == 'tile.floating-apps': it['advanced'] = True
     if it['id'] == 'tile.master-factor': it.update(step=0.05, digits=2)
@@ -275,7 +275,7 @@ items += [
 ids = [i['id'] for i in items]
 assert len(ids) == len(set(ids)), 'duplicate ids'
 from collections import Counter; print(dict(Counter(i['menu'] for i in items)), dict(Counter((i['menu'],i['group']) for i in items if i['menu']=='Dock')))
-assert len(items) == 243, f'expected 243 items, got {len(items)}'
+assert len(items) == 241, f'expected 241 items, got {len(items)}'
 for i in items:
     assert '&' not in re.sub(r'&\s', '', i['title'] + i['help']) or '&apos;' not in i['title'], i
 

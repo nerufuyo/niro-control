@@ -181,7 +181,8 @@ export class NiroSync {
             const p = Gio.Subprocess.new(['gjs', '-m', path], Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE);
             p.communicate_utf8_async(null, null, (proc, res) => {
                 try { const [, out] = proc.communicate_utf8_finish(res); this._gtk3 = /^(dark|light)$/.test(out.trim()) ? out.trim() : 'unknown'; } catch (_e) { this._gtk3 = 'unknown'; }
-                this._queueGtk();
+                if (!this._destroyed)
+                    this._queueGtk();
             });
         } catch (_e) { this._gtk3 = 'unknown'; }
     }
@@ -215,6 +216,10 @@ export class NiroSync {
 .island-start-pill, .island-start-pill:hover { background-color: ${accent}; }
 .island-power-danger { color: ${d.onDark}; }
 `;
+        // Every key of org.niro.control comes through _apply: reloading the stylesheet restyles the whole shell, so only when it changed.
+        if (css === this._accentCss && this._accentFile)
+            return;
+        this._accentCss = css;
         GLib.file_set_contents(path, css);
         const theme = St.ThemeContext.get_for_stage(global.stage).get_theme();
         const file = Gio.File.new_for_path(path);
@@ -268,6 +273,7 @@ export class NiroSync {
     }
 
     destroy() {
+        this._destroyed = true;
         if (this._accentFile) {
             St.ThemeContext.get_for_stage(global.stage).get_theme().unload_stylesheet(this._accentFile);
             this._accentFile = null;

@@ -212,6 +212,7 @@ export const Island = GObject.registerClass({
         this._view = null;
         this._pointerAtMorph = null;
         this._axisLag = 0;
+        this._lagHeld = null;
         /** Whether the shown view follows its surface's edges both ways (it only changes size) or only from past them (it came in
          * on this move): see `_followViews`. */
         this._pinSigned = false;
@@ -415,13 +416,13 @@ export const Island = GObject.registerClass({
     _breathe() {
         this._glow.remove_transition('opacity');
         if (!this._breathing) {
-            this._glow.ease({opacity: 255, duration: 200, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+            this._glow.ease({opacity: 255, duration: dur(200), mode: Clutter.AnimationMode.EASE_OUT_QUAD});
             return;
         }
         this._glow.opacity = 255;
         if (this._glow.mapped && motionOn()) {
             // A few breaths, then still and bright: nothing redrawn while it waits on.
-            this._glow.ease({opacity: BREATH_OPACITY, duration: BREATH_MS, mode: Clutter.AnimationMode.EASE_IN_OUT_SINE,
+            this._glow.ease({opacity: BREATH_OPACITY, duration: dur(BREATH_MS), mode: Clutter.AnimationMode.EASE_IN_OUT_SINE,
                 repeatCount: 2 * BREATHS - 1, autoReverse: true});
         }
     }
@@ -497,8 +498,10 @@ export const Island = GObject.registerClass({
             const lagging = heightLags ? this._height : this._width;
             const wanted = lagging.target;
             lagging.setTarget(lagging.value);
+            this._lagHeld = {spring: lagging, wanted};
             this._axisLag = GLib.timeout_add(GLib.PRIORITY_DEFAULT, plan.heightDelay || plan.widthDelay, () => {
                 this._axisLag = 0;
+                this._lagHeld = null;
                 lagging.setTarget(wanted);
                 this._driver?.start();
                 return GLib.SOURCE_REMOVE;
@@ -523,6 +526,7 @@ export const Island = GObject.registerClass({
         if (this._axisLag)
             GLib.source_remove(this._axisLag);
         this._axisLag = 0;
+        this._lagHeld = null;
     }
 
     /** Away in the top edge at once, without the motion of `setAutoHidden(true)`: for coming in from there next (the reveal over a
@@ -670,6 +674,10 @@ export const Island = GObject.registerClass({
      * the one to grow from. With `views`, the shown view's fade and slide end too, the others hidden: a copy of
      * the island (see mirror.js) shown again after a while out of sight. Not on an island that warms views up. */
     settle({views = false} = {}) {
+        // An axis still held back would be sprung later, a jump after the shape was meant to be there at once.
+        const held = this._axisLag ? this._lagHeld : null;
+        this._cancelAxisLag();
+        held?.spring.setTarget(held.wanted);
         for (const spring of this._springs)
             spring.reset(spring.target);
         if (views) {
@@ -749,6 +757,10 @@ export const Island = GObject.registerClass({
     // A view that changes width moves its edges at once; the one shown glides there instead (FLIP: it is put in its
     // new place, offset back to where it was, and slid to none in whole pixels), as the shape springs after.
     _onViewWidth(view) {
+        // `notify::width` also comes with every `set_position` (each frame the island moves): that is no new width, and the glide must not start over.
+        if (view.width === view._notedWidth)
+            return;
+        view._notedWidth = view.width;
         const before = this._monitor ? view.x + this._islandX + this._stageX : null;
         this._placeView(view);
         // One that keeps its middle still (the closed island's clock) grows at its sides instead.
@@ -880,11 +892,11 @@ export const Island = GObject.registerClass({
             }
             // Where this view rests: centred on the display at its own size, whichever view it is.
             const restLeft = this._screenX(view);
-            const shifts = edgeShifts({left, right: left + width}, {left: restLeft, right: restLeft + view.width},
-                this._pinSigned && view === this._view);
+            const resizing = this._pinSigned && view === this._view;
+            const shifts = edgeShifts({left, right: left + width}, {left: restLeft, right: restLeft + view.width}, resizing);
             view._followed = true;
             view.followSurface({left: Math.round(shifts.left), right: Math.round(shifts.right), width, height,
-                finalWidth: view.width, finalHeight: view.height});
+                finalWidth: view.width, finalHeight: view.height, resizing});
         }
     }
 

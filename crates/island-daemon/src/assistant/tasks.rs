@@ -23,6 +23,8 @@ const POLL: Duration = Duration::from_millis(400);
 const ALIVE_EVERY: u32 = 5;
 /// What the AI and the island get of the output, at most.
 const MAX_OUTPUT: usize = 4000;
+/// The most of a task's log read in one look (see `read_from`).
+const MAX_CHUNK: u64 = 1 << 20;
 /// The line the wrapper prints last, with the exit code: `\n[island-exit 0]`.
 const EXIT_MARK: &str = "[island-exit ";
 /// Runs the command (in a subshell, so an `exit` in it ends only that), then says how it ended; a
@@ -282,6 +284,12 @@ fn exit_code(output: &str) -> Option<i32> {
 /// What the log gained since `offset`, which moves on past it.
 async fn read_from(path: &Path, offset: &mut u64) -> std::io::Result<String> {
     let mut file = tokio::fs::File::open(path).await?;
+    // Only the end of the output is ever shown (and the exit mark is its last line): a task that wrote more than
+    // MAX_CHUNK since the last look skips ahead rather than reading, and holding, all of it.
+    let len = file.metadata().await?.len();
+    if len.saturating_sub(*offset) > MAX_CHUNK {
+        *offset = len - MAX_CHUNK;
+    }
     file.seek(std::io::SeekFrom::Start(*offset)).await?;
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes).await?;
@@ -587,6 +595,20 @@ pub fn card(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn a_flooded_log_is_read_from_its_end_not_all_at_once() {
+        let path = std::env::temp_dir().join(format!("island-flood-{}.log", std::process::id()));
+        let mut big = vec![b'x'; 3 * MAX_CHUNK as usize];
+        big.extend_from_slice(b"\n[island-exit 0]\n");
+        std::fs::write(&path, &big).unwrap();
+        let mut offset = 0;
+        let text = read_from(&path, &mut offset).await.unwrap();
+        std::fs::remove_file(&path).unwrap();
+        assert!(text.len() as u64 <= MAX_CHUNK);
+        assert!(text.ends_with("[island-exit 0]\n"));
+        assert_eq!(offset, big.len() as u64);
+    }
 
     #[tokio::test]
     async fn a_task_forgotten_right_after_it_started_stays_forgotten() {

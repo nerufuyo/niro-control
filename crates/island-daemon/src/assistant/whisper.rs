@@ -338,7 +338,7 @@ mod tests {
         std::fs::write(
             &script,
             "#!/bin/sh\n\
-             case \" $* \" in *\" --cpu \"*) ;; *) kill -ABRT $$ ;; esac\n\
+             case \" $* \" in *\" --cpu \"*) ;; *) kill -KILL $$ ;; esac\n\
              echo '{\"ready\":true,\"device\":\"cpu\"}'\n\
              read line && echo '{\"text\":\"buka Files\"}'\n",
         )

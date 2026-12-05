@@ -18,7 +18,10 @@
     "dock.window-previews": true,
     "island.auto-hide": "off",
     "island.island-shape": "notch",
-    "island.system-alerts": true,
+    "island.alert-power": true,
+    "island.alert-network": true,
+    "island.alert-bluetooth": true,
+    "island.alert-caps-lock": true,
     "island.event-alerts": true,
     "island.fullscreen-alerts": "all",
     "blur.unblur-when-fullscreen": false

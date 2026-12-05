@@ -102,3 +102,17 @@ print('aiConnections: ok');
     }
     print('aiConnections sign-in: ok');
 }
+
+// back from the terminal where a sign-in was made, the page reads the sign-ins again (it stayed "Not signed in" until the panel was reopened)
+{
+    GLib.setenv('GROK_HOME', `${tmp}/grok`, true);
+    const win = new Gtk.Window();
+    const again = aiConnectionsGroup({stores}, {toast: () => {}, window: win});
+    const grok = () => all(again, w => w instanceof Adw.ActionRow && w.get_title() === 'Grok')[0];
+    if (!/^Not signed in/.test(grok().subtitle)) fail(`Grok before its sign-in: ${grok().subtitle}`);
+    GLib.mkdir_with_parents(`${tmp}/grok`, 0o700);
+    GLib.file_set_contents(`${tmp}/grok/auth.json`, '{}');
+    win.notify('is-active');
+    if (!/^Signed in with Grok/.test(grok().subtitle)) fail(`the page did not notice the sign-in: ${grok().subtitle}`);
+    print('aiConnections: back from the terminal ok');
+}

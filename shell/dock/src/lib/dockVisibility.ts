@@ -597,7 +597,7 @@ export class DockVisibility {
 
   private _animateVisibility(show: boolean, distance?: number): void {
     this._container.visible = true;
-    this._hiddenOffset = this._getSlideOffset(distance);
+    if (!this._slideTimeline) this._hiddenOffset = this._getSlideOffset(distance);
     this._dispatch(show ? "reveal" : "dismiss");
 
     // The slide time follows the animation-duration setting; with the desktop's animations off, or a zero duration, the dock jumps.

@@ -647,7 +647,7 @@ class MediaPage extends Page {
         this._lyricsBars.playing = this.active && playing;
         const opacity = playing ? 255 : PAUSED_BARS_OPACITY;
         if (!restsAt(this._lyricsBars, 'opacity', opacity))
-            this._lyricsBars.ease({opacity, duration: 200});
+            this._lyricsBars.ease({opacity, duration: dur(200)});
     }
 
     /** Starts the bars, the clock and the lyrics' scrolling. */

@@ -31,6 +31,7 @@ export class Model {
         this.engine = new ProfileEngine(this.stores);
         this.cache = new Map();
         this.rows = new Map();     // item id -> the rows showing it (to grey them out when a dependency is off)
+        this.found = new Map();    // item id -> its row in the search results
         this.byId = new Map(CATALOG.map(i => [i.id, i]));
         this.advancedWidgets = []; // the Advanced groups, shown only in Advanced mode
         this.simpleHints = [];     // "N more settings in Advanced" rows, shown only in Simple mode
@@ -157,6 +158,14 @@ export class Model {
     }
 
     // ---- Rows
+    /** The row a search result shows, built once per setting: one per query stayed alive for good (its settings signals hold it), a quarter of a gigabyte in a minute of typing. */
+    foundRow(item: Item) {
+        let row = this.found.get(item.id);
+        if (!row) this.found.set(item.id, row = this.row(item));
+        row.get_parent()?.remove(row);   // (the previous results are only dropped by a later garbage collection)
+        return row;
+    }
+
     row(item: Item) {
         const ctx = this.ctx, b = this.binding(item);
         if (!b) {
@@ -470,7 +479,7 @@ export function resultsPage(model: Model, found: Item[], query: string) {
     const box = [];
     for (const g of groups) {
         const section = settingsSection(g.key);
-        g.items.forEach(i => section.add(model.row(i)));
+        g.items.forEach(i => section.add(model.foundRow(i)));
         box.push(section);
     }
     box.unshift(new Gtk.Label({label: `${found.length} setting${found.length === 1 ? '' : 's'}`, xalign: 0, css_classes: ['dim-label']}));

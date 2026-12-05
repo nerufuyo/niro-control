@@ -539,7 +539,9 @@ export const ChatView = GObject.registerClass({
      * while gets the time above it; its answers after yours get its face. */
     setItems(items) {
         // Those after the ones shown before are new: they rise into place.
-        const known = this._items.length && items.length >= this._items.length && items[0] === this._items[0]
+        // (told apart by what they say: each list from island-daemon is parsed anew, never the same objects)
+        const known = this._items.length && items.length >= this._items.length
+            && items[0].at === this._items[0].at && items[0].text === this._items[0].text
             ? this._items.length : items.length;
         this._items = items;
         this._list.destroy_all_children();
