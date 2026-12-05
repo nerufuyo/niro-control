@@ -1463,16 +1463,17 @@ async fn turn(
                 }
                 recorded
             };
+            // No words to make out (nothing heard, no microphone, or cut short by a typed request): the speech model is
+            // not kept in memory through the typed conversation that may follow.
+            if !matches!(recorded, Ok(Recorded::Audio(_))) {
+                session.whisper = None;
+            }
             let audio = match recorded {
                 Ok(Recorded::Audio(audio)) => audio,
                 Ok(Recorded::Nothing) => return fail(iface, NOTHING_HEARD).await,
                 Ok(Recorded::NoMic) => return fail(iface, NO_MIC).await,
                 Ok(Recorded::Muted) => return fail(iface, MUTED).await,
-                Err(command) => {
-                    // Cut short by a typed request: the speech model is not kept in memory while the AI works on it.
-                    session.whisper = None;
-                    return Some(command);
-                }
+                Err(command) => return Some(command),
             };
             publish(iface, |state| state.phase = Phase::Transcribing).await;
             let whisper = session.whisper.as_mut().expect("started above");

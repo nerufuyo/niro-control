@@ -25,6 +25,8 @@ const OWN: &str = "island";
 const ADD_WITHIN: std::time::Duration = std::time::Duration::from_secs(20);
 /// Events kept here while their calendar was out of reach are tried again this often.
 const SEND_EVERY: std::time::Duration = std::time::Duration::from_secs(30);
+/// The longest between two tries, reached by doubling while nothing gets there (a calendar that stays out of reach).
+const SEND_AT_MOST: std::time::Duration = std::time::Duration::from_secs(10 * 60);
 /// A calendar in reach that turns an event down this many times running keeps it here for good.
 const MAX_REFUSALS: u32 = 10;
 
@@ -296,17 +298,28 @@ fn out_of_time(progress: Progress, uid: String) -> Result<String, Option<Send>> 
     }
 }
 
-/// Every [`SEND_EVERY`] while any wait, sends the events waiting for their calendar, with their first uid so
+/// Every [`SEND_EVERY`] (ever later, to [`SEND_AT_MOST`], while none gets there) while any wait, sends the events
+/// waiting for their calendar, with their first uid so
 /// none lands twice; one that got there leaves Island's own, one whose calendar went or keeps refusing stays.
 pub async fn send_waiting(own: InterfaceRef<CalendarService>, bus: zbus::Connection) {
     let mut refusals: HashMap<u64, u32> = HashMap::new();
     let wake = own.get().await.waiting.clone();
+    let mut wait = SEND_EVERY;
+    let mut sleeps = crate::system::sleep::sleeps();
     loop {
         // No timer while none waits: the first to start waiting wakes this.
         if own.get().await.calendar().waiting().next().is_none() {
             wake.notified().await;
+            wait = SEND_EVERY;
         }
-        tokio::time::sleep(SEND_EVERY).await;
+        // Ever later while nothing gets there; soon again once the computer has slept (the network it wakes to may be another).
+        tokio::select! {
+            () = tokio::time::sleep(wait) => wait = (wait * 2).min(SEND_AT_MOST),
+            Ok(()) = sleeps.changed() => {
+                wait = SEND_EVERY;
+                continue;
+            }
+        }
         let waiting: Vec<Event> = own.get().await.calendar().waiting().cloned().collect();
         if waiting.is_empty() {
             continue;
@@ -321,6 +334,8 @@ pub async fn send_waiting(own: InterfaceRef<CalendarService>, bus: zbus::Connect
             async move { eds::create_event(&bus, &target, &ical, || ()).await }
         };
         for (id, sent) in send_round(&waiting, &targets, &mut refusals, send).await {
+            // One got there (or was given up on): the rest may follow soon.
+            wait = SEND_EVERY;
             let emitter = own.signal_emitter().clone();
             let service = own.get().await;
             let there = {

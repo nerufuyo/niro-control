@@ -224,7 +224,11 @@ fn read_on(path: &Path, read: &mut u64) -> Option<String> {
     }
     file.seek(SeekFrom::Start(*read)).ok()?;
     let mut bytes = Vec::new();
-    file.take(TRANSCRIPT_TAIL).read_to_end(&mut bytes).ok()?;
+    file.by_ref().take(TRANSCRIPT_TAIL).read_to_end(&mut bytes).ok()?;
+    // A line longer than that (a picture as a tool's result) is read whole: stopped inside it, this never got past it.
+    if !bytes.contains(&b'\n') {
+        file.read_to_end(&mut bytes).ok()?;
+    }
     let whole = bytes.iter().rposition(|&b| b == b'\n')? + 1;
     bytes.truncate(whole);
     *read += whole as u64;
@@ -539,6 +543,12 @@ mod tests {
             pending_call(&path, &json!("Bash"), &input).unwrap().0,
             "toolu_2"
         );
+        // A line longer than one read (a picture as a result) is passed, and what follows it is seen.
+        read_on(&path, &mut read);
+        let picture = "x".repeat(TRANSCRIPT_TAIL as usize + 10);
+        std::io::Write::write_all(&mut file, format!("{{\"picture\":\"{picture}\"}}\n{mine}\n").as_bytes()).unwrap();
+        assert!(has_result(&read_on(&path, &mut read).unwrap(), &id));
+        assert!(read_on(&path, &mut read).is_none());
 
         std::fs::remove_file(&path).ok();
     }

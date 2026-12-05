@@ -1100,8 +1100,16 @@ struct CodexReader {
     last: Option<Provider>,
     live: Option<Provider>,
     asked: Option<Instant>,
+    /// When `auth.json` was written, as ChatGPT refused the sign-in in it (see `still_refused`).
+    refused: Option<std::time::SystemTime>,
     /// What `read` gave last, shown again while the screen is locked.
     shown: Option<Provider>,
+}
+
+/// Whether the sign-in ChatGPT refused is still the one on disk (`sign_in`: when `auth.json` was written last). Asked
+/// again on its own it is only refused again, every ten minutes for as long as Codex is not opened to renew it.
+fn still_refused(refused: Option<std::time::SystemTime>, sign_in: Option<std::time::SystemTime>) -> bool {
+    refused.is_some() && refused == sign_in
 }
 
 impl CodexReader {
@@ -1109,13 +1117,24 @@ impl CodexReader {
     /// upgrade shows at once); `None` without Codex. `forced`: the page opened; `paused`: the screen is locked.
     fn read(&mut self, forced: bool, paused: bool) -> Option<Provider> {
         let due = |every| self.asked.is_none_or(|at: Instant| at.elapsed() >= every);
-        if (forced && due(CLAUDE_AT_MOST)) || (!paused && due(CLAUDE_EVERY)) {
+        let sign_in = std::fs::metadata(crate::assistant::codex_home().join("auth.json"))
+            .and_then(|file| file.modified())
+            .ok();
+        // Opening the page still asks: the sign-in may work again.
+        if (forced && due(CLAUDE_AT_MOST))
+            || (!paused && due(CLAUDE_EVERY) && !still_refused(self.refused, sign_in))
+        {
             self.asked = Some(Instant::now());
             // Failed (offline, signed out), the last answer stands and the logs fill in.
-            if let Some(fresh) = read_codex_live() {
-                // Another plan than the assistant knows: it looks at the models again.
-                crate::assistant::plan_seen("codex", &fresh.plan);
-                self.live = Some(fresh);
+            match read_codex_live() {
+                Ok(fresh) => {
+                    // Another plan than the assistant knows: it looks at the models again.
+                    crate::assistant::plan_seen("codex", &fresh.plan);
+                    self.live = Some(fresh);
+                    self.refused = None;
+                }
+                Err(true) => self.refused = sign_in,
+                Err(false) => {}
             }
         }
         let logged = self.read_logs();
@@ -1160,11 +1179,11 @@ impl CodexReader {
 }
 
 /// ChatGPT's plan and limits now, with Codex's sign-in (read, never refreshed: that is Codex's to do);
-/// `None` when signed out, offline or refused.
-fn read_codex_live() -> Option<Provider> {
-    let text = std::fs::read_to_string(crate::assistant::codex_home().join("auth.json")).ok()?;
-    let sign_in: Value = serde_json::from_str(&text).ok()?;
-    let token = sign_in["tokens"]["access_token"].as_str()?;
+/// `Err` when signed out, offline or refused: `Err(true)` when ChatGPT refused the sign-in itself.
+fn read_codex_live() -> Result<Provider, bool> {
+    let text = std::fs::read_to_string(crate::assistant::codex_home().join("auth.json")).map_err(|_| false)?;
+    let sign_in: Value = serde_json::from_str(&text).map_err(|_| false)?;
+    let token = sign_in["tokens"]["access_token"].as_str().ok_or(false)?;
     let mut request = crate::http::get(CODEX_USAGE, CLAUDE_TIMEOUT)
         .header("Authorization", &format!("Bearer {token}"))
         // Said plainly who asks, never another app.
@@ -1175,9 +1194,11 @@ fn read_codex_live() -> Option<Provider> {
     let response: Value = request
         .call()
         .and_then(|mut reply| reply.body_mut().read_json())
-        .map_err(|err| warn!("could not read ChatGPT's usage: {err}"))
-        .ok()?;
-    Some(codex_live(&response, now_ms()))
+        .map_err(|err| {
+            warn!("could not read ChatGPT's usage: {err}");
+            matches!(err, ureq::Error::StatusCode(401 | 403))
+        })?;
+    Ok(codex_live(&response, now_ms()))
 }
 
 /// The answer of ChatGPT's usage endpoint as a provider read at `now`.
@@ -1581,6 +1602,16 @@ mod tests {
             wait_after(Some(Err(&ClaudeError::NeedsRefresh)), 3),
             CLAUDE_AT_MOST
         );
+    }
+
+    #[test]
+    fn a_sign_in_chatgpt_refused_is_not_offered_again_until_codex_renews_it() {
+        let written = std::time::UNIX_EPOCH + Duration::from_secs(1_000);
+        assert!(!still_refused(None, Some(written)));
+        assert!(still_refused(Some(written), Some(written)));
+        assert!(!still_refused(Some(written), Some(written + Duration::from_secs(60))));
+        // The file gone: there is nothing left to be refused (and nothing to ask with).
+        assert!(!still_refused(Some(written), None));
     }
 
     #[test]

@@ -671,7 +671,10 @@ impl<E: Executor> Flow<E> {
             let last = st.last_tick.replace((day, minutes));
             match last {
                 Some((d, m)) if d == day && m == minutes => return,
-                Some((d, m)) if d == day => Some(m),
+                Some((d, m)) if d == day && m < minutes => Some(m),
+                // The clock went back within the day (another time zone, summer time ending, a corrected clock): read as
+                // a window that wraps, it would start every schedule of the day at once. Only the minute itself can match.
+                Some((d, _)) if d == day => None,
                 // Across midnight the earlier minute is later in the day than this one, so the window wraps.
                 Some((_, m)) if m > minutes => Some(m),
                 // A whole day or more went by (a long suspend): only the minute itself can match.

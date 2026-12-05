@@ -849,10 +849,8 @@ async fn output(program: &Path, args: &[String]) -> anyhow::Result<(i32, String)
     let mut stdout = child.stdout.take().expect("piped stdout");
     let mut stderr = child.stderr.take().expect("piped stderr");
     let read = async {
-        let (mut out, mut err) = (Vec::new(), Vec::new());
-        let (a, b) = tokio::join!(stdout.read_to_end(&mut out), stderr.read_to_end(&mut err));
-        a?;
-        b?;
+        let (out, err) = tokio::join!(read_end(&mut stdout), read_end(&mut stderr));
+        let (mut out, err) = (out?, err?);
         let status = child.wait().await?;
         out.extend(err);
         anyhow::Ok((status.code().unwrap_or(-1), out))
@@ -864,6 +862,24 @@ async fn output(program: &Path, args: &[String]) -> anyhow::Result<(i32, String)
         code,
         tail(&mask_secrets(&String::from_utf8_lossy(&bytes)), MAX_OUTPUT),
     ))
+}
+
+/// Reads `pipe` to its end, keeping only its last bytes: several times `MAX_OUTPUT`, never the whole of what a
+/// command with no limit of its own prints (`journalctl --no-pager`: hundreds of megabytes before `TIMEOUT`).
+async fn read_end(pipe: &mut (impl tokio::io::AsyncRead + Unpin)) -> std::io::Result<Vec<u8>> {
+    const KEEP: usize = 8 * MAX_OUTPUT;
+    let mut kept = Vec::new();
+    let mut chunk = [0u8; 16 * 1024];
+    loop {
+        let read = pipe.read(&mut chunk).await?;
+        if read == 0 {
+            return Ok(kept);
+        }
+        kept.extend_from_slice(&chunk[..read]);
+        if kept.len() > 2 * KEEP {
+            kept.drain(..kept.len() - KEEP);
+        }
+    }
 }
 
 /// The last `max` bytes of `text`, cut at a line where it can be.
@@ -1069,6 +1085,16 @@ mod tests {
         let cut = tail(&long, 100);
         assert!(cut.starts_with("…\nline ") && cut.ends_with("line 1999") && cut.len() <= 110);
         assert_eq!(tail("short\n", 100), "short");
+    }
+
+    #[tokio::test]
+    async fn keeps_only_the_end_of_a_long_output() {
+        let long: String = (0..200_000).map(|n| format!("line {n}\n")).collect();
+        let kept = read_end(&mut long.as_bytes()).await.unwrap();
+        assert!(kept.len() <= 16 * MAX_OUTPUT, "kept {} of {} bytes", kept.len(), long.len());
+        assert!(kept.ends_with(b"line 199999\n"));
+        // A short one is kept whole.
+        assert_eq!(read_end(&mut &b"all of it\n"[..]).await.unwrap(), b"all of it\n");
     }
 
     #[tokio::test]
