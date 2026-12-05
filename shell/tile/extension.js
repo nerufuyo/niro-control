@@ -3,6 +3,7 @@
 // Off until switched on (`enabled`): nothing is moved before that. Dialogs, full-screen, maximized, minimized and floated windows
 // are left as they are.
 import Clutter from 'gi://Clutter';
+import GDesktopEnums from 'gi://GDesktopEnums';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
@@ -35,8 +36,13 @@ try {
 const RETILE_MS = 60;
 const SHELL_MAJOR = parseInt(PACKAGE_VERSION.split('.')[0], 10);
 const unmaximize = win => (SHELL_MAJOR >= 49 ? win.unmaximize() : win.unmaximize(Meta.MaximizeFlags.BOTH));
-// the grab operations that pull a window's edge or corner
-const RESIZING = new Set(Object.entries(Meta.GrabOp).filter(([name]) => /^RESIZING/.test(name)).map(([, v]) => v));
+// the grab operations that pull a window's edge or corner, with the pointer or the keys
+const RESIZING = new Set(Object.entries(Meta.GrabOp).filter(([name]) => /RESIZING/.test(name)).map(([, v]) => v));
+// Super+drag and Super+resize carry this flag on top of the operation
+const UNCONSTRAINED = Meta.GrabOp.MOVING_UNCONSTRAINED & ~Meta.GrabOp.MOVING;
+// What the person made of the tiling (the order, the floated windows, the resized splits), kept while the screen is locked: GNOME
+// disables every extension there and enables it again on unlock, and the windows would be dealt out anew in stacking order.
+let kept = null;
 const isMaximized = win => Boolean(win.maximized_horizontally && win.maximized_vertically);
 const KEYS = ['toggle', 'layout', 'promote', 'float', 'grow', 'shrink', 'switcher',
     'focus-left', 'focus-right', 'focus-up', 'focus-down', 'swap-left', 'swap-right', 'swap-up', 'swap-down'];
@@ -61,8 +67,8 @@ const DBUS_XML = `<node><interface name="org.niro.Tile">
 export default class Tile extends Extension {
     enable() {
         this._settings = this.getSettings();
-        this._order = [];                 // windows in tile order: the first is the main one
-        this._floating = new Set();       // windows the user took out of the tiling
+        this._order = kept?.order ?? [];  // windows in tile order: the first is the main one
+        this._floating = kept?.floating ?? new Set();   // windows the user took out of the tiling
         this._winSignals = new Map();
         this._signals = [];
         this._retileId = 0;
@@ -72,10 +78,11 @@ export default class Tile extends Extension {
         this._ghostTimer = 0;
         this._ghostCell = null;           // {monitor, index}: the tile the carried window would take
         this._resizing = null;            // the tiled window whose edge is being pulled
-        this._ratios = new Map();         // monitor: Dwindle's split shares, made by resizing
-        this._weights = new Map();        // monitor: the sizes of Horizontal and Vertical's tiles, made by resizing
-        this._shape = new Map();          // monitor: which layout and count those belong to; another and they are forgotten
-        this._placed = new WeakMap();     // window: the tile the tiling last put it in. One of them maximized afterwards stays maximized
+        this._ratios = kept?.ratios ?? new Map();    // monitor: Dwindle's split shares, made by resizing
+        this._weights = kept?.weights ?? new Map();  // monitor: the sizes of Horizontal and Vertical's tiles, made by resizing
+        this._shape = kept?.shape ?? new Map();      // monitor: which layout and count those belong to; another and they are forgotten
+        this._placed = kept?.placed ?? new WeakMap();   // window: the tile the tiling last put it in. One of them maximized afterwards stays maximized
+        kept = null;
         this._from = new WeakMap();       // window: where its frame was when the tiling asked it to move, until it has moved
         this._map = parseLayoutMap(this._settings.get_string('layout-map'));
         this._rules = parseRules(this._settings.get_string('window-rules'));
@@ -103,6 +110,14 @@ export default class Tile extends Extension {
         // Drag and drop: moving a tiled window over another and letting go swaps their places
         this._signals.push([display, display.connect('grab-op-begin', (_d, win, op) => this._beginDrag(win, op))]);
         this._signals.push([display, display.connect('grab-op-end', (_d, win) => this._endDrag(win))]);
+        // Scrolling shows the columns around the focused window: its strip follows the focus
+        this._signals.push([display, display.connect('notify::focus-window', () => {
+            const win = display.focus_window;
+            // (not with focus-follows-mouse: the columns sliding under a still pointer would hand the focus on, and on)
+            if (win && Meta.prefs_get_focus_mode() === GDesktopEnums.FocusMode.CLICK && this._order.includes(win)
+                && this._layoutAt(win.get_monitor()) === 'scrolling')
+                this._schedule();
+        })]);
         this._signals.push([this._settings, this._settings.connect('changed::layout-map', () => {
             this._map = parseLayoutMap(this._settings.get_string('layout-map'));
             this._schedule();
@@ -160,6 +175,9 @@ export default class Tile extends Extension {
             GLib.Source.remove(this._retileId);
             this._retileId = 0;
         }
+        kept = Main.sessionMode.isLocked
+            ? {order: this._order, floating: this._floating, placed: this._placed, ratios: this._ratios, weights: this._weights, shape: this._shape}
+            : null;
         this._order = [];
         this._floating = null;
         this._state = null;
@@ -214,11 +232,7 @@ export default class Tile extends Extension {
     }
 
     _otherMonitorsSticky() {
-        try {
-            return new Gio.Settings({schema_id: 'org.gnome.mutter'}).get_boolean('workspaces-only-on-primary');
-        } catch (_e) {
-            return true;
-        }
+        return Meta.prefs_get_workspaces_only_on_primary();
     }
 
     /** The advanced rules (they come before the simple ones), or none while the engine is off. Windows are read, never changed, here. */
@@ -407,14 +421,19 @@ export default class Tile extends Extension {
                 this._opacity?.forget(w);
                 try { this._winSignals.get(w).forEach(id => w.disconnect(id)); } catch (_e) { /* gone */ }
                 this._winSignals.delete(w);
-                this._floating.delete(w);
                 this._state.delete(w);
             }
         }
+        for (const w of this._floating) {
+            if (!alive.has(w))
+                this._floating.delete(w);
+        }
         for (const w of alive) {
-            if (this._order.includes(w) || !w.get_compositor_private())
+            // (a window kept over the lock screen is in the order already, and is listened to again)
+            if (this._winSignals.has(w) || !w.get_compositor_private())
                 continue;
-            this._order.push(w);
+            if (!this._order.includes(w))
+                this._order.push(w);
             // Rules run once, when a new window is first seen (so nothing can re-apply in a loop); opacity is kept up to date in _applyOpacity.
             // Windows already open at enable() are only touched by the explicit ApplyRules call.
             if (!this._preexisting.has(w)) {
@@ -488,9 +507,12 @@ export default class Tile extends Extension {
     _place(win, r) {
         if (isMaximized(win))
             unmaximize(win);
+        const asked = this._placed.get(win);
         this._placed.set(win, r);
         const now = win.get_frame_rect();
-        if (now.x === r.x && now.y === r.y && now.width === r.width && now.height === r.height)
+        // (a window asked to go elsewhere a moment ago may not have gone yet: it is asked again, or that older place would win)
+        if (now.x === r.x && now.y === r.y && now.width === r.width && now.height === r.height
+            && (!asked || (asked.x === r.x && asked.y === r.y && asked.width === r.width && asked.height === r.height)))
             return;
         // only a window that changes place glides (and a move that never came is not mistaken for a later one)
         if (now.x !== r.x || now.y !== r.y)
@@ -536,7 +558,9 @@ export default class Tile extends Extension {
         if (to.x === from.x && to.y === from.y)
             return;   // not moved yet
         this._from.delete(win);
-        if (!this._settings.get_boolean('animate') || !St.Settings.get().enable_animations)
+        // (GNOME 51's Accessibility › Reduced Motion leaves enable-animations on: the Shell fades instead of moving, the tiling just places)
+        const st = St.Settings.get();
+        if (!this._settings.get_boolean('animate') || !st.enable_animations || (St.ReducedMotion && st.reduced_motion === St.ReducedMotion.REDUCE))
             return;
         // A glide still running leaves the picture offset from the frame: start from where it is drawn, not from the old frame.
         const dx = from.x - to.x + actor.translation_x, dy = from.y - to.y + actor.translation_y;
@@ -554,6 +578,7 @@ export default class Tile extends Extension {
     _beginDrag(win, op) {
         if (!this._settings?.get_boolean('enabled') || !this._order.includes(win) || !this._eligible(win))
             return;
+        op &= ~UNCONSTRAINED;
         if (op === Meta.GrabOp.MOVING) {
             this._from.delete(win);   // carried by hand now: its moves are not the tiling's
             this._dragging = win;
@@ -658,7 +683,7 @@ export default class Tile extends Extension {
         const monitor = this._monitorAt(x, y);
         const others = this._tiledOn(monitor, win);
         const area = Main.layoutManager.getWorkAreaForMonitor(monitor);
-        const rects = arrange(this._layoutAt(monitor), others.length + 1, {x: area.x, y: area.y, width: area.width, height: area.height}, this._options(0, -1, others.length + 1));
+        const rects = arrange(this._layoutAt(monitor), others.length + 1, {x: area.x, y: area.y, width: area.width, height: area.height}, this._options(0, monitor, others.length + 1));
         const shown = rects.filter(r => !r.hidden);
         const index = this._cellAt(shown, x, y);
         this._ghostCell = {monitor, index};
@@ -786,8 +811,12 @@ export default class Tile extends Extension {
         const from = windows.indexOf(win);
         if (from < 0)
             return null;
-        const to = neighbor(windows.map(w => w.get_frame_rect()), from, direction);
-        return to < 0 ? null : {win, other: windows[to]};
+        let to = neighbor(windows.map(w => w.get_frame_rect()), from, direction);
+        // Monocle's windows and Scrolling's hidden columns share one place, so none is "nearer": there the next in tile order is meant
+        const layout = this._layoutAt(win.get_monitor());
+        if (to < 0 && (layout === 'monocle' || (layout === 'scrolling' && (direction === 'left' || direction === 'right'))))
+            to = from + (direction === 'left' || direction === 'up' ? -1 : 1);
+        return windows[to] ? {win, other: windows[to]} : null;
     }
 
     _focusDir(direction) {

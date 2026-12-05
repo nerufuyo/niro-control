@@ -85,7 +85,8 @@ export class LayoutSwitcher {
         // Keys are looked at on their way down, before the text field takes them: arrows, Enter and Escape would otherwise be its own
         this._backdrop.connect('captured-event', (_a, event) => (event.type() === Clutter.EventType.KEY_PRESS ? this._key(event) : Clutter.EVENT_PROPAGATE));
         this._backdrop.connect('button-press-event', (_a, event) => {
-            if (event.get_source() === this._backdrop)
+            // (`event.get_source()` is null for a press since GNOME 45: the dimmed area never closed it)
+            if (global.stage.get_event_actor(event) === this._backdrop)
                 this.close();
             return Clutter.EVENT_STOP;
         });
@@ -175,11 +176,14 @@ export class LayoutSwitcher {
                 inner.add_child(new St.Label({text: title, style_class: 'tile-switcher-card-title'}));
                 card.set_child(inner);
                 card.connect('clicked', () => this._choose(i));
-                card.connect('notify::hover', () => {
-                    if (card.hover && this._index !== i) {
+                // The pointer picks a card when it moves, not by resting there: every choice builds the cards anew, and the new card
+                // under a still pointer would take the choice back from the arrow keys, from the layout in use and from a search.
+                card.connect('motion-event', () => {
+                    if (this._index !== i) {
                         this._index = i;
                         this._render();
                     }
+                    return Clutter.EVENT_PROPAGATE;
                 });
                 row.add_child(card);
             });

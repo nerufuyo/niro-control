@@ -4,7 +4,8 @@ translation_y, frame.y, frame.height], ...one per window]]. A window is drawn at
   - while the window itself has not moved, its translation only shrinks (moving the picture back before the window has moved draws it a
     whole move away on the other side);
   - in the frame the window moves, the picture goes on from where it was drawn, toward the new place, by no more than the glide does;
-  - at the end of a movement the picture is on its window, and a layout come back to puts every window where it was the first time.
+  - at the end of a movement the picture is on its window, and a layout come back to puts every window where it was the first time;
+  - after the lock screen every window is in the tile it had before.
 Exits 1 on a failure."""
 import json, sys
 
@@ -57,8 +58,11 @@ for label in order:
 # the same layout again puts the same windows in the same places
 first = {label: rects(by[label][0][1]) for label in order}
 end = {label: rects(by[label][-1][1]) for label in order}
-for label, same_as, at in (('back', 'swap', first), ('unresize', 'swap', first), ('flurry', 'swap', first), ('interrupt', 'resize', end)):
-    if label in end and same_as in at:
+for label, same_as, at in (('back', 'swap', first), ('unresize', 'swap', first), ('flurry', 'swap', first), ('interrupt', 'resize', end),
+                           ('lock', 'promote', end)):
+    if label not in end:
+        fail(f"{label}: no frame was recorded")
+    elif same_as in at:
         n = min(len(end[label]), len(at[same_as]))
         if end[label][:n] != at[same_as][:n]:
             fail(f"{label}: the windows do not end where that layout puts them: {end[label][:n]} != {at[same_as][:n]}")

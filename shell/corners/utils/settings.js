@@ -22,6 +22,9 @@ export const Schema = {
 };
 /** The raw GSettings object for direct manipulation. */
 export let prefs;
+/** The unpacked value of every key read so far: a window being resized asks for the same fifteen at each step. */
+const cache = new Map();
+let changedId = 0;
 /**
  * Initialize the {@link prefs} object with existing GSettings.
  *
@@ -30,9 +33,14 @@ export let prefs;
 export function initPrefs(gSettings) {
     resetOutdated(gSettings);
     prefs = gSettings;
+    cache.clear();
+    // (connected before anyone else's handler, so theirs read the new value)
+    changedId = prefs.connect('changed', (_, key) => cache.delete(key));
 }
 /** Delete the {@link prefs} object for garbage collection. */
 export function uninitPrefs() {
+    prefs.disconnect(changedId);
+    cache.clear();
     prefs = null;
 }
 /**
@@ -43,7 +51,9 @@ export function uninitPrefs() {
  * @returns The value of the preference.
  */
 export function getPref(key) {
-    return prefs.get_value(key).recursiveUnpack();
+    if (!cache.has(key))
+        cache.set(key, prefs.get_value(key).recursiveUnpack());
+    return cache.get(key);
 }
 /**
  * Pack a value into a GLib Variant type and store it in GSettings.

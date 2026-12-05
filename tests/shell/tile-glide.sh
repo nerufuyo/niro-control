@@ -49,6 +49,11 @@ L unresize;   LAYOUT master-left; sleep 1.2
 L interrupt;  ev "(function(){ const s = $TS; s.set_string(\"layout\", \"master-right\"); imports.gi.GLib.timeout_add(0, 150, () => { s.set_string(\"layout\", \"horizontal\"); return false; }); return 1; })()" > /dev/null; sleep 1.5
 # five layouts 110 ms apart: each placement is overtaken before its own follow-up (a window bigger than its tile is put back at the corner, 120 ms later)
 L flurry;     ev "(function(){ const s = $TS; const seq = [\"master-left\", \"vertical\", \"master-right\", \"grid\", \"master-left\"]; let i = 0; imports.gi.GLib.timeout_add(0, 110, () => { s.set_string(\"layout\", seq[i++]); return i < seq.length; }); return 1; })()" > /dev/null; sleep 2
+# The lock screen: GNOME disables the extension there and enables it again on unlock. The tiles stay whose they were (the third window
+# made the main one, so that the tile order is not the stacking order) and nothing moves.
+L promote;    ev "(function(){ const w = global.get_window_actors().map(a => a.meta_window).find(m => m.title === \"w03\"); w.activate(global.get_current_time()); imports.gi.GLib.timeout_add(0, 300, () => { Main.extensionManager.lookup(\"tile@niro.local\").stateObj._promote(); return false; }); return 1; })()" > /dev/null; sleep 1.5
+L lock;       ev "(function(){ Main.sessionMode.pushMode(\"unlock-dialog\"); imports.gi.GLib.timeout_add(0, 700, () => { Main.sessionMode.popMode(\"unlock-dialog\"); return false; }); return 1; })()" > /dev/null; sleep 2.5
+ev "global.stage.queue_redraw(); 1" > /dev/null; sleep 0.3
 ev "global.__tg.on = false; global.stage.disconnect(global.__tg.id); imports.gi.GLib.file_set_contents(\"$OUT/glide.json\", JSON.stringify(global.__tg.rows)); 1" > /dev/null
 echo "SHELL_LOG_ERRORS $(grep -ciE "JS ERROR|TypeError|ReferenceError|Gjs-CRITICAL" "$WORK/shell.log")"
 [ -s "$WORK/app.pids" ] && kill $(cat "$WORK/app.pids") 2>/dev/null; kill $SP; wait $SP 2>/dev/null' 2>&1 | grep -vE "Gtk-WARNING|WARNING \*\*|portal|dbus-daemon|goa-|evolution|fusermount|fuse|keyring|SSH_AUTH|discover_other|activated service|Gdk-Message|bus can|^$" | tee "$OUT/session.log"
