@@ -182,5 +182,6 @@ export function aiConnectionsGroup(model, ctx) {
     });
     sync();
     group.refresh = sync;
+    ctx.window?.connect('notify::is-active', sync);   // back from the terminal where a sign-in was made
     return group;
 }

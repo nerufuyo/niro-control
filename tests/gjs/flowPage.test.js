@@ -150,6 +150,12 @@ const make = async (b, load = true) => { const model = new Model(ctx); const pag
     click(root, 'flow-form-save'); await settle();
     if (shown(page) !== 'editor') fail('the editor closed on a refusal');
     if (!texts(root).some(t => /not a known profile/.test(t))) fail('the daemon\'s words were not shown');
+    // the daemon gone while the editor is open: Save says so, and the form stays
+    b.fail = new Error('GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: gone');
+    click(root, 'flow-form-save'); await settle();
+    if (shown(page) !== 'editor') fail('the editor closed when the daemon was gone');
+    if (!all(root, w => w instanceof Adw.Banner && w.get_revealed() && /daemon is not running/.test(w.get_title())).length) fail('Save said nothing when the daemon was gone');
+    b.fail = null;
     b.refuse = null;
     click(root, 'flow-form-save'); await settle();
     if (shown(page) !== 'main') fail('the editor stayed open after a good save');
