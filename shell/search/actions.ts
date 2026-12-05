@@ -220,7 +220,7 @@ export function buildRegistry() {
             if (!cells) throw new Error('that text is too long for a QR code');
             const dir = `${GLib.get_user_cache_dir()}/niro-search`;
             GLib.mkdir_with_parents(dir, 0o700);
-            const path = `${dir}/qr-${Date.now()}.png`;
+            const path = `${dir}/qr.png`;   // one file, replaced each time: it encodes what was typed (a Wi-Fi password, often)
             GLib.file_set_contents(path, qrPng(cells));
             Gio.Subprocess.new(['niro-snip', path], Gio.SubprocessFlags.NONE);
             return 'QR code opened';
@@ -449,8 +449,9 @@ export function buildRegistry() {
     r.register({id: 'system.bluetooth.toggle', title: 'Toggle Bluetooth', description: 'Turns Bluetooth off, or on again', category: 'System', keywords: ['bluetooth', 'bt', 'pair'], permission: 'none',
         available: () => GLib.find_program_in_path('bluetoothctl') ? null : 'Bluetooth tools are not installed',
         run: async () => {
-            const on = /Powered:\s*yes/.test(await run(['bluetoothctl', 'show']));
-            await run(['bluetoothctl', 'power', on ? 'off' : 'on']);
+            // (`bluetoothctl` waits for ever for a bluetoothd that is not on the bus: a computer without an adapter)
+            const on = /Powered:\s*yes/.test(await run(['timeout', '5', 'bluetoothctl', 'show']));
+            await run(['timeout', '10', 'bluetoothctl', 'power', on ? 'off' : 'on']);
             return on ? 'Bluetooth off' : 'Bluetooth on';
         }});
     r.register({id: 'system.mute.toggle', title: 'Mute or unmute sound', description: 'Silences the speakers, or brings the sound back', category: 'System', keywords: ['mute', 'volume', 'audio', 'silence', 'unmute'], permission: 'none',
