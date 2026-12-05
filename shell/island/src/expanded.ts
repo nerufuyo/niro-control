@@ -521,6 +521,8 @@ export const ExpandedView = GObject.registerClass({
         const next = this.page;
         this._endOpenWarm();
 
+        // A page flipped back to while it is still sliding out comes in from where it is, not from nothing (its exit's end would reset it).
+        const back = next.get_transition('opacity') ? {x: next.translation_x, opacity: next.opacity} : null;
         previous.setActive(false);
         previous.remove_all_transitions();
         next.remove_all_transitions();
@@ -542,8 +544,8 @@ export const ExpandedView = GObject.registerClass({
                     previous.opacity = 255;
                 },
             });
-            next.opacity = 0;
-            slideBy(next, 'x', direction * distance, 0, {duration: dur(SLIDE_DURATION)});
+            next.opacity = back?.opacity ?? 0;
+            slideBy(next, 'x', back?.x ?? direction * distance, 0, {duration: dur(SLIDE_DURATION)});
             next.ease({
                 opacity: 255,
                 duration: dur(SLIDE_DURATION),
