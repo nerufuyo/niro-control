@@ -757,6 +757,10 @@ export const Island = GObject.registerClass({
     // A view that changes width moves its edges at once; the one shown glides there instead (FLIP: it is put in its
     // new place, offset back to where it was, and slid to none in whole pixels), as the shape springs after.
     _onViewWidth(view) {
+        // `notify::width` also comes with every `set_position` (each frame the island moves): that is no new width, and the glide must not start over.
+        if (view.width === view._notedWidth)
+            return;
+        view._notedWidth = view.width;
         const before = this._monitor ? view.x + this._islandX + this._stageX : null;
         this._placeView(view);
         // One that keeps its middle still (the closed island's clock) grows at its sides instead.
@@ -888,11 +892,11 @@ export const Island = GObject.registerClass({
             }
             // Where this view rests: centred on the display at its own size, whichever view it is.
             const restLeft = this._screenX(view);
-            const shifts = edgeShifts({left, right: left + width}, {left: restLeft, right: restLeft + view.width},
-                this._pinSigned && view === this._view);
+            const resizing = this._pinSigned && view === this._view;
+            const shifts = edgeShifts({left, right: left + width}, {left: restLeft, right: restLeft + view.width}, resizing);
             view._followed = true;
             view.followSurface({left: Math.round(shifts.left), right: Math.round(shifts.right), width, height,
-                finalWidth: view.width, finalHeight: view.height});
+                finalWidth: view.width, finalHeight: view.height, resizing});
         }
     }
 

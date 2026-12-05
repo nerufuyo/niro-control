@@ -654,8 +654,10 @@ export const ExpandedView = GObject.registerClass({
             return;
         }
         const scale = uiScale();
-        this._tabsBox.translation_x = state.left;
-        const across = roomGate(state.width, state.finalWidth, {edge: GATE_EDGE * scale, ramp: GATE_RAMP * scale});
+        // Already shown in a new size (the lyrics opened or closed): the view glides to its place by itself (see Island `_onViewWidth`),
+        // so its tabs ride with it and its header is there all along; only a view coming in is pinned to the edge and waits for room.
+        this._tabsBox.translation_x = state.resizing ? 0 : state.left;
+        const across = state.resizing ? 1 : roomGate(state.width, state.finalWidth, {edge: GATE_EDGE * scale, ramp: GATE_RAMP * scale});
         const down = roomGate(state.height, state.finalHeight, {edge: BOTTOM_PADDING * scale, ramp: GATE_RAMP * scale});
         this._gates = {header: across, page: across * down};
         // Room for the content: it fades in over its own short time from then (a gate alone would be a pop). Room gone: ready to again.
@@ -723,14 +725,15 @@ export const ExpandedView = GObject.registerClass({
         sync();
     }
 
-    /** Moves the header's right side in by what is past the island's edge; done once nothing is. */
+    /** Keeps the header's right side at the island's edge: in by what is past it (widening), out by what is left of it (narrowing, the view
+     * narrower than the surface that has not caught up). Done once the edge is at the view's. */
     _syncRoom() {
         const room = this._room;
         const shown = this.mapped && room.page === this.page;
-        const past = shown ? Math.max(0, Math.round(this._width - (room.stage.width - this.x - this.translation_x))) : 0;
-        this._status.translation_x = -past;
-        room.page.uncover(past);
-        if (past || (shown && Math.abs(this.translation_x) >= 0.5))
+        const over = shown ? Math.round(this._width - (room.stage.width - this.x - this.translation_x)) : 0;
+        this._status.translation_x = -over;
+        room.page.uncover(Math.max(0, over));
+        if (over || (shown && Math.abs(this.translation_x) >= 0.5))
             return;
         room.stage.disconnect(room.stageId);
         room.ids.forEach(id => this.disconnect(id));

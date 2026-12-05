@@ -153,7 +153,10 @@ test('wiring: the island tells its views, every frame and at each move, where it
     assert.match(src('compact.ts'), /followSurface\(state\)[\s\S]*arrivalGate\(/);
     assert.match(src('compact.ts'), /_left\.translation_x = state \? state\.left : 0/);
     assert.match(src('expanded.ts'), /followSurface\(state\)[\s\S]*roomGate\(/);
-    assert.match(src('expanded.ts'), /_tabsBox\.translation_x = state\.left/);
+    // the open view in a new size (the lyrics opened or closed) glides by itself: its tabs ride with it and its header is there all along
+    assert.match(src('expanded.ts'), /_tabsBox\.translation_x = state\.resizing \? 0 : state\.left/);
+    assert.match(src('expanded.ts'), /across = state\.resizing \? 1 : roomGate\(/);
+    assert.match(island, /resizing\}\);/);
 });
 
 test('wiring: the island actor keeps its name (Search finds it by it)', () => {
