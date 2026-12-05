@@ -292,7 +292,7 @@ export const ExpandedView = GObject.registerClass({
         const open = this._tabs[this._index] === entry;
         const opacity = TAB_OPACITY[open ? 'open' : tab.hover ? 'hover' : 'idle'];
         if (tabIcon.opacity !== opacity)
-            easeTo(tabIcon, {opacity}, 150);
+            easeTo(tabIcon, {opacity}, dur(150));
     }
 
     /** Lights the open page's tab and shows which pages have news. */
@@ -334,8 +334,9 @@ export const ExpandedView = GObject.registerClass({
             nameClip.remove_all_transitions();
             name.remove_all_transitions();
             if (animate) {
-                easeTo(nameClip, {width}, SLIDE_DURATION, Clutter.AnimationMode.EASE_OUT_CUBIC);
-                easeTo(name, {opacity: open ? 255 : 0}, SLIDE_DURATION);
+                // (with the pages' own slide, which it opens with: under any preset the two keep step)
+                easeTo(nameClip, {width}, dur(SLIDE_DURATION), Clutter.AnimationMode.EASE_OUT_CUBIC);
+                easeTo(name, {opacity: open ? 255 : 0}, dur(SLIDE_DURATION));
             } else {
                 nameClip.width = width;
                 name.opacity = open ? 255 : 0;

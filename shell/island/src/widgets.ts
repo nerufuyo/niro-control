@@ -225,7 +225,7 @@ export function revealClose(button, shown) {
     button._shown = shown;
     button.reactive = button.can_focus = shown;
     button.remove_transition('opacity');
-    button.ease({opacity: shown ? 255 : 0, duration: shown ? 140 : 100, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+    button.ease({opacity: shown ? 255 : 0, duration: dur(shown ? 140 : 100), mode: Clutter.AnimationMode.EASE_OUT_QUAD});
 }
 
 /** The music bars move about this often (ms), whatever the display. A timer, not a timeline: a running
@@ -472,7 +472,7 @@ export const Ring = GObject.registerClass({
         this._sweeping = fill;
         this.ease_property('progress', fill.progress, {
             delay: this._progress > 0 ? 0 : fill.delay,
-            duration: this._progress > 0 ? 300 : 1000,
+            duration: dur(this._progress > 0 ? 300 : 1000),
             mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
             onStopped: () => {
                 if (this._sweeping === fill)
