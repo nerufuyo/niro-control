@@ -371,42 +371,42 @@
     <key name="shortcut-music" type="as">
       <default>['&lt;Super&gt;&lt;Alt&gt;m']</default>
       <summary>Shortcut to the Music page</summary>
-      <description>Opens the island on the Music page from anywhere, holding the keyboard; pressed again, it closes. None at first.</description>
+      <description>Opens the island on the Music page from anywhere, holding the keyboard; pressed again, it closes.</description>
     </key>
     <key name="shortcut-notifications" type="as">
       <default>['&lt;Super&gt;&lt;Alt&gt;n']</default>
       <summary>Shortcut to the Notifications page</summary>
-      <description>Opens the island on the Notifications page from anywhere, holding the keyboard; pressed again, it closes. None at first.</description>
+      <description>Opens the island on the Notifications page from anywhere, holding the keyboard; pressed again, it closes.</description>
     </key>
     <key name="shortcut-focus" type="as">
       <default>['&lt;Super&gt;&lt;Alt&gt;t']</default>
       <summary>Shortcut to the Timer page</summary>
-      <description>Opens the island on the Timer page from anywhere, holding the keyboard; pressed again, it closes. None at first.</description>
+      <description>Opens the island on the Timer page from anywhere, holding the keyboard; pressed again, it closes.</description>
     </key>
     <key name="shortcut-reminders" type="as">
       <default>['&lt;Super&gt;&lt;Alt&gt;e']</default>
       <summary>Shortcut to the Reminders page</summary>
-      <description>Opens the island on the Reminders page from anywhere, holding the keyboard; pressed again, it closes. None at first.</description>
+      <description>Opens the island on the Reminders page from anywhere, holding the keyboard; pressed again, it closes.</description>
     </key>
     <key name="shortcut-shelf" type="as">
       <default>['&lt;Super&gt;&lt;Alt&gt;h']</default>
       <summary>Shortcut to the Shelf page</summary>
-      <description>Opens the island on the Shelf page from anywhere, holding the keyboard; pressed again, it closes. None at first.</description>
+      <description>Opens the island on the Shelf page from anywhere, holding the keyboard; pressed again, it closes.</description>
     </key>
     <key name="shortcut-calendar" type="as">
       <default>['&lt;Super&gt;&lt;Alt&gt;c']</default>
       <summary>Shortcut to the Calendar page</summary>
-      <description>Opens the island on the Calendar page from anywhere, holding the keyboard; pressed again, it closes. None at first.</description>
+      <description>Opens the island on the Calendar page from anywhere, holding the keyboard; pressed again, it closes.</description>
     </key>
     <key name="shortcut-apps" type="as">
       <default>['&lt;Super&gt;&lt;Alt&gt;a']</default>
       <summary>Shortcut to the Apps page</summary>
-      <description>Opens the island on the Apps page from anywhere, holding the keyboard; pressed again, it closes. None at first.</description>
+      <description>Opens the island on the Apps page from anywhere, holding the keyboard; pressed again, it closes.</description>
     </key>
     <key name="shortcut-devices" type="as">
       <default>['&lt;Super&gt;&lt;Alt&gt;d']</default>
       <summary>Shortcut to the Devices page</summary>
-      <description>Opens the island on the Devices page from anywhere, holding the keyboard; pressed again, it closes. None at first.</description>
+      <description>Opens the island on the Devices page from anywhere, holding the keyboard; pressed again, it closes.</description>
     </key>
     <key name="shortcut-power" type="as">
       <default>['&lt;Super&gt;&lt;Alt&gt;p']</default>
@@ -426,7 +426,7 @@
     <key name="shortcut-usage" type="as">
       <default>['&lt;Super&gt;&lt;Alt&gt;u']</default>
       <summary>Shortcut to the AI Usage page</summary>
-      <description>Opens the island on the AI Usage page from anywhere, holding the keyboard; pressed again, it closes. None at first.</description>
+      <description>Opens the island on the AI Usage page from anywhere, holding the keyboard; pressed again, it closes.</description>
     </key>
     <key name="voice-shortcut" type="as">
       <default><![CDATA[['<Super>i']]]></default>

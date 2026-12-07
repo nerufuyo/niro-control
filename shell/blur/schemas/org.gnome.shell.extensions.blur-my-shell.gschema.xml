@@ -521,7 +521,7 @@
         </key>
         <!-- DYNAMIC OPACITY -->
         <key type="b" name="dynamic-opacity">
-            <default>true</default>
+            <default>false</default>
             <summary>Whether or not to make the focused window opaque</summary>
         </key>
         <!-- BLUR ON OVERVIEW -->

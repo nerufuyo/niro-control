@@ -255,6 +255,7 @@ export class NiroSync {
         if (this._dock) {
             this._dock.set_int('dock-opacity', opacity);
             this._dock.set_boolean('dock-blur-enabled', blur);
+            this._dock.set_int('dock-blur-sigma', strength);
             this._dock.set_string('dock-background-color', tint);
             this._dock.set_string('custom-css',
                 `.dock-indicator-dot { background-color: ${indicator}; } .dock-indicator-bar { background-color: ${indicator}; }`);

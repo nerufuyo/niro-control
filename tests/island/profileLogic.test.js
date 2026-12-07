@@ -158,7 +158,7 @@ test('dependency rules: the ones the code did not support are gone, unverified o
     assert.ok(!CATALOG.some(i => i.depends?.id === 'island.system-alerts'));
     // an unverified rule is shown as a hint: it never disables a row and never produces a "no effect" note
     const unverified = CATALOG.filter(i => i.depends?.unverified);
-    assert.deepEqual(unverified.map(i => i.id).sort(), ['dock.show-threshold', 'island.auto-hide-delay', 'island.call-preview']);
+    assert.deepEqual(unverified.map(i => i.id).sort(), ['dock.show-threshold', 'island.auto-hide-delay', 'island.call-preview', 'island.top-bar-opacity', 'island.top-bar-style']);
     for (const item of unverified) {
         assert.equal(dependencyBlocks(item, () => (item.depends.op === 'off' ? true : false)), false, item.id);
         const change = {id: item.id, title: item.title, menu: item.menu, group: '', from: 1, to: 2};

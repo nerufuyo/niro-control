@@ -217,6 +217,10 @@ export function shouldEnableEffect(win) {
     const maximized = win.maximizedHorizontally || win.maximizedVertically;
     const fullscreen = win.fullscreen;
     const cfg = getRoundedCornersCfg(win);
+    // The control panel's global "Round window corners" switch (a custom rule for this app, when it has one, decides for itself).
+    if (cfg.enabled === false) {
+        return false;
+    }
     return (!(maximized || fullscreen) ||
         (maximized && !fullscreen && cfg.keepRoundedCorners.maximized) ||
         (fullscreen && cfg.keepRoundedCorners.fullscreen));
