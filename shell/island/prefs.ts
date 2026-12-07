@@ -92,7 +92,7 @@ export default class IslandPreferences extends ExtensionPreferences {
             action: 'Reset',
         }, () => {
             // Not Island's state: which update was announced, the page asked for, and a focus session's Do Not Disturb.
-            const state = ['update-shown', 'prefs-page', 'focus-dnd-owned', 'focus-dnd-declined'];
+            const state = ['update-shown', 'prefs-page', 'focus-dnd-owned', 'focus-dnd-declined', 'game-mode-owned', 'game-mode-now'];
             for (const key of settings.settings_schema.list_keys().filter(key => !state.includes(key)))
                 settings.reset(key);
             // The timer's lengths, kept by island-daemon: an empty config is its defaults.
@@ -484,6 +484,9 @@ export default class IslandPreferences extends ExtensionPreferences {
         const focus = new Adw.PreferencesGroup({title: 'While Focusing'});
         focus.add(switchRow(settings, 'focus-dnd', 'Do Not Disturb', 'Silence notifications during focus sessions, and restore them afterwards'));
         page.add(focus);
+        const game = new Adw.PreferencesGroup({title: 'While Gaming'});
+        game.add(switchRow(settings, 'game-mode', 'Game Mode', 'While a game runs: performance power mode, Do Not Disturb and the Gaming profile, given back when it closes. Says when the CPU or GPU runs hot.'));
+        page.add(game);
 
         const group = new Adw.PreferencesGroup({
             title: 'Pomodoro',

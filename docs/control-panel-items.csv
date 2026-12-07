@@ -100,6 +100,7 @@ Island,Alerts,"Show when the camera, microphone or screen sharing is in use",swi
 Island,Alerts,Show calls in the island,switch,,true,"While an app uses the microphone for a call (WhatsApp, Telegram, Meet in a browser…), the island shows it, with mute and a way back to the call.",call-activity,island.call-activity
 Island,Alerts,Live preview of the call,switch,,true,"The open island shows the call's window as it is on screen, so you see yourself and whoever you call.",call-preview,island.call-preview
 Island,Focus,Turn on Do Not Disturb during focus sessions,switch,,true,,focus-dnd,island.focus-dnd
+Island,Pages and Features,Game Mode,switch,,false,"While a game is running: the performance power mode, Do Not Disturb and the Gaming profile, all given back when it closes, and an alert when the CPU…",game-mode,island.game-mode
 Island,Clipboard,Keep a history of what you copy,switch,,true,"Text, links, images and files, stored only on this computer.",clipboard-history,island.clipboard-history
 Island,Voice Assistant,Voice assistant,switch,,true,"Listen for requests on the shortcut and the mic button, and answer them with the AI chosen: Claude Code, Codex, Grok, opencode or Antigravity (agy).",voice-assistant,island.voice-assistant
 Island,Shortcuts,Shortcut to the Music page,shortcut,,['<Super><Alt>m'],"Opens the island on the Music page from anywhere, holding the keyboard; pressed again, it closes.",shortcut-music,island.shortcut-music

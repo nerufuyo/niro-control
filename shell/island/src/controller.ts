@@ -29,6 +29,8 @@ import {MirrorIsland} from './mirror.js';
 import {AudioOutputs} from './audio.js';
 import {CallMonitor} from './call.js';
 import {FocusMode} from './focusMode.js';
+import {GameMode} from './gameMode.js';
+import {PowerProfiles} from './systemControls.js';
 import * as Format from './format.js';
 import {refreshClocks} from './wallClock.js';
 import {NotificationCenter} from './notifications.js';
@@ -321,6 +323,8 @@ export class Controller {
         this._call = new CallMonitor(this._privacy, this._settings);
         this._audio = new AudioOutputs();
         this._focusMode = new FocusMode(this._daemon, this._notifications, this._settings);
+        this._gamePower = new PowerProfiles();
+        this._gameMode = new GameMode(this._settings, this._notifications, this._gamePower, alert => this._post(alert));
         this._clipboard = new ClipboardHistory(this._daemon, this._settings);
         this._appUsage = new AppUsage(this._daemon);
         this._clearingAppUsage = false;
@@ -474,7 +478,7 @@ export class Controller {
             () => new DevicesPage(this._daemon, size),
             () => new NiroDevicePage(this._daemon, size),
             () => new UsagePage(this._daemon, size),
-            () => new ControlsPage(this._daemon, this._audio, size),
+            () => new ControlsPage(this._daemon, this._audio, size, this._settings),
             () => new SystemPage(this._daemon, size),
             () => new PowerPage(this._daemon, size),
         ];
@@ -3509,6 +3513,8 @@ export class Controller {
         // Ending focus mode can turn Do Not Disturb off, which the views
         // still show.
         this._focusMode.destroy();
+        this._gameMode.destroy();
+        this._gamePower.destroy();
 
         // The views listen to the services below, so they go first.
         this._destroyMirrors();

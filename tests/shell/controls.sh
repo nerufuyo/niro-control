@@ -71,7 +71,7 @@ FAILS=0
 check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected [$3], got [$2]"; FAILS=$((FAILS+1)); fi; }
 got() { grep -E "^$1 " "$WORK/out.txt" | head -1 | cut -d" " -f2-; }
 check "both pages exist" "$(got PAGES)" "controls power"
-check "the quick tiles: Wi-Fi, Bluetooth, Airplane, Do Not Disturb, Night Light, Dark style" "$(got TILES)" "wifi,bluetooth,airplane,dnd,night,dark"
+check "the quick tiles: Wi-Fi, Bluetooth, Airplane, Do Not Disturb, Night Light, Dark style, Game Mode" "$(got TILES)" "wifi,bluetooth,airplane,dnd,night,dark,game"
 check "the sliders are the thick ones" "$(got SLIDERS)" "true,true,true"
 check "Wi-Fi lists the networks, the joined one first" "$(got WIFI)" "Home*,Kantor-5G,Cafe Latte,Guest,Tetangga,Warung"
 check "one row per network" "$(got WIFIROWS)" "6"

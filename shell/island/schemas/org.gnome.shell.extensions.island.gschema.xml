@@ -328,6 +328,21 @@
       <default>true</default>
       <summary>Turn on Do Not Disturb during focus sessions</summary>
     </key>
+    <key name="game-mode" type="b">
+      <default>false</default>
+      <summary>Game Mode</summary>
+      <description>While a game is running: the performance power mode, Do Not Disturb and the Gaming profile, all given back when it closes, and an alert when the CPU or GPU runs hot.</description>
+    </key>
+    <key name="game-mode-now" type="b">
+      <default>false</default>
+      <summary>Internal: Game Mode switched on by hand from Controls</summary>
+      <description>Runs Game Mode without waiting for a game; it is switched off again each time Island starts.</description>
+    </key>
+    <key name="game-mode-owned" type="s">
+      <default>''</default>
+      <summary>Internal: what Game Mode changed and gives back</summary>
+      <description>JSON of the power mode, Do Not Disturb and profile to put back, kept so a crash or logout during a game is undone at the next start.</description>
+    </key>
     <key name="focus-dnd-owned" type="b">
       <default>false</default>
       <summary>Internal: Do Not Disturb was turned on by a focus session</summary>

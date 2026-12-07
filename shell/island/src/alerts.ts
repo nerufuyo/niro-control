@@ -533,6 +533,19 @@ export function saveFailed(why) {
     };
 }
 
+/** The CPU or GPU runs at `celsius` while a game is on (key starts with "power": shown over a full-screen game too). */
+export function hot(celsius) {
+    return {
+        key: 'power-hot',
+        icon: 'island-warning-symbolic',
+        motion: 'shake',
+        title: `Running hot: ${celsius}°C`,
+        subtitle: 'Check the fans, or lower the graphics settings',
+        tone: 'bad',
+        duration: REMINDER_DURATION,
+    };
+}
+
 /** Sharing with a phone stopped by itself as this computer's network changed. */
 export function sharingStopped() {
     return {
