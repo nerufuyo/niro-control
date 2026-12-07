@@ -546,7 +546,7 @@
         </key>
         <!-- ENABLE ALL -->
         <key type="b" name="enable-all">
-            <default>false</default>
+            <default>true</default>
             <summary>Whether or not to blur all applications by default</summary>
         </key>
         <!-- WHITELIST -->

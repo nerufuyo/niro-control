@@ -3255,7 +3255,7 @@ export const CATALOG: Item[] = [
   "source": "blur",
   "key": "enable-all",
   "type": "b",
-  "default": "false",
+  "default": "true",
   "unit": "",
   "kind": "switch"
  },

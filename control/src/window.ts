@@ -23,6 +23,7 @@ import {homePage} from './homePage.js';
 import {hubPage} from './hubPage.js';
 import {profilesPage} from './profilesPage.js';
 import {tilingPage} from './tilingPage.js';
+import {EXTENSION_DIRS} from './store.js';
 
 // Pages by group, in the order the sidebar shows them. Every page is in exactly one group; a group with no page is not shown.
 // (Connectivity has a small page: Wi-Fi, Bluetooth and VPN switches through Search; it does not configure radios or devices.
@@ -56,8 +57,10 @@ function staleParts(): string[] {
         const started = Gio.File.new_for_path(`/proc/${pid}`).query_info('time::modified', 0, null).get_modification_date_time().to_unix();
         const parts = [['Island', 'island'], ['Dock', 'dock'], ['Search', 'search'], ['Blur', 'blur'], ['Corners', 'corners'], ['Tile', 'tile']];
         return parts.filter(([, id]) => {
-            const f = Gio.File.new_for_path(`/usr/share/gnome-shell/extensions/${id}@niro.local/extension.js`);
-            return f.query_exists(null) && f.query_info('time::modified', 0, null).get_modification_date_time().to_unix() > started;
+            return EXTENSION_DIRS.some(dir => {
+                const f = Gio.File.new_for_path(`${dir}/${id}@niro.local/extension.js`);
+                return f.query_exists(null) && f.query_info('time::modified', 0, null).get_modification_date_time().to_unix() > started;
+            });
         }).map(([name]) => name);
     } catch (_e) {
         return [];

@@ -81,7 +81,7 @@ export function clipboardHistory(): {text: string; app: string; at: number}[] {
 export function windows(): {id: number; title: string; app: string; icon: any}[] {
     const tracker = Shell.WindowTracker.get_default();
     return global.get_window_actors().map(a => a.meta_window)
-        .filter(w => w && w.get_window_type() === Meta.WindowType.NORMAL && !w.skip_taskbar && !w.get_title()?.startsWith('Niro'))
+        .filter(w => w && w.get_window_type() === Meta.WindowType.NORMAL && !w.is_skip_taskbar?.() && !w.get_title()?.startsWith('Niro'))
         .map(w => {
             const app = tracker.get_window_app(w);
             return {id: w.get_id(), title: w.get_title() ?? '', app: app?.get_name() ?? '', icon: app?.get_icon() ?? null};

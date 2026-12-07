@@ -186,7 +186,7 @@ Dock,Windows and Media,Enable media controls,switch,,false,Show play/pause contr
 Dock,Windows and Media,Media indicator,switch,,true,Show a music note indicator on the icon of the currently playing media app,media-indicator,dock.media-indicator
 Dock,Applications and Indicators,Drag to reorder,switch,,true,Allow dragging pinned icons to reorder them,drag-reorder,dock.drag-reorder
 Windows,Window Blur,Blur windows,switch,,true,"Frosted glass behind application windows. Set in Look. It shows only where a window is see-through itself (a GTK app with the GTK theme integration, a terminal with its own transparency).",blur,windows.blur
-Windows,Window Blur,Blur every app by default,switch,,false,"Off: only the apps listed under ""Only blur these"".",enable-all,blur.enable-all
+Windows,Window Blur,Blur every app by default,switch,,true,"Off: only the apps listed under ""Only blur these"".",enable-all,blur.enable-all
 Windows,Window Blur,Only blur these apps,list,,[],"Window classes, used when ""every app"" is off.",whitelist,blur.whitelist
 Windows,Window Blur,Never blur these apps,list,,"[""Plank"", ""Conky""]",Window classes: video players and the like.,blacklist,blur.blacklist
 Windows,Window Blur,Glass opacity,slider,0–100,80,"How see-through the glass of the island, dock and search is. Set in Look. It does not fade application windows: a window is see-through only if the application draws itself that way.",opacity,windows.opacity

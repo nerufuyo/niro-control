@@ -9,6 +9,7 @@ import Gtk from 'gi://Gtk?version=4.0';
 import {CATALOG} from './catalog.js';
 import {assess, summary} from './health.js';
 import {validateDependencies} from './profileLogic.js';
+import {EXTENSION_DIRS} from './store.js';
 
 const POSITIONS = ['Bottom', 'Left', 'Right', 'Top'];
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -38,7 +39,7 @@ export function extensionStates(): Map<string, number> | null {
     }
 }
 
-const installed = (uuid: string) => GLib.file_test(`/usr/share/gnome-shell/extensions/${uuid}`, GLib.FileTest.IS_DIR);
+const installed = (uuid: string) => EXTENSION_DIRS.some(dir => GLib.file_test(`${dir}/${uuid}`, GLib.FileTest.IS_DIR));
 
 /** A program on PATH, or the Flatpak of the same app. */
 function hasProgram(name: string, flatpak?: string): boolean {
