@@ -47,6 +47,8 @@ const MODULES = [
     ['about', 'About', 'help-about-symbolic', aboutPage, 'System'],
     ['compat', 'Compatibility', 'preferences-system-symbolic', (model, shared) => shared.compat.widget, 'Advanced'],
 ].sort((a, b) => GROUPS.indexOf(a[4]) - GROUPS.indexOf(b[4]));
+/** The ids of the panel's pages, as `open-page` and NIRO_PAGE name them. */
+export const PAGE_IDS: string[] = MODULES.map(m => m[0] as string);
 
 
 

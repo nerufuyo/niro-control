@@ -417,3 +417,13 @@ test('adaptive suggestions: suggestion-first, by the application in front', () =
     assert.equal(matches({...night, when: {monitorsAtLeast: 2}}, at(null)), false);
     assert.equal(matches({...night, when: {}}, at('code')), false);
 });
+
+test('registry: find(…, unavailable) returns the matching actions that cannot run now, find() only those that can', async () => {
+    const {Registry} = await import('../../shell/search/build/registry.js');
+    const r = new Registry();
+    const base = {title: 'Switch the thing', description: 'does it', category: 'x', keywords: ['thing'], permission: 'none', run: async () => 'ok'};
+    r.register({...base, id: 'demo.on'});
+    r.register({...base, id: 'demo.off', title: 'Switch the other thing', available: () => 'Off: switch it on in Settings'});
+    assert.deepEqual(r.find('thing', {}).map(a => a.id), ['demo.on']);
+    assert.deepEqual(r.find('thing', {}, 6, true).map(a => a.id), ['demo.off']);
+});
