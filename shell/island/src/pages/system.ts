@@ -9,33 +9,11 @@ import GObject from 'gi://GObject';
 import St from 'gi://St';
 
 import {VERTICAL} from '../compat.js';
+import {celsius, findCpuTempPath, findGpu, readText} from '../sensors.js';
 import {label} from '../widgets.js';
 import {Page} from './page.js';
 
 const TICK_MS = 1000;
-
-function readText(path) {
-    try {
-        const [ok, bytes] = GLib.file_get_contents(path);
-        return ok ? new TextDecoder().decode(bytes) : '';
-    } catch (_e) {
-        return '';
-    }
-}
-
-/** Finds the CPU temperature input once (AMD k10temp, or Intel coretemp). */
-function findCpuTempPath() {
-    for (let i = 0; i < 16; i++) {
-        const dir = `/sys/class/hwmon/hwmon${i}`;
-        const name = readText(`${dir}/name`).trim();
-        if (name === 'k10temp' || name === 'coretemp') {
-            for (const input of ['temp1_input', 'temp2_input'])
-                if (readText(`${dir}/${input}`).trim() !== '')
-                    return `${dir}/${input}`;
-        }
-    }
-    return null;
-}
 
 function formatSpeed(bytesPerSecond) {
     if (bytesPerSecond >= 1048576)
@@ -112,19 +90,20 @@ class SystemPage extends Page {
         this._cpuPrev = null;
         this._netPrev = null;
         this._tempPath = findCpuTempPath();
+        this._gpu = findGpu();
         this._threads = GLib.get_num_processors?.() ?? 0;
 
-        // Four equal cards over one strip for the network.
+        // Five equal cards over one strip for the network.
         const layout = new Clutter.GridLayout({column_homogeneous: true, column_spacing: 8, row_spacing: 8});
         const grid = new St.Widget({layout_manager: layout, x_expand: true, y_expand: true});
-        this._cells = {cpu: makeCard('CPU'), mem: makeCard('Memory'), swap: makeCard('Swap'), temp: makeCard('Temperature')};
-        ['cpu', 'mem', 'swap', 'temp'].forEach((key, column) => layout.attach(this._cells[key].box, column, 0, 1, 1));
+        this._cells = {cpu: makeCard('CPU'), mem: makeCard('Memory'), swap: makeCard('Swap'), temp: makeCard('Temperature'), gpu: makeCard('GPU')};
+        ['cpu', 'mem', 'swap', 'temp', 'gpu'].forEach((key, column) => layout.attach(this._cells[key].box, column, 0, 1, 1));
         this._flows = {down: makeFlow('↓', 'Download'), up: makeFlow('↑', 'Upload')};
         const network = new St.BoxLayout({style_class: 'island-sys-network', x_expand: true});
         network.add_child(this._flows.down.box);
         network.add_child(new St.Widget({style_class: 'island-sys-divider', y_expand: true}));
         network.add_child(this._flows.up.box);
-        layout.attach(network, 0, 1, 4, 1);
+        layout.attach(network, 0, 1, 5, 1);
         this.add_child(grid);
         this._sample();
     }
@@ -150,6 +129,7 @@ class SystemPage extends Page {
         this._sampleCpu();
         this._sampleMemory();
         this._sampleTemp();
+        this._sampleGpu();
         this._sampleNet();
     }
 
@@ -210,6 +190,25 @@ class SystemPage extends Page {
         this._cells.temp.detail.text = 'Processor';
         // Bar: 30 °C empty to 95 °C full.
         this._cells.temp.meter.share = (celsius - 30) / 65;
+    }
+
+    async _sampleGpu() {
+        const cell = this._cells.gpu;
+        if (!this._gpu) {
+            cell.value.text = 'n/a';
+            cell.detail.text = 'AMD and NVIDIA only';
+            return;
+        }
+        if (this._gpuBusy)
+            return;
+        this._gpuBusy = true;
+        const reading = await this._gpu.read();
+        this._gpuBusy = false;
+        if (!reading)
+            return;
+        cell.value.text = `${Math.round(reading.busy * 100)}%`;
+        cell.meter.share = reading.busy;
+        cell.detail.text = reading.temp ? `${Math.round(reading.temp)}°C` : 'Graphics';
     }
 
     _sampleNet() {

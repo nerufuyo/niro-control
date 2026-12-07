@@ -78,7 +78,7 @@ function tile(iconName, title, onClick, onMore = null) {
 
 export const ControlsPage = GObject.registerClass(
 class ControlsPage extends Page {
-    _init(daemon, audio, {height}) {
+    _init(daemon, audio, {height}, islandSettings = null) {
         super._init(daemon, {
             style_class: 'island-page island-controls',
             layout_manager: new Clutter.BoxLayout({orientation: Clutter.Orientation.VERTICAL}),
@@ -86,6 +86,7 @@ class ControlsPage extends Page {
         });
         this.name = 'controls';
         this._audio = audio;
+        this._islandSettings = islandSettings;
         this._brightness = new Brightness();
         this._bluetooth = new Bluetooth();
         this._wifi = new WifiNetworks();
@@ -228,6 +229,11 @@ class ControlsPage extends Page {
             add(1, 'dark', 'island-moon', 'Dark style', () => interfaceSettings.set_string('color-scheme',
                 interfaceSettings.get_string('color-scheme') === 'prefer-dark' ? 'default' : 'prefer-dark'));
             watch(interfaceSettings, 'color-scheme');
+        }
+        if (this._islandSettings) {
+            add(1, 'game', 'island-gamepad-symbolic', 'Game Mode',
+                () => this._islandSettings.set_boolean('game-mode-now', !this._islandSettings.get_boolean('game-mode-now')));
+            watch(this._islandSettings, 'game-mode-now');
         }
         this._settingsFor = {notifications, night, interfaceSettings};
         box.add_child(grid);
@@ -528,6 +534,8 @@ class ControlsPage extends Page {
         this._tile('night', nightOn, true, nightOn ? 'On' : 'Off');
         const dark = interfaceSettings ? interfaceSettings.get_string('color-scheme') === 'prefer-dark' : false;
         this._tile('dark', dark, true, dark ? 'On' : 'Off');
+        const game = Boolean(this._islandSettings?.get_boolean('game-mode-now'));
+        this._tile('game', game, true, game ? 'On' : 'Off');
 
         if (this._view === 'wifi')
             this._syncWifi();

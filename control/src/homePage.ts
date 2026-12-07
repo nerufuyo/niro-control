@@ -40,6 +40,42 @@ export function extensionStates(): Map<string, number> | null {
 
 const installed = (uuid: string) => GLib.file_test(`/usr/share/gnome-shell/extensions/${uuid}`, GLib.FileTest.IS_DIR);
 
+/** A program on PATH, or the Flatpak of the same app. */
+function hasProgram(name: string, flatpak?: string): boolean {
+    if (GLib.find_program_in_path(name)) return true;
+    return Boolean(flatpak) && [`/var/lib/flatpak/app/${flatpak}`, `${GLib.get_home_dir()}/.local/share/flatpak/app/${flatpak}`].some(p => GLib.file_test(p, GLib.FileTest.EXISTS));
+}
+
+/** Looks at the first GPU's driver, the Vulkan ICDs and the gaming tools; nothing is run. */
+function gamingFact() {
+    let driver: string | null = null;
+    for (let i = 0; i < 4 && !driver; i++) {
+        try { driver = GLib.path_get_basename(GLib.file_read_link(`/sys/class/drm/card${i}/device/driver`)); } catch (_e) { /* no such card */ }
+    }
+    let vulkan = false;
+    for (const dir of ['/usr/share/vulkan/icd.d', '/etc/vulkan/icd.d']) {
+        try {
+            const d = Gio.File.new_for_path(dir).enumerate_children('standard::name', Gio.FileQueryInfoFlags.NONE, null);
+            vulkan = vulkan || d.next_file(null) !== null;
+        } catch (_e) { /* no such directory */ }
+    }
+    return {driver, vulkan, steam: hasProgram('steam', 'com.valvesoftware.Steam'), gamemode: hasProgram('gamemoded'), mangohud: hasProgram('mangohud', 'org.freedesktop.Platform.VulkanLayer.MangoHud')};
+}
+
+/** The kernel in use, the kernels installed and the free space at home; nothing is run. */
+function stabilityFact() {
+    let running: string | null = null, installed: string[] | null = null, homeFree: number | null = null;
+    try { running = new TextDecoder().decode(GLib.file_get_contents('/proc/sys/kernel/osrelease')[1]).trim() || null; } catch (_e) { /* unreadable */ }
+    try {
+        const names: string[] = [];
+        const dir = Gio.File.new_for_path('/usr/lib/modules').enumerate_children('standard::name', Gio.FileQueryInfoFlags.NONE, null);
+        for (let i = dir.next_file(null); i; i = dir.next_file(null)) names.push(i.get_name());
+        installed = names;
+    } catch (_e) { /* no such directory */ }
+    try { homeFree = Gio.File.new_for_path(GLib.get_home_dir()).query_filesystem_info('filesystem::free', null).get_attribute_uint64('filesystem::free'); } catch (_e) { /* unreadable */ }
+    return {running, installed, homeFree};
+}
+
 export function homeData(model, staleParts: string[]) {
     const read = model.read;
     const engine = model.engine;
@@ -69,6 +105,8 @@ export function homeData(model, staleParts: string[]) {
         profile: {id: activeId, name: active?.name ?? null, missing: Boolean(activeId && !active), modified: changes.length},
         interrupted: broken ? {label: broken.label} : null, stale: staleParts,
         unreachableSettings: engine.items.filter(i => !model.binding(i)).length, configProblems: validateDependencies(CATALOG),
+        gaming: gamingFact(),
+        stability: stabilityFact(),
     });
     return {
         health,

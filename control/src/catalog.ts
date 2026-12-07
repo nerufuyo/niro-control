@@ -1693,6 +1693,20 @@ export const CATALOG: Item[] = [
   "kind": "switch"
  },
  {
+  "id": "island.game-mode",
+  "menu": "Island",
+  "group": "Pages and Features",
+  "title": "Game Mode",
+  "help": "While a game is running: the performance power mode, Do Not Disturb and the Gaming profile, all given back when it closes, and an alert when the CPU…",
+  "detail": "While a game is running: the performance power mode, Do Not Disturb and the Gaming profile, all given back when it closes, and an alert when the CPU or GPU runs hot.",
+  "source": "island",
+  "key": "game-mode",
+  "type": "b",
+  "default": "false",
+  "unit": "",
+  "kind": "switch"
+ },
+ {
   "id": "island.clipboard-history",
   "menu": "Island",
   "group": "Clipboard",

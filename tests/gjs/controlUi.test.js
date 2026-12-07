@@ -46,7 +46,7 @@ for (const item of CATALOG) {
     });
     bound++;
 }
-if (bound !== 241) fail(`bound ${bound} items, expected 241`);
+if (bound !== 242) fail(`bound ${bound} items, expected 242`);
 
 // dictionary fields keep their siblings: changing the radius leaves the rest of the setting as it was
 const radius = bindingFor(CATALOG.find(i => i.id === 'corners.global-rounded-corner-settings.borderRadius'), stores);
@@ -157,7 +157,7 @@ if (Gtk.init_check()) {
     model.setMode('advanced', false);
     const advanced = rowsNow();
     model.setMode('simple', false);
-    if (simple.names.size !== 241 || advanced.names.size !== 241) fail(`rows: simple ${simple.names.size}, advanced ${advanced.names.size}`);
+    if (simple.names.size !== 242 || advanced.names.size !== 242) fail(`rows: simple ${simple.names.size}, advanced ${advanced.names.size}`);
     if (JSON.stringify(engine.capture()) !== values) fail('switching mode changed a value');
     if (model.advancedWidgets.length < 5) fail('the Advanced groups were not found');
     // in Simple mode the advanced groups are hidden and a hint says how many are; in Advanced the reverse
@@ -194,7 +194,7 @@ if (Gtk.init_check()) {
     if (fadeBoxes.some(w => !w.get_visible())) fail('Window fade is missing in Advanced mode');
     model.setMode('simple', false);
     const ids = d.health.map(h => h.id);
-    if (JSON.stringify(ids) !== JSON.stringify(['configuration', 'extensions', 'service', 'profile', 'recovery', 'restart'])) fail(`health rows: ${ids}`);
+    if (JSON.stringify(ids) !== JSON.stringify(['configuration', 'extensions', 'service', 'profile', 'recovery', 'restart', 'gaming', 'stability'])) fail(`health rows: ${ids}`);
     if (d.health.some(h => !['healthy', 'attention', 'recovery', 'unavailable'].includes(h.state))) fail('a health row has no valid state');
     print('controlUi: modes and home ok');
 }

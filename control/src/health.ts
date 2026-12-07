@@ -16,6 +16,22 @@ export interface Facts {
     stale: string[];
     unreachableSettings: number;
     configProblems: string[];
+    /** What a game needs from the machine; absent when it was not looked at */
+    gaming?: GamingFact;
+    /** What keeps the system steady; absent when it was not looked at */
+    stability?: StabilityFact;
+}
+export interface StabilityFact {
+    /** the kernel in use, and the kernels installed (names in /usr/lib/modules); null when unreadable */
+    running: string | null; installed: string[] | null;
+    /** free bytes in the home folder, null when unreadable */
+    homeFree: number | null;
+}
+export interface GamingFact {
+    /** kernel driver of the first GPU (amdgpu, i915, xe, nouveau, nvidia), null when none was found */
+    driver: string | null;
+    vulkan: boolean;
+    steam: boolean; gamemode: boolean; mangohud: boolean;
 }
 
 // GNOME Shell's ExtensionState values
@@ -35,6 +51,39 @@ export function extensionsRow(list: ExtensionFact[]): Row {
     if (unknown.length) return {id: 'extensions', title: 'Extensions', state: 'unavailable', detail: 'GNOME Shell did not report whether they are running'};
     if (known.some(e => e.state !== ACTIVE)) return {id: 'extensions', title: 'Extensions', state: 'attention', detail: 'An extension is in an unexpected state'};
     return {id: 'extensions', title: 'Extensions', state: 'healthy', detail: `${plural(known.length, 'extension')} running`};
+}
+
+/** Only a driver or Vulkan fault is attention: Steam, GameMode and MangoHud are optional, so a missing one is only named. */
+export function gamingRow(g: GamingFact): Row {
+    const t = (title: string, state: State, detail: string): Row => ({id: 'gaming', title, state, detail});
+    if (!g.driver) return t('Gaming', 'unavailable', 'No graphics driver was found');
+    if (g.driver === 'nouveau') return t('Gaming', 'attention', 'The open NVIDIA driver (nouveau) is slow for games: install the NVIDIA driver from RPM Fusion');
+    if (!g.vulkan) return t('Gaming', 'attention', `No Vulkan driver found for ${g.driver}: Proton games will not start`);
+    const missing = [!g.steam && 'Steam', !g.gamemode && 'GameMode', !g.mangohud && 'MangoHud'].filter(Boolean);
+    return t('Gaming', 'healthy', `${g.driver} with Vulkan${missing.length ? `; not installed (optional): ${join(missing as string[])}` : ''}`);
+}
+
+/** The numbers in a kernel name, "6.12.5-200.fc41.x86_64" → [6, 12, 5, 200]; the words are left out.
+ * shortcut: compares numbers only, so a rc or debug build of the same number does not rank. */
+const kernelNumbers = (name: string) => name.split(/[.-]/).filter(p => /^\d+$/.test(p)).map(Number);
+
+/** The newest installed kernel when it is newer than the running one, else null. */
+export function newerKernel(running: string, installed: string[]): string | null {
+    const cmp = (a: number[], b: number[]) => { for (let i = 0; i < Math.max(a.length, b.length); i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) - (b[i] ?? 0); return 0; };
+    const r = kernelNumbers(running);
+    const best = installed.reduce<string | null>((b, k) => !b || cmp(kernelNumbers(k), kernelNumbers(b)) > 0 ? k : b, null);
+    return best && cmp(kernelNumbers(best), r) > 0 ? best : null;
+}
+
+const GB = 1024 ** 3;
+/** A pending restart into a newer kernel and a nearly full home folder are what break games and updates; nothing else is judged. */
+export function stabilityRow(s: StabilityFact): Row {
+    const t = (state: State, detail: string): Row => ({id: 'stability', title: 'System', state, detail});
+    const newer = s.running && s.installed ? newerKernel(s.running, s.installed) : null;
+    if (newer) return t('attention', `Kernel ${newer} is installed but ${s.running} is running: restart to use it`);
+    if (s.homeFree !== null && s.homeFree < 10 * GB) return t('attention', `Only ${(s.homeFree / GB).toFixed(1)} GB free in your home folder: games and updates need room`);
+    if (s.running === null && s.homeFree === null) return t('unavailable', 'Could not read the kernel or the free space');
+    return t('healthy', `${s.running ?? 'Kernel unknown'}, ${s.homeFree === null ? 'free space unknown' : `${Math.round(s.homeFree / GB)} GB free`}`);
 }
 
 export function assess(f: Facts): Row[] {
@@ -57,6 +106,8 @@ export function assess(f: Facts): Row[] {
         : {id: 'recovery', title: 'Recovery', state: 'healthy', detail: 'Nothing pending'});
     rows.push(f.stale.length ? {id: 'restart', title: 'Log out needed', state: 'attention', detail: `A newer ${join(f.stale)} is installed and loads at the next login`, action: {kind: 'logout', label: 'Log out'}}
         : {id: 'restart', title: 'Log out needed', state: 'healthy', detail: 'No'});
+    if (f.gaming) rows.push(gamingRow(f.gaming));
+    if (f.stability) rows.push(stabilityRow(f.stability));
     return rows;
 }
 

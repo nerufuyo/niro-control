@@ -1013,6 +1013,16 @@ export const INDEX = [
   "managed": false
  },
  {
+  "id": "island.game-mode",
+  "menu": "Island",
+  "group": "Pages and Features",
+  "title": "Game Mode",
+  "help": "While a game is running: the performance power mode, Do Not Disturb and the Gaming profile, all given back when it closes, and an alert when the CPU…",
+  "key": "game-mode",
+  "kind": "switch",
+  "managed": false
+ },
+ {
   "id": "island.clipboard-history",
   "menu": "Island",
   "group": "Clipboard",
