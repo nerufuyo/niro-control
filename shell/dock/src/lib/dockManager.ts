@@ -352,6 +352,7 @@ export class DockManager {
     this._signals.connect(settings, "changed::dock-background-color", () => this._applyDockStyle());
     this._signals.connect(settings, "changed::dock-border-radius", () => this._applyDockStyle());
     this._signals.connect(settings, "changed::dock-blur-enabled", () => this._applyDockStyle());
+    this._signals.connect(settings, "changed::dock-blur-sigma", () => this._applyDockStyle());
     this._signals.connect(settings, "changed::dock-position", () => this._applyDockPosition());
     this._signals.connect(settings, "changed::show-applications-button", () => {
       iconManager.setShowAppButton(settings.get_boolean("show-applications-button"));
@@ -1045,10 +1046,13 @@ export class DockManager {
     `;
 
     // Handle blur effect
+    const sigma = this._settings.get_int("dock-blur-sigma");
     if (blurEnabled && !this._blurEffect) {
       this._blurEffect = new Shell.BlurEffect();
-      this._blurEffect.set({ sigma: 30, mode: Shell.BlurMode.BACKGROUND });
+      this._blurEffect.set({ sigma, mode: Shell.BlurMode.BACKGROUND });
       this._bg.add_effect(this._blurEffect);
+    } else if (blurEnabled && this._blurEffect) {
+      this._blurEffect.set({ sigma });
     } else if (!blurEnabled && this._blurEffect) {
       this._bg.remove_effect(this._blurEffect);
       this._blurEffect = null;

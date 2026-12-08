@@ -16,11 +16,11 @@
       <range min="0" max="100"/>
       <default>30</default>
       <summary>Blur strength</summary>
-      <description>How strong the blur is: the blur radius of the windows&apos; default blur pipeline.</description></key>
+      <description>How strong the blur is: the blur radius behind windows and the Shell parts, and the dock. The island keeps its own tuned blur.</description></key>
     <key name="accent" type="s">
       <default>'#E8472B'</default>
       <summary>Accent colour</summary>
-      <description>The one accent of the desktop: the island&apos;s highlights, the dock&apos;s running dots and the search panel&apos;s selection.</description>
+      <description>The accent of Niro&apos;s own surfaces: the island&apos;s highlights, the dock&apos;s running dots and the search panel&apos;s selection, and, with the top bar and menus styled, the Quick Settings toggles and sliders. GNOME&apos;s own accent colour (the buttons of other applications) is not changed.</description>
     </key>
     <key name="tint" type="s">
       <default>'#1C1C1E'</default>

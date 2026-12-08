@@ -82,13 +82,16 @@ export class Registry<Env = unknown> {
     get(id: string) { return this.actions.get(id); }
     list(): Action<Env>[] { return [...this.actions.values()]; }
 
-    /** Actions matching `query`, best first: a title start beats a title word beats a keyword beats the description. */
-    find(query: string, env?: Env, limit = 6): Action<Env>[] {
+    /** Actions matching `query`, best first: a title start beats a title word beats a keyword beats the description.
+     * With `unavailable`, the matching ones that cannot run now instead of the ones that can. */
+    find(query: string, env?: Env, limit = 6, unavailable = false): Action<Env>[] {
         const words = norm(query).split(/\s+/).filter(Boolean);
         if (!words.length) return [];
         const scored: [number, number, Action<Env>][] = [];
         this.list().forEach((a, order) => {
-            if (env && a.available?.(env)) return;
+            // `unavailable`: the ones that match but cannot run now (a switch is off), so the palette can say why instead of hiding them
+            const off = Boolean(env && a.available?.(env));
+            if (unavailable ? !off : off) return;
             const title = norm(a.title), keys = a.keywords.map(norm), desc = norm(a.description);
             let score = 0, hit = 0;
             for (const w of words) {

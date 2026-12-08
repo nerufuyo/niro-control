@@ -136,7 +136,7 @@ export function flowPage(model, ctx, backend = new DBusFlowBackend()) {
         mainBody.append(content);
 
         const g = new Adw.PreferencesGroup({title: 'Niro Flow', description: 'Workflows react to what happens on the desktop (an app opens, the battery runs low, a time of day) and apply a profile or a layout. They only use what each workflow allows, and never run a command. Flow is off until you turn it on.'});
-        const on = new Adw.SwitchRow({title: 'Turn Flow on', subtitle: S.enabled ? 'On: switched-on workflows can start by themselves' : 'Off: no timers, no events watched, nothing runs', active: S.enabled});
+        const on = new Adw.SwitchRow({title: 'Turn Flow on', subtitle: S.enabled ? 'On: switched-on workflows can start by themselves (workspace, monitor, profile and app triggers also need "Tell Niro Flow about desktop events" in Search settings)' : 'Off: no timers, no events watched, nothing runs', active: S.enabled});
         on.set_name('flow-global');
         on.connect('notify::active', () => { if (on.get_active() !== S.enabled) flow.setGlobal(on.get_active()); });
         g.add(on);

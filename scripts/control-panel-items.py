@@ -56,10 +56,14 @@ DEPENDS = {
     'dock.preview-scale': ('dock.window-previews', 'on', None), 'dock.magnification-scale': ('dock.magnification-enabled', 'on', None),
     'dock.magnification-falloff': ('dock.magnification-enabled', 'on', None), 'dock.running-indicator-style': ('dock.running-indicators', 'on', None),
     'dock.show-applications-button-position': ('dock.show-applications-button', 'on', None), 'dock.show-threshold': ('dock.auto-hide', 'on', None),
+    'island.top-bar-opacity': ('island.hide-top-bar', 'off', None), 'island.top-bar-style': ('island.hide-top-bar', 'off', None),
+    'island.top-bar-black-with-windows': ('island.hide-top-bar', 'off', None), 'island.compact-top-bar': ('island.hide-top-bar', 'off', None),
+    'dock.toggle-dock': ('dock.enable-keyboard-nav', 'on', None), 'dock.focus-app': ('dock.enable-keyboard-nav', 'on', None),
+    'niro.snip-history-keep': ('niro.snip-history', 'on', None),
     'blur.whitelist': ('blur.enable-all', 'off', None), 'blur.blacklist': ('blur.enable-all', 'on', None),
 }
 # Rules whose link is only reasoned from the wiring, not seen in code: the panel shows them as a hint and never disables the row.
-UNVERIFIED = {'dock.show-threshold', 'island.call-preview', 'island.auto-hide-delay'}
+UNVERIFIED = {'dock.show-threshold', 'island.call-preview', 'island.auto-hide-delay', 'island.top-bar-opacity', 'island.top-bar-style'}
 for k in ('usage-claude', 'usage-codex', 'usage-grok', 'usage-opencode', 'usage-deepseek', 'usage-warn', 'usage-critical'):
     DEPENDS[f'island.{k}'] = ('island.usage-enabled', 'on', None)
 
@@ -194,16 +198,16 @@ def managed(niro_key, title, help):
     return it
 
 items += [
-    managed('blur', 'Blur windows', 'Frosted glass behind application windows. Set in Look.'),
+    managed('blur', 'Blur windows', 'Frosted glass behind application windows. Set in Look. It shows only where a window is see-through itself (a GTK app with the GTK theme integration, a terminal with its own transparency).'),
     win('blur', 'enable-all', 'Blur every app by default', 'Off: only the apps listed under "Only blur these".'),
     win('blur', 'whitelist', 'Only blur these apps', 'Window classes, used when "every app" is off.', advanced=True),
     win('blur', 'blacklist', 'Never blur these apps', 'Window classes: video players and the like.', advanced=True),
-    managed('opacity', 'Window opacity over the blur', 'How see-through the windows are. Set in Look.'),
-    win('blur', 'dynamic-opacity', 'Keep the focused window opaque'),
-    win('blur', 'unblur-when-fullscreen', 'Unblur full-screen apps'),
+    managed('opacity', 'Glass opacity', 'How see-through the glass of the island, dock and search is. Set in Look. It does not fade application windows: a window is see-through only if the application draws itself that way.'),
+    win('blur', 'dynamic-opacity', 'Keep the focused window opaque', 'On: no blur behind the window you are using, so it stays crisp and costs less. Off: it is blurred like the others.'),
+    win('blur', 'unblur-when-fullscreen', 'Unblur full-screen apps', 'No blur behind a full-screen window (a game, a video).'),
     win('blur', 'blur-menus', 'Blur application menus', 'GTK popovers and the like.'),
-    win('blur', 'blur-on-overview', 'Blur apps in the overview'),
-    managed('blur-strength', 'Blur strength', 'How strong the blur is: the blur radius of the default pipeline. Set in Look.'),
+    win('blur', 'blur-on-overview', 'Blur apps in the overview', 'Keep the blur behind windows while the Overview is open.'),
+    managed('blur-strength', 'Blur strength', 'How strong the blur is: the blur radius behind windows and the Shell parts, and the dock. The island keeps its own tuned blur. Set in Look.'),
 ]
 G = 'global-rounded-corner-settings'
 def corner(path, title, kind, typ, default, **extra):
@@ -217,7 +221,7 @@ def corner(path, title, kind, typ, default, **extra):
     if kind == 'switch': it.pop('options', None)
     return it
 cr = []
-cr.append(corner(['enabled'], 'Round window corners', 'switch', 'b', 'true'))
+cr.append(corner(['enabled'], 'Round window corners', 'switch', 'b', 'true', help='Off: no window is rounded (an application with its own rule in the list keeps its rule).', detail='Off: no window is rounded (an application with its own rule in the list keeps its rule).'))
 cr.append(corner(['borderRadius'], 'Corner radius', 'stepper', 'u', '12', min=0, max=40, step=1, digits=0, unit='px'))
 cr.append(corner(['keepRoundedCorners', 'maximized'], 'Keep corners on maximized windows', 'switch', 'b', 'false'))
 cr.append(corner(['keepRoundedCorners', 'fullscreen'], 'Keep corners on full-screen windows', 'switch', 'b', 'false'))
@@ -262,7 +266,7 @@ items += [
     emoji_item('active-keybind', 'Open with the shortcut', 'Off: the picker only opens from its icon in the top bar.'),
     emoji_item('always-show', 'Show the picker\'s icon', 'The smiley in the top bar. Off: only the shortcut opens it.'),
     emoji_item('window-location', 'Where it opens', 'Under the top bar, or next to the text cursor.', options=[dict(value='top-bar', label='Top bar'), dict(value='cursor', label='At the cursor')]),
-    emoji_item('position', 'Order of the pieces', 'Search and the recent row above the emoji, or below them.', options=[dict(value='top', label='Search on top'), dict(value='bottom', label='Search at the bottom')]),
+    emoji_item('position', 'Order of the pieces', 'Search and the recent row above the emoji, or below them. Takes effect the next time the emoji extension starts (log out and in).', options=[dict(value='top', label='Search on top'), dict(value='bottom', label='Search at the bottom')]),
     emoji_item('nbcols', 'Emoji per row', 'How many emoji fit in a row of the picker.', min=6, max=16, unit=''),
     emoji_item('emojisize', 'Size of the emoji', 'In pixels.', min=18, max=56, unit='px'),
     emoji_item('recent-rows', 'Rows of recent emoji', 'How many rows of the emoji used last are kept above the list.'),

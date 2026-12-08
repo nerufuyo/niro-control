@@ -16,7 +16,7 @@ import {colorAdvice} from './appearanceLogic.js';
 import {dependencyBlocks, dependencyMet} from './logic.js';
 import {dockPreview, lookPreview, windowsPreview} from './previews.js';
 import {ProfileEngine} from './profiles.js';
-import {bindingFor, Stores} from './store.js';
+import {bindingFor, EXTENSION_DIRS, Stores} from './store.js';
 import type {Item} from './types.js';
 
 export const TONES = [['Ember', '#E8472B', '#1C1C1E'], ['Ocean', '#0A84FF', '#10161F'], ['Mint', '#30D158', '#101A14'],
@@ -447,7 +447,7 @@ export function aboutPage(model: Model) {
     const group = new Adw.PreferencesGroup({title: 'Niro Control', description: `Version ${version}`});
     const parts = [['Island', 'island@niro.local'], ['Dock', 'dock@niro.local'], ['Search', 'search@niro.local'], ['Window blur', 'blur@niro.local'],
         ['Rounded corners', 'corners@niro.local'], ['Emoji', 'emoji@niro.local'], ['Emulator', 'emulator@niro.local'], ['Tile', 'tile@niro.local']];
-    const installed = uuid => GLib.file_test(`/usr/share/gnome-shell/extensions/${uuid}`, GLib.FileTest.IS_DIR);
+    const installed = uuid => EXTENSION_DIRS.some(dir => GLib.file_test(`${dir}/${uuid}`, GLib.FileTest.IS_DIR));
     const parts_group = new Adw.PreferencesGroup({title: 'Parts'});
     for (const [name, uuid] of parts) {
         const row = new Adw.ActionRow({title: name, subtitle: uuid});

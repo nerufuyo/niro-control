@@ -22,6 +22,25 @@ import {autostartOverride, batteryReport, formatRate, netTotals, parseDesktop, p
 
 export const PAGES = ['look', 'island', 'dock', 'windows', 'search', 'profiles', 'about'];
 const NIRO = () => GLib.find_program_in_path('niro-control');
+
+/** Asks the running panel (org.niro.Control) to show `page`; false when no panel runs or it did not answer. */
+function askOpenPanel(page: string, query: string): Promise<boolean> {
+    return new Promise(resolve => {
+        const bus = Gio.DBus.session;
+        const done = (ok: boolean) => resolve(ok);
+        bus.call('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'NameHasOwner', new GLib.Variant('(s)', ['org.niro.Control']),
+            null, Gio.DBusCallFlags.NONE, 1000, null, (c: any, r: any) => {
+                let owned = false;
+                try { owned = c.call_finish(r).deep_unpack()[0]; } catch (_e) { owned = false; }
+                if (!owned) return done(false);
+                bus.call('org.niro.Control', '/org/niro/Control', 'org.freedesktop.Application', 'ActivateAction',
+                    new GLib.Variant('(sava{sv})', ['open-page', [new GLib.Variant('s', JSON.stringify({page, query}))], {}]),
+                    null, Gio.DBusCallFlags.NO_AUTO_START, 2000, null, (c2: any, r2: any) => {
+                        try { c2.call_finish(r2); done(true); } catch (_e) { done(false); }
+                    });
+            });
+    });
+}
 const CONFIG = `${GLib.get_user_config_dir()}/niro-control`;
 const BUILTIN = GLib.getenv('NIRO_BUILTIN_DIR') ?? '/usr/share/niro-control/profiles';
 
@@ -81,7 +100,7 @@ export function clipboardHistory(): {text: string; app: string; at: number}[] {
 export function windows(): {id: number; title: string; app: string; icon: any}[] {
     const tracker = Shell.WindowTracker.get_default();
     return global.get_window_actors().map(a => a.meta_window)
-        .filter(w => w && w.get_window_type() === Meta.WindowType.NORMAL && !w.skip_taskbar && !w.get_title()?.startsWith('Niro'))
+        .filter(w => w && w.get_window_type() === Meta.WindowType.NORMAL && !w.is_skip_taskbar?.() && !w.get_title()?.startsWith('Niro'))
         .map(w => {
             const app = tracker.get_window_app(w);
             return {id: w.get_id(), title: w.get_title() ?? '', app: app?.get_name() ?? '', icon: app?.get_icon() ?? null};
@@ -401,6 +420,8 @@ export function buildRegistry() {
         params: [{name: 'page', type: 'enum', required: true, enum: PAGES}, {name: 'query', type: 'string', maxLength: 120}], permission: 'none',
         available: needNiro,
         run: async ({page, query}) => {
+            // a panel that is already open is asked to go there; only when none is, one is started (a second process would just raise the first)
+            if (await askOpenPanel(page, query ?? '')) return `Opened ${page}`;
             const env = {NIRO_PAGE: page};
             if (query) env.NIRO_SEARCH = query;
             run([NIRO()], env).catch(e => notify('Niro Control', e.message));   // the panel stays open: don't wait for it

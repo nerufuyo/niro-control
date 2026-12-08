@@ -161,6 +161,12 @@
       <summary>Enable dock blur</summary>
       <description>Apply blur effect behind the dock for a frosted glass look</description>
     </key>
+    <key name="dock-blur-sigma" type="i">
+      <range min="0" max="100"/>
+      <default>30</default>
+      <summary>Internal: the dock's blur strength</summary>
+      <description>Written from Look's blur strength by the island; the sigma of the blur behind the dock.</description>
+    </key>
     <key name="dock-position" type="i">
       <default>0</default>
       <summary>Dock position</summary>

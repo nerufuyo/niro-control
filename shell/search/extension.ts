@@ -669,6 +669,10 @@ export default class NiroSearch extends Extension {
         // actions (the ones that need nothing more from the person)
         this._registry.find(q, {}, 8).filter(a => !(a.params ?? []).some(p => p.required) && !a.id.startsWith('settings.')).slice(0, LIMITS.Actions)
             .forEach(a => add('Actions', {title: a.title, subtitle: a.permission === 'none' ? a.description : `${a.description}  ·  asks first`, iconName: ICON.Actions, action: a.id, args: {}, toast: true, keywords: a.keywords}));
+        // the same kind of actions while their switch is off: shown with the reason, Enter opens the Search settings where it is switched on
+        this._registry.find(q, {}, 3, true).filter(a => !a.id.startsWith('settings.')).slice(0, 2)
+            .forEach(a => add('Actions', {title: a.title, subtitle: `Off  ·  ${a.available?.({}) ?? ''}  ·  Enter opens the setting`, iconName: ICON.Actions,
+                action: 'settings.open', args: {page: PAGE_OF.Search, query: ''}, score: 10}));
         // clipboard: only when asked for, so that what was copied never turns up in an ordinary search
         const m = /^(?:clip(?:board)?|copied|paste)\b\s*(.*)$/i.exec(q);
         if (m) {

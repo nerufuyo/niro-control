@@ -6,7 +6,8 @@ import GLib from 'gi://GLib';
 
 import type {Item} from './types.js';
 
-const EXTENSION_DIRS = ['/usr/share/gnome-shell/extensions', '/usr/local/share/gnome-shell/extensions',
+/** Where an extension can be installed: the system's, a local prefix, or the user's own. */
+export const EXTENSION_DIRS = ['/usr/share/gnome-shell/extensions', '/usr/local/share/gnome-shell/extensions',
     `${GLib.get_user_data_dir()}/gnome-shell/extensions`];
 const UUID = {island: 'island@niro.local', dock: 'dock@niro.local', blur: 'blur@niro.local', corners: 'corners@niro.local', tile: 'tile@niro.local', emoji: 'emoji@niro.local'};
 const SCHEMA = {niro: 'org.niro.control', island: 'org.gnome.shell.extensions.island', dock: 'org.gnome.shell.extensions.dock',

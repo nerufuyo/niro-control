@@ -1,8 +1,8 @@
 menu,group,item,control,choices_or_range,default,help,key,id
 Look,Glass,Opacity,slider,0–100,80,"How see-through the glass is, from 0 (clear) to 100 (solid): the background material of the island, the dock, the search panel and the control panel.",opacity,niro.opacity
 Look,Glass,Blur,switch,,true,Frosted glass behind the dock and application windows.,blur,niro.blur
-Look,Glass,Blur strength,slider,0–100,30,How strong the blur is: the blur radius of the windows' default blur pipeline.,blur-strength,niro.blur-strength
-Look,Tone,Accent colour,color,,#E8472B,"The one accent of the desktop: the island's highlights, the dock's running dots and the search panel's selection.",accent,niro.accent
+Look,Glass,Blur strength,slider,0–100,30,"How strong the blur is: the blur radius behind windows and the Shell parts, and the dock.",blur-strength,niro.blur-strength
+Look,Tone,Accent colour,color,,#E8472B,"The accent of Niro's own surfaces: the island's highlights, the dock's running dots and the search panel's selection, and, with the top bar and menus…",accent,niro.accent
 Look,Tone,Surface tint,color,,#1C1C1E,The colour of the dark surfaces: the dock and the search panel.,tint,niro.tint
 Look,Universal Appearance,Enable system-wide appearance,switch,,true,"Off puts every part of Universal Appearance to rest: the panel, the GNOME Shell parts and the GTK theme integration go back to their own look.",universal-enabled,niro.universal-enabled
 Look,Universal Appearance,Appearance preset,select,Balanced / Crystal / Solid / Performance / Custom,balanced,"Balanced glass: subtle transparency, strong readability.",preset,niro.preset
@@ -185,17 +185,17 @@ Dock,Appearance,Dock workspace mode,select,All workspaces / Current workspace on
 Dock,Windows and Media,Enable media controls,switch,,false,Show play/pause controls in the dock context menu when media is playing,media-controls,dock.media-controls
 Dock,Windows and Media,Media indicator,switch,,true,Show a music note indicator on the icon of the currently playing media app,media-indicator,dock.media-indicator
 Dock,Applications and Indicators,Drag to reorder,switch,,true,Allow dragging pinned icons to reorder them,drag-reorder,dock.drag-reorder
-Windows,Window Blur,Blur windows,switch,,true,Frosted glass behind application windows. Set in Look.,blur,windows.blur
-Windows,Window Blur,Blur every app by default,switch,,false,"Off: only the apps listed under ""Only blur these"".",enable-all,blur.enable-all
+Windows,Window Blur,Blur windows,switch,,true,"Frosted glass behind application windows. Set in Look. It shows only where a window is see-through itself (a GTK app with the GTK theme integration, a terminal with its own transparency).",blur,windows.blur
+Windows,Window Blur,Blur every app by default,switch,,true,"Off: only the apps listed under ""Only blur these"".",enable-all,blur.enable-all
 Windows,Window Blur,Only blur these apps,list,,[],"Window classes, used when ""every app"" is off.",whitelist,blur.whitelist
 Windows,Window Blur,Never blur these apps,list,,"[""Plank"", ""Conky""]",Window classes: video players and the like.,blacklist,blur.blacklist
-Windows,Window Blur,Window opacity over the blur,slider,0–100,80,How see-through the windows are. Set in Look.,opacity,windows.opacity
-Windows,Window Blur,Keep the focused window opaque,switch,,true,,dynamic-opacity,blur.dynamic-opacity
-Windows,Window Blur,Unblur full-screen apps,switch,,false,,unblur-when-fullscreen,blur.unblur-when-fullscreen
+Windows,Window Blur,Glass opacity,slider,0–100,80,"How see-through the glass of the island, dock and search is. Set in Look. It does not fade application windows: a window is see-through only if the application draws itself that way.",opacity,windows.opacity
+Windows,Window Blur,Keep the focused window opaque,switch,,false,"On: no blur behind the window you are using, so it stays crisp and costs less. Off: it is blurred like the others.",dynamic-opacity,blur.dynamic-opacity
+Windows,Window Blur,Unblur full-screen apps,switch,,false,"No blur behind a full-screen window (a game, a video).",unblur-when-fullscreen,blur.unblur-when-fullscreen
 Windows,Window Blur,Blur application menus,switch,,false,GTK popovers and the like.,blur-menus,blur.blur-menus
-Windows,Window Blur,Blur apps in the overview,switch,,false,,blur-on-overview,blur.blur-on-overview
-Windows,Window Blur,Blur strength,slider,0–100,30,How strong the blur is: the blur radius of the default pipeline. Set in Look.,blur-strength,windows.blur-strength
-Windows,Rounded Corners,Round window corners,switch,,true,,global-rounded-corner-settings,corners.global-rounded-corner-settings.enabled
+Windows,Window Blur,Blur apps in the overview,switch,,false,Keep the blur behind windows while the Overview is open.,blur-on-overview,blur.blur-on-overview
+Windows,Window Blur,Blur strength,slider,0–100,30,"How strong the blur is: the blur radius behind windows and the Shell parts, and the dock. The island keeps its own tuned blur. Set in Look.",blur-strength,windows.blur-strength
+Windows,Rounded Corners,Round window corners,switch,,true,Off: no window is rounded (an application with its own rule in the list keeps its rule).,global-rounded-corner-settings,corners.global-rounded-corner-settings.enabled
 Windows,Rounded Corners,Corner radius,stepper,0–40,12,,global-rounded-corner-settings,corners.global-rounded-corner-settings.borderRadius
 Windows,Rounded Corners,Keep corners on maximized windows,switch,,false,,global-rounded-corner-settings,corners.global-rounded-corner-settings.keepRoundedCorners.maximized
 Windows,Rounded Corners,Keep corners on full-screen windows,switch,,false,,global-rounded-corner-settings,corners.global-rounded-corner-settings.keepRoundedCorners.fullscreen
@@ -234,7 +234,7 @@ Search,Emoji Picker,Open the emoji picker,shortcut,,"['<Super>period', '<Super>s
 Search,Emoji Picker,Open with the shortcut,switch,,true,Off: the picker only opens from its icon in the top bar.,active-keybind,emoji.active-keybind
 Search,Emoji Picker,Show the picker's icon,switch,,true,The smiley in the top bar. Off: only the shortcut opens it.,always-show,emoji.always-show
 Search,Emoji Picker,Where it opens,select,Top bar / At the cursor,cursor,"Under the top bar, or next to the text cursor.",window-location,emoji.window-location
-Search,Emoji Picker,Order of the pieces,select,Search on top / Search at the bottom,top,"Search and the recent row above the emoji, or below them.",position,emoji.position
+Search,Emoji Picker,Order of the pieces,select,Search on top / Search at the bottom,top,"Search and the recent row above the emoji, or below them. Takes effect the next time the emoji extension starts (log out and in).",position,emoji.position
 Search,Emoji Picker,Emoji per row,stepper,6–16,11,How many emoji fit in a row of the picker.,nbcols,emoji.nbcols
 Search,Emoji Picker,Size of the emoji,stepper,18–56,30,In pixels.,emojisize,emoji.emojisize
 Search,Emoji Picker,Rows of recent emoji,stepper,1–5,1,How many rows of the emoji used last are kept above the list.,recent-rows,emoji.recent-rows

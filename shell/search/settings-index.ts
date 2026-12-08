@@ -27,7 +27,7 @@ export const INDEX = [
   "menu": "Look",
   "group": "Glass",
   "title": "Blur strength",
-  "help": "How strong the blur is: the blur radius of the windows' default blur pipeline.",
+  "help": "How strong the blur is: the blur radius behind windows and the Shell parts, and the dock.",
   "key": "blur-strength",
   "kind": "slider",
   "managed": false
@@ -37,7 +37,7 @@ export const INDEX = [
   "menu": "Look",
   "group": "Tone",
   "title": "Accent colour",
-  "help": "The one accent of the desktop: the island's highlights, the dock's running dots and the search panel's selection.",
+  "help": "The accent of Niro's own surfaces: the island's highlights, the dock's running dots and the search panel's selection, and, with the top bar and menus…",
   "key": "accent",
   "kind": "color",
   "managed": false
@@ -1867,7 +1867,7 @@ export const INDEX = [
   "menu": "Windows",
   "group": "Window Blur",
   "title": "Blur windows",
-  "help": "Frosted glass behind application windows. Set in Look.",
+  "help": "Frosted glass behind application windows. Set in Look. It shows only where a window is see-through itself (a GTK app with the GTK theme integration, a terminal with its own transparency).",
   "key": "blur",
   "kind": "switch",
   "managed": true
@@ -1906,8 +1906,8 @@ export const INDEX = [
   "id": "windows.opacity",
   "menu": "Windows",
   "group": "Window Blur",
-  "title": "Window opacity over the blur",
-  "help": "How see-through the windows are. Set in Look.",
+  "title": "Glass opacity",
+  "help": "How see-through the glass of the island, dock and search is. Set in Look. It does not fade application windows: a window is see-through only if the application draws itself that way.",
   "key": "opacity",
   "kind": "slider",
   "managed": true
@@ -1917,7 +1917,7 @@ export const INDEX = [
   "menu": "Windows",
   "group": "Window Blur",
   "title": "Keep the focused window opaque",
-  "help": "",
+  "help": "On: no blur behind the window you are using, so it stays crisp and costs less. Off: it is blurred like the others.",
   "key": "dynamic-opacity",
   "kind": "switch",
   "managed": false
@@ -1927,7 +1927,7 @@ export const INDEX = [
   "menu": "Windows",
   "group": "Window Blur",
   "title": "Unblur full-screen apps",
-  "help": "",
+  "help": "No blur behind a full-screen window (a game, a video).",
   "key": "unblur-when-fullscreen",
   "kind": "switch",
   "managed": false
@@ -1947,7 +1947,7 @@ export const INDEX = [
   "menu": "Windows",
   "group": "Window Blur",
   "title": "Blur apps in the overview",
-  "help": "",
+  "help": "Keep the blur behind windows while the Overview is open.",
   "key": "blur-on-overview",
   "kind": "switch",
   "managed": false
@@ -1957,7 +1957,7 @@ export const INDEX = [
   "menu": "Windows",
   "group": "Window Blur",
   "title": "Blur strength",
-  "help": "How strong the blur is: the blur radius of the default pipeline. Set in Look.",
+  "help": "How strong the blur is: the blur radius behind windows and the Shell parts, and the dock. The island keeps its own tuned blur. Set in Look.",
   "key": "blur-strength",
   "kind": "slider",
   "managed": true
@@ -1967,7 +1967,7 @@ export const INDEX = [
   "menu": "Windows",
   "group": "Rounded Corners",
   "title": "Round window corners",
-  "help": "",
+  "help": "Off: no window is rounded (an application with its own rule in the list keeps its rule).",
   "key": "global-rounded-corner-settings",
   "kind": "switch",
   "managed": false
@@ -2357,7 +2357,7 @@ export const INDEX = [
   "menu": "Search",
   "group": "Emoji Picker",
   "title": "Order of the pieces",
-  "help": "Search and the recent row above the emoji, or below them.",
+  "help": "Search and the recent row above the emoji, or below them. Takes effect the next time the emoji extension starts (log out and in).",
   "key": "position",
   "kind": "select",
   "managed": false

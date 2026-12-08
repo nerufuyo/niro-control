@@ -39,8 +39,8 @@ export const CATALOG: Item[] = [
   "menu": "Look",
   "group": "Glass",
   "title": "Blur strength",
-  "help": "How strong the blur is: the blur radius of the windows' default blur pipeline.",
-  "detail": "How strong the blur is: the blur radius of the windows' default blur pipeline.",
+  "help": "How strong the blur is: the blur radius behind windows and the Shell parts, and the dock.",
+  "detail": "How strong the blur is: the blur radius behind windows and the Shell parts, and the dock. The island keeps its own tuned blur.",
   "source": "niro",
   "key": "blur-strength",
   "type": "i",
@@ -57,8 +57,8 @@ export const CATALOG: Item[] = [
   "menu": "Look",
   "group": "Tone",
   "title": "Accent colour",
-  "help": "The one accent of the desktop: the island's highlights, the dock's running dots and the search panel's selection.",
-  "detail": "The one accent of the desktop: the island's highlights, the dock's running dots and the search panel's selection.",
+  "help": "The accent of Niro's own surfaces: the island's highlights, the dock's running dots and the search panel's selection, and, with the top bar and menus…",
+  "detail": "The accent of Niro's own surfaces: the island's highlights, the dock's running dots and the search panel's selection, and, with the top bar and menus styled, the Quick Settings toggles and sliders. GNOME's own accent colour (the buttons of other applications) is not changed.",
   "source": "niro",
   "key": "accent",
   "type": "s",
@@ -654,7 +654,11 @@ export const CATALOG: Item[] = [
   "digits": 0,
   "step": 1,
   "min": 5.0,
-  "max": 200.0
+  "max": 200.0,
+  "depends": {
+   "id": "niro.snip-history",
+   "op": "on"
+  }
  },
  {
   "id": "niro.snip-history",
@@ -922,7 +926,12 @@ export const CATALOG: Item[] = [
     "value": "black",
     "label": "Black"
    }
-  ]
+  ],
+  "depends": {
+   "id": "island.hide-top-bar",
+   "op": "off",
+   "unverified": true
+  }
  },
  {
   "id": "island.island-theme",
@@ -1049,7 +1058,12 @@ export const CATALOG: Item[] = [
   "digits": 0,
   "step": 1,
   "min": 0.0,
-  "max": 100.0
+  "max": 100.0,
+  "depends": {
+   "id": "island.hide-top-bar",
+   "op": "off",
+   "unverified": true
+  }
  },
  {
   "id": "island.top-bar-black-with-windows",
@@ -1063,7 +1077,11 @@ export const CATALOG: Item[] = [
   "type": "b",
   "default": "false",
   "unit": "",
-  "kind": "switch"
+  "kind": "switch",
+  "depends": {
+   "id": "island.hide-top-bar",
+   "op": "off"
+  }
  },
  {
   "id": "island.compact-top-bar",
@@ -1077,7 +1095,11 @@ export const CATALOG: Item[] = [
   "type": "b",
   "default": "true",
   "unit": "",
-  "kind": "switch"
+  "kind": "switch",
+  "depends": {
+   "id": "island.hide-top-bar",
+   "op": "off"
+  }
  },
  {
   "id": "island.island-shape",
@@ -1740,7 +1762,7 @@ export const CATALOG: Item[] = [
   "group": "Shortcuts",
   "title": "Shortcut to the Music page",
   "help": "Opens the island on the Music page from anywhere, holding the keyboard; pressed again, it closes.",
-  "detail": "Opens the island on the Music page from anywhere, holding the keyboard; pressed again, it closes. None at first.",
+  "detail": "Opens the island on the Music page from anywhere, holding the keyboard; pressed again, it closes.",
   "source": "island",
   "key": "shortcut-music",
   "type": "as",
@@ -1754,7 +1776,7 @@ export const CATALOG: Item[] = [
   "group": "Shortcuts",
   "title": "Shortcut to the Notifications page",
   "help": "Opens the island on the Notifications page from anywhere, holding the keyboard; pressed again, it closes.",
-  "detail": "Opens the island on the Notifications page from anywhere, holding the keyboard; pressed again, it closes. None at first.",
+  "detail": "Opens the island on the Notifications page from anywhere, holding the keyboard; pressed again, it closes.",
   "source": "island",
   "key": "shortcut-notifications",
   "type": "as",
@@ -1768,7 +1790,7 @@ export const CATALOG: Item[] = [
   "group": "Shortcuts",
   "title": "Shortcut to the Timer page",
   "help": "Opens the island on the Timer page from anywhere, holding the keyboard; pressed again, it closes.",
-  "detail": "Opens the island on the Timer page from anywhere, holding the keyboard; pressed again, it closes. None at first.",
+  "detail": "Opens the island on the Timer page from anywhere, holding the keyboard; pressed again, it closes.",
   "source": "island",
   "key": "shortcut-focus",
   "type": "as",
@@ -1782,7 +1804,7 @@ export const CATALOG: Item[] = [
   "group": "Shortcuts",
   "title": "Shortcut to the Reminders page",
   "help": "Opens the island on the Reminders page from anywhere, holding the keyboard; pressed again, it closes.",
-  "detail": "Opens the island on the Reminders page from anywhere, holding the keyboard; pressed again, it closes. None at first.",
+  "detail": "Opens the island on the Reminders page from anywhere, holding the keyboard; pressed again, it closes.",
   "source": "island",
   "key": "shortcut-reminders",
   "type": "as",
@@ -1796,7 +1818,7 @@ export const CATALOG: Item[] = [
   "group": "Shortcuts",
   "title": "Shortcut to the Shelf page",
   "help": "Opens the island on the Shelf page from anywhere, holding the keyboard; pressed again, it closes.",
-  "detail": "Opens the island on the Shelf page from anywhere, holding the keyboard; pressed again, it closes. None at first.",
+  "detail": "Opens the island on the Shelf page from anywhere, holding the keyboard; pressed again, it closes.",
   "source": "island",
   "key": "shortcut-shelf",
   "type": "as",
@@ -1810,7 +1832,7 @@ export const CATALOG: Item[] = [
   "group": "Shortcuts",
   "title": "Shortcut to the Calendar page",
   "help": "Opens the island on the Calendar page from anywhere, holding the keyboard; pressed again, it closes.",
-  "detail": "Opens the island on the Calendar page from anywhere, holding the keyboard; pressed again, it closes. None at first.",
+  "detail": "Opens the island on the Calendar page from anywhere, holding the keyboard; pressed again, it closes.",
   "source": "island",
   "key": "shortcut-calendar",
   "type": "as",
@@ -1824,7 +1846,7 @@ export const CATALOG: Item[] = [
   "group": "Shortcuts",
   "title": "Shortcut to the Apps page",
   "help": "Opens the island on the Apps page from anywhere, holding the keyboard; pressed again, it closes.",
-  "detail": "Opens the island on the Apps page from anywhere, holding the keyboard; pressed again, it closes. None at first.",
+  "detail": "Opens the island on the Apps page from anywhere, holding the keyboard; pressed again, it closes.",
   "source": "island",
   "key": "shortcut-apps",
   "type": "as",
@@ -1838,7 +1860,7 @@ export const CATALOG: Item[] = [
   "group": "Shortcuts",
   "title": "Shortcut to the Devices page",
   "help": "Opens the island on the Devices page from anywhere, holding the keyboard; pressed again, it closes.",
-  "detail": "Opens the island on the Devices page from anywhere, holding the keyboard; pressed again, it closes. None at first.",
+  "detail": "Opens the island on the Devices page from anywhere, holding the keyboard; pressed again, it closes.",
   "source": "island",
   "key": "shortcut-devices",
   "type": "as",
@@ -1894,7 +1916,7 @@ export const CATALOG: Item[] = [
   "group": "Shortcuts",
   "title": "Shortcut to the AI Usage page",
   "help": "Opens the island on the AI Usage page from anywhere, holding the keyboard; pressed again, it closes.",
-  "detail": "Opens the island on the AI Usage page from anywhere, holding the keyboard; pressed again, it closes. None at first.",
+  "detail": "Opens the island on the AI Usage page from anywhere, holding the keyboard; pressed again, it closes.",
   "source": "island",
   "key": "shortcut-usage",
   "type": "as",
@@ -2921,7 +2943,11 @@ export const CATALOG: Item[] = [
   "type": "as",
   "default": "['<Super>d']",
   "unit": "",
-  "kind": "shortcut"
+  "kind": "shortcut",
+  "depends": {
+   "id": "dock.enable-keyboard-nav",
+   "op": "on"
+  }
  },
  {
   "id": "dock.focus-app",
@@ -3209,8 +3235,8 @@ export const CATALOG: Item[] = [
   "menu": "Windows",
   "group": "Window Blur",
   "title": "Blur windows",
-  "help": "Frosted glass behind application windows. Set in Look.",
-  "detail": "Frosted glass behind application windows. Set in Look.",
+  "help": "Frosted glass behind application windows. Set in Look. It shows only where a window is see-through itself (a GTK app with the GTK theme integration, a terminal with its own transparency).",
+  "detail": "Frosted glass behind application windows. Set in Look. It shows only where a window is see-through itself (a GTK app with the GTK theme integration, a terminal with its own transparency).",
   "source": "niro",
   "key": "blur",
   "type": "b",
@@ -3229,7 +3255,7 @@ export const CATALOG: Item[] = [
   "source": "blur",
   "key": "enable-all",
   "type": "b",
-  "default": "false",
+  "default": "true",
   "unit": "",
   "kind": "switch"
  },
@@ -3275,9 +3301,9 @@ export const CATALOG: Item[] = [
   "id": "windows.opacity",
   "menu": "Windows",
   "group": "Window Blur",
-  "title": "Window opacity over the blur",
-  "help": "How see-through the windows are. Set in Look.",
-  "detail": "How see-through the windows are. Set in Look.",
+  "title": "Glass opacity",
+  "help": "How see-through the glass of the island, dock and search is. Set in Look. It does not fade application windows: a window is see-through only if the application draws itself that way.",
+  "detail": "How see-through the glass of the island, dock and search is. Set in Look. It does not fade application windows: a window is see-through only if the application draws itself that way.",
   "source": "niro",
   "key": "opacity",
   "type": "i",
@@ -3295,12 +3321,12 @@ export const CATALOG: Item[] = [
   "menu": "Windows",
   "group": "Window Blur",
   "title": "Keep the focused window opaque",
-  "help": "",
-  "detail": "",
+  "help": "On: no blur behind the window you are using, so it stays crisp and costs less. Off: it is blurred like the others.",
+  "detail": "On: no blur behind the window you are using, so it stays crisp and costs less. Off: it is blurred like the others.",
   "source": "blur",
   "key": "dynamic-opacity",
   "type": "b",
-  "default": "true",
+  "default": "false",
   "unit": "",
   "kind": "switch"
  },
@@ -3309,8 +3335,8 @@ export const CATALOG: Item[] = [
   "menu": "Windows",
   "group": "Window Blur",
   "title": "Unblur full-screen apps",
-  "help": "",
-  "detail": "",
+  "help": "No blur behind a full-screen window (a game, a video).",
+  "detail": "No blur behind a full-screen window (a game, a video).",
   "source": "blur",
   "key": "unblur-when-fullscreen",
   "type": "b",
@@ -3337,8 +3363,8 @@ export const CATALOG: Item[] = [
   "menu": "Windows",
   "group": "Window Blur",
   "title": "Blur apps in the overview",
-  "help": "",
-  "detail": "",
+  "help": "Keep the blur behind windows while the Overview is open.",
+  "detail": "Keep the blur behind windows while the Overview is open.",
   "source": "blur",
   "key": "blur-on-overview",
   "type": "b",
@@ -3351,8 +3377,8 @@ export const CATALOG: Item[] = [
   "menu": "Windows",
   "group": "Window Blur",
   "title": "Blur strength",
-  "help": "How strong the blur is: the blur radius of the default pipeline. Set in Look.",
-  "detail": "How strong the blur is: the blur radius of the default pipeline. Set in Look.",
+  "help": "How strong the blur is: the blur radius behind windows and the Shell parts, and the dock. The island keeps its own tuned blur. Set in Look.",
+  "detail": "How strong the blur is: the blur radius behind windows and the Shell parts, and the dock. The island keeps its own tuned blur. Set in Look.",
   "source": "niro",
   "key": "blur-strength",
   "type": "i",
@@ -3370,8 +3396,8 @@ export const CATALOG: Item[] = [
   "menu": "Windows",
   "group": "Rounded Corners",
   "title": "Round window corners",
-  "help": "",
-  "detail": "",
+  "help": "Off: no window is rounded (an application with its own rule in the list keeps its rule).",
+  "detail": "Off: no window is rounded (an application with its own rule in the list keeps its rule).",
   "source": "corners",
   "key": "global-rounded-corner-settings",
   "type": "b",
@@ -4130,8 +4156,8 @@ export const CATALOG: Item[] = [
   "menu": "Search",
   "group": "Emoji Picker",
   "title": "Order of the pieces",
-  "help": "Search and the recent row above the emoji, or below them.",
-  "detail": "Search and the recent row above the emoji, or below them.",
+  "help": "Search and the recent row above the emoji, or below them. Takes effect the next time the emoji extension starts (log out and in).",
+  "detail": "Search and the recent row above the emoji, or below them. Takes effect the next time the emoji extension starts (log out and in).",
   "source": "emoji",
   "key": "position",
   "type": "s",
