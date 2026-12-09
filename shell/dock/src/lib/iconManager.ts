@@ -1,6 +1,7 @@
 import Clutter from "gi://Clutter";
 import Gio from "gi://Gio";
 import GLib from "gi://GLib";
+import GObject from "gi://GObject";
 import type Meta from "gi://Meta";
 import Shell from "gi://Shell";
 import St from "gi://St";
@@ -698,6 +699,8 @@ export class IconManager {
     this._positionAppButton();
     this._syncStacks();
     this.syncMinimized(false);
+    // Each icon above told the dock its size while the stacks were still away.
+    if (this._onIconsChanged) this._onIconsChanged();
   }
 
   private _onWindowChange(): void {
@@ -1625,10 +1628,8 @@ export class IconManager {
 
     for (const item of menuItems) {
       const menuItem = new PopupMenu.PopupMenuItem(item.label);
-      this._menuSignals.connect(menuItem, "activate", () => {
-        item.action();
-        this._closeContextMenu();
-      });
+      // The menu closes itself once the item is activated.
+      this._menuSignals.connect(menuItem, "activate", () => item.action());
       menu.addMenuItem(menuItem);
     }
 
@@ -1675,8 +1676,11 @@ export class IconManager {
     if (this._contextMenu) {
       const menu = this._contextMenu;
       this._contextMenu = null;
-      this._menuManager?.removeMenu(menu);
-      menu.destroy();
+      // Destroyed once the click or key that closed it is handled: the menu manager and the clicked item still use it until then.
+      GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+        menu.destroy();
+        return GLib.SOURCE_REMOVE;
+      });
     }
   }
 
@@ -2244,6 +2248,8 @@ export class IconManager {
         if (!this._trashArmed) {
           this._trashArmed = true;
           empty.label.text = "Click again to empty it for good";
+          // Stopped here, the menu does not close: the second click is in the same menu.
+          GObject.signal_stop_emission_by_name(empty, "activate");
           return;
         }
         this._trashArmed = false;
@@ -2252,7 +2258,6 @@ export class IconManager {
         } catch (e) {
           Main.notify(name, `Could not empty the Trash: ${(e as Error).message}`);
         }
-        this._closeStackMenu();
       });
       menu.addMenuItem(empty);
     }
@@ -2279,6 +2284,7 @@ export class IconManager {
     if (menu) {
       menu.close(BoxPointer.PopupAnimation.NONE);
       menu.destroy();
+      this._onContextMenuActorChanged?.(null);
     }
   }
 
@@ -2311,7 +2317,7 @@ export class IconManager {
     const result: Meta.Window[] = [];
     for (const actor of global.get_window_actors()) {
       const win = actor.get_meta_window();
-      if (!win || !win.minimized || !this.isMinimizable(win)) continue;
+      if (!win?.minimized || !this.isMinimizable(win)) continue;
       if (this._workspaceMode === 1 && win.get_workspace() !== active) continue;
       if (!tracker.get_window_app(win)) continue;
       result.push(win);

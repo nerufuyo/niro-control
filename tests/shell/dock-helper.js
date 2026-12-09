@@ -26,6 +26,15 @@
     T.reset = () => { T.patch(); T.log = []; T.frames = []; };
     T.snap = () => { const v = T.vis(), b = T.box(); return {state: v._state, shown: v._shown, slide: +v._slide.value.toFixed(4), ty: +b.translation_y.toFixed(2), op: b.opacity, vis: b.visible, anim: v._slideTimeline !== null, edge: v._edgeLatched}; };
     T.pointer = () => global.get_pointer().slice(0, 2);
+    T.ctr = a => { const [x, y] = a.get_transformed_position(), [w, h] = a.get_transformed_size(); return [Math.round(x + w / 2), Math.round(y + h / 2)]; };
+    // a key combination ('Super_L+2') pressed and released on a virtual keyboard of its own
+    T.keys = names => {
+        T.kb ??= global.stage.context.get_backend().get_default_seat().create_virtual_device(C.InputDeviceType.KEYBOARD_DEVICE);
+        const t = G.get_monotonic_time(), ks = names.split('+').map(n => C[`KEY_${n}`]);
+        ks.forEach((k, i) => T.kb.notify_keyval(t + i * 2000, k, C.KeyState.PRESSED));
+        ks.reverse().forEach((k, i) => T.kb.notify_keyval(t + 30000 + i * 2000, k, C.KeyState.RELEASED));
+        return 1;
+    };
     // icon rows: layout position, size and applied transform of each dock child, and the rendered horizontal extent
     T.geom = () => {
         const b = T.box(), [bx, by] = b.get_position();
