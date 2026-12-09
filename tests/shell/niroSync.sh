@@ -4,9 +4,8 @@
 # GTK stylesheet in step with GNOME's colour scheme, high contrast and the shared look, rewriting only when the content changes.
 set -u
 cd "$(dirname "$0")/../.."
-WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
+WORK=$(mktemp -d); RUNTIME=$(mktemp -d); chmod 700 "$RUNTIME"; trap 'rm -rf "$WORK" "$RUNTIME"' EXIT
 EXTS="$WORK/share/gnome-shell/extensions"; mkdir -p "$EXTS" "$WORK/config"
-for e in "$HOME"/.local/share/*; do case "$(basename "$e")" in gnome-shell|niro-control|niro-snip|island) ;; *) ln -s "$e" "$WORK/share/$(basename "$e")";; esac; done
 for u in island blur; do cp -r ${NIRO_EXT_ROOT:-/usr/share/gnome-shell/extensions}/$u@niro.local "$EXTS/"; chmod -R u+w "$EXTS/$u@niro.local"; done
 cp shell/island/build/src/{niroSync,appearance,appearanceTokens,gtkAdapter,shellTheme}.js "$EXTS/island@niro.local/src/"
 cp shell/blur/components/applications/index.js "$EXTS/blur@niro.local/components/applications/index.js"
@@ -23,6 +22,8 @@ J
 echo light > "$WORK/gtk3-answer"
 FAILS=0; OUT="$WORK/out.txt"; : > "$OUT"
 has() { if grep -q "$2" "$OUT"; then echo "ok   $1"; else echo "FAIL $1 (wanted: $2)"; FAILS=$((FAILS+1)); fi; }
+# The headless shell writes gnome-shell-disable-extensions into its runtime dir, and in the real one a later crash of the real shell would switch off every extension.
+export XDG_RUNTIME_DIR="$RUNTIME"
 timeout 200 dbus-run-session -- env NIRO_GTK3_PROBE="$WORK/probe.js" XDG_DATA_HOME="$WORK/share" XDG_CONFIG_HOME="$WORK/config" XDG_CACHE_HOME="$WORK/cache" GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR="$SCHEMAS" bash -c '
 gnome-shell --headless --wayland --no-x11 --unsafe-mode --wayland-display=niro-sync --virtual-monitor 1280x720 > '"$WORK"'/shell.log 2>&1 & SP=$!
 sleep 20
@@ -113,4 +114,4 @@ has "the global switch also unloads the shell stylesheet" "UNIVERSAL_OFF_SHELL l
 has "and switching it back on restores both" "UNIVERSAL_ON_SHELL loaded=1 gtk_back=1"
 has "a preset's keys, written together, leave both stylesheets solid and consistent" "PRESET_SOLID shell=1 gtk=1"
 if grep -qE "JS ERROR" "$WORK/shell.log"; then echo "FAIL no JS errors in the shell"; grep -E "JS ERROR" "$WORK/shell.log" | head -3; FAILS=$((FAILS+1)); else echo "ok   no JS errors in the shell"; fi
-[ $FAILS = 0 ] && echo "niroSync shell checks: all passed" || echo "niroSync shell checks: $FAILS failed"
+[ $FAILS = 0 ] && echo "niroSync shell checks: all passed" || { echo "niroSync shell checks: $FAILS failed"; exit 1; }

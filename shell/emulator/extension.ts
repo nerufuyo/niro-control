@@ -9,6 +9,16 @@ export default class Emulator extends Extension {
     }
 
     _handle(w) {
+        // A Wayland window is created before its client names it: it is looked at again once it has its class.
+        if (!w.get_wm_class()) {
+            const id = w.connect('notify::wm-class', () => {
+                w.disconnect(id);
+                this._conns = this._conns.filter(([, c]) => c !== id);
+                this._handle(w);
+            });
+            this._conns.push([w, id]);
+            return;
+        }
         if (w.get_wm_class() !== 'Emulator')
             return;
         const apply = () => {

@@ -2,14 +2,17 @@
 # Niro's Shell extensions against a real GNOME Shell (headless, Wayland, its own D-Bus session): they load without errors,
 # the action registry answers over D-Bus, the assistant's gateway (island-daemon --niro-action) obeys the same rules, and the
 # palette finds what it should. Needs the installed package (the extensions are read from /usr/share) and a built daemon.
-# It reads the real dconf (headless.sh only; mascot.sh uses its own) but changes nothing: the only action run is a clipboard copy, and a restart is declined.
+# Its own HOME, XDG folders, runtime dir and in-memory settings: nothing of the real session is read or written, and two runs share no file.
 set -u
 cd "$(dirname "$0")/../.."
-# The test must not write the real ~/.local/share (Search's audit log, snips): run-staged.sh already isolates it, a direct run does here.
-[ -n "${NIRO_TEST_ISOLATED:-}" ] || { export XDG_DATA_HOME; XDG_DATA_HOME=$(mktemp -d); }
+W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
+mkdir -p "$W"/{home,config,cache,data,state,run}; chmod 700 "$W/run"
+export W HOME="$W/home" XDG_CONFIG_HOME="$W/config" XDG_CACHE_HOME="$W/cache" XDG_DATA_HOME="$W/data" XDG_STATE_HOME="$W/state" NIRO_RESTORE_MARKER="$W/state/restored" GSETTINGS_BACKEND=memory
+# The headless shell writes gnome-shell-disable-extensions into its runtime dir, and in the real one a later crash of the real shell would switch off every extension.
+export XDG_RUNTIME_DIR="$W/run"
 DAEMON="${DAEMON:-$PWD/target/release/island-daemon}"
 [ -x "$DAEMON" ] || DAEMON=/usr/bin/island-daemon
-LOG=$(mktemp); trap 'rm -f "$LOG"' EXIT
+LOG="$W/shell.log"
 FAILS=0
 check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected [$3], got [$2]"; FAILS=$((FAILS+1)); fi; }
 has() { if [[ "$2" == *"$3"* ]]; then echo "ok   $1"; else echo "FAIL $1: [$2] lacks [$3]"; FAILS=$((FAILS+1)); fi; }
@@ -17,7 +20,7 @@ has() { if [[ "$2" == *"$3"* ]]; then echo "ok   $1"; else echo "FAIL $1: [$2] l
 timeout 300 dbus-run-session -- bash -c '
 gnome-shell --headless --wayland --no-x11 --unsafe-mode --wayland-display=niro-test --virtual-monitor 1280x720 > '"$LOG"' 2>&1 & SP=$!
 sleep 22
-[ -n "${NIRO_EXT_ROOT:-}" ] && { for e in island dock search blur corners emoji emulator tile; do gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell --method org.gnome.Shell.Eval "Main.extensionManager.enableExtension(\"$e@niro.local\")" >/dev/null 2>&1; done; sleep 10; }
+{ for e in island dock search blur corners emoji emulator tile; do gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell --method org.gnome.Shell.Eval "Main.extensionManager.enableExtension(\"$e@niro.local\")" >/dev/null 2>&1; done; sleep 10; }
 export DAEMON='"$DAEMON"'
 eval_js() { gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell --method org.gnome.Shell.Eval "$1" 2>&1; }
 call() { gdbus call --session --dest org.niro.Search --object-path /org/niro/Search --method org.niro.Search."$@" 2>&1; }
@@ -38,12 +41,12 @@ echo "AI_UNKNOWN $($DAEMON --niro-action "system.format-disk" "{}" | grep -o "co
 echo "AI_SHELLID $($DAEMON --niro-action "system.lock;rm -rf" "{}" | grep -o "code\":\"[a-z]*")"
 echo "AI_ARGS $($DAEMON --niro-action profile.apply "{\"id\":5}" | grep -o "code\":\"[a-z]*")"
 echo "MODAL_BASE $(eval_js "Main.modalCount" | grep -oE "[0-9]+.\)$" | grep -oE "^[0-9]+")"
-( $DAEMON --niro-action system.restart "{}" > /tmp/niro_restart.txt 2>&1 & ); sleep 2
+( $DAEMON --niro-action system.restart "{}" > $W/restart.txt 2>&1 & ); sleep 2
 echo "MODAL $(eval_js "Main.modalCount" | grep -oE "[0-9]+.\)$" | grep -oE "^[0-9]+")"
 echo "DUP $($DAEMON --niro-action system.restart "{}" | grep -o "code\":\"[a-z]*")"
 eval_js "(function(){ const find=(a)=>{ if (a instanceof imports.gi.St.Button && a.label==\"Cancel\") return a; for (const c of a.get_children?.()??[]) { const r=find(c); if (r) return r; } return null; }; const b=find(Main.uiGroup); if(b) b.emit(\"clicked\", 1); return \"x\"; })()" >/dev/null
 sleep 2
-echo "DECLINED $(grep -o "code\":\"[a-z]*" /tmp/niro_restart.txt)"
+echo "DECLINED $(grep -o "code\":\"[a-z]*" $W/restart.txt)"
 for q in "2*pi" "20 gb to mb" "dock pos" "profile" "qqqzzzxx"; do
   eval_js "$O._open(); $O._entry.set_text(\"$q\"); JSON.stringify($O._results.map(r=>r.section+\":\"+r.title).slice(0,3))" | sed "s/^/QUERY[$q] /"
 done
@@ -54,7 +57,7 @@ eval_js "$O._close(); \"x\"" >/dev/null
 echo "ONCE $(eval_js "(function(){ const o=$O._once; return [o.begin(), o.begin()].join(); })()" | grep -o "true,false")"
 eval_js "$O._once.end()" >/dev/null
 # focus comes back to the window that had it when the palette closes
-( WAYLAND_DISPLAY=niro-test GDK_BACKEND=wayland gjs -c "imports.gi.versions.Gtk=\"4.0\"; const {Gtk,GLib}=imports.gi; Gtk.init(); new Gtk.Window({title:\"focus-probe\"}).present(); GLib.MainLoop.new(null,false).run();" >/dev/null 2>&1 & echo $! > /tmp/niro_probe.pid ); sleep 5
+( WAYLAND_DISPLAY=niro-test GDK_BACKEND=wayland gjs -c "imports.gi.versions.Gtk=\"4.0\"; const {Gtk,GLib}=imports.gi; Gtk.init(); new Gtk.Window({title:\"focus-probe\"}).present(); GLib.MainLoop.new(null,false).run();" >/dev/null 2>&1 & echo $! > $W/probe.pid ); sleep 5
 eval_js "global.get_window_actors().find(a=>a.meta_window.title==\"focus-probe\").meta_window.activate(global.get_current_time()); \"x\"" >/dev/null; sleep 2
 echo "FOCUS_BEFORE $(eval_js "global.display.focus_window ? global.display.focus_window.title : \"none\"" | grep -o "focus-probe\|none")"
 eval_js "$O._open(); \"x\"" >/dev/null; sleep 1; eval_js "$O._close(); \"x\"" >/dev/null; sleep 1
@@ -64,12 +67,12 @@ echo "FOCUS_AFTER $(eval_js "global.display.focus_window ? global.display.focus_
 echo "ADAPTIVE $(eval_js "$O._pref = (k, f) => k === \"adaptive-suggestions\" ? true : f; const r = $O._adaptiveSuggestion(); delete $O._pref; String(r)")"
 echo "ADAPTROW $(eval_js "$O._adaptive = {profile: {id: \"deep-work\", name: \"Deep Work\"}, reason: \"Code is in front\"}; const t = $O._suggestions()[0]; $O._adaptive = null; t.title + \"|\" + t.action")"
 # ---- Search runtime: permissions, planner, macros, adaptive (the settings are the real ones, in the shell'"'"'s own memory backend; config files go to a scratch dir)
-CFG=/tmp/niro-headless-cfg; rm -rf $CFG
+CFG=$W/cfg; rm -rf $CFG
 eval_js "$O._configPath = n => \"$CFG/\" + n; \"x\"" >/dev/null
 setpref() { eval_js "new imports.gi.Gio.Settings({schema_id: \"org.niro.control\"}).set_boolean(\"$1\", $2); \"x\"" >/dev/null; }
 click() { eval_js "(function(){ const find=(a)=>{ if (a instanceof imports.gi.St.Button && a.label==\"$1\") return a; for (const c of a.get_children?.()??[]) { const r=find(c); if (r) return r; } return null; }; const b=find(Main.uiGroup); if(b) b.emit(\"clicked\", 1); return b ? \"clicked\" : \"nobutton\"; })()" | grep -o "clicked\|nobutton"; }
 # ask: runs a call that opens a dialog, presses a button, and prints the call'"'"'s answer
-ask() { local btn="$1"; shift; ( call "$@" > /tmp/niro_ask.txt 2>&1 & ); sleep 1.5; click "$btn" >/dev/null; sleep 1.5; cat /tmp/niro_ask.txt; }
+ask() { local btn="$1"; shift; ( call "$@" > $W/ask.txt 2>&1 & ); sleep 1.5; click "$btn" >/dev/null; sleep 1.5; cat $W/ask.txt; }
 echo "PERM_OFF_LIST $(call ListGrants | grep -o "enforced\":[a-z]*")"
 echo "PERM_OFF_RUN $(call RunAction clipboard.copy "{\"text\":\"p0\"}" | grep -o "\"ok\":[a-z]*")"
 setpref permissions-enforced true
@@ -176,12 +179,12 @@ setpref smart-clipboard false
 setpref perf-recording false
 echo "SX_LOOPS_CLEARED $(eval_js "JSON.stringify($O._hub._state().loops)")"
 eval_js "delete $O._configPath; \"x\"" >/dev/null; rm -rf $CFG
-kill $(cat /tmp/niro_probe.pid) 2>/dev/null
+kill $(cat $W/probe.pid) 2>/dev/null
 echo "HISTORY $(call History 50 | grep -o "\"caller\":\"[a-z-]*\"" | sort -u | tr "\n" " ")"
 } 2>&1 | grep -E "^(STATE|ACTIONS|NOHANDLER|AVAIL|NETSPEED|BATTERY|ZOOM|PREF|SWITCHER|ADAPTIVE|ADAPTROW|PERM_|GRANT_|REVOKE|PLAN_|FLOWEV_|MACRO_|ADAPT_|SX_|COPY|UNKNOWN|EXTRA|AI_|MODAL|MODAL_BASE|DUP|DECLINED|QUERY|HISTORY|KEYS|ONCE|FOCUS_)"
-kill $SP; wait $SP 2>/dev/null' > /tmp/niro_headless.out 2>&1
+kill $SP; wait $SP 2>/dev/null' > "$W/out" 2>&1
 
-OUT=$(grep -E "^(STATE|ACTIONS|NOHANDLER|AVAIL|NETSPEED|BATTERY|ZOOM|PREF|SWITCHER|ADAPTIVE|ADAPTROW|PERM_|GRANT_|REVOKE|PLAN_|FLOWEV_|MACRO_|ADAPT_|SX_|COPY|UNKNOWN|EXTRA|AI_|MODAL|MODAL_BASE|DUP|DECLINED|QUERY|HISTORY|KEYS|ONCE|FOCUS_)" /tmp/niro_headless.out)
+OUT=$(grep -E "^(STATE|ACTIONS|NOHANDLER|AVAIL|NETSPEED|BATTERY|ZOOM|PREF|SWITCHER|ADAPTIVE|ADAPTROW|PERM_|GRANT_|REVOKE|PLAN_|FLOWEV_|MACRO_|ADAPT_|SX_|COPY|UNKNOWN|EXTRA|AI_|MODAL|MODAL_BASE|DUP|DECLINED|QUERY|HISTORY|KEYS|ONCE|FOCUS_)" "$W/out")
 has "all eight extensions active" "$OUT" "island=State:ACTIVE dock=State:ACTIVE search=State:ACTIVE blur=State:ACTIVE corners=State:ACTIVE emoji=State:ACTIVE emulator=State:ACTIVE tile=State:ACTIVE"
 has "seventy-eight actions listed" "$OUT" "ACTIONS 78"
 has "no handlers exposed" "$OUT" "NOHANDLER 0"

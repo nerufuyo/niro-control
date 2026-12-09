@@ -8,8 +8,8 @@ use zbus::{fdo, interface};
 use crate::clock::now_ms;
 use crate::store::Store;
 
-/// The longest delay a reminder takes: a week.
-const MAX_DELAY_MS: u64 = 7 * 24 * 60 * 60 * 1000;
+/// The longest delay a reminder takes: 32 days, so the next time of one the island repeats every month always fits.
+const MAX_DELAY_MS: u64 = 32 * 24 * 60 * 60 * 1000;
 
 /// The reminders D-Bus service, kept on disk so they survive a restart.
 pub struct RemindersService {
@@ -42,7 +42,7 @@ impl RemindersService {
     ) -> fdo::Result<u64> {
         if delay_ms > MAX_DELAY_MS {
             return Err(fdo::Error::InvalidArgs(
-                "a reminder is at most a week away".into(),
+                "a reminder is at most 32 days away".into(),
             ));
         }
         let id = self
@@ -71,5 +71,16 @@ impl RemindersService {
     #[zbus(property)]
     fn items(&self) -> String {
         serde_json::to_string(self.reminders.items()).unwrap_or_default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_reminder_repeated_every_month_fits() {
+        // Its next time is up to 31 days on, an hour more when the clocks go back on the way.
+        assert!(MAX_DELAY_MS >= (31 * 24 + 1) * 60 * 60 * 1000);
     }
 }

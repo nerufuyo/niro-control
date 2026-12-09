@@ -170,6 +170,8 @@ export default class EmojiCopy extends Extension {
     }
 
     if (this._cursorAnchor) {
+      // The menu destroyed with the button below reaches for its source actor, which must not be the anchor destroyed here.
+      this.super_btn.menu.sourceActor = this.super_btn;
       Main.uiGroup.remove_child(this._cursorAnchor);
       this._cursorAnchor.destroy();
       this._cursorAnchor = null;

@@ -23,3 +23,9 @@ test('arrange: the best match with a kind bonus leads, sections never split, cal
     const calc = arrange([r('Applications', 'x', 100), r('Calculator', '4', 100)]);
     assert.equal(calc[0].section, 'Calculator');
 });
+
+test('arrange: "Tools above applications" off lets an application lead a tool for an equal match; on keeps the tool first', () => {
+    const rows = () => [{section: 'Tools', title: 'a UUID', score: 85}, {section: 'Applications', title: 'UUID Studio', score: 85}];
+    assert.deepEqual(arrange(rows(), false).map(x => x.section), ['Applications', 'Tools']);
+    assert.deepEqual(arrange(rows()).map(x => x.section), ['Tools', 'Applications']);
+});

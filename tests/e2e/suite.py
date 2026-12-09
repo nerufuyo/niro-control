@@ -19,6 +19,15 @@ def open_search(c, query=''):
         c.inp.type(query, gap=0.02)
         c.wait(lambda s: s['search']['text'] == query, 3)
     return ms
+def ask(c, query, pred, tries=1):
+    """Open Search, type `query`, wait until pred(result rows), close it: (rows, matched). Tries again for what Search reads when it opens (apps, windows)."""
+    for _ in range(tries):
+        open_search(c, query)
+        s, _ = c.wait(lambda s: pred(s['search']['results']), 3)
+        rows = (s or c.t.snap())['search']['results']
+        c.inp.tap('esc'); c.wait(lambda s: s['search']['state'] == 'Closed', 3)
+        if s: return rows, True
+    return rows, False
 def island_rect(c): return c.t.snap()['island']['rect']
 def hover_island(c):
     r = island_rect(c); c.pointer_to(int(r['x'] + r['w'] / 2), int(r['y'] + r['h'] / 2))
@@ -121,6 +130,77 @@ class SrchSpam(S):
         s, ms = c.wait(lambda s: s['search']['state'] == 'Closed' and not s['search']['visible'] and s['modal'] == 0, 5)
         c.check('closed, hidden, no grab', s is not None, c.t.snap()['search'])
         open_search(c); c.check('Search still opens afterwards', c.t.snap()['search']['visible'])
+
+
+class SrchToolsAboveApps(S):
+    id = 'E2E-SRCH-08'; component = 'Search'; title = '"Tools above applications" orders a tool and an application that both match'
+    expected = 'With an application "UUID Studio" installed, "uuid" lists the application first while the switch is off, and the tool first while it is on'
+    def run(self, c):
+        self.setup(c)
+        apps = os.path.join(os.environ['XDG_DATA_HOME'], 'applications'); os.makedirs(apps, exist_ok=True)
+        open(os.path.join(apps, 'e2e-uuid.desktop'), 'w').write('[Desktop Entry]\nType=Application\nName=UUID Studio\nExec=true\n')
+        both = lambda r: {'Tools', 'Applications'} <= {x['section'] for x in r}
+        try:
+            for on in ('false', 'true'):
+                gset('org.niro.control', 'tools-above-apps', on)
+                rows, ok = ask(c, 'uuid', both, tries=8)       # the new .desktop file is found a few seconds after it is written
+                order = [x['section'] for x in rows]
+                first, then = ('Tools', 'Applications') if on == 'true' else ('Applications', 'Tools')
+                c.check(f'switch {on}: {first} above {then}', ok and order.index(first) < order.index(then), order)
+        finally:
+            gset('org.niro.control', 'tools-above-apps', 'true')
+
+
+class SrchProviderHint(S):
+    id = 'E2E-SRCH-09'; component = 'Search'; title = "A provider's own hint shows while other rows match its keyword"
+    expected = '"next" with an empty calendar says "Nothing coming up" beside the settings rows that also match "next"'
+    def run(self, c):
+        self.setup(c); open_search(c, 'next')
+        s, _ = c.wait(lambda s: s['search']['results'] and 'Nothing coming up' in (s['search']['status'] or ''), 4)
+        c.check('the calendar hint shows with the other rows', s is not None, c.t.snap()['search'])
+
+
+class SrchLayoutRestore(S):
+    id = 'E2E-SRCH-10'; component = 'Search'; title = 'Saving and restoring a layout of a maximized window logs no warning'
+    expected = '"layout save e2e" then "layout e2e" (both with Enter) restore the window, and the shell log gains no warning about (un)maximize'
+    def run(self, c):
+        self.setup(c)
+        rt = os.environ['XDG_RUNTIME_DIR']; disp = next(n for n in os.listdir(rt) if n.startswith('niro-e2e-') and not n.endswith('.lock'))
+        js = ("imports.gi.versions.Gtk = '4.0'; const {Gtk} = imports.gi; const app = new Gtk.Application({application_id: 'org.niro.e2e.layout'});"
+              "app.connect('activate', () => { const w = new Gtk.ApplicationWindow({application: app, title: 'E2E layout window'}); w.maximize(); w.present(); }); app.run([]);")
+        win = subprocess.Popen(['gjs', '-c', js], env=dict(os.environ, WAYLAND_DISPLAY=disp, GDK_BACKEND='wayland'), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        saved = os.path.join(os.environ['XDG_CONFIG_HOME'], 'niro-search', 'layouts.json')
+        try:
+            _, ok = ask(c, 'e2e layout window', lambda r: any(x['section'] == 'Windows' for x in r), tries=8)
+            c.check('the window is open', ok)
+            open_search(c, 'layout save e2e'); c.wait(lambda s: [x['action'] for x in s['search']['results'][:1]] == ['layout.save'], 3); c.inp.tap('enter')
+            for _ in range(30):
+                if os.path.exists(saved) and '"max":true' in open(saved).read(): break
+                time.sleep(0.1)
+            c.check('the layout is saved with the window maximized', os.path.exists(saved) and '"max":true' in open(saved).read())
+            open_search(c, 'layout e2e'); c.wait(lambda s: [x['action'] for x in s['search']['results'][:1]] == ['layout.restore'], 3); c.inp.tap('enter')
+            c.wait(lambda s: s['search']['state'] == 'Closed', 3); c.sleep(1.5)
+            bad = [l.strip() for l in open(os.path.join(os.environ['E2E_OUT'], 'shell.log'), errors='replace') if 'WARNING' in l and 'maximize' in l]
+            c.check('no (un)maximize warning in the shell log', not bad, bad[:2])
+        finally:
+            win.terminate(); win.wait(5)
+
+
+class SrchNoteFolder(S):
+    id = 'E2E-SRCH-11'; component = 'Search'; title = 'A note is saved where its row says, with no user-dirs file'
+    expected = 'Without ~/.config/user-dirs.dirs, "note e2e milk" + Enter adds the line to ~/Documents/Niro/notes.md, as the row says'
+    def run(self, c):
+        self.setup(c)
+        c.check('the session has no user-dirs file', not os.path.exists(os.path.join(os.environ['XDG_CONFIG_HOME'], 'user-dirs.dirs')))
+        notes = os.path.join(os.environ['HOME'], 'Documents', 'Niro', 'notes.md')
+        open_search(c, 'note e2e milk')
+        s, _ = c.wait(lambda s: [x['action'] for x in s['search']['results'][:1]] == ['note.add'], 3)
+        c.check('the first row saves the note in Documents/Niro', s is not None and 'Documents/Niro' in s['search']['results'][0]['subtitle'], c.t.snap()['search']['results'][:1])
+        c.inp.tap('enter')
+        for _ in range(30):
+            if os.path.exists(notes) and 'e2e milk' in open(notes).read(): break
+            time.sleep(0.1)
+        c.check('the line is in ~/Documents/Niro/notes.md', os.path.exists(notes) and 'e2e milk' in open(notes).read(), os.listdir(os.environ['HOME']))
 
 
 class DockEdge(S):
@@ -256,7 +336,7 @@ class Lifecycle(S):
 
 
 ALL = [SrchOpenClose, SrchRapidTyping, SrchNavigation, SrchEnter, SrchEnterWhileOpening, SrchEnterWhileClosing, SrchSpam,
-       DockEdge, DockNeighbours, IslandHover, IslandInterrupt, XSearchOverIsland, XIslandWhileSearch, ReducedMotion, Lifecycle]
+       SrchToolsAboveApps, SrchProviderHint, SrchLayoutRestore, SrchNoteFolder, DockEdge, DockNeighbours, IslandHover, IslandInterrupt, XSearchOverIsland, XIslandWhileSearch, ReducedMotion, Lifecycle]
 
 if __name__ == '__main__':
     only = os.environ.get('E2E_ONLY', '')

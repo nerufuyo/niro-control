@@ -628,8 +628,9 @@ export default class NiroSearch extends Extension {
         const calc = calculate(q, this._vars);
         if (calc) add('Calculator', {title: calc.assign ? `${calc.assign} = ${calc.text}` : calc.text, subtitle: calc.assign ? `Remembered until you log out: use ${calc.assign} in later sums  ·  Enter keeps it and copies`
             : `${q} =  ·  Enter copies  ·  ans is this result`, score: 100, action: 'clipboard.copy', args: {text: calc.text.replace(/,/g, '')}, iconName: ICON.Calculator, toast: true, calc: {assign: calc.assign, value: calc.value}});
+        const toolsFirst = this._pref('tools-above-apps', true);
         const tool = toolQuery(q, this._toolEnv());
-        if (tool) add('Tools', {title: tool.title, subtitle: tool.subtitle, score: this._pref('tools-above-apps', true) ? 100 : 30, action: 'clipboard.copy', args: {text: tool.copy}, iconName: ICON.Tools, toast: true});
+        if (tool) add('Tools', {title: tool.title, subtitle: tool.subtitle, score: toolsFirst ? 100 : 30, action: 'clipboard.copy', args: {text: tool.copy}, iconName: ICON.Tools, toast: true});
         const conv = convert(q);
         if (conv) add('Conversion', {title: conv.text, subtitle: `${q}  ·  Enter copies`, score: 100, action: 'clipboard.copy', args: {text: conv.text}, iconName: ICON.Conversion, toast: true});
 
@@ -764,7 +765,7 @@ export default class NiroSearch extends Extension {
         const fn = fileNeedle(q);
         if (fn) for (const f of this._files.get(fn.toLowerCase()) ?? [])
             add('Files', {title: f.name, subtitle: `${f.folder}  ·  Enter opens it`, iconName: ICON.Files, action: 'file.open', args: {path: f.path}, toast: true, score: 85});
-        return arrange(out);
+        return arrange(out, toolsFirst);
     }
 
     /** An answer from the web: the cached value, or null while it is being fetched (the list is drawn again when it arrives). */
@@ -823,7 +824,7 @@ export default class NiroSearch extends Extension {
 
     /** A file of Documents/Niro (or, with `config`, one under ~/.config) as text; '' when it is not there. */
     _niroFile(name, config = false) {
-        const root = config ? GLib.get_user_config_dir() : `${GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOCUMENTS) ?? GLib.get_home_dir()}/Niro`;
+        const root = config ? GLib.get_user_config_dir() : `${GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOCUMENTS) ?? `${GLib.get_home_dir()}/Documents`}/Niro`;
         try { return new TextDecoder().decode(GLib.file_get_contents(`${root}/${name}`)[1]); } catch (_e) { return ''; }
     }
 
@@ -1151,9 +1152,7 @@ export default class NiroSearch extends Extension {
         this._motion?.dropHighlights();
         if (failure) {
             this._say(`Search failed: ${failure}`);
-        } else if (results.length) {
-            this._status.visible = false;
-        } else if (!this._status.visible) {
+        } else if (!results.length && !this._status.visible) {
             this._say((this._rateBusy || (this._held && !this._rested)) && moneyQuery(query) ? 'Looking up the exchange rate…' : query.trim() ? `Nothing matches "${query.trim()}". Try an app name, a setting, "profile", or a sum like 2 + 2.` : 'Start typing to search.');
         }
         let section = null;

@@ -8,6 +8,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(readlink -f "${NIRO_ROOT:-$HERE/../..}"); OUT=$(readlink -f "${1:-$(mktemp -d)}"); mkdir -p "$OUT"
 WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$WORK"/{config,cache,home,data,run,state,share/glib-2.0/schemas}; chmod 700 "$WORK/run"
+# The headless shell writes gnome-shell-disable-extensions into its runtime dir, and in the real one a later crash of the real shell would switch off every extension.
 export HOME="$WORK/home" XDG_CONFIG_HOME="$WORK/config" XDG_CACHE_HOME="$WORK/cache" XDG_DATA_HOME="$WORK/data" XDG_STATE_HOME="$WORK/state" XDG_RUNTIME_DIR="$WORK/run" GSETTINGS_BACKEND=keyfile
 EXT="$XDG_DATA_HOME/gnome-shell/extensions/tile@niro.local"; mkdir -p "$EXT/shared"
 cp -r "$ROOT/shell/tile/." "$EXT/"; cp "$ROOT"/shell/shared/{windowGroups,snapshot,monitorManager}.js "$EXT/shared/"

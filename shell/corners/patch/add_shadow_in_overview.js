@@ -92,8 +92,9 @@ const OverviewShadowActorClone = GObject.registerClass({}, class extends Clutter
         }
         // Scale the shadow by the same scale factor that the window preview
         // is scaled by.
-        const containerScaleFactor = windowContainerBox.get_width() /
-            metaWindow.get_frame_rect().width;
+        // A window that is not sized yet has a frame 0 wide: 0/0 would give the shadow a NaN box.
+        const frameWidth = metaWindow.get_frame_rect().width;
+        const containerScaleFactor = frameWidth ? windowContainerBox.get_width() / frameWidth : 0;
         const paddings = SHADOW_PADDING *
             containerScaleFactor *
             windowScaleFactor(metaWindow);

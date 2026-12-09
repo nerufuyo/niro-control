@@ -56,7 +56,9 @@ if (radius.read() !== 20 || keep.read() !== true) fail('nested corner fields did
 const raw = stores.by.corners.get_value('global-rounded-corner-settings').deep_unpack();
 for (const k of ['padding', 'smoothing', 'borderColor', 'enabled']) if (!(k in raw)) fail(`corner field ${k} was lost`);
 
-if (!Gtk.init_check()) {
+// GTK 4.24 answers true to a second init_check after a first one failed: ask once
+const display = Gtk.init_check();
+if (!display) {
     print('controlUi: bindings ok; no display, window checks skipped');
 } else {
     Adw.init();
@@ -107,7 +109,7 @@ if (!Gtk.init_check()) {
 }
 
 // The shortcut recorder, driven with key events: records, refuses a clash or a bare key, clears, cancels
-if (Gtk.init_check()) {
+if (display) {
     const {shortcutRecorder} = await import('../../control/build/components.js');
     const {Model} = await import('../../control/build/pages.js');
     const Gdk = (await import('gi://Gdk?version=4.0')).default;
@@ -134,7 +136,7 @@ if (Gtk.init_check()) {
 }
 
 // Simple and Advanced: only what is shown changes. Every setting keeps a row in both modes, and no value moves.
-if (Gtk.init_check()) {
+if (display) {
     const {buildWindow} = await import('../../control/build/window.js');
     const {ProfileEngine} = await import('../../control/build/profiles.js');
     const {homeData} = await import('../../control/build/homePage.js');
@@ -197,4 +199,19 @@ if (Gtk.init_check()) {
     if (JSON.stringify(ids) !== JSON.stringify(['configuration', 'extensions', 'service', 'profile', 'recovery', 'restart', 'gaming', 'stability'])) fail(`health rows: ${ids}`);
     if (d.health.some(h => !['healthy', 'attention', 'recovery', 'unavailable'].includes(h.state))) fail('a health row has no valid state');
     print('controlUi: modes and home ok');
+}
+
+// The narrowest window holds every page, and side by side the sidebar and the pages fit before the window collapses
+// (the 820 px of the breakpoint in window.ts)
+if (display) {
+    const {buildWindow} = await import('../../control/build/window.js');
+    const app = new Adw.Application({application_id: 'org.niro.ControlWidthTest'});
+    app.register(null);
+    const {window} = buildWindow(app);
+    const split = window.get_content(), need = () => split.measure(Gtk.Orientation.HORIZONTAL, -1)[0];
+    split.set_collapsed(true);
+    if (need() > window.get_size_request()[0]) fail(`the pages need ${need()} px, the window can be ${window.get_size_request()[0]} px narrow`);
+    split.set_collapsed(false);
+    if (need() > 820) fail(`side by side the panel needs ${need()} px, more than the 820 px where it collapses`);
+    print('controlUi: narrow widths ok');
 }
