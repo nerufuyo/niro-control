@@ -119,6 +119,8 @@ class DirectServer : Service() {
         private const val NOTIFICATION = 7301
         private const val CHANNEL = "direct"
         const val SERVICE_TYPE = "_niro._tcp"
+        /** Where the phone listens when it can: niro-phone tries it on the addresses it remembers. */
+        const val PORT = 47821
         const val MAX_FRAME = 16 * 1024 * 1024
         /** Connections that haven't proven a paired key yet: more wait their turn by being refused. */
         private const val UNVERIFIED = 4
@@ -185,7 +187,10 @@ class DirectServer : Service() {
                 }
                 init(keys.keyManagers, arrayOf(anyClient), SecureRandom())
             }
-            val socket = (tls.serverSocketFactory.createServerSocket(0) as SSLServerSocket).apply {
+            // A fixed port first, so a paired computer can reach the phone without mDNS (over Tailscale,
+            // say); any free one if it's taken.
+            val socket = ((runCatching { tls.serverSocketFactory.createServerSocket(PORT) }.getOrNull()
+                ?: tls.serverSocketFactory.createServerSocket(0)) as SSLServerSocket).apply {
                 needClientAuth = true
                 enabledProtocols = arrayOf("TLSv1.3")
             }

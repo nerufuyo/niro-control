@@ -24,12 +24,30 @@ async fn main() -> Result<()> {
     match std::env::args().nth(1).as_deref() {
         Some("pair") => pair_phone(&dir).await,
         Some("run") => run(&dir).await,
+        Some("host") => {
+            let mut paired = Paired::load(&dir).context("not paired yet: run niro-phone pair")?;
+            match (std::env::args().nth(2).as_deref(), std::env::args().nth(3)) {
+                (Some("add"), Some(h)) if link::parse_host(&h).is_some() => {
+                    if !paired.hosts.contains(&h) {
+                        paired.hosts.push(h);
+                    }
+                }
+                (Some("remove"), Some(h)) => paired.hosts.retain(|x| *x != h),
+                (Some("list") | None, _) => {}
+                _ => bail!("usage: niro-phone host [list | add IP[:PORT] | remove IP[:PORT]]"),
+            }
+            paired.save(&dir)?;
+            for h in &paired.hosts {
+                println!("{h}");
+            }
+            Ok(())
+        }
         Some("forget") => {
             let _ = std::fs::remove_file(dir.join("phone.json"));
             eprintln!("Forgotten. Remove this computer in the Niro phone app too.");
             Ok(())
         }
-        _ => bail!("usage: niro-phone pair | run | forget"),
+        _ => bail!("usage: niro-phone pair | run | host | forget"),
     }
 }
 
@@ -76,23 +94,38 @@ async fn try_pair(service: &discovery::Service, id: &Identity, secret: &[u8], na
                 bail!("the phone's proof is wrong");
             }
             let model = answer["model"].as_str().unwrap_or("your phone").to_string();
-            return Ok(Paired { key: pair::hex(&phone), model });
+            return Ok(Paired { key: pair::hex(&phone), model, hosts: vec![], last: None });
         }
     }
 }
 
 async fn run(dir: &std::path::Path) -> Result<()> {
-    let paired = Paired::load(dir).context("not paired yet: run niro-phone pair")?;
+    let mut paired = Paired::load(dir).context("not paired yet: run niro-phone pair")?;
     let key: [u8; 32] = pair::unhex(&paired.key).and_then(|k| k.try_into().ok()).context("phone.json is damaged")?;
     let id = Identity::load_or_create(dir)?;
     let want = format!("niro-{}", &paired.key[..16]);
     let mut stdin = BufReader::new(tokio::io::stdin()).lines();
     let mut stdout = tokio::io::stdout();
     loop {
+        // mDNS on this network first, then where the phone was last, then the addresses given
+        // (Tailscale): the pinned key decides, whichever address answers.
         let services = discovery::browse(SERVICE, Duration::from_secs(3)).await.unwrap_or_default();
-        for service in services.iter().filter(|s| s.name == want) {
-            match link::connect(&service.addr, service.port, &id, Some(key)).await {
+        let mut tries: Vec<(String, u16)> = services.iter().filter(|s| s.name == want).map(|s| (s.addr.clone(), s.port)).collect();
+        for h in paired.last.iter().chain(&paired.hosts) {
+            if let Some(t) = link::parse_host(h)
+                && !tries.contains(&t)
+            {
+                tries.push(t);
+            }
+        }
+        for (addr, port) in tries {
+            match link::connect(&addr, port, &id, Some(key)).await {
                 Ok((tls, _)) => {
+                    let here = format!("{addr}:{port}");
+                    if paired.last.as_ref() != Some(&here) {
+                        paired.last = Some(here);
+                        let _ = paired.save(dir);
+                    }
                     let why = session(tls, &mut stdin, &mut stdout).await;
                     line(&mut stdout, &json!({"t": "niro-disconnected", "why": format!("{why:#}")})).await?;
                     if why.to_string() == "stdin closed" {
@@ -100,7 +133,7 @@ async fn run(dir: &std::path::Path) -> Result<()> {
                     }
                     break;
                 }
-                Err(e) => eprintln!("niro-phone: {}:{}: {e:#}", service.addr, service.port),
+                Err(e) => eprintln!("niro-phone: {addr}:{port}: {e:#}"),
             }
         }
         tokio::time::sleep(Duration::from_secs(5)).await;

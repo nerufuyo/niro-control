@@ -115,6 +115,11 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        // Some phones (Xiaomi's Autostart) drop the boot and update broadcasts: opening the app
+        // puts the listener back for its paired computers.
+        if (dev.niro.phone.direct.DirectKeys.isOn(this) && dev.niro.phone.direct.DirectKeys.paired(this).isNotEmpty()) {
+            dev.niro.phone.direct.DirectServer.start(this)
+        }
         handler.post(refresh)
     }
 

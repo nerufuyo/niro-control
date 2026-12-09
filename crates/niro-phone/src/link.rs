@@ -33,6 +33,24 @@ pub struct Paired {
     /// SHA-256 of the phone's SubjectPublicKeyInfo, in hex.
     pub key: String,
     pub model: String,
+    /// Addresses to try when mDNS doesn't find the phone (its Tailscale IP, say): "ip" or "ip:port".
+    #[serde(default)]
+    pub hosts: Vec<String>,
+    /// Where the phone was last reached.
+    #[serde(default)]
+    pub last: Option<String>,
+}
+
+/// The phone app's fixed port (DirectServer.PORT), for an address given without one.
+pub const PORT: u16 = 47821;
+
+/// "ip" or "ip:port" (IPv4), as an address and port; None if it isn't one.
+pub fn parse_host(host: &str) -> Option<(String, u16)> {
+    let (ip, port) = match host.rsplit_once(':') {
+        Some((ip, port)) => (ip, port.parse().ok()?),
+        None => (host, PORT),
+    };
+    ip.parse::<std::net::Ipv4Addr>().ok().map(|ip| (ip.to_string(), port))
 }
 
 impl Paired {
@@ -166,6 +184,17 @@ mod tests {
     use super::*;
 
     #[test]
+    fn hosts() {
+        assert_eq!(parse_host("100.1.2.3"), Some(("100.1.2.3".into(), PORT)));
+        assert_eq!(parse_host("10.0.0.2:9"), Some(("10.0.0.2".into(), 9)));
+        assert_eq!(parse_host("phone.local"), None);
+        assert_eq!(parse_host("1.2.3.4:x"), None);
+        // An older phone.json, without hosts, still loads.
+        let old: Paired = serde_json::from_str(r#"{"key":"ab","model":"P"}"#).unwrap();
+        assert!(old.hosts.is_empty() && old.last.is_none());
+    }
+
+    #[test]
     fn identity_is_stable_and_private() {
         let dir = std::env::temp_dir().join(format!("niro-phone-test-{}", std::process::id()));
         let a = Identity::load_or_create(&dir).unwrap();
@@ -173,7 +202,7 @@ mod tests {
         assert_eq!(a.fingerprint, b.fingerprint, "a fresh certificate keeps the key's fingerprint");
         use std::os::unix::fs::PermissionsExt;
         assert_eq!(std::fs::metadata(dir.join("key.pem")).unwrap().permissions().mode() & 0o777, 0o600);
-        Paired { key: "ab".into(), model: "Pixel".into() }.save(&dir).unwrap();
+        Paired { key: "ab".into(), model: "Pixel".into(), hosts: vec![], last: None }.save(&dir).unwrap();
         assert_eq!(Paired::load(&dir).unwrap().model, "Pixel");
         std::fs::remove_dir_all(dir).unwrap();
     }
