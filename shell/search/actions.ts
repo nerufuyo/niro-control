@@ -192,7 +192,7 @@ export function autostartEntries(): {id: string; name: string; off: boolean; pat
 
 /** Documents/Niro, where notes, to-dos and habits are kept as plain files. */
 export function niroFolder(): string {
-    const dir = `${GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOCUMENTS) ?? GLib.get_home_dir()}/Niro`;
+    const dir = `${GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOCUMENTS) ?? `${GLib.get_home_dir()}/Documents`}/Niro`;
     GLib.mkdir_with_parents(dir, 0o755);
     return dir;
 }
@@ -397,12 +397,14 @@ export function buildRegistry() {
             if (!saved) throw new Error(`no layout called "${name}"`);
             const open = normalWindows();
             const moves = planMoves(saved, open.map((w: any) => ({cls: w.get_wm_class() ?? ''})));
+            // GNOME 49 dropped the flags of (un)maximize, and GJS only warns about an extra argument, so no catch can tell.
+            const flags = parseInt(PACKAGE_VERSION, 10) >= 49 ? [] : [Meta.MaximizeFlags.BOTH];
             for (const {index, saved: s} of moves) {
                 const w = open[index];
                 try {
                     if (s.ws < global.workspace_manager.get_n_workspaces()) w.change_workspace_by_index(s.ws, false);
-                    try { w.unmaximize(Meta.MaximizeFlags.BOTH); } catch (_e) { w.unmaximize(); }
-                    if (s.max) w.maximize(Meta.MaximizeFlags.BOTH);
+                    w.unmaximize(...flags);
+                    if (s.max) w.maximize(...flags);
                     else w.move_resize_frame(false, s.x, s.y, s.w, s.h);
                 } catch (_e) { try { w.move_resize_frame(false, s.x, s.y, s.w, s.h); } catch (_e2) { /* leave it */ } }
             }
