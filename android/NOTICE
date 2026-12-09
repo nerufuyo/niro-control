@@ -1,0 +1,95 @@
+Niro (the Android app of Niro Control)
+Modified from Nearside on 2026-12-09: renamed to Niro (package dev.niro.phone, the niro://
+scheme, the _niro._tcp service, niro- sockets and pairing labels), with Niro's icon and its
+pairing page on Niro's site. Licensed under the GNU Affero General Public License, version 3
+or (at your option) any later version (see LICENSE). Niro Control is not affiliated with
+Nearside. The upstream notice follows, unchanged.
+
+===============================================================================
+Nearside
+Copyright 2026 The Nearside contributors
+
+This product is licensed under the GNU Affero General Public License, version 3 or
+(at your option) any later version (see LICENSE). The third-party code below keeps its
+own licence; the Apache License 2.0 is compatible with the AGPLv3.
+
+-------------------------------------------------------------------------------
+This product includes code adapted from scrcpy.
+
+  Copyright (C) 2018 Genymobile
+  Copyright (C) 2018-2026 Romain Vimont
+  Licensed under the Apache License, Version 2.0
+  https://github.com/Genymobile/scrcpy
+
+  Adapted in the Android helper (android/app/src/main/java/dev/nearside/helper):
+    - Workarounds.kt          from server/.../Workarounds.java and FakeContext.java
+    - display/Hidden.kt       from server/.../wrappers/*.java
+    - display/DisplaySession.kt  encoder setup and input injection
+    - display/Keyboard.kt     UHID keyboard setup (server/.../control/UhidManager.java,
+                              app/src/hid/hid_keyboard.c)
+
+-------------------------------------------------------------------------------
+This product includes code derived from the Android Open Source Project (adb).
+
+  Copyright (C) The Android Open Source Project
+  Licensed under the Apache License, Version 2.0
+  https://android.googlesource.com/platform/packages/modules/adb
+
+  The native adb client (mac/Sources/NativeAdb) implements the adb wire protocol,
+  wireless-debugging pairing, the file sync protocol and adb's key format after AOSP's
+  adb sources; AdbKey.swift mirrors crypto/x509_generator.cpp and
+  libcrypto_utils' android_pubkey_encode.
+
+-------------------------------------------------------------------------------
+This product depends on, and the Mac app statically links, the following.
+
+  SwiftNIO SSL, SwiftNIO, Swift Atomics, Swift Collections, Swift System
+    Copyright Apple Inc. and the SwiftNIO / Swift project authors
+    Licensed under the Apache License, Version 2.0
+    https://github.com/apple/swift-nio-ssl
+    https://github.com/apple/swift-nio
+    https://github.com/apple/swift-atomics
+    https://github.com/apple/swift-collections
+    https://github.com/apple/swift-system
+    SwiftNIO SSL's own NOTICE (including its credits to Netty and grpc-swift) applies:
+    https://github.com/apple/swift-nio-ssl/blob/main/NOTICE.txt
+
+  BoringSSL (bundled in SwiftNIO SSL)
+    Copyright The BoringSSL Authors, and portions Copyright The OpenSSL Project and
+    Eric Young (eay@cryptsoft.com)
+    Licensed under the Apache License, Version 2.0
+    https://boringssl.googlesource.com/boringssl/+/refs/heads/main/LICENSE
+
+  Sparkle (bundled as Sparkle.framework, for app updates)
+    Copyright (c) 2006-2013 Andy Matuschak, and the Sparkle project contributors
+    Licensed under the MIT License; its own LICENSE, including the external licences it
+    lists, applies: https://github.com/sparkle-project/Sparkle/blob/2.x/LICENSE
+
+-------------------------------------------------------------------------------
+The Windows app also includes the following (as separate files next to it).
+
+  The Swift runtime and Foundation (Copyright Apple Inc. and the Swift project authors,
+    Apache License 2.0 with Runtime Library Exception, https://swift.org)
+  FFmpeg (video and sound decoding; https://ffmpeg.org), licensed under the GNU Lesser
+    General Public License 2.1 or later: the unmodified shared libraries (avcodec, avutil,
+    swscale, ...) from https://github.com/BtbN/FFmpeg-Builds; FFmpeg-LICENSE.txt is next to
+    them, and the source is at https://ffmpeg.org/download.html
+  WinSparkle (updates; Copyright Vaclav Slavik, MIT License, https://winsparkle.org;
+    WinSparkle-COPYING.txt is next to it)
+  The Windows App SDK and .NET (Copyright Microsoft Corporation, MIT License,
+    https://github.com/microsoft/WindowsAppSDK, https://github.com/dotnet/runtime)
+  The Microsoft Visual C++ runtime (redistributed under its licence terms)
+  Vortice.Windows (Copyright Amer Koleci and contributors, MIT License,
+    https://github.com/amerkoleci/Vortice.Windows)
+  NAudio (Copyright Mark Heath and contributors, MIT License, https://github.com/naudio/NAudio)
+  FFmpeg.AutoGen (Copyright Ruslan Balanukhin, MIT License,
+    https://github.com/Ruslan-B/FFmpeg.AutoGen)
+  QRCoder (Copyright Raffael Herrmann and contributors, MIT License,
+    https://github.com/codebude/QRCoder)
+
+-------------------------------------------------------------------------------
+Techniques (no code copied)
+
+  Shizuku (Copyright RikkaApps, Apache License 2.0, https://github.com/RikkaApps/Shizuku)
+    The shell-uid helper hands the app a Binder through a ContentProvider call, as Shizuku
+    does.

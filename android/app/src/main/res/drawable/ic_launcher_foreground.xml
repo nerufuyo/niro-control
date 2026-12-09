@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Niro's mark: the N and its red full stop (from data/icons/hicolor/scalable/apps/org.niro.Control.svg). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="0.75" android:scaleY="0.75" android:translateX="6" android:translateY="1.875">
+        <path android:fillColor="#FFFFFF" android:pathData="M28,94V44h12l26,34V44h12v50H66L40,60v34z" />
+        <path android:fillColor="#E8472B" android:pathData="M93,81 A7,7 0 1 1 93,95 A7,7 0 1 1 93,81 Z" />
+    </group>
+</vector>

@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- For focus and screen-time apps: see which apps are in computer windows, and close one
+         (ComputerAppsProvider). Dangerous, so the person grants it on the phone, app by app. -->
+    <permission
+        android:name="${applicationId}.permission.COMPUTER_APPS"
+        android:label="see and close apps open on your computer through ${appLabel}"
+        android:protectionLevel="dangerous" />
+
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- The setup without Wireless debugging only: computers paired with the phone connect to
+         the app on the local network (DirectServer). It connects to nothing itself, and nothing
+         listens unless that setup is in use. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- Granted once over ADB by the Mac during setup; lets the app re-enable wireless debugging. -->
+    <uses-permission
+        android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+
+    <!-- Lets notification mirroring show each app's name and icon (Android 11 package visibility). -->
+    <uses-permission
+        android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
+
+    <!-- "Received from your Mac" for files; granted by the Mac over adb. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Phone status on the Mac: the network type (5G, LTE) and whether it's on Wi-Fi.
+         READ_PHONE_STATE is granted by the Mac at setup; nothing asks on the phone. -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Updates from the computer in the simple setup (DirectServer); the user confirms each. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Recent photos in the Mac's panel; granted or revoked by the Mac's setting. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+
+    <!-- SMS in the Mac's Messages window; granted by the Mac over adb. -->
+    <uses-permission android:name="android.permission.READ_SMS" />
+    <uses-permission android:name="android.permission.SEND_SMS" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- Recent calls in the computer's Calls window. -->
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
+
+    <application
+        android:allowBackup="false"
+        android:label="${appLabel}"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:theme="@android:style/Theme.DeviceDefault">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Home screen of the Mac's phone window; only the shell (our helper) holds this permission. -->
+        <activity
+            android:name=".phone.HomeActivity"
+            android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"
+            android:excludeFromRecents="true"
+            android:taskAffinity="${applicationId}.phonehome"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density"
+            android:resizeableActivity="true"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+
+        <!-- A computer's pairing link (from Niro's website, scanned from the computer's
+             screen): asks before pairing, every time. -->
+        <activity
+            android:name=".direct.PairActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="niro" android:host="pair" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".direct.DirectServer"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+        <receiver
+            android:name=".direct.PhoneUpdate$StatusReceiver"
+            android:exported="false" />
+
+        <!-- "Send to computer" in the share sheet. -->
+        <activity
+            android:name=".ShareActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="Send to computer"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
+
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- "Stop" on the apps-open-on-your-Mac notification. -->
+        <receiver
+            android:name=".phone.InUseNotification$StopReceiver"
+            android:exported="false" />
+
+        <!-- Thaws the app so queued helper calls run; see link/WakeReceiver. -->
+        <receiver
+            android:name=".link.WakeReceiver"
+            android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL">
+            <intent-filter>
+                <action android:name="${applicationId}.WAKE" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Access is granted by the Mac over adb; see NotificationMirror. -->
+        <service
+            android:name=".NotificationMirror"
+            android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!--
+          The helper (shell uid) calls this once to hand the app its Binder (Shizuku-style).
+          Only shell may call: INTERACT_ACROSS_USERS_FULL is signature|installer|... which shell
+          holds and third-party apps can't get, and call() also checks the calling uid.
+        -->
+        <provider
+            android:name=".link.HelperLinkProvider"
+            android:authorities="${applicationId}.link"
+            android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+        <!-- Which apps are in computer windows, for apps holding COMPUTER_APPS (checked in call()). -->
+        <provider
+            android:name=".link.ComputerAppsProvider"
+            android:authorities="${applicationId}.computer"
+            android:exported="true" />
+        <!-- Files dropped on a Mac window, served to the app they're shared with (a grant each). -->
+        <provider
+            android:name=".phone.DroppedFiles"
+            android:authorities="${applicationId}.dropped"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+        <!-- Hands the helper SystemBarsHost's Binder; in the host's process. -->
+        <provider
+            android:name=".phone.SystemBarsProvider"
+            android:authorities="${applicationId}.bars"
+            android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+    </application>
+    <!-- The phone's system bars on the helper's displays, with the shell's permissions. Started
+         by the helper with `am instrument` (no-restart) only while phone-app windows need it: it
+         joins the app's running process (or starts it) without restarting the app. -->
+    <!-- Fully qualified: a relative name here is resolved against the application id, which the
+         dev build changes (dev.niro.phone.dev), and Android then can't find the class. -->
+    <instrumentation
+        android:name="dev.niro.phone.phone.SystemBarsHost"
+        android:targetPackage="${applicationId}"
+        android:targetProcesses="${applicationId}" />
+</manifest>

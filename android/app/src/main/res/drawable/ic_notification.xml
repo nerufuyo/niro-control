@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Niro's symbolic mark (data/icons/hicolor/symbolic/apps/org.niro.Control-symbolic.svg). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <group android:scaleX="1.5" android:scaleY="1.5" android:translateX="0.3" android:translateY="-0.3">
+        <path android:fillColor="#FFFFFF" android:pathData="M2,12V4h1.8l3.4,4.9V4H9v8H7.2L3.8,7.1V12z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M12.2,9.6 A1.4,1.4 0 1 1 12.2,12.4 A1.4,1.4 0 1 1 12.2,9.6 Z" />
+    </group>
+</vector>

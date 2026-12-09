@@ -1,0 +1,27 @@
+[package]
+name = "niro-phone"
+description = "Niro Phone: the computer side of Nearside's direct link (no Wireless debugging), for Linux"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+# A port of Nearside's computer side (AGPL-3.0-or-later), so this crate keeps that licence: see NOTICE.
+license = "AGPL-3.0-or-later"
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+dirs.workspace = true
+futures-util.workspace = true
+hmac.workspace = true
+qrcode.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+subtle.workspace = true
+tokio = { workspace = true, features = ["io-std"] }
+zbus.workspace = true
+rcgen = { version = "0.13", default-features = false, features = ["ring", "pem"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+rustls-webpki = { version = "0.103", default-features = false, features = ["ring", "std"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring"] }
