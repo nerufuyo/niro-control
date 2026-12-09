@@ -47,9 +47,9 @@ install -D -m 644 shell/emulator/metadata.json "$EXT/metadata.json"
 
 # --- The island's programs (Rust): daemon, shelf window, speech recognition
 FEATURES=(); { command -v glslc >/dev/null && pkg-config --exists vulkan; } || FEATURES=(--no-default-features)
-cargo build --release -p island-daemon -p island-shelf >&2
+cargo build --release -p island-daemon -p island-shelf -p niro-phone >&2
 cargo build --release -p island-whisper "${FEATURES[@]}" >&2
-for b in island-daemon island-shelf island-whisper; do install -D -m 755 "target/release/$b" "$P/usr/bin/$b"; done
+for b in island-daemon island-shelf island-whisper niro-phone; do install -D -m 755 "target/release/$b" "$P/usr/bin/$b"; done
 install -D -m 755 scripts/island-charge-limit "$P/usr/bin/island-charge-limit"
 install -D -m 755 scripts/island-setup-voice.sh "$P/usr/bin/island-setup-voice"
 install -D -m 755 scripts/niro-doctor "$P/usr/bin/niro-doctor"
@@ -61,6 +61,9 @@ sed -e 's|@BINDIR@|/usr/bin|' -e 's|file://%h/.local/share/doc/island|file:///us
 install -D -m 644 data/fonts/InterVariable.ttf "$P/usr/share/fonts/$FONTDIR/InterVariable.ttf"
 install -D -m 644 data/fonts/Inter-LICENSE.txt "$P/usr/share/fonts/$FONTDIR/Inter-LICENSE.txt"
 install -D -m 644 README.md "$P/usr/share/doc/niro-control/README.md"
+# niro-phone is a port of Nearside (AGPL-3.0-or-later): its licence and notice ship with it.
+install -D -m 644 crates/niro-phone/NOTICE "$P/usr/share/doc/niro-control/niro-phone/NOTICE"
+install -D -m 644 android/LICENSE "$P/usr/share/doc/niro-control/niro-phone/LICENSE"
 
 # --- The control panel, the shared schema, the defaults
 for f in control/build/*.js; do install -D -m 644 "$f" "$P/usr/share/niro-control/$(basename "$f")"; done

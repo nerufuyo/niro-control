@@ -9,7 +9,7 @@ milliseconds unless the name says `_us` (microseconds).
 What reads what the user copied (`Clipboard1.Items`, `GetText` and `Search`), steers the
 assistant (every `Assistant1` method but `ClearChat`), answer an AI agent
 (`Agents1.Resolve` and `SetPresent`), change an AI's settings (`Agents1.SetHooked`) or share
-with a phone (`Share1.Start`, `Stop` and `Answer`), pair a device (every `Devices1` method) answer GNOME Shell only, where the extension runs; any other caller gets
+with a phone (`Share1.Start`, `Stop` and `Answer`), pair a device (every `Devices1` method) or message the phone (`Phone1.Send`) answer GNOME Shell only, where the extension runs; any other caller gets
 `org.freedesktop.DBus.Error.AccessDenied`.
 
 `island-daemon --version`, `island-daemon --doctor` (what works: the service, speech
@@ -205,6 +205,25 @@ Shell only.
 | `Devices` | `s` | `[{device_id, name, paired_at_ms, online, status}]`, `status` being what the device last said (`battery`, `charging`, `temp_c`, `rssi`, `fw`) or null; never a key. Kept in `~/.local/share/island/devices.json`. |
 | `Pairing` | `s` | `{active, expires_at_ms}`: whether a code is open, and when it ends. `active` turns false by itself when the time is up, the tries are used or a device paired, with `PropertiesChanged`. Never the code. |
 | `Request` | `s` | `{pending, device_id?, name?}`: a device that typed the right code and waits for `Answer`. |
+
+## org.niro.island.Phone1
+
+The paired Android phone, through the Niro phone app (`android/`, a rebranded fork of
+Nearside's). While a phone is paired (`niro-phone pair`), island-daemon runs `niro-phone run`, a
+separate program (AGPL-3.0-or-later, see `crates/niro-phone/NOTICE`), and starts it again ten
+seconds after it ends. The link is TLS 1.3 with both keys pinned, found over mDNS
+(`_niro._tcp`) or at the addresses `niro-phone host add` keeps (a Tailscale IP, say).
+
+The phone's notifications are shown as the desktop's (org.freedesktop.Notifications), with
+their buttons (not reply buttons); closing one here closes it on the phone, and one the phone
+takes down goes here too. Text kept by `Clipboard1.AddText` goes to the phone (secrets the
+history refuses never do); the phone's clips come back as `Clip`.
+
+| Member | Signature | |
+|---|---|---|
+| `Send(s message)` | | A message to the phone app, as a JSON object with `t` (`{"t":"media-cmd","cmd":"pause"}`). `InvalidArgs` otherwise. GNOME Shell only. |
+| `Clip(s text)` | signal | Text copied or shared on the phone, for the clipboard. Sent to GNOME Shell alone. |
+| `State` | `s` | `{paired, connected, status, media}`: `paired` is the phone's model or null; `status` is `{battery, charging, network, signal, wifi}` or null; `media` is `{app, title, artist, playing, pos, dur}` or null. |
 
 ## org.niro.island.Clipboard1
 

@@ -97,6 +97,13 @@ const INTERFACES = {
             <property name="Request" type="s" access="read"/>`),
         properties: {Devices: 'niroDevices', Pairing: 'niroPairing', Request: 'niroRequest'},
     },
+    phone: {
+        xml: node('Phone1', `
+            <method name="Send"><arg name="message" type="s" direction="in"/></method>
+            <signal name="Clip"><arg name="text" type="s"/></signal>
+            <property name="State" type="s" access="read"/>`),
+        properties: {State: 'phone'},
+    },
     clipboard: {
         xml: node('Clipboard1', `
             <method name="AddText"><arg name="text" type="s" direction="in"/><arg name="app_id" type="s" direction="in"/><arg type="t" direction="out"/></method>
@@ -368,6 +375,10 @@ export class Daemon extends Signals.EventEmitter {
             break;
         case 'Received':
             this.emit('phone-received', args[0]);
+            break;
+        case 'Clip':
+            // Phone1's: text copied on the phone (sent to GNOME Shell alone).
+            this.emit('phone-clip', args[0]);
             break;
         case 'Event':
             try {
