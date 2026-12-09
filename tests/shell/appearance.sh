@@ -4,15 +4,16 @@
 # happens only when the rule asks for it and the global allowance is on; safe mode and the global switch end every effect.
 set -u
 cd "$(dirname "$0")/../.."
-WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
+WORK=$(mktemp -d); RUNTIME=$(mktemp -d); chmod 700 "$RUNTIME"; trap 'rm -rf "$WORK" "$RUNTIME"' EXIT
 SHARE="$WORK/share"; mkdir -p "$SHARE/gnome-shell/extensions"
-for e in "$HOME"/.local/share/*; do case "$(basename "$e")" in gnome-shell|niro-control|niro-snip|island) ;; *) ln -s "$e" "$SHARE/$(basename "$e")";; esac; done
 cp -r ${NIRO_EXT_ROOT:-/usr/share/gnome-shell/extensions}/blur@niro.local "$SHARE/gnome-shell/extensions/"; chmod -R u+w "$SHARE/gnome-shell/extensions/blur@niro.local"
 cp shell/blur/components/applications/index.js "$SHARE/gnome-shell/extensions/blur@niro.local/components/applications/index.js"
 SCHEMAS="$WORK/schemas"; mkdir "$SCHEMAS"; cp control/org.niro.control.gschema.xml "$SCHEMAS/"; glib-compile-schemas "$SCHEMAS"   # the repository's schema, not the installed one
 FAILS=0
 check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected [$3], got [$2]"; FAILS=$((FAILS+1)); fi; }
 OUT="$WORK/out.txt"
+# The headless shell writes gnome-shell-disable-extensions into its runtime dir, and in the real one a later crash of the real shell would switch off every extension.
+export XDG_RUNTIME_DIR="$RUNTIME"
 timeout 200 dbus-run-session -- env XDG_DATA_HOME="$SHARE" GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR="$SCHEMAS" bash -c '
 gnome-shell --headless --wayland --no-x11 --unsafe-mode --wayland-display=niro-app --virtual-monitor 1280x720 > '"$WORK"'/shell.log 2>&1 & SP=$!
 sleep 20
@@ -47,4 +48,4 @@ has "with the allowance only the rule's window fades" "RULES_ALLOWED org.niro.Te
 has "safe mode: no blur, no fade" "SAFE org.niro.TestA=false/255 org.niro.TestB=false/255 org.niro.TestC=false/255"
 has "the old fade switch fades every window except the excluded one (opt-in, with its warning)" "LEGACY org.niro.TestA=true/204 org.niro.TestB=false/255 org.niro.TestC=true/204"
 has "global switch off: no effect on any window" "OFF org.niro.TestA=false/255 org.niro.TestB=false/255 org.niro.TestC=false/255"
-[ $FAILS = 0 ] && echo "appearance shell checks: all passed" || echo "appearance shell checks: $FAILS failed"
+[ $FAILS = 0 ] && echo "appearance shell checks: all passed" || { echo "appearance shell checks: $FAILS failed"; exit 1; }

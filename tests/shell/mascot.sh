@@ -7,12 +7,14 @@ export GSETTINGS_BACKEND=${GSETTINGS_BACKEND:-memory}   # never the real dconf: 
 cd "$(dirname "$0")/../.."
 # The test must not write the real ~/.local/share (Search's audit log, snips): run-staged.sh already isolates it, a direct run does here.
 [ -n "${NIRO_TEST_ISOLATED:-}" ] || { export XDG_DATA_HOME; XDG_DATA_HOME=$(mktemp -d); }
-LOG=$(mktemp); trap 'rm -f "$LOG"' EXIT
+LOG=$(mktemp); RUNTIME=$(mktemp -d); chmod 700 "$RUNTIME"; trap 'rm -f "$LOG"; rm -rf "$RUNTIME"' EXIT
 SHOTS="${NIRO_SHOTS:-}"
 FAILS=0
 check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected [$3], got [$2]"; FAILS=$((FAILS+1)); fi; }
 below() { if awk -v a="$2" -v b="$3" 'BEGIN{exit !(a<b)}'; then echo "ok   $1 ($2 < $3)"; else echo "FAIL $1: $2 is not below $3"; FAILS=$((FAILS+1)); fi; }
 
+# The headless shell writes gnome-shell-disable-extensions into its runtime dir, and in the real one a later crash of the real shell would switch off every extension.
+export XDG_RUNTIME_DIR="$RUNTIME"
 timeout 200 dbus-run-session -- bash -c '
 gnome-shell --headless --wayland --no-x11 --unsafe-mode --wayland-display=niro-mascot --virtual-monitor 1440x900 > '"$LOG"' 2>&1 & SP=$!
 sleep 22

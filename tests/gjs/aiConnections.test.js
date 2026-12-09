@@ -89,15 +89,19 @@ print('aiConnections: ok');
     // the buttons are there for the AIs that are not signed in
     const buttons = all(group, w => w instanceof Gtk.Button && w.get_label() === 'Sign in');
     if (buttons.length !== 4) fail(`${buttons.length} Sign in buttons, 4 expected`);
-    // a real terminal runs the line (ptyxis here, when it exists)
-    if (GLib.find_program_in_path('ptyxis')) {
+    // a real terminal runs the line (ptyxis here, when it exists); ptyxis starts it through the systemd user manager, which a private test bus lacks
+    const systemd = () => { try { return Gio.DBus.session.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'NameHasOwner', new GLib.Variant('(s)', ['org.freedesktop.systemd1']), null, 0, -1, null).deep_unpack()[0]; } catch (_e) { return false; } };
+    if (GLib.find_program_in_path('ptyxis') && !systemd()) {
+        print('aiConnections: terminal check skipped: no systemd user manager on this session bus, so ptyxis cannot run a command');
+    } else if (GLib.find_program_in_path('ptyxis')) {
         const out = `${tmp}/ran`;
         const cmd = terminalCommand(`echo ok > ${out}`, has(['ptyxis']));
-        Gio.Subprocess.new(cmd, Gio.SubprocessFlags.NONE);
+        const terminal = Gio.Subprocess.new(cmd, Gio.SubprocessFlags.NONE);
         const loop = GLib.MainLoop.new(null, false);
         let tries = 0;
         GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => { if (GLib.file_test(out, GLib.FileTest.EXISTS) || ++tries > 40) { loop.quit(); return GLib.SOURCE_REMOVE; } return GLib.SOURCE_CONTINUE; });
         loop.run();
+        terminal.force_exit();   // its agent goes with it: no terminal outlives the test
         if (!GLib.file_test(out, GLib.FileTest.EXISTS)) fail('ptyxis did not run the command');
     }
     print('aiConnections sign-in: ok');
