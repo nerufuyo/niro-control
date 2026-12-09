@@ -102,7 +102,7 @@ export const CompactView = GObject.registerClass({
         this._timeouts = {};
         /** The live activities (recording, call, music, timer) in order, and whether two or more share the island (see `_refresh`). */
         this._activities = [];
-        /** Clones of signs fading out where they were (see `_leave`). */
+        /** Signs fading out where they were, each in a holder of its own (see `_leave`). */
         this._ghosts = new Set();
 
         const row = new St.BoxLayout({style_class: 'island-compact-row', x_expand: true, y_expand: true});
@@ -561,6 +561,8 @@ export const CompactView = GObject.registerClass({
 
     /** Puts `sign` in `side`, fading in (after `delay` ms) once on screen: one sign giving way to another reads as a change. */
     _swap(side, sign, delay = 0) {
+        // A sign back before its fade-out ended is taken out of the holder it fades in (see `_leave`).
+        sign?.get_parent()?.remove_child(sign);
         this._leave(side.child);
         side.child = sign;
         if (!sign || !this.mapped || !motionOn())
@@ -597,22 +599,27 @@ export const CompactView = GObject.registerClass({
         }
     }
 
-    /** A sign that leaves (the timer ended, the song stopped) fades out where it was, as a clone of it, while the slot is already given
-     * to what comes next: the slot's width follows at once, the sign does not vanish with it. */
+    /** A sign that leaves (the timer ended, the song stopped) fades out where it was, moved out of its slot, while the slot is already
+     * given to what comes next: the slot's width follows at once, the sign does not vanish with it. */
     _leave(old) {
         if (!old || old.opacity === 0 || !this.mapped || !motionOn())
             return;
-        const ghost = new Clutter.Clone({source: old, x_expand: false, y_expand: false,
+        // The sign itself, not a clone: a clone paints its source, and a sign off the stage has no style to paint with.
+        const ghost = new St.Bin({x_expand: false, y_expand: false,
             x_align: Clutter.ActorAlign.START, y_align: Clutter.ActorAlign.START, reactive: false});
         const [x, y] = old.get_transformed_position();
         const [left, top] = this.get_transformed_position();
         ghost.set_translation(x - left, y - top, 0);
-        ghost.opacity = old.opacity;
+        old.get_parent().remove_child(old);
+        ghost.child = old;
         this._ghosts.add(ghost);
         this.add_child(ghost);
         ghost.ease({opacity: 0, duration: dur(GHOST_MS), mode: Clutter.AnimationMode.EASE_IN_QUAD, onStopped: () => {
-            if (this._ghosts.delete(ghost))
+            // The sign is kept for its next time: only its holder goes.
+            if (this._ghosts.delete(ghost)) {
+                ghost.child = null;
                 ghost.destroy();
+            }
         }});
     }
 
@@ -744,8 +751,10 @@ export const CompactView = GObject.registerClass({
         // Emptied first: a ghost's own stop callback then finds it gone and leaves it be.
         const ghosts = [...this._ghosts];
         this._ghosts.clear();
-        for (const ghost of ghosts)
+        for (const ghost of ghosts) {
+            ghost.child = null;
             ghost.destroy();
+        }
         for (const name of Object.keys(this._timeouts))
             this._cancel(name);
         this._daemon.disconnect(this._daemonChanged);

@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {registerHooks} from 'node:module';
 import {nextDue, recurrence} from '../../shell/island/build/src/reminderRules.js';
+
+// GNOME faked: the watcher only sets GLib timeouts.
+registerHooks({resolve: (spec, ctx, next) => spec === 'gi://GLib'
+    ? {url: 'data:text/javascript,export default {timeout_add: () => 1, source_remove() {}}', shortCircuit: true} : next(spec, ctx)});
+const {ReminderWatcher} = await import('../../shell/island/build/src/reminders.js');
 
 test('recurring reminders: the marker ends the text, the text is shown without it', () => {
     assert.deepEqual({...recurrence('take the pill /daily'), next: undefined}, {text: 'take the pill', period: 86400000, label: 'every day', marked: 'take the pill /daily', next: undefined});
@@ -39,4 +45,23 @@ test('recurring reminders: fixed-period helper', () => {
     const day = 86400000, due = 1000 * day + 9 * 3600000;
     assert.equal(nextDue(due, due - 5, day), due);
     assert.equal(nextDue(due, due + 3 * day + 5, day), due + 4 * day);
+});
+
+test('recurring reminders: put back before the shown one goes, and kept when island-daemon will not take it back', async () => {
+    for (const answer of [[2], null]) {
+        const calls = [];
+        const daemon = {
+            state: {reminders: [{id: 1, text: 'rent /monthly', due_ms: Date.now() - 1000}]},
+            connect: () => 1, disconnect() {},
+            call: async (_name, method, ...args) => { calls.push([method, ...args]); return method === 'Add' ? answer : []; },
+        };
+        let shown;
+        const watcher = new ReminderWatcher(daemon, (_item, done) => (shown = done));
+        await shown();
+        assert.deepEqual(calls.map(([method]) => method), answer ? ['Add', 'Dismiss'] : ['Add']);
+        const [, delay, text] = calls[0];
+        assert.equal(text, 'rent /monthly');
+        assert.ok(delay > 7 * 86400000 && delay <= 32 * 86400000, `${delay} ms: past a week, within island-daemon's 32 days`);
+        watcher.destroy();
+    }
 });

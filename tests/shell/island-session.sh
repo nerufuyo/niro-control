@@ -33,7 +33,7 @@ if [ "${1:-}" = "--inner" ]; then
     source "$STEPS"
     stop_player
     # Counted while the shell still runs: its own teardown (a GC sweep as it quits) is not the extension's.
-    echo "SHELL_LOG_ERRORS $(grep -c -E 'JS ERROR|Gjs-CRITICAL|TypeError|ReferenceError|JS WARNING' "$OUT/shell.log")"
+    echo "SHELL_LOG_ERRORS $(grep -c -E 'JS ERROR|Gjs-CRITICAL|St-CRITICAL|TypeError|ReferenceError|JS WARNING' "$OUT/shell.log")"
     kill $SP 2>/dev/null; wait $SP 2>/dev/null
     exit 0
 fi
