@@ -22,17 +22,20 @@ use tokio::net::TcpStream;
 use tokio_rustls::TlsConnector;
 use tokio_rustls::client::TlsStream;
 
-/// `~/.config/niro-control/phone`: this computer's key and the paired phone.
+/// `~/.config/niro-control/phone`: this computer's key and the paired phones.
 pub fn dir() -> PathBuf {
     dirs::config_dir().unwrap_or_else(|| PathBuf::from(".")).join("niro-control/phone")
 }
 
-/// The paired phone, as `phone.json`.
-#[derive(Serialize, Deserialize, Debug, Clone)]
+/// A paired phone, as `phone-<id>.json` (`phone.json` from when there could only be one).
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct Paired {
     /// SHA-256 of the phone's SubjectPublicKeyInfo, in hex.
     pub key: String,
     pub model: String,
+    /// What the phone calls itself ("Redmi 12"); empty until it said.
+    #[serde(default)]
+    pub name: String,
     /// Addresses to try when mDNS doesn't find the phone (its Tailscale IP, say): "ip" or "ip:port".
     #[serde(default)]
     pub hosts: Vec<String>,
@@ -54,12 +57,57 @@ pub fn parse_host(host: &str) -> Option<(String, u16)> {
 }
 
 impl Paired {
-    pub fn load(dir: &Path) -> Option<Paired> {
-        serde_json::from_slice(&std::fs::read(dir.join("phone.json")).ok()?).ok()
+    /// The key's start: what the phone announces itself by, and what the commands take.
+    pub fn id(&self) -> &str {
+        self.key.get(..16).unwrap_or(&self.key)
+    }
+
+    /// Every paired phone. Each has a file of its own: their links save where each was last, at any time.
+    pub fn all(dir: &Path) -> Vec<Paired> {
+        let mut files: Vec<PathBuf> = std::fs::read_dir(dir).into_iter().flatten().flatten().map(|f| f.path()).collect();
+        files.retain(|f| f.extension().is_some_and(|e| e == "json") && f.file_name().is_some_and(|n| n.to_string_lossy().starts_with("phone")));
+        // "phone-…" sorts before "phone.json": a phone in both is read from its own file.
+        files.sort();
+        let mut all: Vec<Paired> = files.iter().filter_map(|f| serde_json::from_slice(&std::fs::read(f).ok()?).ok()).collect();
+        all.sort_by(|a, b| a.key.cmp(&b.key));
+        all.dedup_by(|b, a| a.key == b.key);
+        all
+    }
+
+    pub fn find(dir: &Path, id: &str) -> Option<Paired> {
+        Paired::all(dir).into_iter().find(|p| p.id() == id)
+    }
+
+    /// Changes what is kept of a phone, read afresh; one forgotten meanwhile stays forgotten.
+    pub fn update(dir: &Path, id: &str, change: impl FnOnce(&mut Paired)) -> Result<()> {
+        let Some(before) = Paired::find(dir, id) else { return Ok(()) };
+        let mut after = before.clone();
+        change(&mut after);
+        if after != before { after.save(dir) } else { Ok(()) }
     }
 
     pub fn save(&self, dir: &Path) -> Result<()> {
-        write_private(&dir.join("phone.json"), &serde_json::to_vec_pretty(self)?)
+        write_private(&dir.join(format!("phone-{}.json", self.id())), &serde_json::to_vec_pretty(self)?)?;
+        self.remove_old(dir)
+    }
+
+    pub fn forget(&self, dir: &Path) -> Result<()> {
+        // The old file first: were it to stay behind, the phone would be back.
+        self.remove_old(dir)?;
+        match std::fs::remove_file(dir.join(format!("phone-{}.json", self.id()))) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),
+            _ => Ok(()),
+        }
+    }
+
+    /// Takes `phone.json` away if it is this phone's.
+    fn remove_old(&self, dir: &Path) -> Result<()> {
+        let old = dir.join("phone.json");
+        let same = std::fs::read(&old).ok().and_then(|b| serde_json::from_slice::<Paired>(&b).ok()).is_some_and(|p| p.key == self.key);
+        if same {
+            std::fs::remove_file(old)?;
+        }
+        Ok(())
     }
 }
 
@@ -202,8 +250,28 @@ mod tests {
         assert_eq!(a.fingerprint, b.fingerprint, "a fresh certificate keeps the key's fingerprint");
         use std::os::unix::fs::PermissionsExt;
         assert_eq!(std::fs::metadata(dir.join("key.pem")).unwrap().permissions().mode() & 0o777, 0o600);
-        Paired { key: "ab".into(), model: "Pixel".into(), hosts: vec![], last: None }.save(&dir).unwrap();
-        assert_eq!(Paired::load(&dir).unwrap().model, "Pixel");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn keeps_several_phones() {
+        let dir = std::env::temp_dir().join(format!("niro-phone-several-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (a, b) = ("a".repeat(64), "b".repeat(64));
+        // The one phone an older Niro paired, then a second.
+        std::fs::write(dir.join("phone.json"), format!(r#"{{"key":"{a}","model":"Old"}}"#)).unwrap();
+        Paired { key: b.clone(), model: "New".into(), name: String::new(), hosts: vec![], last: None }.save(&dir).unwrap();
+        assert_eq!(Paired::all(&dir).iter().map(|p| p.model.as_str()).collect::<Vec<_>>(), ["Old", "New"]);
+
+        // Saved again, the old one moves to a file of its own; the other is left alone.
+        Paired::update(&dir, &a[..16], |p| p.name = "Redmi 12".into()).unwrap();
+        assert!(!dir.join("phone.json").exists());
+        assert_eq!(Paired::find(&dir, &a[..16]).unwrap().name, "Redmi 12");
+        assert_eq!(Paired::all(&dir).len(), 2);
+
+        Paired::find(&dir, &a[..16]).unwrap().forget(&dir).unwrap();
+        Paired::update(&dir, &a[..16], |p| p.name = "back?".into()).unwrap();
+        assert_eq!(Paired::all(&dir).iter().map(|p| p.model.as_str()).collect::<Vec<_>>(), ["New"]);
         std::fs::remove_dir_all(dir).unwrap();
     }
 

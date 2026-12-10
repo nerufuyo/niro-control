@@ -4,8 +4,11 @@
 package dev.niro.phone
 
 import android.app.Notification
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.RemoteInput
+import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -68,6 +71,15 @@ class NotificationMirror : NotificationListenerService() {
             val mirror = instance
             if (mirror == null) { muted = packages; return }
             mirror.main.post { mirror.applyMuted(packages) }
+        }
+
+        /** Whether the user gave notification access, running or not. */
+        fun allowed(context: Context): Boolean = context.getSystemService(NotificationManager::class.java)
+            .isNotificationListenerAccessGranted(ComponentName(context, NotificationMirror::class.java))
+
+        /** Access given, yet not started: some phones (Xiaomi's Autostart) refuse it after a reboot. Asks again. */
+        fun wake(context: Context) {
+            if (instance == null && allowed(context)) requestRebind(ComponentName(context, NotificationMirror::class.java))
         }
 
         /** Called (on any thread) when the Mac connects: send what it missed. */

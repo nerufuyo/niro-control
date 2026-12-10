@@ -120,6 +120,7 @@ class MainActivity : Activity() {
         if (dev.niro.phone.direct.DirectKeys.isOn(this) && dev.niro.phone.direct.DirectKeys.paired(this).isNotEmpty()) {
             dev.niro.phone.direct.DirectServer.start(this)
         }
+        NotificationMirror.wake(this)
         handler.post(refresh)
     }
 
@@ -294,9 +295,13 @@ class MainActivity : Activity() {
         row("Paired", paired.isNotEmpty(), "With ${paired.joinToString()}.", "Scan the code your $computer shows to pair.")
         if (PhoneUpdate.ready(this) != null) row("Update ready", false, "", PhoneUpdate.HELP,
             action = "Install" to { PhoneUpdate.install(this) })
+        // Allowed, but the phone won't start it: Xiaomi's Autostart, off for every new app.
+        val held = NotificationMirror.instance == null && NotificationMirror.allowed(this)
         row("Notifications", NotificationMirror.instance != null,
-            "Your notifications, calls and what's playing show on your $computer.", "Allow notification access so they can.",
-            action = "Allow" to { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) })
+            "Your notifications, calls and what's playing show on your $computer.",
+            if (held) "Allowed, but this phone stopped it. Turn on Autostart for Niro." else "Allow notification access so they can.",
+            action = if (held) "Open" to ::openAutostart
+                else "Allow" to { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) })
         permissionRow("Messages", listOf(Manifest.permission.READ_SMS, Manifest.permission.SEND_SMS, Manifest.permission.READ_CONTACTS),
             "Read and send texts from your $computer.", "Allow SMS and contacts to text from your $computer.")
         // Photos need Android 13's photo permission (as with Wireless debugging; see PhotoFeed).
@@ -315,6 +320,13 @@ class MainActivity : Activity() {
             }, last = true)
         val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: ""
         footer.text = "Without Wireless debugging. Get More Features on your $computer adds the rest.\nVersion $version · Based on Nearside, © The Nearside contributors · AGPL-3.0"
+    }
+
+    /** Xiaomi's list of apps that may start by themselves; the app's own settings on other phones. */
+    private fun openAutostart() {
+        val xiaomi = Intent().setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")
+        runCatching { startActivity(xiaomi) }
+            .onFailure { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
     }
 
     private fun permissionRow(title: String, permissions: List<String>, okText: String, todoText: String) {

@@ -3,6 +3,8 @@
 // Modified for Niro Control, 2026: rebranded as Niro. See android/NOTICE.
 package dev.niro.phone
 
+import android.app.ActivityManager
+import android.app.usage.StorageStatsManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -14,23 +16,29 @@ import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.os.storage.StorageManager
 import android.telephony.SignalStrength
 import android.telephony.TelephonyCallback
 import android.telephony.TelephonyDisplayInfo
 import android.telephony.TelephonyManager
 import dev.niro.phone.link.HelperConnection
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * The phone's battery, signal and network, for the Mac's menu bar:
- *   {"t":"phone-status","battery":82,"charging":false,"signal":3,"network":"5G","wifi":true}
- * (`signal` 0–4 bars, absent without a SIM; `network` absent when unknown).
+ * The phone's battery, signal, network, memory and storage, for the computer's phones page:
+ *   {"t":"phone-status","battery":82,"charging":false,"signal":3,"network":"5G","wifi":true,
+ *    "temp":34,"ram":[2100,7500],"storage":[41000,128000]}
+ * (`signal` 0–4 bars, absent without a SIM; `network` absent when unknown; `temp` the battery's, in °C;
+ * `ram` and `storage` free and total, in MB).
  *
- * Listens only while a Mac is connected, and sends only when something the Mac shows changes:
- * a battery percent at most every 30 s, anything else at once. Nothing runs while no Mac is there.
+ * Listens only while a computer is connected, and sends only when something it shows changes: what
+ * drifts (the battery's percent and warmth, memory, storage) at most every 30 s, anything else at once.
+ * Nothing runs while no computer is there, and nothing is timed: memory and storage are read when
+ * Android tells of the battery.
  */
 object PhoneStatus {
-    private const val LEVEL_INTERVAL_MS = 30_000L
+    private const val DRIFT_INTERVAL_MS = 30_000L
 
     private data class Snapshot(
         val battery: Int = -1,
@@ -38,7 +46,13 @@ object PhoneStatus {
         val signal: Int? = null,
         val network: String? = null,
         val wifi: Boolean = false,
-    )
+        val temp: Int? = null,
+        val ram: List<Long>? = null,
+        val storage: List<Long>? = null,
+    ) {
+        /** This, with what drifts as it is in [other]. */
+        fun driftedTo(other: Snapshot) = copy(battery = other.battery, temp = other.temp, ram = other.ram, storage = other.storage)
+    }
 
     private val main = Handler(Looper.getMainLooper())
     private var context: Context? = null // main thread only, like everything here
@@ -105,7 +119,22 @@ object PhoneStatus {
         val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
         val percent = if (level >= 0 && scale > 0) level * 100 / scale else -1
         val charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
-        update(current.copy(battery = percent, charging = charging))
+        val temp = intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0).takeIf { it > 0 }?.let { (it + 5) / 10 }
+        update(current.copy(battery = percent, charging = charging, temp = temp, ram = ram(), storage = storage()))
+    }
+
+    /** In MB, to the nearest hundred: smaller changes aren't news. */
+    private fun megabytes(bytes: Long) = (bytes / 1_000_000 + 50) / 100 * 100
+
+    private fun ram(): List<Long>? = context?.getSystemService(ActivityManager::class.java)?.let { manager ->
+        val info = ActivityManager.MemoryInfo().also(manager::getMemoryInfo)
+        listOf(megabytes(info.availMem), megabytes(info.totalMem))
+    }
+
+    private fun storage(): List<Long>? = context?.getSystemService(StorageStatsManager::class.java)?.let { stats ->
+        runCatching {
+            listOf(megabytes(stats.getFreeBytes(StorageManager.UUID_DEFAULT)), megabytes(stats.getTotalBytes(StorageManager.UUID_DEFAULT)))
+        }.getOrNull()
     }
 
     private fun registerTelephony(telephony: TelephonyManager, withDisplayInfo: Boolean): TelephonyCallback? {
@@ -162,10 +191,10 @@ object PhoneStatus {
         if (!listening || current.battery < 0) return
         val last = sent
         if (last == current) return
-        // Only the percent moved: at most every 30 s (the rest goes out at once).
-        val onlyLevel = last != null && last.copy(battery = current.battery) == current
-        val wait = sentAt + LEVEL_INTERVAL_MS - SystemClock.uptimeMillis()
-        if (onlyLevel && wait > 0) {
+        // It only drifted: at most every 30 s (the rest goes out at once).
+        val onlyDrift = last != null && last.driftedTo(current) == current
+        val wait = sentAt + DRIFT_INTERVAL_MS - SystemClock.uptimeMillis()
+        if (onlyDrift && wait > 0) {
             main.removeCallbacks(delayedPublish)
             main.postDelayed(delayedPublish, wait)
             return
@@ -175,6 +204,9 @@ object PhoneStatus {
             .put("battery", current.battery).put("charging", current.charging).put("wifi", current.wifi)
         current.signal?.let { msg.put("signal", it) }
         current.network?.let { msg.put("network", it) }
+        current.temp?.let { msg.put("temp", it) }
+        current.ram?.let { msg.put("ram", JSONArray(it)) }
+        current.storage?.let { msg.put("storage", JSONArray(it)) }
         if (HelperConnection.send(msg)) {
             sent = current
             sentAt = SystemClock.uptimeMillis()

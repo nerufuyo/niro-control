@@ -14,7 +14,9 @@ import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.provider.Settings
 import android.util.Log
+import dev.niro.phone.NotificationMirror
 import dev.niro.phone.R
 import dev.niro.phone.feature.AppFeatures
 import dev.niro.phone.feature.Features
@@ -305,7 +307,7 @@ class DirectServer : Service() {
             val name = ask.optString("name").ifEmpty { pending.name }.take(100)
             val answer = JSONObject().put("t", "paired")
                 .put("proof", DirectKeys.hmacHex(pending.secretHex, "niro-pair-phone:$phone:$fingerprint"))
-                .put("model", Build.MODEL)
+                .put("model", Build.MODEL).put("name", phoneName(context))
             val out = DataOutputStream(socket.outputStream)
             val bytes = answer.toString().toByteArray()
             out.writeInt(bytes.size); out.writeByte(0); out.write(bytes); out.flush()
@@ -315,17 +317,24 @@ class DirectServer : Service() {
         }
 
         private fun start(context: Context, session: Session) {
-            val first = sessions.isEmpty()
+            // The same computer again: its last connection died without a word, and only looked open.
+            sessions.filter { it.fingerprint == session.fingerprint }.forEach { it.close() }
             sessions += session
             refreshNotification(context)
             session.send(JSONObject().put("t", "hello").put("sdk", Build.VERSION.SDK_INT).put("shared", true).put("direct", true)
-                .put("model", Build.MODEL).put("proto", Protocol.VERSION).put("features", JSONArray(Protocol.direct))
+                .put("model", Build.MODEL).put("name", phoneName(context)).put("android", Build.VERSION.RELEASE).put("proto", Protocol.VERSION).put("features", JSONArray(Protocol.direct))
                 // The computer sends a newer phone app if it has one (PhoneUpdate).
                 .put("version", runCatching { context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode }.getOrDefault(0L)))
             session.send(JSONObject().put("t", "app").put("linked", true))
             AppFeatures.registerAll()
-            if (first) Features.computersChanged(context, true)
+            // Each time, not only the first: what is told on a change (status, notifications) this computer hasn't had.
+            Features.computersChanged(context, true)
+            NotificationMirror.wake(context)
         }
+
+        /** What its owner calls the phone ("Redmi 12"); its model otherwise. */
+        private fun phoneName(context: Context): String =
+            Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)?.take(100)?.ifBlank { null } ?: Build.MODEL
 
         /** The next message; pieces of files on the way go to [data] (none before pairing). */
         private fun read(input: DataInputStream, label: String = "direct", data: ((Int, ByteArray) -> Unit)? = null): JSONObject? {
