@@ -15,13 +15,15 @@ DAEMON="${DAEMON:-$PWD/target/release/island-daemon}"
 [ -x "$DAEMON" ] || { echo "no daemon at $DAEMON (cargo build --release -p island-daemon)"; exit 2; }
 "$DAEMON" --flow help >/dev/null 2>&1 || { echo "$DAEMON has no --flow: rebuild it (cargo build --release -p island-daemon)"; exit 2; }
 WORK=$(mktemp -d); OUT="$WORK/out.txt"; : > "$OUT"
-trap 'rm -rf "$WORK"' EXIT
+RUNTIME=$(mktemp -d); chmod 700 "$RUNTIME"; trap 'rm -rf "$WORK" "$RUNTIME"' EXIT
 mkdir -p "$WORK/home" "$WORK/config" "$WORK/data" "$WORK/state" "$WORK/cache"
 REAL_NIRO="$HOME/.config/niro"; BEFORE=$(find "$REAL_NIRO" -printf '%p %T@ %s\n' 2>/dev/null | sort | md5sum)
 FAILS=0
 has() { if grep -qF -- "$2" "$OUT"; then echo "ok   $1"; else echo "FAIL $1 (wanted: $2)"; FAILS=$((FAILS+1)); fi; }
 export DAEMON WORK OUT
 
+# The headless shell writes gnome-shell-disable-extensions into its runtime dir, and in the real one a later crash of the real shell would switch off every extension.
+export XDG_RUNTIME_DIR="$RUNTIME"
 timeout 240 dbus-run-session -- env HOME="$WORK/home" XDG_CONFIG_HOME="$WORK/config" XDG_DATA_HOME="$WORK/data" XDG_STATE_HOME="$WORK/state" XDG_CACHE_HOME="$WORK/cache" \
   bash -c '
 Q=$(printf "\047")

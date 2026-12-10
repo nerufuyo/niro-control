@@ -8,14 +8,15 @@ set -u
 cd "$(dirname "$0")/../.."
 # The test must not write the real ~/.local/share (Search's audit log, snips): run-staged.sh already isolates it, a direct run does here.
 [ -n "${NIRO_TEST_ISOLATED:-}" ] || { export XDG_DATA_HOME; XDG_DATA_HOME=$(mktemp -d); }
-LOG=$(mktemp); WORK=$(mktemp -d); trap 'rm -f "$LOG"; rm -rf "$WORK"; rm -f /run/user/$UID/gnome-shell-disable-extensions' EXIT
-rm -f /run/user/$UID/gnome-shell-disable-extensions
+LOG=$(mktemp); WORK=$(mktemp -d); RUNTIME=$(mktemp -d); chmod 700 "$RUNTIME"; trap 'rm -f "$LOG"; rm -rf "$WORK" "$RUNTIME"' EXIT
 mkdir -p "$WORK/cfg/glib-2.0/settings"
 printf "[org/gnome/shell]\nwelcome-dialog-last-shown-version='99'\n" > "$WORK/cfg/glib-2.0/settings/keyfile"
 # "Kantor Wifi" is a saved connection for the network Kantor-5G whose password is kept by a login's keyring, as GNOME's own Settings saves it.
 echo '{"active":"Home","saved":["Home","Kantor Wifi"],"meta":{"Home":{"ssid":"Home","agent":false,"auto":true},"Kantor Wifi":{"ssid":"Kantor-5G","agent":true,"auto":false}},"log":[]}' > "$WORK/nmcli.json"
 export WORK LOG NMCLI_FAKE_STATE="$WORK/nmcli.json" PATH="$PWD/tests/shell/fake:$PATH"
 export GSETTINGS_BACKEND=keyfile XDG_CONFIG_HOME="$WORK/cfg"
+# The headless shell writes gnome-shell-disable-extensions into its runtime dir, and in the real one a later crash of the real shell would switch off every extension.
+export XDG_RUNTIME_DIR="$RUNTIME"
 timeout 200 dbus-run-session -- bash -c '
 gnome-shell --headless --wayland --no-x11 --unsafe-mode --wayland-display=niro-controlstest --virtual-monitor 1920x1080 > "$LOG" 2>&1 &
 sleep 18

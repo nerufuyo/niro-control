@@ -26,10 +26,11 @@ export const KIND_BONUS: Record<string, number> = {Calculator: 200, Conversion: 
 
 export interface Scored {section: string; score: number}
 
-/** Results in the order they are shown: sections by their best score (ties: the kind's bonus), inside a section by score. */
-export function arrange<T extends Scored>(results: T[]): T[] {
+/** Results in the order they are shown: sections by their best score (ties: the kind's bonus), inside a section by score.
+ *  `toolsFirst` false (the setting "Tools above applications" off): tools get no bonus, so an application that matches as well leads. */
+export function arrange<T extends Scored>(results: T[], toolsFirst = true): T[] {
     const order = new Map<string, number>();
-    results.forEach(r => order.set(r.section, Math.max(order.get(r.section) ?? -1, r.score + (KIND_BONUS[r.section] ?? 0))));
+    results.forEach(r => order.set(r.section, Math.max(order.get(r.section) ?? -1, r.score + (r.section === 'Tools' && !toolsFirst ? 0 : KIND_BONUS[r.section] ?? 0))));
     const sections = [...order.entries()].sort((a, b) => b[1] - a[1]).map(e => e[0]);
     const index = new Map(results.map((r, i) => [r, i]));
     return [...results].sort((a, b) => sections.indexOf(a.section) - sections.indexOf(b.section) || b.score - a.score || index.get(a)! - index.get(b)!);

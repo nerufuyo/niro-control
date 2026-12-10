@@ -192,7 +192,7 @@ function paintMark(cr, m, pixbuf) {
     }
 }
 
-class Editor {
+export class Editor {
     constructor(app, path) {
         this.path = path;
         this.pixbuf = GdkPixbuf.Pixbuf.new_from_file(path);
@@ -245,7 +245,7 @@ class Editor {
         const undoBtn = new Gtk.Button({icon_name: 'edit-undo-symbolic', tooltip_text: 'Undo (Ctrl+Z)'});
         undoBtn.connect('clicked', () => this.undo());
         const closeBtn = new Gtk.Button({icon_name: 'edit-copy-symbolic', label: 'Copy & close', tooltip_text: 'Copies the picture and closes (Ctrl+Enter)'});
-        closeBtn.connect('clicked', () => { this.copy(); GLib.timeout_add(GLib.PRIORITY_DEFAULT, 150, () => { this.win.close(); return GLib.SOURCE_REMOVE; }); });
+        closeBtn.connect('clicked', () => { if (this.copy()) GLib.timeout_add(GLib.PRIORITY_DEFAULT, 150, () => { this.win.close(); return GLib.SOURCE_REMOVE; }); });
         const textBtn = new Gtk.Button({icon_name: 'insert-text-symbolic', tooltip_text: 'Copy the text in the picture, or in the cropped area (Ctrl+T)'});
         textBtn.connect('clicked', () => this.copyText());
         const hideBtn = new Gtk.Button({icon_name: 'view-conceal-symbolic', tooltip_text: 'Hide private details: e-mail addresses, phone and card numbers, keys (pixelated; undo removes them one by one)'});
@@ -283,7 +283,7 @@ class Editor {
             if (key === Gdk.KEY_y) { this.redoLast(); return true; }
             if (key === Gdk.KEY_c) { this.copy(); return true; }
             if (key === Gdk.KEY_t) { this.copyText(); return true; }
-            if (key === Gdk.KEY_Return) { this.copy(); GLib.timeout_add(GLib.PRIORITY_DEFAULT, 150, () => { this.win.close(); return GLib.SOURCE_REMOVE; }); return true; }
+            if (key === Gdk.KEY_Return) { if (this.copy()) GLib.timeout_add(GLib.PRIORITY_DEFAULT, 150, () => { this.win.close(); return GLib.SOURCE_REMOVE; }); return true; }
             if (key === Gdk.KEY_s) { shift ? this.saveAs() : this.save(); return true; }
             return false;
         });
@@ -413,7 +413,7 @@ class Editor {
     save() {
         // only PNG and JPEG are written: anything else would get PNG bytes under its own name
         if (!/\.(png|jpe?g)$/i.test(this.path)) return this.saveAs();
-        try { this.write(this.path); this.copy(); this.say('Saved over the original, and copied'); } catch (e) { this.say(`Could not save: ${e.message}`); }
+        try { this.write(this.path); this.say(this.copy() ? 'Saved over the original, and copied' : 'Saved over the original, but not copied'); } catch (e) { this.say(`Could not save: ${e.message}`); }
     }
 
     saveAs() {
@@ -528,9 +528,10 @@ class Editor {
         try {
             const surface = this.render();
             const pixbuf = Gdk.pixbuf_get_from_surface(surface, 0, 0, surface.getWidth(), surface.getHeight());
-            this.win.get_clipboard().set_texture(Gdk.Texture.new_for_pixbuf(pixbuf));
+            this.win.get_clipboard().set(Gdk.Texture.new_for_pixbuf(pixbuf));
             this.say('Copied');
-        } catch (e) { this.say(`Could not copy: ${e.message}`); }
+            return true;
+        } catch (e) { this.say(`Could not copy: ${e.message}`); return false; }
     }
 }
 
@@ -552,4 +553,5 @@ app.connect('activate', () => {
     const kept = path => { keepInHistory(path); return path; };
     (delay ? new Promise(resolve => GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, delay, () => { resolve(); return GLib.SOURCE_REMOVE; })).then(start) : start()).then(kept).then(open).catch(e => { app.release(); if (e.message !== 'cancelled') printerr(`niro-snip: ${e.message}`); });
 });
-System.exit(app.run([]));
+// A test imports this file for its Editor: only the program itself runs the app.
+if (System.programPath === GLib.filename_from_uri(import.meta.url)[0]) System.exit(app.run([]));

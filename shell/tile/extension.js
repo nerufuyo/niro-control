@@ -589,10 +589,13 @@ export default class Tile extends Extension {
     }
 
     _endDrag(win) {
+        // A window closed while carried or resized ends its grab as mutter unmanages it: its actor is gone by then, and moving it crashes the shell.
+        const closing = !win?.get_compositor_private();
         if (this._resizing && this._resizing === win) {
             this._resizing = null;
             try {
-                this._resized(win);
+                if (!closing)
+                    this._resized(win);
             } catch (e) {
                 console.warn(`Tile: ${e.message}`);
             }
@@ -604,7 +607,7 @@ export default class Tile extends Extension {
         this._dragging = null;
         const cell = this._ghostCell;
         this._stopGhost();
-        if (cell)
+        if (cell && !closing)
             this._insertAt(win, cell.monitor, cell.index);
         this._schedule();
     }

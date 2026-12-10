@@ -7,8 +7,9 @@ set -u
 cd "$(dirname "$0")/../.."
 # The test must not write the real ~/.local/share (Search's audit log, snips): run-staged.sh already isolates it, a direct run does here.
 [ -n "${NIRO_TEST_ISOLATED:-}" ] || { export XDG_DATA_HOME; XDG_DATA_HOME=$(mktemp -d); }
-LOG=$(mktemp); WORK=$(mktemp -d); trap 'rm -f "$LOG"; rm -rf "$WORK"; rm -f /run/user/$UID/gnome-shell-disable-extensions' EXIT
-rm -f /run/user/$UID/gnome-shell-disable-extensions
+LOG=$(mktemp); WORK=$(mktemp -d); RUNTIME=$(mktemp -d); chmod 700 "$RUNTIME"; trap 'rm -f "$LOG"; rm -rf "$WORK" "$RUNTIME"' EXIT
+# The headless shell writes gnome-shell-disable-extensions into its runtime dir, and in the real one a later crash of the real shell would switch off every extension.
+export XDG_RUNTIME_DIR="$RUNTIME"
 if [ -n "${NIRO_EXT_ROOT:-}" ] && [ ! -f "$NIRO_EXT_ROOT/tile@niro.local/shared/windowGroups.js" ]; then
   mkdir -p "$NIRO_EXT_ROOT/tile@niro.local/shared"
   cp shell/shared/windowGroups.js shell/shared/snapshot.js shell/shared/monitorManager.js "$NIRO_EXT_ROOT/tile@niro.local/shared/"

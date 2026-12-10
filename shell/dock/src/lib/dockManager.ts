@@ -60,6 +60,8 @@ export class DockManager {
   private _launching: { app: Shell.App; time: number } | null = null;
   /** Keybindings are added only with keyboard navigation on: removing ones that were never added makes mutter warn. */
   private _keybindingsAdded = false;
+  /** GNOME's own switch-to-application-N bindings taken off while the dock's hold the same keys. */
+  private _shellBindingsTaken: string[] = [];
   private _launchBounceId: number | null = null;
   private _previewPopup: WindowPreviewPopup | null = null;
   private _mediaManager: MediaManager | null = null;
@@ -1030,10 +1032,12 @@ export class DockManager {
     const radius = this._settings.get_int("dock-border-radius");
     const blurEnabled = this._settings.get_boolean("dock-blur-enabled");
 
-    // Parse hex color
-    const r = parseInt(color.slice(1, 3), 16) || 30;
-    const g = parseInt(color.slice(3, 5), 16) || 30;
-    const b = parseInt(color.slice(5, 7), 16) || 30;
+    // Parse hex color: only a channel that does not parse falls back (0 is a colour).
+    const channel = (at: number) => {
+      const value = parseInt(color.slice(at, at + 2), 16);
+      return Number.isNaN(value) ? 30 : value;
+    };
+    const [r, g, b] = [channel(1), channel(3), channel(5)];
     const alpha = opacity / 100;
 
     this._container.style = `
@@ -1181,6 +1185,18 @@ export class DockManager {
     const settings = this._settings;
     this._keybindingsAdded = true;
 
+    // GNOME's would get the keys it shares with the dock first: taken off in this session only, so its settings are never touched.
+    const ours = ["toggle-dock", ...Array.from({ length: 10 }, (_, i) => `focus-app-${i + 1}`)]
+      .flatMap((key) => settings.get_strv(key))
+      .map((accel) => accel.toLowerCase());
+    const shell = new Gio.Settings({ schema_id: "org.gnome.shell.keybindings" });
+    for (let i = 1; i <= 9; i++) {
+      const name = `switch-to-application-${i}`;
+      if (!shell.get_strv(name).some((accel) => ours.includes(accel.toLowerCase()))) continue;
+      Main.wm.removeKeybinding(name);
+      this._shellBindingsTaken.push(name);
+    }
+
     Main.wm.addKeybinding(
       "toggle-dock",
       settings,
@@ -1216,6 +1232,18 @@ export class DockManager {
       Main.wm.removeKeybinding(`focus-app-${i}`);
     }
     Main.wm.removeKeybinding("focus-app-10");
+    // Put back as GNOME adds them (ui/windowManager.js), reading the user's keys as they are now.
+    const wm = Main.wm as unknown as { _switchToApplication: (...args: unknown[]) => void };
+    const shell = new Gio.Settings({ schema_id: "org.gnome.shell.keybindings" });
+    for (const name of this._shellBindingsTaken)
+      Main.wm.addKeybinding(
+        name,
+        shell,
+        Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
+        Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW,
+        wm._switchToApplication.bind(Main.wm),
+      );
+    this._shellBindingsTaken = [];
   }
 
   private _toggleDockVisibility(): void {

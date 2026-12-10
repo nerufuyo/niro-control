@@ -11,6 +11,8 @@ export XDG_STATE_HOME="$STATE" NIRO_RESTORE_MARKER="$STATE/restored"
 # Nor may they write the real user data (Search's audit log in ~/.local/share/niro-control, snips, the island's clipboard history), or load the extensions
 # installed in ~/.local/share/gnome-shell instead of the staged ones: XDG_DATA_HOME is a scratch folder (the staged tree is found through XDG_DATA_DIRS).
 mkdir -p "$STATE/data"; export XDG_DATA_HOME="$STATE/data" NIRO_TEST_ISOLATED=1
+# The headless shell writes gnome-shell-disable-extensions into its runtime dir, and in the real one a later crash of the real shell would switch off every extension.
+mkdir -m 700 "$STATE/run"; export XDG_RUNTIME_DIR="$STATE/run"
 # Nor may their daemon link the phones paired for real (~/.config/niro-control/phone) and show their notifications.
 mkdir -p "$STATE/config"; export XDG_CONFIG_HOME="$STATE/config"
 export PATH="$P/bin:$PATH"

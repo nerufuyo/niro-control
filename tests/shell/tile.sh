@@ -6,9 +6,10 @@ set -u
 cd "$(dirname "$0")/../.."
 # The test must not write the real ~/.local/share (Search's audit log, snips): run-staged.sh already isolates it, a direct run does here.
 [ -n "${NIRO_TEST_ISOLATED:-}" ] || { export XDG_DATA_HOME; XDG_DATA_HOME=$(mktemp -d); }
-LOG=$(mktemp); WORK=$(mktemp -d); trap 'rm -f "$LOG"; rm -rf "$WORK"; rm -f /run/user/$UID/gnome-shell-disable-extensions' EXIT
+LOG=$(mktemp); WORK=$(mktemp -d); RUNTIME=$(mktemp -d); chmod 700 "$RUNTIME"; trap 'rm -f "$LOG"; rm -rf "$WORK" "$RUNTIME"' EXIT
+# The headless shell writes gnome-shell-disable-extensions into its runtime dir, and in the real one a later crash of the real shell would switch off every extension.
+export XDG_RUNTIME_DIR="$RUNTIME"
 FAILS=0
-rm -f /run/user/$UID/gnome-shell-disable-extensions
 check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected [$3], got [$2]"; FAILS=$((FAILS+1)); fi; }
 cat > "$WORK/app.js" <<'J'
 imports.gi.versions.Gtk = "4.0"; const {Gtk} = imports.gi; Gtk.init(); const id = ARGV[0];
@@ -47,8 +48,21 @@ ev "global.get_window_actors().map(a=>a.meta_window).find(w=>w.title===\"w10\").
 ev "$R" | python3 tests/shell/tileState.py master-left > "$WORK/state.json"
 PROBLEMS=$(node tests/shell/tileExpect.mjs < "$WORK/state.json" 2>/dev/null); COUNT=$(python3 -c "import json; print(len(json.load(open(\"$WORK/state.json\"))[\"windows\"]))")
 if [ -z "$PROBLEMS" ] && [ "$COUNT" = "9" ]; then echo "ok   after a window is closed, the other nine are laid out again"; else echo "FAIL after a window closed (saw $COUNT): $PROBLEMS"; fi
+# a window whose client dies while it is carried: mutter ends the drag as it unmanages the window, which Tile must not move then (that crashed the shell)
+W9="global.get_window_actors().map(a=>a.meta_window).find(w=>w.title===\"w09\")"
+ev "(function(){ const C = imports.gi.Clutter, f = $W9.get_frame_rect(); global.__ptr = global.stage.get_context().get_backend().get_default_seat().create_virtual_device(C.InputDeviceType.POINTER_DEVICE); global.__ptr.notify_absolute_motion(imports.gi.GLib.get_monotonic_time(), f.x + f.width / 2, f.y + f.height / 2); return 1; })()" >/dev/null; sleep .4
+ev "global.__ptr.notify_button(imports.gi.GLib.get_monotonic_time(), 1, imports.gi.Clutter.ButtonState.PRESSED); 1" >/dev/null; sleep .2
+ev "$W9.begin_grab_op(imports.gi.Meta.GrabOp.MOVING, global.stage.get_context().get_backend().get_pointer_sprite(global.stage), global.get_current_time(), null); 1" >/dev/null; sleep .2
+ev "global.__ptr.notify_absolute_motion(imports.gi.GLib.get_monotonic_time(), 1800, 900); 1" >/dev/null; sleep .4
+CARRIED=$(ev "Main.extensionManager.lookup(\"tile@niro.local\").stateObj._dragging === $W9 ? 1 : 0" | tr -dc 0-9)
+kill -9 "$(ev "$W9.get_pid()" | tr -dc 0-9)"; sleep 3
+ev "global.__ptr.notify_button(imports.gi.GLib.get_monotonic_time(), 1, imports.gi.Clutter.ButtonState.RELEASED); 1" >/dev/null; sleep 1.5
+if [ "$CARRIED" = 1 ] && kill -0 %1 2>/dev/null; then echo "ok   a window whose client dies while it is carried leaves the shell running"; else echo "FAIL a window whose client died while carried (carried: $CARRIED, shell running: $(kill -0 %1 2>/dev/null && echo yes || echo no))"; fi
+ev "$R" | python3 tests/shell/tileState.py master-left > "$WORK/state.json"
+PROBLEMS=$(node tests/shell/tileExpect.mjs < "$WORK/state.json" 2>/dev/null); COUNT=$(python3 -c "import json; print(len(json.load(open(\"$WORK/state.json\"))[\"windows\"]))")
+if [ -z "$PROBLEMS" ] && [ "$COUNT" = "8" ]; then echo "ok   ...and the other eight are laid out again"; else echo "FAIL after the carried window died (saw $COUNT): $PROBLEMS"; fi
 [ -s "$WORK/app.pids" ] && kill $(cat "$WORK/app.pids") 2>/dev/null; kill %1' 2>&1 | grep -E "^(ok|FAIL)" | tee "$WORK/out.txt"
 FAILS=$(grep -c "^FAIL" "$WORK/out.txt"); OKS=$(grep -c "^ok" "$WORK/out.txt")
 echo
-[ "$OKS" -ge 61 ] || { echo "FAIL only $OKS checks ran, wanted 61"; FAILS=$((FAILS+1)); }
+[ "$OKS" -ge 63 ] || { echo "FAIL only $OKS checks ran, wanted 63"; FAILS=$((FAILS+1)); }
 [ "$FAILS" = 0 ] && echo "tile checks: all passed ($OKS)" || { echo "tile checks: $FAILS failed"; exit 1; }

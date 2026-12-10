@@ -91,7 +91,8 @@ export function buildWindow(app) {
 
     const overlay = new Adw.ToastOverlay();
     const window = new Adw.ApplicationWindow({application: app, title: 'Niro Control', default_width: 1060, default_height: 740, css_classes: ['niro-window']});
-    window.set_size_request(380, 420);
+    // collapsed, the widest pages (Home's overview, the Look studio's buttons) need 603 px: a narrower window cuts them off on the right
+    window.set_size_request(610, 420);
     const size = (GLib.getenv('NIRO_SIZE') ?? '').match(/^(\d+)x(\d+)$/); // to look at the panel at another size
     if (size) window.set_default_size(Number(size[1]), Number(size[2]));
 
@@ -233,7 +234,8 @@ export function buildWindow(app) {
     const split = new Adw.NavigationSplitView({sidebar: Adw.NavigationPage.new(sideView, 'Niro Control'), content: Adw.NavigationPage.new(overlay, 'Settings'),
         min_sidebar_width: 210, max_sidebar_width: 250, sidebar_width_fraction: 0.24});
     window.set_content(split);
-    const bp = Adw.Breakpoint.new(Adw.BreakpointCondition.parse('max-width: 760sp'));
+    // side by side, the sidebar (210) and the widest page (603) need 813 px: below that the page is shown alone
+    const bp = Adw.Breakpoint.new(Adw.BreakpointCondition.parse('max-width: 820sp'));
     bp.add_setter(split, 'collapsed', true);
     bp.add_setter(contentHeader, 'decoration-layout', LEFT); // narrow: the sidebar is hidden, the buttons move to the page's header
     bp.connect('apply', () => split.set_show_content(true)); // narrow: start on the page, the back arrow shows the modules

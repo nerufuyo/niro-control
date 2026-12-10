@@ -36,6 +36,8 @@ export default class RoundedWindowCornersReborn extends Extension {
                 layoutManager.disconnect(
                 // biome-ignore lint/style/noNonNullAssertion: Since this happens inside of the connection, there is no way for this to be null.
                 this.#layoutManagerStartupConnection);
+                // disable() must not disconnect it again.
+                this.#layoutManagerStartupConnection = null;
             });
         }
         else {

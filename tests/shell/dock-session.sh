@@ -28,7 +28,7 @@ shot() { gdbus call --session --dest org.gnome.Shell.Screenshot --object-path /o
 wait_ms() { sleep $(awk "BEGIN{print $1/1000}"); }
 M() { ev "global.__move($1, $2); 1" > /dev/null; }
 export -f ev shot wait_ms M
-export WAYLAND_DISPLAY=niro-dock-'$$'
+export WAYLAND_DISPLAY=niro-dock-$$
 ev "(function(){ const C = imports.gi.Clutter, G = imports.gi.GLib; global.__ptr = (C.get_default_backend ? C.get_default_backend() : global.stage.context.get_backend()).get_default_seat().create_virtual_device(C.InputDeviceType.POINTER_DEVICE); global.__move = (x, y) => global.__ptr.notify_absolute_motion(G.get_monotonic_time(), x, y); return 1; })()" > /dev/null
 source "$STEPS"
 kill $SP; wait $SP 2>/dev/null' "$@" 2>&1 | grep -vE "Gtk-WARNING|portal|dbus-daemon|goa-|evolution|fusermount|fuse|keyring|SSH_AUTH|discover_other|^$"

@@ -62,7 +62,9 @@ export default class E2ETelemetry extends Extension {
         if (!s || !s._box) return null;
         const b = s._box, text = s._entry?.clutter_text;
         return {state: s._sm?.state ?? null, visible: b.visible, opacity: b.opacity, rect: b.visible ? rect(b) : null, ty: r2(b.translation_y), sx: r2(b.scale_x),
-            text: s._entry?.get_text() ?? '', inputFocus: Boolean(text) && global.stage.key_focus === text, selected: s._selected ?? null, rows: s._list?.get_n_children?.() ?? null};
+            text: s._entry?.get_text() ?? '', inputFocus: Boolean(text) && global.stage.key_focus === text, selected: s._selected ?? null, rows: s._list?.get_n_children?.() ?? null,
+            results: (s._results ?? []).slice(0, 14).map(r => ({section: r.section, title: r.title, subtitle: r.subtitle, action: r.action})),
+            status: s._status?.visible ? s._status.text : null, hint: s._hint?.text ?? null};
     }
 
     _island() {

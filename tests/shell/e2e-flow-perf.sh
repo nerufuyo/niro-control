@@ -17,7 +17,7 @@ else
 fi
 [ -x "$DAEMON" ] || { echo "no daemon at $DAEMON"; exit 2; }
 NIRO_PERF_ONLY_EXT="${NIRO_PERF_ONLY_EXT:-}"; IDLE="${NIRO_PERF_IDLE_SECS:-45}"; ROUNDS="${NIRO_PERF_ROUNDS:-2}"; N="${NIRO_PERF_N:-200}"
-WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
+WORK=$(mktemp -d); RUNTIME=$(mktemp -d); chmod 700 "$RUNTIME"; trap 'rm -rf "$WORK" "$RUNTIME"' EXIT
 mkdir -p "$WORK/home" "$WORK/config" "$WORK/data" "$WORK/state" "$WORK/cache" "$WORK/svc/dbus-1/services"
 # the bus would start the installed daemon by itself the moment something asks for it; this earlier service file makes it a no-op, so the only daemon is the one started here
 printf "[D-BUS Service]\nName=org.niro.island.Daemon\nExec=/bin/false\n" > "$WORK/svc/dbus-1/services/org.niro.island.Daemon.service"
@@ -25,6 +25,8 @@ export GSETTINGS_BACKEND="${GSETTINGS_BACKEND:-memory}"
 export DAEMON WORK MODE IDLE ROUNDS N NIRO_EXT_ROOT NIRO_PERF_ONLY_EXT CLIENT="$PWD/tests/shell/e2e-flow-perf.js"
 echo "mode=$MODE daemon=$DAEMON ($("$DAEMON" --version)) extensions=$NIRO_EXT_ROOT cpus=$(nproc) idle=${IDLE}s rounds=$ROUNDS n=$N"
 
+# The headless shell writes gnome-shell-disable-extensions into its runtime dir, and in the real one a later crash of the real shell would switch off every extension.
+export XDG_RUNTIME_DIR="$RUNTIME"
 timeout 1500 dbus-run-session -- env HOME="$WORK/home" XDG_CONFIG_HOME="$WORK/config" XDG_DATA_HOME="$WORK/data" XDG_STATE_HOME="$WORK/state" XDG_CACHE_HOME="$WORK/cache" XDG_DATA_DIRS="$WORK/svc:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
   bash -c '
 Q=$(printf "\047")
