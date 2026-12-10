@@ -97,7 +97,7 @@ export class ClipboardHistory {
         // Made now: a new virtual device joins the seat a moment later, and drops the first paste.
         this._keyboard = clutterBackend().get_default_seat().create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
 
-        // Text copied on the paired phone (Phone1): onto this clipboard, and so into the history.
+        // Text copied on a paired phone (Phone1): onto this clipboard, and so into the history.
         this._phoneClip = daemon.connect('phone-clip', (_daemon, text) => this._clipboard.set_text(CLIPBOARD, text));
 
         this._selection = global.display.get_selection();

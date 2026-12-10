@@ -906,8 +906,8 @@ export const INDEX = [
   "id": "island.niro-device-page",
   "menu": "Island",
   "group": "Pages and Features",
-  "title": "The Niro Device page",
-  "help": "Shows the Niro Device page: pair an assistant with a screen, a microphone and a speaker by a code, allow it, and see which are online with their…",
+  "title": "The Niro Devices page",
+  "help": "Shows the Niro Devices page: your Android phones, as many as you pair, each with its battery, network, memory, storage and newest notifications, and…",
   "key": "niro-device-page",
   "kind": "switch",
   "managed": false

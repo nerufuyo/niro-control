@@ -18,6 +18,7 @@ mod http;
 mod login_env;
 mod media;
 mod meeting;
+mod mirror;
 mod phone;
 mod pomodoro;
 mod reminders;
@@ -189,8 +190,7 @@ async fn run() -> anyhow::Result<()> {
     server.at(OBJECT_PATH, updates).await?;
     server.at(OBJECT_PATH, AgentsService::default()).await?;
     server.at(OBJECT_PATH, DeviceService::load()).await?;
-    let (phone, to_phone) = phone::PhoneService::new();
-    server.at(OBJECT_PATH, phone).await?;
+    server.at(OBJECT_PATH, phone::PhoneService).await?;
     // Opt-in: loads its files and registers the object, but arms nothing until the switch is on.
     let (flow_object, flow, flow_signals) = flow::serve(server).await?;
 
@@ -253,7 +253,7 @@ async fn run() -> anyhow::Result<()> {
     // and clients only see its PhaseFinished signal if it comes from the claimed name.
     tokio::spawn(pomodoro::run(pomodoro));
     let phone = server.interface::<_, phone::PhoneService>(OBJECT_PATH).await?;
-    tokio::spawn(phone::run(phone, session.clone(), to_phone));
+    tokio::spawn(phone::run(phone, session.clone()));
 
     // Runs until the session bus goes (the session ended) or the name is lost; never outlives its
     // session, which would leave it polling with nobody to tell.

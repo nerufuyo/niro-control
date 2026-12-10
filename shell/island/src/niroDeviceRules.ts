@@ -1,45 +1,57 @@
 // @ts-nocheck: written for the island, which is not typed yet
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// What the Niro Device page says of a code and of a device, kept apart from GNOME so tests run it anywhere (tests/).
+// What the Niro Devices page says of a phone, and what a Niro board's buttons do, kept apart from GNOME so tests run it anywhere (tests/).
 
-/** "123456" as "123 456", to read and type in two halves; anything else as it is. */
-export function formatCode(code) {
-    return code.length === 6 ? `${code.slice(0, 3)} ${code.slice(3)}` : code;
+/** Megabytes as gigabytes: "2.1" under ten, "41" from there. */
+function gigabytes(mb) {
+    const gb = mb / 1000;
+    return gb < 9.95 ? gb.toFixed(1) : String(Math.round(gb));
 }
 
-/** Seconds as "1:47", rounded up (the last second shows as 0:01, never 0:00 early), never below 0:00. */
-export function formatLeft(seconds) {
-    const left = Math.max(0, Math.ceil(seconds));
-    return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+/** "RAM 2.1 of 7.5 GB free", or null when the phone did not say. */
+function free(what, amounts) {
+    return Array.isArray(amounts) && amounts[1] > 0 ? `${what} ${gigabytes(amounts[0])} of ${gigabytes(amounts[1])} GB free` : null;
 }
 
-/** What a device's row says under its name: whether it is here, and its battery when it said. */
-export function deviceStatus(device) {
-    if (!device.online)
+/** The line under a phone's name: whether it is here, its battery and how it is connected. */
+export function phoneStatus(phone) {
+    if (!phone.connected)
         return 'Offline';
-    const battery = device.status?.battery;
-    // A device that does not read its battery says 255.
-    if (typeof battery !== 'number' || battery > 100)
-        return 'Online';
-    return `Online · ${battery}%${device.status.charging ? ' · charging' : ''}`;
+    const {battery, charging, wifi, network, signal} = phone.status ?? {};
+    return [
+        'Online',
+        typeof battery === 'number' ? `${battery}%${charging ? ' charging' : ''}` : null,
+        phone.status ? wifi ? 'Wi-Fi' : network ?? 'Mobile data' : null,
+        typeof signal === 'number' ? `Signal ${signal}/4` : null,
+    ].filter(Boolean).join(' · ');
 }
 
-/** How long the page keeps a code: its two minutes and a little over, for the clocks of two processes. */
-export const CODE_KEEP_MS = 125000;
-
-/** Whether the code the page keeps is still worth showing. `StartPairing` hands the code over before the property that says
- * a code is open reaches the island, so a code not yet open does not end it; one that was open and no longer is (used, run out,
- * cancelled elsewhere) does, and so does its time. Gives the code to keep and whether it has been seen open. */
-export function codeKept({code, seenOpen, open, now, until}) {
-    if (!code || now > until)
-        return {code: null, seenOpen: false};
-    if (open)
-        return {code, seenOpen: true};
-    return seenOpen ? {code: null, seenOpen: false} : {code, seenOpen: false};
+/** The line about its system; empty while it is away, or for a phone app that does not say. */
+export function phoneSystem(phone) {
+    if (!phone.connected)
+        return '';
+    const {temp, ram, storage} = phone.status ?? {};
+    return [
+        phone.android ? `Android ${phone.android}` : null,
+        typeof temp === 'number' ? `${temp} °C` : null,
+        free('RAM', ram),
+        free('Storage', storage),
+    ].filter(Boolean).join(' · ');
 }
 
-/** What a button on a Niro Device does when nothing is on its screen (UP is for talking and never comes): BOOT plays or pauses the
+/** What it plays, as "Song · Artist", or empty. */
+export function phoneMedia(phone) {
+    return [phone.media?.title, phone.media?.artist].filter(Boolean).join(' · ');
+}
+
+/** A notification on one line: "Chat · Budi: See you there". */
+export function noteLine({app, title, text}) {
+    const says = [title, text].filter(Boolean).join(': ');
+    return [app, says].filter(Boolean).join(' · ').replace(/\s+/g, ' ');
+}
+
+/** What a button on a Niro board does when nothing is on its screen (UP is for talking and never comes): BOOT plays or pauses the
  * music, DOWN goes to the next song; held, BOOT starts or pauses the focus timer and DOWN goes back a song.
  * Returns `{service, method}` for island-daemon, or null for a press that means nothing. */
 export function buttonCommand(id, action, pomodoroRunning) {
@@ -48,9 +60,4 @@ export function buttonCommand(id, action, pomodoroRunning) {
     if (action === 'long')
         return id === 1 ? {service: 'pomodoro', method: pomodoroRunning ? 'Pause' : 'Start'} : id === 2 ? {service: 'media', method: 'Previous'} : null;
     return null;
-}
-
-/** A volume or brightness a step up or down, kept in range: volume 0 to 100, brightness 5 to 100. */
-export function stepped(value, direction, {min = 0, max = 100, step = 10} = {}) {
-    return Math.min(max, Math.max(min, Math.round(value / step) * step + direction * step));
 }

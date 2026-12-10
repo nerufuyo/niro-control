@@ -99,10 +99,15 @@ const INTERFACES = {
     },
     phone: {
         xml: node('Phone1', `
-            <method name="Send"><arg name="message" type="s" direction="in"/></method>
+            <method name="Send"><arg name="phone" type="s" direction="in"/><arg name="message" type="s" direction="in"/></method>
+            <method name="Notifications"><arg name="phone" type="s" direction="in"/><arg type="s" direction="out"/></method>
+            <method name="StartPairing"><arg type="s" direction="out"/></method>
+            <method name="CancelPairing"/>
+            <method name="Forget"><arg name="phone" type="s" direction="in"/></method>
+            <method name="Mirror"><arg name="phone" type="s" direction="in"/><arg name="on" type="b" direction="in"/></method>
             <signal name="Clip"><arg name="text" type="s"/></signal>
             <property name="State" type="s" access="read"/>`),
-        properties: {State: 'phone'},
+        properties: {State: 'phones'},
     },
     clipboard: {
         xml: node('Clipboard1', `
@@ -377,7 +382,7 @@ export class Daemon extends Signals.EventEmitter {
             this.emit('phone-received', args[0]);
             break;
         case 'Clip':
-            // Phone1's: text copied on the phone (sent to GNOME Shell alone).
+            // Phone1's: text copied on a phone (sent to GNOME Shell alone).
             this.emit('phone-clip', args[0]);
             break;
         case 'Event':

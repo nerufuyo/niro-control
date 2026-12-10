@@ -46,6 +46,8 @@ fi
     [ "$CHECK" = 1 ] && echo "gpgkey=https://nerufuyo.github.io/niro-control/niro-control.gpg"
     echo "metadata_expire=6h"
 } > "$SITE/niro-control.repo"
+# The page a phone's camera opens from the pairing code (crates/niro-phone/src/pair.rs).
+mkdir -p "$SITE/pair"; cp android/pair-page/* "$SITE/pair/"
 touch "$SITE/.nojekyll"
 git -C "$SITE" add -A
 git -C "$SITE" -c user.name="$(git config user.name)" -c user.email="$(git config user.email)" commit -q -m "RPM repository: $(basename "$RPM")"

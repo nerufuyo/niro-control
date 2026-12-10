@@ -22,6 +22,7 @@ Requires:       vulkan-loader
 Requires:       glib2
 Requires:       gnome-shell-extension-appindicator
 Requires:       gnome-shell-extension-user-theme
+Recommends:     android-tools
 Recommends:     tesseract
 Recommends:     tesseract-langpack-ind
 Requires:       polkit

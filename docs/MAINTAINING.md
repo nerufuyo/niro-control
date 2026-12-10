@@ -307,11 +307,11 @@ The rpm ships a daily update that is installed but off: `niro-control-update.tim
 
 The mascot is in `shell/island/src/slime.ts` (its body, moods and manners, no GNOME in it, tested in `tests/island/slime.test.js`), `slimeDraw.ts`
 (Cairo; `tests/gjs/slimeDraw.test.js` draws every mood and checks the pixels, and with `NIRO_SLIME_SHEET=<file.png>` writes a contact sheet to look
-at), `slimeView.ts` (the widget) and `niroMascotRules.ts` (which mood the Niro Device page is in, tested in `tests/island/niroMascot.test.js`). It is
+at), `slimeView.ts` (the widget) and `niroMascotRules.ts` (which mood the Niro Devices page is in, tested in `tests/island/niroMascot.test.js`). It is
 the island's rule for its characters that one costs nothing while it is still, so the widget draws only while the slime moves, sleeps between its
 blinks, and does not run at all off screen or with animations off. `tests/shell/mascot.sh` (`tests/shell/run-staged.sh mascot`) checks that in a headless
 GNOME Shell: the page off draws no frame, each case has its mood, a calm slime stays cheap, and the island closed draws nothing and wakes no timer
-(`NIRO_SHOTS=<dir>` also saves a screenshot of each case). The device's own version of the same character is in `firmware/niro-device` (see MASCOT.md there).
+(`NIRO_SHOTS=<dir>` also saves a screenshot of each case). The board's own version of the same character is in `firmware/niro-device` (see MASCOT.md there).
 
 
 **Screenshots of a change.** `tests/shell/run-staged.sh shots` (`tests/shell/shots.sh`) starts a headless shell with the island, dock and search of this checkout, runs each line of `NIRO_JS` in it (Looking Glass), and saves `$NIRO_SHOTS/$NIRO_NAME.png`. For example, the Timer page's stopwatch: `NIRO_SHOTS=/tmp/s NIRO_NAME=watch NIRO_JS="Main.extensionManager.lookup('island@niro.local').stateObj._controller.expand('focus')" tests/shell/run-staged.sh shots`. The dock auto-hides there; turn `auto-hide` off in `NIRO_JS` to see it.

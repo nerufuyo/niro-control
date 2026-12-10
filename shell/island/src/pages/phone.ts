@@ -14,7 +14,7 @@ import {dur} from '../motion.js';
 import {VERTICAL, onUiScale, uiScale} from '../compat.js';
 import {icon, iconButton, label, pillButton, wrapLines} from '../widgets.js';
 
-/** The tallest the code may be (CSS px): the page's height less its top padding. */
+/** The tallest the Shelf's code may be (CSS px): the page's height less its top padding. */
 const CODE_HEIGHT = 144;
 /** White modules round the code, as scanners want. */
 const QUIET = 2;
@@ -41,10 +41,12 @@ const STEPS = ['Same Wi-Fi as this computer, or its hotspot', 'Scan the code wit
 /** The QR code, black on white, each module whole device pixels so it is sharp at any scale. */
 export const PhoneCode = GObject.registerClass(
 class PhoneCode extends St.DrawingArea {
-    _init() {
+    /** `height` is the tallest it may be (CSS px). */
+    _init({height = CODE_HEIGHT, accessibleName = 'Code to open the Shelf on your phone'} = {}) {
+        this._most = height;
         super._init({
             style_class: 'island-phone-code',
-            accessible_name: 'Code to open the Shelf on your phone',
+            accessible_name: accessibleName,
             y_align: Clutter.ActorAlign.START,
         });
         this._rows = [];
@@ -66,7 +68,7 @@ class PhoneCode extends St.DrawingArea {
     _resize() {
         const count = this._rows.length + 2 * QUIET;
         const scale = uiScale();
-        this._module = Math.max(1, Math.floor(CODE_HEIGHT * scale / count));
+        this._module = Math.max(1, Math.floor(this._most * scale / count));
         const size = this._module * count;
         this.set_size(size, size);
     }

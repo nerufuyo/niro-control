@@ -28,7 +28,7 @@ export const EXCLUSIONS = [
     'A setting whose name contains token, password, passphrase, secret, api key, credential or private key is never exported, and one found in a file is never imported.',
     'A value that looks like a key (sk-..., ghp_..., xoxb-..., AIza..., a PEM block, a Bearer header) is left out whatever the setting is called.',
     'API keys, tokens and passphrase files (the assistant\'s connections, ~/.config/niro-control) are not read at all: they are not in GSettings.',
-    'Not included: window layouts of running windows, clipboard history, shelf contents, recorded files, the Niro Device.',
+    'Not included: window layouts of running windows, clipboard history, shelf contents, recorded files, paired phones.',
 ];
 
 const SECRET_KEY = /(token|password|passphrase|secret|api[_-]?key|credential|private[_-]?key)/i;

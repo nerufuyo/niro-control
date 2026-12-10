@@ -1,58 +1,48 @@
-// What mood Niro the slime is in on the Niro Device page, from what island-daemon says.
+// What mood Niro the slime is in on the Niro Devices page, from what island-daemon says of the phones.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
 import {GREETING_MS, LOW_BATTERY, baseMood, greetingFor, summarize} from '../../shell/island/build/src/niroMascotRules.js';
 
-const device = (online, battery) => ({device_id: 'a', name: 'Desk', online, status: battery === undefined ? null : {battery}});
+const phone = (connected, battery, charging = false) =>
+    ({id: 'a', name: 'Redmi', connected, status: battery === undefined ? null : {battery, charging}});
+const mood = state => baseMood(summarize(state));
 
-test('no device yet: curious', () => {
-    assert.equal(baseMood(summarize({devices: [], pairing: {active: false}, request: {pending: false}})), 'curious');
-    assert.equal(baseMood(summarize({})), 'curious');
+test('no phone yet: curious; a code is open: listening', () => {
+    assert.equal(mood({phones: [], pairing: false}), 'curious');
+    assert.equal(mood({}), 'curious');
+    assert.equal(mood({phones: [], pairing: true}), 'listening');
+    assert.equal(mood({phones: [phone(true, 80)], pairing: true}), 'listening');
 });
 
-test('a code is open: listening; a device is asking: alert, which wins', () => {
-    assert.equal(baseMood(summarize({devices: [], pairing: {active: true}})), 'listening');
-    assert.equal(baseMood(summarize({devices: [], pairing: {active: true}, request: {pending: true}})), 'alert');
-    assert.equal(baseMood(summarize({devices: [device(true)], request: {pending: true}})), 'alert');
+test('a phone here is calm; phones but none here is sad', () => {
+    assert.equal(mood({phones: [phone(true, 80)]}), 'idle');
+    assert.equal(mood({phones: [phone(false, 80)]}), 'sad');
+    assert.equal(mood({phones: [phone(false), phone(true)]}), 'idle');
 });
 
-test('a device here is calm; devices but none here is sad', () => {
-    assert.equal(baseMood(summarize({devices: [device(true, 80)]})), 'idle');
-    assert.equal(baseMood(summarize({devices: [device(false, 80)]})), 'sad');
-    assert.equal(baseMood(summarize({devices: [device(false), device(true)]})), 'idle');
+test('a low battery tires it, unless it charges, is unknown or is away', () => {
+    assert.equal(mood({phones: [phone(true, 80), phone(true, LOW_BATTERY)]}), 'sleepy');
+    assert.equal(mood({phones: [phone(true, LOW_BATTERY + 1)]}), 'idle');
+    assert.equal(mood({phones: [phone(true, LOW_BATTERY, true)]}), 'idle');
+    assert.equal(mood({phones: [phone(true, null)]}), 'idle');
+    assert.equal(mood({phones: [phone(false, 5)]}), 'sad');
 });
 
-test('a low battery tires it; an unknown one (255) does not', () => {
-    assert.equal(baseMood(summarize({devices: [device(true, LOW_BATTERY)]})), 'sleepy');
-    assert.equal(baseMood(summarize({devices: [device(true, LOW_BATTERY + 1)]})), 'idle');
-    assert.equal(baseMood(summarize({devices: [device(true, 255)]})), 'idle');
-    assert.equal(baseMood(summarize({devices: [device(true, null)]})), 'idle');
-});
-
-test('a low battery on a device that is away does not count', () => {
-    assert.equal(baseMood(summarize({devices: [device(false, 5)]})), 'sad');
-});
-
-test('a device coming online is greeted with a smile, a newly paired one with love', () => {
-    const away = summarize({devices: [device(false)]});
-    const here = summarize({devices: [device(true)]});
+test('a phone coming online is greeted with a smile, a newly paired one with love', () => {
+    const away = summarize({phones: [phone(false)]});
+    const here = summarize({phones: [phone(true)]});
     assert.equal(greetingFor(away, here), 'happy');
     assert.equal(greetingFor(here, here), null);
     assert.equal(greetingFor(here, away), null);
-    const none = summarize({devices: [], pairing: {active: true}});
-    assert.equal(greetingFor(none, summarize({devices: [device(true)]})), 'love');
-    const asking = summarize({devices: [], request: {pending: true}});
-    assert.equal(greetingFor(asking, summarize({devices: [device(true)]})), 'love');
+    assert.equal(greetingFor(summarize({phones: []}), away), 'love');
+    // The second of two is greeted as the first was.
+    assert.equal(greetingFor(summarize({phones: [phone(true), phone(false)]}), summarize({phones: [phone(true), phone(true)]})), 'happy');
+    assert.equal(greetingFor(here, summarize({phones: [phone(true), phone(false)]})), 'love');
 });
 
 test('the first look at the state greets nobody', () => {
-    assert.equal(greetingFor(null, summarize({devices: [device(true)]})), null);
-});
-
-test('a device the user paired before is not "newly paired" when it merely comes online', () => {
-    const away = summarize({devices: [device(false)]});
-    assert.equal(greetingFor(away, summarize({devices: [device(true)]})), 'happy');
+    assert.equal(greetingFor(null, summarize({phones: [phone(true)]})), null);
 });
 
 test('a greeting is short', () => {
@@ -60,6 +50,6 @@ test('a greeting is short', () => {
 });
 
 test('malformed state is read as nothing, not as a crash', () => {
-    for (const bad of [{devices: 'x'}, {devices: [null]}, {devices: [{}]}, {pairing: null, request: null}])
-        assert.doesNotThrow(() => baseMood(summarize(bad)));
+    for (const bad of [{phones: 'x'}, {phones: [null]}, {phones: [{}]}, {pairing: null}])
+        assert.doesNotThrow(() => mood(bad));
 });
