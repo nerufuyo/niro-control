@@ -9,7 +9,7 @@ milliseconds unless the name says `_us` (microseconds).
 What reads what the user copied (`Clipboard1.Items`, `GetText` and `Search`), steers the
 assistant (every `Assistant1` method but `ClearChat`), answer an AI agent
 (`Agents1.Resolve` and `SetPresent`), change an AI's settings (`Agents1.SetHooked`) or share
-with a phone (`Share1.Start`, `Stop` and `Answer`), pair a device (every `Devices1` method) answer GNOME Shell only, where the extension runs; any other caller gets
+with a phone (`Share1.Start`, `Stop` and `Answer`), pair a device (every `Devices1` method) or message the phone (`Phone1.Send`) answer GNOME Shell only, where the extension runs; any other caller gets
 `org.freedesktop.DBus.Error.AccessDenied`.
 
 `island-daemon --version`, `island-daemon --doctor` (what works: the service, speech
@@ -183,7 +183,8 @@ not-allowed`, `409 shelf-full`, `411 length`, `413 too-big` or
 
 ## org.niro.island.Devices1
 
-The Niro Devices paired with this user's Niro, and the pairing code. See [device-protocol.md](device-protocol.md).
+The Niro boards (ESP32-S3) paired with this user's Niro, and the pairing code. See [device-protocol.md](device-protocol.md).
+The island has no page for them any more: its Niro Devices page is the phones' (`Phone1`).
 The daemon listens for devices (a TCP port it picks, announced as `_niro-device._tcp` through Avahi) only while a
 device is paired or a code is open, and only takes connections from the local network. Every method answers GNOME
 Shell only.
@@ -205,6 +206,31 @@ Shell only.
 | `Devices` | `s` | `[{device_id, name, paired_at_ms, online, status}]`, `status` being what the device last said (`battery`, `charging`, `temp_c`, `rssi`, `fw`) or null; never a key. Kept in `~/.local/share/island/devices.json`. |
 | `Pairing` | `s` | `{active, expires_at_ms}`: whether a code is open, and when it ends. `active` turns false by itself when the time is up, the tries are used or a device paired, with `PropertiesChanged`. Never the code. |
 | `Request` | `s` | `{pending, device_id?, name?}`: a device that typed the right code and waits for `Answer`. |
+
+## org.niro.island.Phone1
+
+The paired Android phones, through the Niro phone app (`android/`, a rebranded fork of Nearside's). For each
+phone paired, island-daemon runs `niro-phone run <id>`, a separate program (AGPL-3.0-or-later, see
+`crates/niro-phone/NOTICE`), and starts it again ten seconds after it ends. The link is TLS 1.3 with both keys
+pinned, found over mDNS (`_niro._tcp`) or at the addresses `niro-phone host add` keeps (a Tailscale IP, say). A
+phone silent for a minute is asked whether it is there, and is offline after two and a half.
+
+A phone's notifications are shown as the desktop's (org.freedesktop.Notifications), under "App · Phone", with
+their buttons (not reply buttons); closing one here closes it on the phone, and one the phone takes down goes
+here too. Text kept by `Clipboard1.AddText` goes to every phone (secrets the history refuses never do) but the
+one it came from; the phones' clips come back as `Clip`. Every method answers GNOME Shell only, and a phone that
+is not paired is `InvalidArgs`.
+
+| Member | Signature | |
+|---|---|---|
+| `StartPairing()` | `s` | Opens a pairing code for ten minutes and returns its rows of 0s and 1s, a JSON array of strings. Another code opened before is closed. The code is only ever returned here; no property holds it, because any program on the bus can read a property. Phones adb can reach that are not linked yet open it by themselves; the phone asks before it pairs either way. |
+| `CancelPairing()` | | Closes the code. |
+| `Forget(s phone)` | | Drops the pairing on this computer, the link and the phone's window. |
+| `Mirror(s phone, b on)` | | Opens the phone's screen in a window (scrcpy over adb: a cable with USB debugging on, or Wireless debugging) or closes it. Each phone can have one open. `Failed` says why it did not open, in words for the user. |
+| `Notifications(s phone)` | `s` | What the phone shows now, newest first: `[{app, title, text, when}]`. |
+| `Send(s phone, s message)` | | A message to the phone's app, as a JSON object with `t` (`{"t":"media-cmd","do":"pause"}`). `InvalidArgs` otherwise. |
+| `Clip(s text)` | signal | Text copied or shared on a phone, for the clipboard. Sent to GNOME Shell alone. |
+| `State` | `s` | `{phones, pairing}`: whether a code is open, and for each phone `{id, name, connected, android, status, media, notifications, news, mirroring}`. `android` is its version; `status` is `{battery, charging, network, signal, wifi, temp, ram, storage}` (`temp` in °C; `ram` and `storage` are `[free, total]` in MB) or null while it is away, each null where the phone did not say; `media` is `{app, title, artist, playing, pos, dur}` or null; `notifications` is how many it shows, and `news` moves whenever they change. |
 
 ## org.niro.island.Clipboard1
 

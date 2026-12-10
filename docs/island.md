@@ -142,11 +142,10 @@ appear in the same place instead of in the middle of the screen.
 </table>
 
 Also: a Devices page with each connected Bluetooth device's battery (off
-until you turn it on), a Niro Device page to pair an assistant (a screen, a
-microphone and a speaker) by a six-digit code, allow it and see which are
-online with their battery, beside Niro the slime (also off until you turn it on; the daemon listens
-for devices only once one is paired or a code is open, and only on your local
-network; see [device-protocol.md](device-protocol.md)), privacy dots while the camera, microphone or screen
+until you turn it on), a Niro Devices page with your Android phones, beside
+Niro the slime (also off until you turn it on): each phone's battery, network,
+memory, storage and newest notifications, and its screen in a window, several
+phones at once (see `Phone1` in [island-dbus-api.md](island-dbus-api.md)), privacy dots while the camera, microphone or screen
 sharing is in use, a recording timer with a stop button, and a slim glass top
 bar that leaves your windows uncovered.
 

@@ -294,6 +294,7 @@ impl ClipboardService {
             return Ok(0);
         }
         let added = self.history.add(clip, app_id, now_ms());
+        crate::phone::copied(text);
         self.added(added, &emitter).await
     }
 

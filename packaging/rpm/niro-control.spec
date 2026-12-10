@@ -8,7 +8,7 @@ Name:           niro-control
 Version:        @VERSION@
 Release:        @RELEASE@%{?dist}
 Summary:        GNOME Shell extensions for Fedora and Ubuntu: island, dock, search, tiling and one control panel
-License:        GPL-3.0-or-later
+License:        GPL-3.0-or-later AND AGPL-3.0-or-later
 URL:            https://github.com/nerufuyo/niro-control
 ExclusiveArch:  x86_64 aarch64
 
@@ -22,6 +22,7 @@ Requires:       vulkan-loader
 Requires:       glib2
 Requires:       gnome-shell-extension-appindicator
 Requires:       gnome-shell-extension-user-theme
+Recommends:     android-tools
 Recommends:     tesseract
 Recommends:     tesseract-langpack-ind
 Requires:       polkit

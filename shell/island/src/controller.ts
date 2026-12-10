@@ -797,7 +797,7 @@ export class Controller {
             this._chime('complete');
             this._post(Alerts.pomodoroFinished(finished, next, daemon.state.pomodoro, daemon));
         });
-        // A button on a Niro Device: music and the focus timer, as niroDeviceRules says.
+        // A button on a Niro board: music and the focus timer, as niroDeviceRules says.
         daemon.connect('device-button', (_daemon, _device, id, action) => {
             const command = buttonCommand(id, action, Boolean(daemon.state.pomodoro?.running));
             if (command)
@@ -829,7 +829,7 @@ export class Controller {
         });
         notifications.connect('dnd-changed', () => {
             this._setCompact('doNotDisturb', notifications.dnd);
-            // The Niro Device sleeps with it.
+            // The Niro board sleeps with it.
             this._daemon.attemptQuietly('niroDevices', 'SetQuiet', notifications.dnd).catch(() => {});
         });
         notifications.connect('changed', () => this._syncUnseen());
@@ -1355,7 +1355,7 @@ export class Controller {
             // Devices is off until turned on, as an app is installed: its own switch, not `hidden-pages`.
             else if (page.name === 'devices')
                 page.hidden = !this._settings.get_boolean('devices-page');
-            // Niro Device: off until turned on, like Devices.
+            // Niro Devices (phones): off until turned on, like Devices.
             else if (page.name === 'niro')
                 page.hidden = !this._settings.get_boolean('niro-device-page');
             else if (page.name !== 'call' && page.name !== 'usage')
@@ -1422,7 +1422,7 @@ export class Controller {
             !this._settings.get_strv('hidden-pages').includes('music'));
     }
 
-    /** Shows a line on the Niro Devices that are connected; nobody to tell, or no daemon, is no matter. */
+    /** Shows a line on the Niro boards that are connected; nobody to tell, or no daemon, is no matter. */
     _tellDevices(kind, title, body, urgent) {
         this._daemon.attemptQuietly('niroDevices', 'Notify', kind, String(title ?? ''), String(body ?? ''), urgent)
             .catch(() => {});
@@ -2699,6 +2699,7 @@ export class Controller {
     _syncSharing() {
         this._shelf.sharing = this._sharing;
         this._expanded.pageNamed('notifications').sharing = this._sharing;
+        this._expanded.pageNamed('niro').sharing = this._sharing;
         // A message on screen as sharing starts loses its text at once; one gone meanwhile goes.
         const redone = this._alert?.fresh?.(this._sharing);
         if (this._alert?.fresh && !redone)
