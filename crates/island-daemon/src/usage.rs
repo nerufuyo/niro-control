@@ -881,6 +881,7 @@ fn read_deepseek() -> Result<Provider, DeepseekError> {
 }
 
 /// The same, from `url` with `key`.
+#[cfg(test)]
 fn read_deepseek_at(key: &str, url: &str) -> Result<Provider, DeepseekError> {
     deepseek_live(&fetch_deepseek(key, url)?, now_ms()).ok_or(DeepseekError::Busy)
 }
