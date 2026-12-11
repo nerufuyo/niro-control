@@ -74,6 +74,7 @@ fi
 %{_datadir}/fonts/island
 %{_datadir}/doc/niro-control
 %{_prefix}/lib/systemd/user/island-daemon.service
+%{_prefix}/lib/systemd/user/niro-screen.service
 %{_prefix}/lib/systemd/system/niro-control-update.service
 %{_prefix}/lib/systemd/system/niro-control-update.timer
 %{_prefix}/libexec/niro-control

@@ -9,3 +9,4 @@ pub mod discovery;
 pub mod frame;
 pub mod link;
 pub mod pair;
+pub mod relay;

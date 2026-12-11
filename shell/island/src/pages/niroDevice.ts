@@ -39,7 +39,7 @@ class NiroDevicePage extends Page {
             height: Math.max(height, NIRO_HEIGHT),
         });
         this.name = 'niro';
-        /** The rows of the code `StartPairing` returned, while it is open; they are not in any property. */
+        /** What `StartPairing` returned while the code is open (`{rows, code}`); it is not in any property. */
         this._code = null;
         /** Each phone's notifications as last asked for, by id: `{news, list}`. */
         this._notes = new Map();
@@ -56,7 +56,10 @@ class NiroDevicePage extends Page {
         const column = new St.BoxLayout({...VERTICAL, style_class: 'island-nd', x_expand: true, y_expand: true});
         const header = new St.BoxLayout({style_class: 'island-nd-header'});
         header.add_child(label('Niro Devices', 'island-nd-title', {x_expand: true}));
-        this._action = pillButton('Add a phone', 'island-pill-small', () => this._toggle());
+        // The owner's phone gets this computer's own things (screen, servers, clipboard); a guest's, none of them.
+        this._guest = pillButton('Add a guest', 'island-pill-small', () => this._toggle(false));
+        this._action = pillButton('Add my phone', 'island-pill-small', () => this._toggle(true));
+        header.add_child(this._guest);
         header.add_child(this._action);
         column.add_child(header);
 
@@ -122,14 +125,15 @@ class NiroDevicePage extends Page {
         this._slime.mood = this._greeting ?? baseMood(facts);
     }
 
-    /** Add a phone, or give the code up. */
-    async _toggle() {
+    /** Add the owner's phone or a guest's, or give the code up. */
+    async _toggle(owner) {
         if (this.daemon.state.phones?.pairing) {
             await this.daemon.call('phone', 'CancelPairing');
             return;
         }
+        this._owner = owner;
         // A method's out arguments come back as an array: the code, as JSON, is its first. Said once.
-        const {result, error} = await this.daemon.attempt('phone', 'StartPairing');
+        const {result, error} = await this.daemon.attempt('phone', 'StartPairing', owner);
         if (this._destroyed)
             return;
         this._code = result ? JSON.parse(result[0]) : null;
@@ -169,7 +173,7 @@ class NiroDevicePage extends Page {
             notes.push(`${more} more`);
         return {
             id: phone.id,
-            name: phone.name,
+            name: `${phone.name} · ${phone.owner ? 'Owner' : 'Guest'}`,
             online: phone.connected,
             status: phoneStatus(phone),
             system: phoneSystem(phone),
@@ -183,7 +187,7 @@ class NiroDevicePage extends Page {
 
     /** Rebuilt only when what it shows changed, so a button under the pointer is not replaced each time. */
     _update() {
-        const {phones = [], pairing = false} = this.daemon.state.phones ?? {};
+        const {phones = [], pairing = false, servers = []} = this.daemon.state.phones ?? {};
         if (!pairing)
             this._code = null;
         else
@@ -191,12 +195,13 @@ class NiroDevicePage extends Page {
         phones.forEach(phone => this._read(phone));
         const views = phones.map(phone => this._view(phone));
         this._feelings();
-        const shown = JSON.stringify([views, pairing, this._code, this._codeError]);
+        const shown = JSON.stringify([views, pairing, this._code, this._codeError, servers]);
         if (shown === this._shown)
             return;
         this._shown = shown;
 
-        this._action.label = pairing ? 'Cancel' : 'Add a phone';
+        this._action.label = pairing ? 'Cancel' : 'Add my phone';
+        this._guest.visible = !pairing;
         this._list.destroy_all_children();
         if (pairing)
             this._list.add_child(this._codeCard());
@@ -208,6 +213,23 @@ class NiroDevicePage extends Page {
             this._list.add_child(this._text('No phone yet. Install the Niro app on your phones and add each one: their status, ' +
                 'notifications and screens show here.', 'island-nd-note'));
         }
+        // The servers in ~/.config/niro-control/servers.json, read every minute (island-daemon's servers.rs).
+        if (servers.length)
+            this._list.add_child(this._text('Servers', 'island-nd-hint'));
+        for (const server of servers)
+            this._list.add_child(this._serverCard(server));
+    }
+
+    /** A server: green when its reading is fine, amber when something is nearly full, red when unreachable. */
+    _serverCard(server) {
+        const state = !server.ok ? ' down' : server.warn ? ' warn' : ' online';
+        const card = new St.BoxLayout({style_class: `island-nd-row${state}`});
+        card.add_child(new St.Widget({style_class: 'island-nd-dot', y_align: Clutter.ActorAlign.START}));
+        const words = new St.BoxLayout({...VERTICAL, style_class: 'island-nd-words', x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+        words.add_child(this._line(server.name, 'island-nd-name'));
+        words.add_child(this._text(server.line, 'island-nd-note-line'));
+        card.add_child(words);
+        return card;
     }
 
     /** One line of text, cut at the card's edge. */
@@ -233,12 +255,15 @@ class NiroDevicePage extends Page {
             return card;
         }
         const code = new PhoneCode({height: CODE_HEIGHT, accessibleName: 'Code to pair a phone'});
-        code.rows = this._code;
+        code.rows = this._code.rows;
         card.add_child(code);
         const steps = new St.BoxLayout({...VERTICAL, style_class: 'island-nd-steps', x_expand: true, y_align: Clutter.ActorAlign.CENTER});
-        for (const step of ['Same Wi-Fi as this computer, with the Niro app installed', 'Scan the code with the camera, then tap Pair',
-            'On a cable with USB debugging on, it opens by itself'])
+        for (const step of ['Same Wi-Fi as this computer, with the Niro app installed', 'Scan the code with the camera',
+            this._owner ? 'Your own phone: it gets this computer’s screen, servers and clipboard'
+                : 'A guest’s phone: its notifications show here; it gets nothing of this computer’s'])
             steps.add_child(this._text(step, 'island-nd-hint'));
+        // Another computer named alike can't pass for this one: its digits differ.
+        steps.add_child(this._text(`Tap Pair only if the phone shows ${this._code.code}`, 'island-nd-name'));
         card.add_child(steps);
         return card;
     }

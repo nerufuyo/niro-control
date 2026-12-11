@@ -1,0 +1,13 @@
+# This computer's remote desktop through the relay, for the phones and other computers: started by
+# `niro-phone screen on`, stopped by `niro-phone screen off`.
+[Unit]
+Description=Niro: this screen through the relay
+After=network-online.target
+
+[Service]
+ExecStart=@BINDIR@/niro-phone screen serve
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=default.target

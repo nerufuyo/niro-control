@@ -42,6 +42,9 @@ pub struct Paired {
     /// Where the phone was last reached.
     #[serde(default)]
     pub last: Option<String>,
+    /// The owner's phone: it gets this computer's own data (relay, screen, servers, clipboard).
+    #[serde(default)]
+    pub owner: bool,
 }
 
 /// The phone app's fixed port (DirectServer.PORT), for an address given without one.
@@ -112,7 +115,7 @@ impl Paired {
 }
 
 /// Written readable by this user only, replaced in one step.
-fn write_private(path: &Path, bytes: &[u8]) -> Result<()> {
+pub(crate) fn write_private(path: &Path, bytes: &[u8]) -> Result<()> {
     let dir = path.parent().context("no folder")?;
     std::fs::create_dir_all(dir)?;
     let tmp = path.with_extension("tmp");
@@ -209,6 +212,13 @@ impl ServerCertVerifier for Pin {
 /// TLS 1.3 to the phone app at `addr:port`, showing our certificate. With `expected`, any other phone
 /// key is refused before a byte of data. Returns the link and the phone's key.
 pub async fn connect(addr: &str, port: u16, id: &Identity, expected: Option<[u8; 32]>) -> Result<(TlsStream<TcpStream>, [u8; 32])> {
+    let ip: std::net::IpAddr = addr.parse().context("not an IP address")?;
+    let tcp = tokio::time::timeout(std::time::Duration::from_secs(5), TcpStream::connect((ip, port))).await??;
+    over(tcp, ServerName::IpAddress(ip.into()), id, expected).await
+}
+
+/// The same TLS over a connection already made (through the relay: the name is not checked).
+pub async fn over(tcp: TcpStream, name: ServerName<'static>, id: &Identity, expected: Option<[u8; 32]>) -> Result<(TlsStream<TcpStream>, [u8; 32])> {
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let pin = Arc::new(Pin { expected, seen: Mutex::new(None), algs: provider.signature_verification_algorithms });
     let config = rustls::ClientConfig::builder_with_provider(provider)
@@ -216,13 +226,7 @@ pub async fn connect(addr: &str, port: u16, id: &Identity, expected: Option<[u8;
         .dangerous()
         .with_custom_certificate_verifier(pin.clone())
         .with_client_auth_cert(vec![id.cert.clone()], PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(id.key.clone())))?;
-    let ip: std::net::IpAddr = addr.parse().context("not an IP address")?;
-    let tcp = tokio::time::timeout(std::time::Duration::from_secs(5), TcpStream::connect((ip, port))).await??;
-    let tls = tokio::time::timeout(
-        std::time::Duration::from_secs(5),
-        TlsConnector::from(Arc::new(config)).connect(ServerName::IpAddress(ip.into()), tcp),
-    )
-    .await??;
+    let tls = tokio::time::timeout(std::time::Duration::from_secs(5), TlsConnector::from(Arc::new(config)).connect(name, tcp)).await??;
     let phone = pin.seen.lock().unwrap().context("no phone key")?;
     Ok((tls, phone))
 }
@@ -260,7 +264,7 @@ mod tests {
         let (a, b) = ("a".repeat(64), "b".repeat(64));
         // The one phone an older Niro paired, then a second.
         std::fs::write(dir.join("phone.json"), format!(r#"{{"key":"{a}","model":"Old"}}"#)).unwrap();
-        Paired { key: b.clone(), model: "New".into(), name: String::new(), hosts: vec![], last: None }.save(&dir).unwrap();
+        Paired { key: b.clone(), model: "New".into(), name: String::new(), hosts: vec![], last: None, owner: false }.save(&dir).unwrap();
         assert_eq!(Paired::all(&dir).iter().map(|p| p.model.as_str()).collect::<Vec<_>>(), ["Old", "New"]);
 
         // Saved again, the old one moves to a file of its own; the other is left alone.

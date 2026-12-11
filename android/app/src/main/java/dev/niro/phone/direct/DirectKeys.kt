@@ -69,9 +69,16 @@ object DirectKeys {
             entry.split("|", limit = 2).takeIf { it.size == 2 && it[0].length == 64 }?.let { it[0] to it[1] }
         }.toMap()
 
+    /** One computer per phone (a computer has as many phones as it likes): pairing one replaces the last. */
     fun pair(context: Context, fingerprint: String, name: String) {
-        val all = paired(context) + (fingerprint to name.replace("|", " ").take(100))
-        prefs(context).edit().putStringSet("paired", all.map { "${it.key}|${it.value}" }.toSet()).apply()
+        prefs(context).edit().putStringSet("paired", setOf("$fingerprint|${name.replace("|", " ").take(100)}")).apply()
+    }
+
+    /** Whether the computer paired this phone as its owner's: it then shares its own data (screen, servers). */
+    fun isOwner(context: Context, fingerprint: String) = prefs(context).getBoolean("owner_$fingerprint", false)
+
+    fun setOwner(context: Context, fingerprint: String, owner: Boolean) {
+        if (isOwner(context, fingerprint) != owner) prefs(context).edit().putBoolean("owner_$fingerprint", owner).apply()
     }
 
     fun forget(context: Context, fingerprint: String) {
@@ -86,18 +93,26 @@ object DirectKeys {
 }
 
 /** What a pairing link carried, for the next minutes: which computer, and the secret both prove. */
-data class PendingPairing(val secretHex: String, val computerFingerprint: String, val name: String, val until: Long) {
+/** [owner]: the computer pairs this phone as its owner's ("OW" before the digits, on both screens). */
+data class PendingPairing(val secretHex: String, val computerFingerprint: String, val name: String, val until: Long, val owner: Boolean = false) {
     val expired get() = System.currentTimeMillis() > until
+
+    /**
+     * Six digits from the computer's key, as its screen shows them beside the code (niro-phone's
+     * pair::code): another computer named alike has other digits.
+     */
+    val code: String get() = (computerFingerprint.take(8).toLong(16) % 1_000_000).toString().padStart(6, '0')
+        .let { (if (owner) "OW " else "") + "${it.take(3)} ${it.drop(3)}" }
 
     companion object {
         @Volatile var current: PendingPairing? = null
 
-        /** From the computer's pairing link: s = 128-bit secret, c = computer key SHA-256, n = name. */
-        fun from(secret: String?, computer: String?, name: String?): PendingPairing? {
+        /** From the computer's pairing link: s = 128-bit secret, c = computer key SHA-256, n = name, o = 1 for its owner's. */
+        fun from(secret: String?, computer: String?, name: String?, owner: Boolean = false): PendingPairing? {
             val hex = Regex("^[0-9a-f]+$")
             if (secret == null || secret.length != 32 || !hex.matches(secret)) return null
             if (computer == null || computer.length != 64 || !hex.matches(computer)) return null
-            return PendingPairing(secret, computer, (name ?: "computer").take(100), System.currentTimeMillis() + 10 * 60_000)
+            return PendingPairing(secret, computer, (name ?: "computer").take(100), System.currentTimeMillis() + 10 * 60_000, owner)
         }
     }
 }

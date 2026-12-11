@@ -1,0 +1,38 @@
+# /etc/systemd/system/niro-relay.service: see crates/niro-relay/README.md.
+[Unit]
+Description=Niro Relay: joins a phone and a computer on different networks
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# NIRO_RELAY_TOKEN=..., readable by root only.
+EnvironmentFile=/etc/niro-relay.env
+ExecStart=/usr/local/bin/niro-relay 0.0.0.0:47822
+Restart=always
+RestartSec=2
+# A user of its own, made for it, with nothing to write and nothing else to reach.
+DynamicUser=yes
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+MemoryMax=64M
+TasksMax=16
+LimitNOFILE=2048
+
+[Install]
+WantedBy=multi-user.target

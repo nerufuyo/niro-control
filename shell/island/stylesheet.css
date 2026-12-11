@@ -1311,6 +1311,8 @@
 .island-nd-row { spacing: 10px; padding: 8px 8px 8px 12px; border-radius: 12px; background-color: rgba(255, 255, 255, 0.07); }
 .island-nd-dot { width: 8px; height: 8px; margin-top: 5px; border-radius: 4px; background-color: rgba(255, 255, 255, 0.3); }
 .island-nd-row.online .island-nd-dot { background-color: #30d158; }
+.island-nd-row.warn .island-nd-dot { background-color: #ff9f0a; }
+.island-nd-row.down .island-nd-dot { background-color: #ff453a; }
 .island-nd-forget { padding: 4px; border-radius: 999px; }
 .island-nd-forget:hover { background-color: rgba(255, 255, 255, 0.12); }
 #islandIsland.island-translucent .island-nd-card,

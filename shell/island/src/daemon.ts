@@ -101,7 +101,7 @@ const INTERFACES = {
         xml: node('Phone1', `
             <method name="Send"><arg name="phone" type="s" direction="in"/><arg name="message" type="s" direction="in"/></method>
             <method name="Notifications"><arg name="phone" type="s" direction="in"/><arg type="s" direction="out"/></method>
-            <method name="StartPairing"><arg type="s" direction="out"/></method>
+            <method name="StartPairing"><arg name="owner" type="b" direction="in"/><arg type="s" direction="out"/></method>
             <method name="CancelPairing"/>
             <method name="Forget"><arg name="phone" type="s" direction="in"/></method>
             <method name="Mirror"><arg name="phone" type="s" direction="in"/><arg name="on" type="b" direction="in"/></method>

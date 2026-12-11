@@ -10,6 +10,8 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.Network
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
@@ -45,6 +47,8 @@ import javax.net.ssl.X509TrustManager
  * - Frames: a 4-byte big-endian length, a kind byte (0: a JSON message), then that many bytes.
  *   Anything over [MAX_FRAME] ends the connection.
  * - Runs as a foreground service ("connected device"), only while this setup is in use.
+ * - From another network, through the relay a paired computer named (DirectRelay): the same TLS,
+ *   on a socket the relay joined with that computer's.
  * - Pairing: the computer proves it knows the link's secret first, bound to both keys; the
  *   phone answers with its own proof. Neither key is trusted before that.
  */
@@ -54,10 +58,23 @@ class DirectServer : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startForeground(NOTIFICATION, notification(this, sessions.size), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         if (server == null) Thread({ serve(applicationContext) }, "direct-server").start()
+        if (networks == null) {
+            // A new network (Wi-Fi to mobile data, say): the relay connection on the old one is dead.
+            networks = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) = DirectRelay.reconnect()
+                override fun onLost(network: Network) = DirectRelay.reconnect()
+            }.also { getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(it) }
+        }
+        DirectRelay.start(this)
+        DirectScreen.start(this)
         return START_STICKY
     }
 
     override fun onDestroy() {
+        DirectRelay.stop()
+        DirectScreen.stop()
+        networks?.let { runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) } }
+        networks = null
         runCatching { server?.close() }
         server = null
         nsd?.let { n -> registration?.let { runCatching { n.unregisterService(it) } } }
@@ -67,7 +84,8 @@ class DirectServer : Service() {
     }
 
     /** One computer's connection. */
-    class Session(val socket: SSLSocket, val fingerprint: String, val name: String) {
+    /** One computer's connection; [relayed] when it came through the relay, from another network. */
+    class Session(val socket: SSLSocket, val fingerprint: String, val name: String, val relayed: Boolean = false) {
         val id = fingerprint.take(16)
         private val out = DataOutputStream(socket.outputStream.buffered())
         /** Files it's sending us, by stream (DirectFiles). */
@@ -109,6 +127,12 @@ class DirectServer : Service() {
             }.get()
         }.onFailure { close() }.isSuccess
 
+        /** [msg] goes first, then the connection closes. */
+        fun bye(msg: JSONObject) {
+            send(msg)
+            runCatching { writer.execute { close() } }
+        }
+
         fun close() {
             open = false
             runCatching { socket.close() }
@@ -130,6 +154,9 @@ class DirectServer : Service() {
 
         val sessions = CopyOnWriteArrayList<Session>()
         @Volatile private var server: ServerSocket? = null
+        /** The server's TLS, for connections the relay hands over too. */
+        @Volatile private var tls: SSLContext? = null
+        private var networks: ConnectivityManager.NetworkCallback? = null
         private var nsd: NsdManager? = null
         private var registration: NsdManager.RegistrationListener? = null
 
@@ -163,7 +190,7 @@ class DirectServer : Service() {
             return Notification.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(if (connected > 0) "Connected to ${names.joinToString()}" else "Waiting for your computer")
-                .setContentText("Niro, on this Wi-Fi only")
+                .setContentText(if (DirectRelay.relay(context) != null) "Niro, on this Wi-Fi and through your relay" else "Niro, on this Wi-Fi only")
                 .setOngoing(true)
                 .build()
         }
@@ -189,6 +216,7 @@ class DirectServer : Service() {
                 }
                 init(keys.keyManagers, arrayOf(anyClient), SecureRandom())
             }
+            this.tls = tls
             // A fixed port first, so a paired computer can reach the phone without mDNS (over Tailscale,
             // say); any free one if it's taken.
             val socket = ((runCatching { tls.serverSocketFactory.createServerSocket(PORT) }.getOrNull()
@@ -210,6 +238,30 @@ class DirectServer : Service() {
                 }
                 Thread({ connection(context, client) }, "direct-client").start()
             }
+        }
+
+        /**
+         * A computer through the relay (DirectRelay): the phone is the TLS server on that socket, as
+         * on the local network, and the computer proves a paired key the same way.
+         */
+        fun relayed(context: Context, plain: java.net.Socket) {
+            val server = this.tls
+            if (server == null || !unverified.tryAcquire()) {
+                runCatching { plain.close() }
+                return
+            }
+            val socket = runCatching {
+                (server.socketFactory.createSocket(plain, plain.inetAddress.hostAddress, plain.port, true) as SSLSocket).apply {
+                    useClientMode = false
+                    needClientAuth = true
+                    enabledProtocols = arrayOf("TLSv1.3")
+                }
+            }.getOrElse {
+                unverified.release()
+                runCatching { plain.close() }
+                return
+            }
+            Thread({ connection(context, socket, relayed = true) }, "direct-relayed").start()
         }
 
         /**
@@ -246,7 +298,7 @@ class DirectServer : Service() {
             registration = listener
         }
 
-        private fun connection(context: Context, socket: SSLSocket) {
+        private fun connection(context: Context, socket: SSLSocket, relayed: Boolean = false) {
             var session: Session? = null
             var proving = true
             fun proven() { if (proving) { proving = false; unverified.release() } }
@@ -256,19 +308,32 @@ class DirectServer : Service() {
                 val peer = socket.session.peerCertificates.firstOrNull() as? X509Certificate ?: return socket.close()
                 val fingerprint = DirectKeys.sha256Hex(peer.publicKey.encoded)
                 val input = DataInputStream(socket.inputStream.buffered())
-                val paired = DirectKeys.paired(context)
-                val name = paired[fingerprint] ?: pair(context, socket, input, fingerprint) ?: run {
-                    Log.i(TAG, "direct: refused a computer that isn't paired (${fingerprint.take(8)})")
+                // The computer speaks first: "pair" while its code is open (it asks every phone around), else
+                // "relay" as a link starts. A pairing is only for a phone that scanned that computer's code, paired
+                // before or not; any other is closed at once, and a link already up is left alone.
+                val first = read(input) ?: return socket.close()
+                val name = if (first.optString("t") == "pair") pair(context, socket, first, fingerprint)
+                    else DirectKeys.paired(context)[fingerprint]
+                if (name == null) {
+                    if (first.optString("t") != "pair") Log.i(TAG, "direct: refused a computer that isn't paired (${fingerprint.take(8)})")
                     return socket.close()
                 }
+                var unread = first.takeIf { it.optString("t") != "pair" }
                 socket.soTimeout = 0
                 proven()
-                session = Session(socket, fingerprint, name)
+                session = Session(socket, fingerprint, name, relayed)
                 start(context, session)
                 val current = session
                 while (true) {
-                    val msg = read(input, current.label) { stream, bytes -> DirectFiles.data(current, stream, bytes) } ?: break
+                    val msg = unread?.also { unread = null } ?: read(input, current.label) { stream, bytes -> DirectFiles.data(current, stream, bytes) } ?: break
                     if (msg.optString("t") in DirectFiles.types) { DirectFiles.handle(context, current, msg); continue }
+                    if (msg.optString("t") == "servers") { DirectServers.list = msg.optJSONArray("list") ?: org.json.JSONArray(); continue }
+                    if (msg.optString("t") == "relay") {
+                        DirectRelay.set(context, msg.optString("address"), msg.optString("token"))
+                        DirectKeys.setOwner(context, current.fingerprint, msg.optBoolean("owner"))
+                        DirectScreen.set(context, current.fingerprint, msg.optJSONObject("screen"))
+                        continue
+                    }
                     msg.put("from", session.id)
                     if (!Features.dispatch(context, msg)) dev.niro.phone.Trace.dropped(msg, "no feature takes it")
                 }
@@ -281,7 +346,11 @@ class DirectServer : Service() {
                 session?.let { DirectFiles.closed(context, it) }
                 if (session != null && sessions.remove(session)) {
                     refreshNotification(context)
-                    if (sessions.isEmpty()) Features.computersChanged(context, false)
+                    if (sessions.isEmpty()) {
+                        Features.computersChanged(context, false)
+                        // No computer left: wait at the relay, if one was named.
+                        DirectRelay.kick()
+                    }
                 }
             }
         }
@@ -290,13 +359,13 @@ class DirectServer : Service() {
          * A computer the phone doesn't know: only the one the pairing link named, and only if it
          * proves it knows the link's secret. Its name, once paired; null otherwise.
          */
-        private fun pair(context: Context, socket: SSLSocket, input: DataInputStream, fingerprint: String): String? {
+        private fun pair(context: Context, socket: SSLSocket, ask: JSONObject, fingerprint: String): String? {
+            // Not a word in the log for each phone around that scanned nothing: the computer asks them all.
             val pending = PendingPairing.current ?: return null
             if (pending.expired || pending.computerFingerprint != fingerprint) {
                 Log.i(TAG, "direct: pairing ${if (pending.expired) "expired" else "is for another computer"}")
                 return null
             }
-            val ask = read(input) ?: return null
             val phone = DirectKeys.fingerprint()
             val expected = DirectKeys.hmacHex(pending.secretHex, "niro-pair-computer:$phone:$fingerprint")
             if (ask.optString("t") != "pair" || !java.security.MessageDigest.isEqual(ask.optString("proof").toByteArray(), expected.toByteArray())) {
@@ -311,21 +380,39 @@ class DirectServer : Service() {
             val out = DataOutputStream(socket.outputStream)
             val bytes = answer.toString().toByteArray()
             out.writeInt(bytes.size); out.writeByte(0); out.write(bytes); out.flush()
+            // One computer per phone: one paired before hears it is no longer, and forgets this phone.
+            sessions.filter { it.fingerprint != fingerprint }.forEach { it.bye(UNPAIRED) }
             DirectKeys.pair(context, fingerprint, name)
+            DirectRelay.set(context, "", "") // its relay was the last computer's; the new one names its own
             Log.i(TAG, "direct: paired with $name")
             return name
+        }
+
+        private val UNPAIRED get() = JSONObject().put("t", "unpaired")
+
+        /** Unpaired here (MainActivity): the computer, if connected, hears it and forgets this phone too. */
+        fun unpair(context: Context, fingerprint: String) {
+            sessions.filter { it.fingerprint == fingerprint }.forEach { it.bye(UNPAIRED) }
+            DirectKeys.forget(context, fingerprint)
+            if (DirectKeys.paired(context).isEmpty()) DirectRelay.set(context, "", "") // nobody to wait for at the relay
+            DirectScreen.stop()
+            DirectScreen.start(context)
+            Log.i(TAG, "direct: unpaired ${fingerprint.take(8)}")
         }
 
         private fun start(context: Context, session: Session) {
             // The same computer again: its last connection died without a word, and only looked open.
             sessions.filter { it.fingerprint == session.fingerprint }.forEach { it.close() }
             sessions += session
+            // A computer is here: the relay connection is not needed while it stays.
+            DirectRelay.reconnect()
             refreshNotification(context)
             session.send(JSONObject().put("t", "hello").put("sdk", Build.VERSION.SDK_INT).put("shared", true).put("direct", true)
                 .put("model", Build.MODEL).put("name", phoneName(context)).put("android", Build.VERSION.RELEASE).put("proto", Protocol.VERSION).put("features", JSONArray(Protocol.direct))
                 // The computer sends a newer phone app if it has one (PhoneUpdate).
                 .put("version", runCatching { context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode }.getOrDefault(0L)))
             session.send(JSONObject().put("t", "app").put("linked", true))
+            DirectServers.greet(session)
             AppFeatures.registerAll()
             // Each time, not only the first: what is told on a change (status, notifications) this computer hasn't had.
             Features.computersChanged(context, true)

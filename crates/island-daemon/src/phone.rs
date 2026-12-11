@@ -38,6 +38,8 @@ use crate::mirror;
 struct State {
     phones: Vec<Phone>,
     pairing: bool,
+    /// The servers servers.rs reads: each `{name, ok, warn, line}`.
+    servers: Vec<Value>,
 }
 
 #[derive(Serialize, Default)]
@@ -46,6 +48,8 @@ struct Phone {
     id: String,
     name: String,
     connected: bool,
+    /// The owner's phone: only it gets this computer's own data (clipboard, servers; relay and screen from niro-phone).
+    owner: bool,
     android: Value,
     status: Value,
     media: Value,
@@ -56,9 +60,12 @@ struct Phone {
     /// The notifications themselves are only `Notifications`' to give.
     #[serde(skip)]
     notes: Vec<Value>,
+    /// Its app is open on the servers: each reading goes to it while it is.
+    #[serde(skip)]
+    watching: bool,
 }
 
-static STATE: Mutex<State> = Mutex::new(State { phones: Vec::new(), pairing: false });
+static STATE: Mutex<State> = Mutex::new(State { phones: Vec::new(), pairing: false, servers: Vec::new() });
 static INTERFACE: OnceLock<InterfaceRef<PhoneService>> = OnceLock::new();
 /// The way to each phone's link, by id. Taken out, the link ends.
 static LINKS: Mutex<Vec<(String, UnboundedSender<Value>)>> = Mutex::new(Vec::new());
@@ -70,11 +77,12 @@ static MIRRORS: Mutex<Vec<(String, AbortHandle)>> = Mutex::new(Vec::new());
 /// The last clip a phone sent, and which: when the shell reports it back as a copy, it isn't echoed.
 static FROM_PHONE: Mutex<(String, String)> = Mutex::new((String::new(), String::new()));
 
-/// Text copied on this computer (and kept by the clipboard history): to every phone but the one it came from.
+/// Text copied on this computer (and kept by the clipboard history): to the owner's phones but the one it came from.
 pub fn copied(text: &str) {
+    let owners = owners();
     let (from, clip) = &*FROM_PHONE.lock().unwrap();
     for (id, link) in LINKS.lock().unwrap().iter() {
-        if clip != text || from != id {
+        if owners.contains(id) && (clip != text || from != id) {
             let _ = link.send(json!({"t": "clip", "text": text, "ts": now_ms()}));
         }
     }
@@ -83,6 +91,19 @@ pub fn copied(text: &str) {
 /// To a phone; false if none has that id.
 fn tell(id: &str, msg: Value) -> bool {
     LINKS.lock().unwrap().iter().any(|(i, link)| i == id && link.send(msg.clone()).is_ok())
+}
+
+fn owners() -> Vec<String> {
+    STATE.lock().unwrap().phones.iter().filter(|p| p.owner).map(|p| p.id.clone()).collect()
+}
+
+/// A new reading of the servers: in `State`, and to each of the owner's phones whose app is open.
+pub async fn set_servers(list: Vec<Value>) {
+    let watching: Vec<String> = STATE.lock().unwrap().phones.iter().filter(|p| p.owner && p.watching).map(|p| p.id.clone()).collect();
+    for id in watching {
+        tell(&id, json!({"t": "servers", "list": list}));
+    }
+    change(|s| s.servers = list).await;
 }
 
 /// Changes the state, and says so if it did.
@@ -147,11 +168,13 @@ impl PhoneService {
         Ok(json!(phone.notes).to_string())
     }
 
-    /// Opens a pairing code for ten minutes and returns its rows of 0s and 1s, as a JSON array; a code opened
-    /// before is closed. Phones plugged in with USB debugging on open it by themselves. Only returned here: no
+    /// Opens a pairing code for ten minutes and returns `{"rows", "code"}` as JSON: its rows of 0s and 1s, and
+    /// the digits the phone shows before Pair (this computer's, after "OW" for the owner's phone); a code opened
+    /// before is closed. `owner`: the phone that scans it gets this computer's own data. Only returned here: no
     /// property holds it, because any program on the bus can read a property. GNOME Shell only.
     async fn start_pairing(
         &self,
+        owner: bool,
         #[zbus(header)] header: Header<'_>,
         #[zbus(connection)] connection: &Connection,
     ) -> fdo::Result<String> {
@@ -159,6 +182,7 @@ impl PhoneService {
         let failed = |e: String| fdo::Error::Failed(format!("Could not make a code: {e}"));
         let mut child = Command::new(program())
             .args(["pair", "--json"])
+            .args(owner.then_some("--owner"))
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .kill_on_drop(true)
@@ -170,11 +194,8 @@ impl PhoneService {
             Ok(Ok(Some(line))) => serde_json::from_str(&line).map_err(|e| failed(e.to_string()))?,
             _ => return Err(failed("niro-phone gave none".into())),
         };
-        let link = code["url"].as_str().and_then(|u| u.split_once('#')).map(|(_, secret)| format!("niro://pair?{secret}"));
+        // Nothing opens it on a phone by itself: only one that scans it pairs.
         let task = tokio::spawn(async move {
-            if let Some(link) = link {
-                mirror::offer(&link, &linked_addresses()).await;
-            }
             let _ = child.wait().await;
             change(|s| s.pairing = false).await;
             PAIRED.notify_one();
@@ -183,7 +204,7 @@ impl PhoneService {
             before.abort();
         }
         change(|s| s.pairing = !task.is_finished()).await;
-        Ok(code["rows"].to_string())
+        Ok(json!({"rows": code["rows"], "code": code["code"]}).to_string())
     }
 
     /// Closes the code. GNOME Shell only.
@@ -292,6 +313,8 @@ struct Paired {
     #[serde(default)]
     name: String,
     last: Option<String>,
+    #[serde(default)]
+    owner: bool,
 }
 
 impl Paired {
@@ -320,12 +343,6 @@ fn paired(dir: &Path) -> Vec<Paired> {
     all
 }
 
-fn linked_addresses() -> Vec<String> {
-    let state = STATE.lock().unwrap();
-    let connected = |p: &Paired| state.phones.iter().any(|s| s.connected && s.id == p.id());
-    paired(&config_dir()).iter().filter(|p| connected(p)).map(|p| p.address().to_owned()).collect()
-}
-
 /// `niro-phone` beside island-daemon (installed together), else on the PATH.
 fn program() -> PathBuf {
     std::env::current_exe()
@@ -346,7 +363,7 @@ pub async fn run(interface: InterfaceRef<PhoneService>, session: Connection) {
                 .iter()
                 .map(|p| {
                     let known = before.iter().position(|b| b.id == p.id()).map(|i| before.swap_remove(i));
-                    Phone { id: p.id().into(), name: p.name().into(), ..known.unwrap_or_default() }
+                    Phone { id: p.id().into(), name: p.name().into(), owner: p.owner, ..known.unwrap_or_default() }
                 })
                 .collect();
         })
@@ -425,6 +442,7 @@ async fn gone(id: &str, notes: &mut Notes) {
     publish(id, notes).await;
     change_phone(id, |p| {
         p.connected = false;
+        p.watching = false;
         p.status = Value::Null;
         p.media = Value::Null;
     })
@@ -460,6 +478,20 @@ async fn handle(id: &str, notes: &mut Notes, msg: Value) {
             for m in [json!({"t": "notif-filter", "muted": []}), json!({"t": "media-watch", "on": true})] {
                 tell(id, m);
             }
+        }
+        // Its app opened (on) or closed: the servers' readings go to it meanwhile, from the last one.
+        "servers-watch" => {
+            let on = msg["on"].as_bool().unwrap_or(false);
+            change_phone(id, |p| p.watching = on).await;
+            if on && owners().iter().any(|o| o == id) {
+                let list = STATE.lock().unwrap().servers.clone();
+                tell(id, json!({"t": "servers", "list": list}));
+            }
+        }
+        // The phone unpaired this computer, and niro-phone forgot it: the list is read again now.
+        "unpaired" => {
+            info!("phone: unpaired on the phone");
+            PAIRED.notify_one();
         }
         "niro-disconnected" => {
             info!("phone: {}", msg["why"].as_str().unwrap_or("disconnected"));
@@ -679,18 +711,25 @@ mod tests {
 
     #[tokio::test]
     async fn several_phones_share_the_clipboard_and_keep_their_own_state() {
-        let ((a, mut to_a), (b, mut to_b)) = (unbounded_channel(), unbounded_channel());
-        *LINKS.lock().unwrap() = vec![("a".into(), a), ("b".into(), b)];
-        change(|s| s.phones = ["a", "b"].map(|id| Phone { id: id.into(), ..Default::default() }).into()).await;
+        let ((a, mut to_a), (b, mut to_b), (c, mut to_c)) = (unbounded_channel(), unbounded_channel(), unbounded_channel());
+        *LINKS.lock().unwrap() = vec![("a".into(), a), ("b".into(), b), ("c".into(), c)];
+        // a and b are the owner's, c a guest's.
+        change(|s| s.phones = ["a", "b", "c"].map(|id| Phone { id: id.into(), owner: id != "c", watching: true, ..Default::default() }).into()).await;
 
-        // Copied on one phone, it goes to the other, not back.
+        // Copied on one phone, it goes to the other, not back; the guest gets none of it, nor the servers.
         *FROM_PHONE.lock().unwrap() = ("a".into(), "from a".into());
         copied("from a");
         copied("typed here");
         assert_eq!(to_a.try_recv().unwrap()["text"], "typed here");
         assert_eq!(to_b.try_recv().unwrap()["text"], "from a");
         assert_eq!(to_b.try_recv().unwrap()["text"], "typed here");
-        assert!(to_a.try_recv().is_err() && to_b.try_recv().is_err());
+        set_servers(vec![json!({"name": "web-1"})]).await;
+        assert_eq!(to_a.try_recv().unwrap()["t"], "servers");
+        assert_eq!(to_b.try_recv().unwrap()["list"][0]["name"], "web-1");
+        let (_guest, events) = unbounded_channel();
+        let mut guest = Notes { proxy: None, shown: HashMap::new(), icons: HashMap::new(), events, closing: vec![] };
+        handle("c", &mut guest, json!({"t": "servers-watch", "on": true})).await;
+        assert!(to_a.try_recv().is_err() && to_b.try_recv().is_err() && to_c.try_recv().is_err());
 
         let (_tx, events) = unbounded_channel();
         let mut notes = Notes { proxy: None, shown: HashMap::new(), icons: HashMap::new(), events, closing: vec![] };

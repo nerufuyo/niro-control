@@ -22,9 +22,9 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import android.Manifest
 import android.os.Build
-import android.content.pm.PackageManager
+import android.os.SystemClock
+import android.provider.MediaStore
 import dev.niro.phone.direct.DirectKeys
 import dev.niro.phone.direct.DirectServer
 import dev.niro.phone.direct.PendingPairing
@@ -59,8 +59,24 @@ class MainActivity : Activity() {
     private lateinit var computersTitle: TextView
     private lateinit var computerList: LinearLayout
     private var shownComputers: List<Computer> = emptyList()
-    private data class Computer(val name: String, val full: Boolean, val connected: Boolean)
+    /** [screen]: the port here for its shared screen (DirectScreen), if it shares it. */
+    private data class Computer(val name: String, val full: Boolean, val connected: Boolean, val relayed: Boolean = false, val screen: Int? = null,
+                                val fingerprint: String? = null, val owner: Boolean = false)
+    private lateinit var slime: Slime
+    /** The one thing to do, under the slime: scan a computer's code while none is paired. */
+    private lateinit var primary: TextView
+    /** Paired and connected computers last time: one more of either greets for a moment. */
+    private var before: Pair<Int, Int>? = null
+    private var greeting = Slime.Mood.IDLE
+    private var greetUntil = 0L
     private lateinit var checklist: LinearLayout
+    /** The computer's servers (DirectServers), rebuilt when a reading changes. */
+    private lateinit var serversTitle: TextView
+    private lateinit var serverList: LinearLayout
+    private var shownServers = ""
+    /** Nearside's guides are about Wireless debugging: the setup without it shows Niro's own help instead. */
+    private lateinit var guides: List<View>
+    private lateinit var help: List<View>
     private lateinit var footer: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -76,16 +92,30 @@ class MainActivity : Activity() {
             setPadding(dp(20), dp(20), dp(20), dp(28))
         }
         column.addView(header())
-        connection = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(22), dp(22), dp(22)) }
-        connectionTitle = text(22f, bold = true)
-        connectionDetail = text(15f).apply { setPadding(0, dp(6), 0, 0) }
+        connection = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(22), dp(6), dp(22), dp(24))
+            background = rounded(surface, 28)
+        }
+        slime = Slime(this)
+        connection.addView(slime, LinearLayout.LayoutParams(dp(156), dp(156)))
+        connectionTitle = text(22f, bold = true).apply { gravity = Gravity.CENTER }
+        connectionDetail = text(15f).apply { gravity = Gravity.CENTER; setTextColor(soft); setPadding(0, dp(6), 0, 0) }
         connection.addView(connectionTitle)
         connection.addView(connectionDetail)
-        column.addView(connection, block(top = 24))
-        computersTitle = text(15f, bold = true).apply { text = "Computers"; setTextColor(soft); setPadding(dp(6), 0, 0, dp(8)) }
+        primary = pill("Scan the code", brick = true) { scan() }.apply { setPadding(dp(24), dp(12), dp(24), dp(12)) }
+        connection.addView(primary, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            .apply { topMargin = dp(18) })
+        column.addView(connection, block(top = 20))
+        computersTitle = text(15f, bold = true).apply { text = "Your computer"; setTextColor(soft); setPadding(dp(6), 0, 0, dp(8)) }
         column.addView(computersTitle, block(top = 28))
         computerList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = rounded(surface, 22) }
         column.addView(computerList, block())
+        serversTitle = text(15f, bold = true).apply { text = "Servers"; setTextColor(soft); setPadding(dp(6), 0, 0, dp(8)); visibility = View.GONE }
+        column.addView(serversTitle, block(top = 28))
+        serverList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = rounded(surface, 22); visibility = View.GONE }
+        column.addView(serverList, block())
         column.addView(text(15f, bold = true).apply { text = "Setup"; setTextColor(soft); setPadding(dp(6), 0, 0, dp(8)) }, block(top = 28))
         checklist = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -93,8 +123,13 @@ class MainActivity : Activity() {
         }
         column.addView(checklist, block())
         // Guides on the website (the same list as the computers' Settings): opened in the browser.
-        column.addView(text(15f, bold = true).apply { text = "Guides"; setTextColor(soft); setPadding(dp(6), 0, 0, dp(8)) }, block(top = 28))
-        column.addView(guideList(), block())
+        guides = listOf(text(15f, bold = true).apply { text = "Guides"; setTextColor(soft); setPadding(dp(6), 0, 0, dp(8)) }, guideList(Guides.all))
+        help = listOf(text(15f, bold = true).apply { text = "Help"; setTextColor(soft); setPadding(dp(6), 0, 0, dp(8)) },
+            guideList(listOf(NIRO_HELP)))
+        for (views in listOf(guides, help)) {
+            column.addView(views[0], block(top = 28))
+            column.addView(views[1], block())
+        }
         footer = text(13f).apply { setTextColor(soft); setPadding(dp(6), 0, dp(6), 0) }
         column.addView(footer, block(top = 20))
 
@@ -121,10 +156,12 @@ class MainActivity : Activity() {
             dev.niro.phone.direct.DirectServer.start(this)
         }
         NotificationMirror.wake(this)
+        dev.niro.phone.direct.DirectServers.watch(true)
         handler.post(refresh)
     }
 
     override fun onPause() {
+        dev.niro.phone.direct.DirectServers.watch(false)
         handler.removeCallbacks(refresh)
         super.onPause()
     }
@@ -139,12 +176,12 @@ class MainActivity : Activity() {
             scaleType = ImageView.ScaleType.FIT_CENTER
             setPadding(-dp(6), -dp(6), -dp(6), -dp(6))
             clipToOutline = true
-        }, LinearLayout.LayoutParams(dp(52), dp(52)))
+        }, LinearLayout.LayoutParams(dp(42), dp(42)))
         addView(LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), 0, 0, 0)
-            addView(text(26f, bold = true).apply { text = applicationInfo.loadLabel(packageManager) })
-            addView(text(15f).apply { text = "Your phone, on your ${Desktop.name(this@MainActivity)}"; setTextColor(soft) })
+            setPadding(dp(12), 0, 0, 0)
+            addView(text(20f, bold = true).apply { text = applicationInfo.loadLabel(packageManager) })
+            addView(text(13.5f).apply { text = "Your phone, on your ${Desktop.name(this@MainActivity)}"; setTextColor(soft) })
         })
     }
 
@@ -157,33 +194,51 @@ class MainActivity : Activity() {
         // Every computer by name: through the helper (Wireless debugging) and directly.
         val computers = computers()
         showComputers(computers)
+        showServers()
+        // A pairing link opened while a computer is connected waits behind it: what's connected comes first.
         val pairing = PendingPairing.current?.takeUnless { it.expired }
-        if (pairing != null) {
-            connection.background = rounded(surface, 22)
+        guides.forEach { it.visibility = if (simple) View.GONE else View.VISIBLE }
+        help.forEach { it.visibility = if (simple) View.VISIBLE else View.GONE }
+        val paired = DirectKeys.paired(this)
+        val now = computers.filter { it.connected }
+        val counts = paired.size to now.size
+        before?.let { (pairedBefore, onlineBefore) ->
+            val greet = if (counts.first > pairedBefore) Slime.Mood.LOVE else if (counts.second > onlineBefore) Slime.Mood.HAPPY else null
+            if (greet != null) { greeting = greet; greetUntil = SystemClock.uptimeMillis() + 4000 }
+        }
+        before = counts
+        primary.visibility = View.GONE
+        val mood: Slime.Mood
+        if (simple && paired.isEmpty() && pairing == null) {
+            mood = Slime.Mood.CURIOUS
+            connectionTitle.text = "Pair with your ${Desktop.name(this@MainActivity)}"
+            connectionDetail.text = "On your ${Desktop.name(this@MainActivity)}: Niro Devices in the island, then Pair a phone. " +
+                "Scan the code it shows with this phone, on the same Wi-Fi."
+            primary.visibility = View.VISIBLE
+        } else if (pairing != null && !connected) {
+            mood = Slime.Mood.LISTENING
             connectionTitle.text = "Pairing with ${pairing.name}…"
-            connectionTitle.setTextColor(ink)
             connectionDetail.text = "Waiting for ${pairing.name} to connect. It takes a few seconds with both on the same Wi-Fi."
-            connectionDetail.setTextColor(soft)
         } else if (connected) {
-            connection.background = rounded(Brand.BRICK, 22)
-            val now = computers.filter { it.connected }
+            mood = Slime.Mood.IDLE
             connectionTitle.text = when (now.size) {
                 0 -> "Connected to your ${Desktop.name(this@MainActivity)}"
                 1 -> "Connected to ${now[0].name}"
                 else -> "Connected to ${now.size} computers"
             }
-            connectionTitle.setTextColor(Color.WHITE)
-            connectionDetail.text = if (simple) "Your notifications, messages, photos and calls are shared with it. Anything not allowed below stays on the phone."
-                else "Your clipboard, notifications, messages and apps are shared with it. There's nothing to do here."
-            connectionDetail.setTextColor(0xB8FFFFFF.toInt())
+            connectionDetail.text = if (simple) {
+                val how = if (now.any { it.relayed }) "through your relay" else "on this network"
+                "Connected $how. Your notifications, what's playing, the clipboard and this phone's status are shared with it."
+            } else "Your clipboard, notifications, messages and apps are shared with it. There's nothing to do here."
         } else {
-            connection.background = rounded(surface, 22)
-            connectionTitle.text = "Waiting for your ${Desktop.name(this@MainActivity)}"
-            connectionTitle.setTextColor(ink)
-            connectionDetail.text = if (simple) "Open Niro on your ${Desktop.name(this@MainActivity)}, with this phone on the same Wi-Fi. It connects by itself."
+            mood = Slime.Mood.SAD
+            connectionTitle.text = paired.values.singleOrNull()?.let { "Waiting for $it" } ?: "Waiting for your ${Desktop.name(this@MainActivity)}"
+            connectionDetail.text = if (simple && dev.niro.phone.direct.DirectRelay.relay(this) != null)
+                    "It connects by itself: on the same Wi-Fi as your ${Desktop.name(this@MainActivity)}, or from anywhere through your relay."
+                else if (simple) "Open Niro on your ${Desktop.name(this@MainActivity)}, with this phone on the same Wi-Fi. It connects by itself."
                 else "Open Niro on your ${Desktop.name(this@MainActivity)}, with this phone on the same Wi-Fi or plugged in by USB. It connects by itself."
-            connectionDetail.setTextColor(soft)
         }
+        slime.mood = if (SystemClock.uptimeMillis() < greetUntil) greeting else mood
         if (simple) return renderSimple()
 
         val battery = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
@@ -226,18 +281,22 @@ class MainActivity : Activity() {
         }.getOrDefault(emptyList())
         val known = prefs.getStringSet("helper", emptySet()).orEmpty()
         if (!known.containsAll(viaHelper)) prefs.edit().putStringSet("helper", known + viaHelper).apply()
-        val direct = DirectServer.sessions.map { it.fingerprint }.toSet()
+        val direct = DirectServer.sessions.associate { it.fingerprint to it.relayed }
+        val screens = dev.niro.phone.direct.DirectScreen.all(this).associate { it.fingerprint to it.local }
         val all = (known + viaHelper).map { Computer(it, full = true, connected = it in viaHelper) } +
-            DirectKeys.paired(this).map { (fingerprint, name) -> Computer(name, full = false, connected = fingerprint in direct) }
+            DirectKeys.paired(this).map { (fingerprint, name) ->
+                Computer(name, full = false, connected = fingerprint in direct, relayed = direct[fingerprint] == true, screen = screens[fingerprint],
+                    fingerprint = fingerprint, owner = DirectKeys.isOwner(this, fingerprint))
+            }
         // One row per name: the way it's connected now, if it is.
         return all.groupBy { it.name }.map { (_, same) -> same.firstOrNull { it.connected } ?: same.first() }
             .sortedWith(compareBy({ !it.connected }, { it.name.lowercase() }))
     }
 
     /** Each guide as a line, title and summary, opening it in the browser. */
-    private fun guideList(): LinearLayout {
+    private fun guideList(all: List<Guides.Guide>): LinearLayout {
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = rounded(surface, 22) }
-        Guides.all.forEachIndexed { i, guide ->
+        all.forEachIndexed { i, guide ->
             val line = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(18), dp(12), dp(16), dp(12))
@@ -249,10 +308,39 @@ class MainActivity : Activity() {
             line.addView(text(15f, bold = true).apply { text = guide.title })
             line.addView(text(13.5f).apply { text = guide.summary; setTextColor(soft) })
             list.addView(line)
-            if (i < Guides.all.size - 1) list.addView(View(this).apply { setBackgroundColor(divider) },
+            if (i < all.size - 1) list.addView(View(this).apply { setBackgroundColor(divider) },
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply { marginStart = dp(18) })
         }
         return list
+    }
+
+    /** Each server: a dot (green fine, amber nearly full, red unreachable), its name and its reading. */
+    private fun showServers() {
+        val list = dev.niro.phone.direct.DirectServers.list
+        if (list.toString() == shownServers) return
+        shownServers = list.toString()
+        serversTitle.visibility = if (list.length() == 0) View.GONE else View.VISIBLE
+        serverList.visibility = serversTitle.visibility
+        serverList.removeAllViews()
+        for (i in 0 until list.length()) {
+            val server = list.optJSONObject(i) ?: continue
+            val colour = when { !server.optBoolean("ok") -> 0xFFFF453A.toInt(); server.optBoolean("warn") -> 0xFFFF9F0A.toInt(); else -> 0xFF30D158.toInt() }
+            val line = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(dp(18), dp(12), dp(16), dp(12))
+                contentDescription = "${server.optString("name")}: ${server.optString("line")}"
+            }
+            line.addView(View(this).apply { background = rounded(colour, 5) }, LinearLayout.LayoutParams(dp(10), dp(10)).apply { topMargin = dp(6) })
+            line.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14), 0, dp(8), 0)
+                addView(text(15f, bold = true).apply { text = server.optString("name") })
+                addView(text(13.5f).apply { text = server.optString("line"); setTextColor(soft) })
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            serverList.addView(line)
+            if (i < list.length() - 1) serverList.addView(View(this).apply { setBackgroundColor(divider) },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply { marginStart = dp(42) })
+        }
     }
 
     /** The computers, each with its setup and a check (connected) or a cross (away); rebuilt only on a change. */
@@ -263,7 +351,12 @@ class MainActivity : Activity() {
         shownComputers = computers
         computerList.removeAllViews()
         computers.forEachIndexed { i, computer ->
-            val setup = if (computer.full) "With Wireless debugging" else "Without Wireless debugging"
+            val setup = when {
+                computer.full -> "With Wireless debugging"
+                !computer.connected -> "Paired"
+                computer.relayed -> "Connected through your relay"
+                else -> "Connected on this network"
+            }
             val line = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -275,13 +368,21 @@ class MainActivity : Activity() {
             line.addView(LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(14), 0, dp(8), 0)
-                addView(text(15f, bold = true).apply { text = computer.name })
+                addView(text(15f, bold = true).apply { text = if (computer.owner) "${computer.name} · Owner" else computer.name })
                 addView(text(13.5f).apply {
                     text = if (computer.connected) setup else "$setup. Not connected right now."
                     setTextColor(soft)
                 })
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             computerList.addView(line)
+            // What can be done with it: its screen, if it shares it, and unpairing.
+            val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(54), 0, dp(16), dp(14)) }
+            computer.screen?.let { port ->
+                actions.addView(pill("Open screen", brick = true) { openScreen(port) }.apply { contentDescription = "Open ${computer.name}'s screen" },
+                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(10) })
+            }
+            computer.fingerprint?.let { fingerprint -> actions.addView(pill("Unpair", quiet = true) { unpair(fingerprint, computer.name) }) }
+            if (actions.childCount > 0) computerList.addView(actions)
             if (i < computers.size - 1) computerList.addView(View(this).apply { setBackgroundColor(divider) },
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply { marginStart = dp(54) })
         }
@@ -302,24 +403,28 @@ class MainActivity : Activity() {
             if (held) "Allowed, but this phone stopped it. Turn on Autostart for Niro." else "Allow notification access so they can.",
             action = if (held) "Open" to ::openAutostart
                 else "Allow" to { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) })
-        permissionRow("Messages", listOf(Manifest.permission.READ_SMS, Manifest.permission.SEND_SMS, Manifest.permission.READ_CONTACTS),
-            "Read and send texts from your $computer.", "Allow SMS and contacts to text from your $computer.")
-        // Photos need Android 13's photo permission (as with Wireless debugging; see PhotoFeed).
-        if (Build.VERSION.SDK_INT >= 33) permissionRow("Photos", listOf(Manifest.permission.READ_MEDIA_IMAGES),
-            "Your photos and screenshots show on your $computer.", "Allow photos to see them on your $computer.")
-        // Calling from the computer needs Wireless debugging; the simple setup shows who and when.
-        permissionRow("Contacts and recent calls", listOf(Manifest.permission.READ_PHONE_STATE,
-            Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_CONTACTS),
-            "Your contacts and recent calls show on your $computer.", "Allow contacts and call log to see them on your $computer.")
-        if (Build.VERSION.SDK_INT >= 33) permissionRow("Alerts on this phone", listOf(Manifest.permission.POST_NOTIFICATIONS),
-            "Files from your $computer show here when they arrive.", "Allow notifications to hear when files arrive.")
+        // Texts, photos, calls and files are Nearside's Mac features: Niro's computer side doesn't take them, so
+        // nothing is asked for them here.
+        val relay = dev.niro.phone.direct.DirectRelay.relay(this)
+        // A scanned code is a link to Niro's website: Android opens it here only once the user allows it.
+        if (Build.VERSION.SDK_INT >= 31) {
+            val links = getSystemService(android.content.pm.verify.domain.DomainVerificationManager::class.java)
+                .getDomainVerificationUserState(packageName)?.hostToStateMap.orEmpty()
+            val opens = links.values.any { it != android.content.pm.verify.domain.DomainVerificationUserState.DOMAIN_STATE_NONE }
+            row("Opens pairing codes", opens, "A code scanned from your $computer opens Niro.",
+                "Let Niro open your $computer's pairing codes: Add link, then tick ${links.keys.firstOrNull() ?: "the site"}.",
+                action = "Allow" to { startActivity(Intent(Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS, Uri.parse("package:$packageName"))) })
+        }
+        row("Away from home", relay != null,
+            "Reachable from other networks through your relay (${relay?.first?.substringBeforeLast(':')}).",
+            "Only on the same Wi-Fi. A relay set on your $computer (niro-phone relay set) reaches it from anywhere.")
         row("Runs in the background", battery,
             "Android won't pause Niro.", "Android may pause Niro, and your $computer loses touch with it.",
             action = "Allow" to {
                 startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
             }, last = true)
         val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: ""
-        footer.text = "Without Wireless debugging. Get More Features on your $computer adds the rest.\nVersion $version · Based on Nearside, © The Nearside contributors · AGPL-3.0"
+        footer.text = "Version $version · Based on Nearside, © The Nearside contributors · AGPL-3.0"
     }
 
     /** Xiaomi's list of apps that may start by themselves; the app's own settings on other phones. */
@@ -327,24 +432,6 @@ class MainActivity : Activity() {
         val xiaomi = Intent().setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")
         runCatching { startActivity(xiaomi) }
             .onFailure { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
-    }
-
-    private fun permissionRow(title: String, permissions: List<String>, okText: String, todoText: String) {
-        val granted = permissions.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
-        row(title, granted, okText, todoText, action = "Allow" to { ask(permissions) })
-    }
-
-    /** Android's prompt; once it's been declined for good, the app's settings page instead. */
-    private fun ask(permissions: List<String>) {
-        val prefs = getSharedPreferences("asked", MODE_PRIVATE)
-        val missing = permissions.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
-        val blocked = missing.all { prefs.getBoolean(it, false) && !shouldShowRequestPermissionRationale(it) }
-        if (blocked) {
-            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
-            return
-        }
-        prefs.edit().apply { missing.forEach { putBoolean(it, true) } }.apply()
-        requestPermissions(missing.toTypedArray(), 1)
     }
 
     /** One checklist line: its state, what it means, and a button when there's something to do. */
@@ -364,19 +451,56 @@ class MainActivity : Activity() {
             addView(text(16f, bold = true).apply { text = title })
             addView(text(14f).apply { text = if (ok) okText else todoText; setTextColor(soft); setPadding(0, dp(2), 0, 0) })
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        if (!ok && action != null) {
-            line.addView(text(14f, bold = true).apply {
-                text = action.first
-                setTextColor(if (dark) 0xFF141417.toInt() else Color.WHITE)
-                background = rounded(if (dark) 0xFFF2F2F4.toInt() else 0xFF1C1C1F.toInt(), 99)
-                setPadding(dp(16), dp(8), dp(16), dp(8))
-                isClickable = true
-                setOnClickListener { action.second() }
-            })
-        }
+        if (!ok && action != null) line.addView(pill(action.first, onClick = action.second))
         checklist.addView(line)
         if (!last) checklist.addView(View(this).apply { setBackgroundColor(divider) },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply { marginStart = dp(58) })
+    }
+
+    /** A button: [brick] for the main thing to do, [quiet] (an outline in red) for undoing one. */
+    private fun pill(label: String, brick: Boolean = false, quiet: Boolean = false, onClick: () -> Unit) = text(14f, bold = true).apply {
+        text = label
+        gravity = Gravity.CENTER
+        setTextColor(when { quiet -> 0xFFE5484D.toInt(); brick || !dark -> Color.WHITE; else -> 0xFF141417.toInt() })
+        background = when {
+            quiet -> rounded(Color.TRANSPARENT, 99).apply { setStroke(dp(1), divider) }
+            brick -> rounded(Brand.BRICK, 99)
+            else -> rounded(if (dark) 0xFFF2F2F4.toInt() else 0xFF1C1C1F.toInt(), 99)
+        }
+        setPadding(dp(16), dp(8), dp(16), dp(8))
+        minHeight = dp(40)
+        isClickable = true
+        isFocusable = true
+        setOnClickListener { onClick() }
+    }
+
+    /** The phone's own code scanner, then its camera (which reads codes on most phones), then Google Lens. */
+    private fun scan() {
+        val launch = { pkg: String -> Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(pkg) }
+        for (intent in listOf(launch("com.xiaomi.scanner"), Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), launch("com.google.ar.lens"))) {
+            if (runCatching { startActivity(intent) }.isSuccess) return
+        }
+    }
+
+    /** Asks first: the computer can't reach this phone afterwards until it pairs again. */
+    private fun unpair(fingerprint: String, name: String) {
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Unpair $name?")
+            .setMessage("$name stops reaching this phone, and forgets it too if the two are connected now. " +
+                "To use it again, pair from its Niro Devices page.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Unpair") { _, _ ->
+                DirectServer.unpair(this, fingerprint)
+                render()
+            }
+            .show()
+    }
+
+    /** The computer's screen in a remote desktop app (Windows App takes rdp: links), at DirectScreen's port. */
+    private fun openScreen(port: Int) {
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("rdp://full%20address=s:127.0.0.1:$port"))) }.onFailure {
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.microsoft.rdc.androidx"))) }
+        }
     }
 
     private fun text(size: Float, bold: Boolean = false) = TextView(this).apply {
@@ -395,4 +519,10 @@ class MainActivity : Activity() {
         .apply { topMargin = dp(top) }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+
+    private companion object {
+        /** Niro's issues, not Nearside's: problems with this fork go to its own repository. */
+        val NIRO_HELP = Guides.Guide("niro", "Report a problem", "Open an issue for Niro Control on GitHub.",
+            "https://github.com/nerufuyo/niro-control/issues")
+    }
 }

@@ -87,6 +87,14 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="niro" android:host="pair" />
             </intent-filter>
+            <!-- The code itself, a link to Niro's website: opened here once the user allows it
+                 (the main screen's "Opens pairing codes"), in the browser otherwise. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="nerufuyo.github.io" android:pathPrefix="/niro-control/pair" />
+            </intent-filter>
         </activity>
 
         <service
