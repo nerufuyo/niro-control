@@ -1,0 +1,116 @@
+#!/usr/bin/python3
+# niro-record: records the screen to a video, through GNOME's own screencast (Mutter's D-Bus API and PipeWire),
+# so it works on Wayland and on any GPU. Usage:
+#   niro-record [--seconds N] [--no-cursor] [FILE]
+# Stops after N seconds, or on Ctrl+C / SIGTERM / SIGINT (Island's button sends SIGTERM). FILE defaults to
+# ~/Videos/Niro/niro-<date>-<time>.mp4 (.webm when no H.264 encoder is installed). Prints the file at the end.
+import os
+import signal
+import sys
+import time
+
+import gi
+
+gi.require_version('Gst', '1.0')
+from gi.repository import Gio, GLib, Gst  # noqa: E402
+
+BUS = 'org.gnome.Mutter.ScreenCast'
+
+
+def encoder():
+    """The best encoder installed: H.264 in MP4 (Instagram and phones play it), else VP8 in WebM."""
+    if Gst.ElementFactory.find('x264enc'):
+        return 'x264enc speed-preset=veryfast tune=zerolatency bitrate=12000 ! h264parse ! mp4mux', '.mp4'
+    if Gst.ElementFactory.find('openh264enc'):
+        return 'openh264enc bitrate=12000000 ! h264parse ! mp4mux', '.mp4'
+    return 'vp8enc deadline=1 target-bitrate=12000000 ! webmmux', '.webm'
+
+
+def main():
+    args = sys.argv[1:]
+    seconds, cursor, out = 0.0, 1, None
+    while args:
+        a = args.pop(0)
+        if a == '--seconds':
+            seconds = float(args.pop(0))
+        elif a == '--no-cursor':
+            cursor = 0
+        elif a in ('-h', '--help'):
+            print('usage: niro-record [--seconds N] [--no-cursor] [FILE]')
+            return 0
+        else:
+            out = a
+    Gst.init(None)
+    chain, ext = encoder()
+    if out is None:
+        folder = os.path.join(GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_VIDEOS) or os.path.expanduser('~/Videos'), 'Niro')
+        os.makedirs(folder, exist_ok=True)
+        out = os.path.join(folder, time.strftime('niro-%Y%m%d-%H%M%S') + ext)
+
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+    call = lambda path, iface, method, params, reply=None: bus.call_sync(  # noqa: E731
+        BUS, path, iface, method, params, GLib.VariantType(reply) if reply else None, Gio.DBusCallFlags.NONE, -1)
+    session = call('/org/gnome/Mutter/ScreenCast', BUS, 'CreateSession', GLib.Variant('(a{sv})', ({},)), '(o)')[0]
+    # An empty connector is the primary monitor; cursor-mode 1 draws the pointer into the video.
+    stream = call(session, BUS + '.Session', 'RecordMonitor',
+                  GLib.Variant('(sa{sv})', ('', {'cursor-mode': GLib.Variant('u', cursor)})), '(o)')[0]
+
+    loop = GLib.MainLoop()
+    state = {'pipeline': None}
+
+    def stop(*_):
+        p = state['pipeline']
+        if p:
+            # EOS first, so the file gets its index and plays everywhere.
+            p.send_event(Gst.Event.new_eos())
+        else:
+            loop.quit()
+        return GLib.SOURCE_REMOVE
+
+    def on_node(_conn, _sender, _path, _iface, _signal, params):
+        node = params.unpack()[0]
+        pipeline = Gst.parse_launch(
+            f'pipewiresrc path={node} do-timestamp=true keepalive-time=1000 always-copy=true '
+            f'! videorate ! video/x-raw,framerate=30/1 ! videoconvert ! video/x-raw,format=I420 '
+            f'! queue ! {chain} ! filesink location="{out}"')
+        msgs = pipeline.get_bus()
+        msgs.add_signal_watch()
+
+        def on_message(_bus, msg):
+            if msg.type == Gst.MessageType.EOS:
+                loop.quit()
+            elif msg.type == Gst.MessageType.ERROR:
+                err, _ = msg.parse_error()
+                print(f'niro-record: {err.message}', file=sys.stderr)
+                loop.quit()
+
+        msgs.connect('message', on_message)
+        state['pipeline'] = pipeline
+        pipeline.set_state(Gst.State.PLAYING)
+        if seconds > 0:
+            GLib.timeout_add(int(seconds * 1000), stop)
+
+    bus.signal_subscribe(BUS, BUS + '.Stream', 'PipeWireStreamAdded', stream, None, Gio.DBusSignalFlags.NONE, on_node)
+    try:
+        gi.require_version('GLibUnix', '2.0')
+        from gi.repository import GLibUnix
+        add_signal = GLibUnix.signal_add
+    except (ImportError, ValueError):
+        add_signal = GLib.unix_signal_add  # GLib before 2.80
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        add_signal(GLib.PRIORITY_DEFAULT, sig, stop)
+    call(session, BUS + '.Session', 'Start', None)
+    loop.run()
+    if state['pipeline']:
+        state['pipeline'].set_state(Gst.State.NULL)
+    try:
+        call(session, BUS + '.Session', 'Stop', None)
+    except GLib.Error:
+        pass  # Mutter ends the session itself when the stream goes.
+    ok = os.path.exists(out) and os.path.getsize(out) > 0
+    print(out if ok else 'niro-record: nothing was recorded', file=sys.stdout if ok else sys.stderr)
+    return 0 if ok else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

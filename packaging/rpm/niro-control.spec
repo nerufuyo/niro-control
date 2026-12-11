@@ -26,6 +26,11 @@ Recommends:     android-tools
 Recommends:     tesseract
 Recommends:     tesseract-langpack-ind
 Requires:       polkit
+# niro-record: the screen through Mutter's screencast and PipeWire, encoded by GStreamer.
+Requires:       python3-gobject
+Requires:       pipewire-gstreamer
+Requires:       gstreamer1-plugins-good
+Recommends:     gstreamer1-plugin-openh264
 BuildRequires:  systemd-rpm-macros
 
 %description
