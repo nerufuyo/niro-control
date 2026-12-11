@@ -859,15 +859,34 @@ fn deepseek_shell(why: DeepseekError) -> Provider {
     }
 }
 
-/// DeepSeek's balance now, with the API key (the request is the one DeepSeek documents for it).
+/// DeepSeek's balance now, with the API key (the request is the one DeepSeek documents for it), and what the
+/// balance fell by today and this week: DeepSeek reports no usage, so it is read off the balance seen over time.
 fn read_deepseek() -> Result<Provider, DeepseekError> {
     let key = deepseek_key().ok_or(DeepseekError::NoKey)?;
-    read_deepseek_at(&key, DEEPSEEK_BALANCE)
+    let response = fetch_deepseek(&key, DEEPSEEK_BALANCE)?;
+    let now = now_ms();
+    let mut card = deepseek_live(&response, now).ok_or(DeepseekError::Busy)?;
+    if let Some((symbol, total)) = deepseek_total(&response) {
+        let file = deepseek_history_file();
+        let mut samples: Vec<(i64, f64)> =
+            std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        record(&mut samples, now, total);
+        if let Some(dir) = file.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let _ = std::fs::write(&file, serde_json::to_vec(&samples).unwrap_or_default());
+        add_usage(&mut card, symbol, total, &samples, now);
+    }
+    Ok(card)
 }
 
 /// The same, from `url` with `key`.
 fn read_deepseek_at(key: &str, url: &str) -> Result<Provider, DeepseekError> {
-    let response: Value = crate::http::get(url, CLAUDE_TIMEOUT)
+    deepseek_live(&fetch_deepseek(key, url)?, now_ms()).ok_or(DeepseekError::Busy)
+}
+
+fn fetch_deepseek(key: &str, url: &str) -> Result<Value, DeepseekError> {
+    crate::http::get(url, CLAUDE_TIMEOUT)
         .header("Authorization", &format!("Bearer {key}"))
         .header("Accept", "application/json")
         // Said plainly who asks, never another app.
@@ -882,8 +901,63 @@ fn read_deepseek_at(key: &str, url: &str) -> Result<Provider, DeepseekError> {
                 ureq::Error::StatusCode(_) | ureq::Error::Json(_) => DeepseekError::Busy,
                 _ => DeepseekError::Offline,
             }
-        })?;
-    deepseek_live(&response, now_ms()).ok_or(DeepseekError::Busy)
+        })
+}
+
+/// Where the balances seen are kept: `(when in ms, balance)`, a week or two of them.
+fn deepseek_history_file() -> PathBuf {
+    dirs::state_dir().or_else(dirs::data_local_dir).unwrap_or_default().join("niro-control").join("deepseek-balance.json")
+}
+
+/// The currency symbol and balance of the currency DeepSeek lists, USD before CNY.
+fn deepseek_total(response: &Value) -> Option<(&'static str, f64)> {
+    let infos = response["balance_infos"].as_array()?;
+    let info = infos.iter().find(|i| i["currency"] == "USD").or(infos.first())?;
+    let total = info["total_balance"].as_str().and_then(|t| t.parse().ok()).or_else(|| info["total_balance"].as_f64())?;
+    Some((if info["currency"] == "CNY" { "¥" } else { "$" }, total))
+}
+
+/// Keeps the balance when it changed, or when the last one is old; forgets what is older than two weeks.
+fn record(samples: &mut Vec<(i64, f64)>, now: i64, total: f64) {
+    const OLD: i64 = 6 * 3_600_000;
+    if samples.last().is_none_or(|&(at, last)| last != total || now - at >= OLD) {
+        samples.push((now, total));
+    }
+    samples.retain(|&(at, _)| now - at <= 14 * 86_400_000);
+}
+
+/// What the balance fell by since `since` (a rise is a top-up, not a refund of use), and what it was worth then
+/// with the top-ups since: the part used is the share of that.
+fn used_since(samples: &[(i64, f64)], since: i64) -> Option<(f64, f64)> {
+    let before = samples.iter().rev().find(|s| s.0 < since);
+    let mut inside = samples.iter().filter(|s| s.0 >= since);
+    let mut prev = before.or_else(|| inside.next())?.1;
+    let (mut spent, mut base) = (0.0, prev);
+    for &(_, balance) in inside {
+        if balance < prev {
+            spent += prev - balance;
+        } else {
+            base += balance - prev;
+        }
+        prev = balance;
+    }
+    Some((spent, base))
+}
+
+/// Today's and this week's use as limits: the balance's share used, starting over at midnight and on Monday.
+fn add_usage(card: &mut Provider, symbol: &str, total: f64, samples: &[(i64, f64)], now: i64) {
+    use chrono::{Datelike, Duration as Days, Local, TimeZone};
+    card.plan = format!("API · {symbol}{total:.2}");
+    let Some(today) = Local.timestamp_millis_opt(now).single().map(|t| t.date_naive()) else { return };
+    let start = |day: chrono::NaiveDate| {
+        day.and_hms_opt(0, 0, 0).and_then(|t| Local.from_local_datetime(&t).earliest()).map_or(0, |t| t.timestamp_millis())
+    };
+    let monday = today - Days::days(i64::from(today.weekday().num_days_from_monday()));
+    for (name, from, until) in [("Today", today, today + Days::days(1)), ("Week", monday, monday + Days::days(7))] {
+        let (spent, base) = used_since(samples, start(from)).unwrap_or((0.0, total));
+        let percent = if base > 0.0 { (spent / base * 100.0).min(100.0) } else { 0.0 };
+        card.windows.push(Window { label: format!("{name} · {symbol}{spent:.2}"), percent, resets_at_ms: start(until) });
+    }
 }
 
 /// The answer of DeepSeek's balance endpoint as a card: no limits, the balance in words (one line for each currency).
@@ -1397,6 +1471,22 @@ mod tests {
         assert!(asked.starts_with("GET /user/balance"), "{asked}");
         assert!(asked.to_lowercase().contains("authorization: bearer sk-test-key-123"), "{asked}");
         assert!(card.empty.contains("$3.25"), "{}", card.empty);
+    }
+
+    #[test]
+    fn deepseek_use_is_what_the_balance_fell_by() {
+        let day = 86_400_000;
+        // 10.00 → 9.00 (used 1.00) → topped up to 29.00 → 28.50 (used 0.50): 1.50 used of 10 + 20 in.
+        let seen = [(day, 10.0), (day + 1, 9.0), (day + 2, 29.0), (day + 3, 28.5)];
+        let (spent, base) = used_since(&seen, day).unwrap();
+        assert!((spent - 1.5).abs() < 1e-9 && (base - 30.0).abs() < 1e-9, "{spent} {base}");
+        assert_eq!(used_since(&seen, 5 * day), Some((0.0, 28.5)), "nothing since: from the last balance seen");
+        assert_eq!(used_since(&[], 0), None);
+        let mut kept = vec![(1, 5.0)];
+        record(&mut kept, 2, 5.0);
+        assert_eq!(kept.len(), 1, "the same balance, soon: not kept twice");
+        record(&mut kept, 3, 4.0);
+        assert_eq!(kept.len(), 2);
     }
 
     #[test]
