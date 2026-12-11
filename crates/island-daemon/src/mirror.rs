@@ -15,6 +15,8 @@ use tokio::time::timeout;
 /// scrcpy that still runs after this long has its window; before, its first error says why not.
 const START: Duration = Duration::from_secs(4);
 const ADB_TIMEOUT: Duration = Duration::from_secs(8);
+/// The port adbd listens on after `adb tcpip`: fixed, unlike Wireless debugging's, so it works over a VPN.
+const TCPIP_PORT: u16 = 5555;
 
 /// A phone adb can reach.
 #[derive(Debug, PartialEq)]
@@ -75,15 +77,34 @@ fn pick<'a>(all: &'a [Attached], address: &str, model: &str) -> Option<&'a Attac
     all.iter().find(at).or_else(|| same.next().filter(|_| same.next().is_none()))
 }
 
+/// `adb connect` to the phone at `address` (its link address, a VPN's too); its serial when it answers.
+async fn connect(program: &Path, address: &str) -> Option<String> {
+    let target = format!("{address}:{TCPIP_PORT}");
+    let said = adb(program, &["connect", &target]).await?;
+    said.contains("connected to").then_some(target)
+}
+
 /// Opens the window of the phone called `name`. An error is in words for the user.
 pub async fn start(name: &str, model: &str, address: &str) -> Result<Child, String> {
     let scrcpy = tool("scrcpy").ok_or("Mirroring needs scrcpy: run niro-install-scrcpy in a terminal")?;
     let program = tool("adb").ok_or("Mirroring needs adb (android-tools)")?;
     let phones = attached(&program).await;
-    let phone = pick(&phones, address, model)
-        .ok_or_else(|| format!("Plug {name} in with USB debugging on, or connect it by Wireless debugging"))?;
+    let mut serial = pick(&phones, address, model).map(|p| p.serial.clone());
+    // On a cable once: adbd listens on the network from then on (until the phone restarts), so no cable next time.
+    if let Some(usb) = serial.clone().filter(|s| !s.contains(':')) && !address.is_empty()
+        && adb(&program, &["-s", &usb, "tcpip", &TCPIP_PORT.to_string()]).await.is_some()
+    {
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        serial = connect(&program, address).await.or(serial);
+    }
+    if serial.is_none() && !address.is_empty() {
+        serial = connect(&program, address).await;
+    }
+    let serial = serial.ok_or_else(|| {
+        format!("Plug {name} in once with USB debugging on; after that it opens without a cable, on any network that reaches it")
+    })?;
     let mut child = Command::new(scrcpy)
-        .args(["--serial", &phone.serial, "--window-title", name])
+        .args(["--serial", &serial, "--window-title", name])
         // The same adb for both: one of another version would restart its server under every window open.
         .env("ADB", &program)
         .stdin(Stdio::null())
