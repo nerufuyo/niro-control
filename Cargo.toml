@@ -7,11 +7,12 @@ members = [
     "crates/island-whisper",
     "crates/niro-flow",
     "crates/niro-phone",
+    "crates/niro-relay",
 ]
 # island-shelf needs the GTK 4 development files, and island-whisper cmake, a C++
 # compiler, libclang and (for the GPU) the Vulkan headers and glslc, so they
 # are only built when asked for: `cargo build -p island-shelf -p island-whisper`.
-default-members = ["crates/island-core", "crates/island-daemon", "crates/niro-flow", "crates/niro-phone"]
+default-members = ["crates/island-core", "crates/island-daemon", "crates/niro-flow", "crates/niro-phone", "crates/niro-relay"]
 
 [workspace.package]
 version = "1.7.2"

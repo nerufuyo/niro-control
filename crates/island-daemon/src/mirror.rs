@@ -113,20 +113,6 @@ pub async fn start(name: &str, model: &str, address: &str) -> Result<Child, Stri
     Ok(child)
 }
 
-/// Opens a pairing link on the phones plugged in, except those linked already (at `linked`): no scanning
-/// needed. Niro on the phone asks before it pairs, as after a scan.
-pub async fn offer(link: &str, linked: &[String]) {
-    let Some(program) = tool("adb") else { return };
-    for phone in attached(&program).await {
-        if linked.iter().any(|address| phone.addresses.contains(&format!("inet {address}/"))) {
-            continue;
-        }
-        // Quoted for the phone's shell; the link is hex and percent-encoded, with no quote in it.
-        let open = format!("am start -a android.intent.action.VIEW -d '{link}'");
-        adb(&program, &["-s", &phone.serial, "shell", &open]).await;
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

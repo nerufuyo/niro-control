@@ -15,8 +15,10 @@ import android.os.Bundle
 class PairActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val uri = intent?.data
-        val pending = PendingPairing.from(uri?.getQueryParameter("s"), uri?.getQueryParameter("c"), uri?.getQueryParameter("n"))
+        // niro://pair?s=…, or the code itself: https://…/niro-control/pair/#s=… (niro-phone's pair::link).
+        val uri = intent?.data?.let { if (it.scheme == "https") android.net.Uri.parse("niro://pair?${it.encodedFragment}") else it }
+        val pending = PendingPairing.from(uri?.getQueryParameter("s"), uri?.getQueryParameter("c"), uri?.getQueryParameter("n"),
+            owner = uri?.getQueryParameter("o") == "1")
         if (pending == null) {
             AlertDialog.Builder(this)
                 .setTitle("This pairing link doesn't work")
@@ -27,8 +29,10 @@ class PairActivity : Activity() {
             return
         }
         AlertDialog.Builder(this)
-            .setTitle("Pair with ${pending.name}?")
-            .setMessage("${pending.name} will connect to this phone over your Wi-Fi to show your notifications, texts and calls. Pair only if you scanned the code on your own computer a moment ago.")
+            .setTitle(if (pending.owner) "Pair as ${pending.name}'s owner?" else "Pair with ${pending.name}?")
+            .setMessage("Your computer shows ${pending.code} beside the code. Pair only if it does, and you scanned it there a moment ago.\n\n" +
+                if (pending.owner) "This is the computer's owner's phone: it gets the computer's own things too (its screen, its servers, its clipboard), from anywhere through its relay."
+                else "${pending.name} will show this phone's notifications and status. As a guest, this phone gets nothing of the computer's own.")
             .setPositiveButton("Pair") { _, _ ->
                 PendingPairing.current = pending
                 DirectServer.start(this)

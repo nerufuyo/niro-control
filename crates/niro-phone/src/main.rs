@@ -5,6 +5,8 @@
 //! the link to one of them open as a JSON-lines bridge: each message from the phone is a line on stdout,
 //! each line on stdin goes to it (`{"t":"clip","text":"hi"}`). `niro-phone forget` drops a pairing on this
 //! computer. Where several phones are paired, the commands take the one meant: its id, from `list`.
+//! `niro-phone relay set HOST:PORT TOKEN` names a relay (crates/niro-relay) for phones on other networks;
+//! `niro-phone screen on` offers this computer's remote desktop through it, to the phones and to other computers.
 
 use std::time::{Duration, Instant};
 
@@ -13,19 +15,29 @@ use niro_phone::discovery::{self, SERVICE};
 use niro_phone::frame::{self, Frame};
 use niro_phone::link::{self, Identity, Paired};
 use niro_phone::pair;
+use niro_phone::relay::{self, Relay, Screen};
+use rustls::pki_types::ServerName;
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader};
 
 /// The phone waits this long after its Pair tap.
 const PAIR_WINDOW: Duration = Duration::from_secs(600);
-/// A phone that went without a word (rebooted, out of reach) leaves the link looking open: after this long
-/// with nothing from it, it is asked whether it is there (rarely: each time wakes it)…
-const ASK_AFTER: Duration = Duration::from_secs(60);
-/// …and after this long it is gone.
-const GONE_AFTER: Duration = Duration::from_secs(150);
+/// A phone that went without a word (rebooted, out of reach) leaves the link looking open: after `ask`
+/// with nothing from it, it is asked whether it is there (rarely: each time wakes it), and after `gone`
+/// more it is gone.
+struct Beat {
+    ask: Duration,
+    gone: Duration,
+}
+const NEARBY: Beat = Beat { ask: Duration::from_secs(60), gone: Duration::from_secs(150) };
+/// Through the relay, on mobile data: rarer, for the phone's battery, yet under the five minutes after
+/// which mobile networks drop a quiet connection (niro-relay parts a pair quiet for 15).
+const RELAYED: Beat = Beat { ask: Duration::from_secs(240), gone: Duration::from_secs(600) };
 
-const USAGE: &str = "usage: niro-phone pair [--json] | list | run [PHONE] | forget [PHONE]
-       niro-phone host list [PHONE] | host add IP[:PORT] [PHONE] | host remove IP[:PORT] [PHONE]";
+const USAGE: &str = "usage: niro-phone pair [--json] [--owner] | list | run [PHONE] | forget [PHONE] | owner [PHONE] on|off
+       niro-phone host list [PHONE] | host add IP[:PORT] [PHONE] | host remove IP[:PORT] [PHONE]
+       niro-phone relay | relay set HOST:PORT TOKEN | relay off
+       niro-phone screen | screen on [PORT] | screen off";
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<()> {
@@ -33,12 +45,20 @@ async fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     match args[..] {
-        ["pair"] => pair_phone(&dir, false).await,
-        ["pair", "--json"] => pair_phone(&dir, true).await,
+        ["pair", ref flags @ ..] if flags.iter().all(|f| ["--json", "--owner"].contains(f)) => {
+            pair_phone(&dir, flags.contains(&"--json"), flags.contains(&"--owner")).await
+        }
         ["list"] => {
             for p in Paired::all(&dir) {
-                println!("{}  {}", p.id(), if p.name.is_empty() { &p.model } else { &p.name });
+                println!("{}  {}{}", p.id(), if p.name.is_empty() { &p.model } else { &p.name }, if p.owner { "  (owner)" } else { "" });
             }
+            Ok(())
+        }
+        // The owner's phones get this computer's own data: its relay, screen, servers and clipboard.
+        ["owner", ref rest @ ..] if matches!(rest.last(), Some(&"on" | &"off")) => {
+            let (on, phone) = rest.split_last().expect("matched");
+            Paired::update(&dir, pick(&dir, phone)?.id(), |p| p.owner = *on == "on")?;
+            eprintln!("The phone hears it the next time it links here.");
             Ok(())
         }
         ["run", ref phone @ ..] => run(&dir, pick(&dir, phone)?.id()).await,
@@ -54,6 +74,67 @@ async fn main() -> Result<()> {
             })
         }
         ["host", "remove", host, ref phone @ ..] => Paired::update(&dir, pick(&dir, phone)?.id(), |p| p.hosts.retain(|h| h != host)),
+        ["relay"] => {
+            println!("{}", Relay::load(&dir).map_or("no relay".into(), |r| r.address));
+            Ok(())
+        }
+        ["relay", "set", address, token] => {
+            Relay::new(address, token).context("relay set HOST:PORT TOKEN, the token 16 to 64 of A-Z a-z 0-9 - _")?.save(&dir)?;
+            if Screen::load(&dir).is_some() {
+                systemctl(&["try-restart", SCREEN_UNIT])?;
+            }
+            eprintln!("Phones get it the next time they link here.");
+            Ok(())
+        }
+        ["relay", "off"] => {
+            if Screen::load(&dir).is_some() {
+                screen_off(&dir)?;
+                eprintln!("Sharing this screen is off too: it went through the relay.");
+            }
+            Relay::remove(&dir)
+        }
+        ["screen"] => {
+            match (Screen::load(&dir), Relay::load(&dir)) {
+                (Some(s), Some(r)) => {
+                    let room = Screen::room(&Identity::load_or_create(&dir)?.fingerprint);
+                    println!("on: port {} through {}, room {room}", s.port, r.address);
+                }
+                _ => println!("off"),
+            }
+            Ok(())
+        }
+        ["screen", "on", ref port @ ..] => {
+            let port = match port {
+                [] => 3389,
+                [p] => p.parse().ok().filter(|&p| p > 0).context("screen on [PORT]: the remote desktop's port")?,
+                _ => bail!(USAGE),
+            };
+            let relay = Relay::load(&dir).context("name a relay first: niro-phone relay set HOST:PORT TOKEN")?;
+            Screen { port }.save(&dir)?;
+            systemctl(&["enable", SCREEN_UNIT])?;
+            systemctl(&["restart", SCREEN_UNIT])?;
+            let room = Screen::room(&Identity::load_or_create(&dir)?.fingerprint);
+            println!("This screen's remote desktop (port {port}) waits at {}.", relay.address);
+            println!("Phones show it the next time they link here: Screen, beside this computer in the Niro app.");
+            println!("From another computer, with niro-relay there (any system):");
+            println!("  NIRO_RELAY={} NIRO_RELAY_TOKEN={} niro-relay open {room} 127.0.0.1:13389", relay.address, relay.token);
+            println!("then point its remote desktop client at 127.0.0.1:13389.");
+            Ok(())
+        }
+        ["screen", "off"] => screen_off(&dir),
+        // niro-screen.service: niro-relay beside this program, sharing the port with the room.
+        ["screen", "serve"] => {
+            use std::os::unix::process::CommandExt;
+            let screen = Screen::load(&dir).context("sharing this screen is off: niro-phone screen on")?;
+            let relay = Relay::load(&dir).context("no relay: niro-phone relay set HOST:PORT TOKEN")?;
+            let room = Screen::room(&Identity::load_or_create(&dir)?.fingerprint);
+            let error = std::process::Command::new(std::env::current_exe()?.with_file_name("niro-relay"))
+                .args(["share", &room, &format!("127.0.0.1:{}", screen.port)])
+                .env("NIRO_RELAY", &relay.address)
+                .env("NIRO_RELAY_TOKEN", &relay.token)
+                .exec();
+            Err(error).context("niro-relay")
+        }
         ["forget", ref phone @ ..] => {
             pick(&dir, phone)?.forget(&dir)?;
             eprintln!("Forgotten. Remove this computer in the Niro phone app too.");
@@ -61,6 +142,22 @@ async fn main() -> Result<()> {
         }
         _ => bail!(USAGE),
     }
+}
+
+const SCREEN_UNIT: &str = "niro-screen.service";
+const UNPAIRED: &str = "the phone unpaired this computer";
+
+fn screen_off(dir: &std::path::Path) -> Result<()> {
+    systemctl(&["disable", "--now", SCREEN_UNIT])?;
+    Screen::remove(dir)
+}
+
+fn systemctl(args: &[&str]) -> Result<()> {
+    let ok = std::process::Command::new("systemctl").arg("--user").args(args).status().context("systemctl")?.success();
+    if !ok {
+        bail!("systemctl --user {} failed", args.join(" "));
+    }
+    Ok(())
 }
 
 /// The phone a command is about: the one named by its id, or the only one.
@@ -84,19 +181,22 @@ fn computer_name() -> String {
 }
 
 /// Shows the code and waits for a phone. With `json`, for island-daemon: the code is a line on stdout,
-/// `{"url", "rows"}`, its rows of 0s and 1s.
-async fn pair_phone(dir: &std::path::Path, json: bool) -> Result<()> {
+/// `{"url", "rows", "code"}`: its rows of 0s and 1s, and the digits the phone shows too.
+/// `owner`: the phone is the owner's (the code shows "OW" before the digits, here and on the phone), and gets
+/// this computer's own data; any other is a guest, whose own things alone show here.
+async fn pair_phone(dir: &std::path::Path, json: bool, owner: bool) -> Result<()> {
     let id = Identity::load_or_create(dir)?;
     let mut secret = [0u8; 16];
     getrandom(&mut secret)?;
     let name = computer_name();
-    let url = pair::link(&secret, &id.fingerprint, &name);
+    let url = pair::link(&secret, &id.fingerprint, &name) + if owner { "&o=1" } else { "" };
+    let code = format!("{}{}", if owner { "OW " } else { "" }, pair::code(&id.fingerprint));
     if json {
-        line(&mut tokio::io::stdout(), &json!({"url": url, "rows": qr_rows(&url)?})).await?;
+        line(&mut tokio::io::stdout(), &json!({"url": url, "rows": qr_rows(&url)?, "code": code})).await?;
     } else {
         print_qr(&url)?;
         eprintln!("Install the Niro phone app (android/ in niro-control; Niro-phone.apk) on the phone,");
-        eprintln!("then scan this code with its camera and tap Pair in Niro:\n{url}\n\nWaiting for the phone…");
+        eprintln!("then scan this code with its camera. Tap Pair only if the phone shows {code}:\n{url}\n\nWaiting for the phone…");
     }
     let deadline = Instant::now() + PAIR_WINDOW;
     while Instant::now() < deadline {
@@ -104,7 +204,7 @@ async fn pair_phone(dir: &std::path::Path, json: bool) -> Result<()> {
             if let Ok(Ok(paired)) = tokio::time::timeout(Duration::from_secs(10), try_pair(&service, &id, &secret, &name)).await {
                 // Paired again, it keeps the addresses it was given.
                 let hosts = Paired::find(dir, paired.id()).map(|p| p.hosts).unwrap_or_default();
-                let paired = Paired { hosts, ..paired };
+                let paired = Paired { hosts, owner, ..paired };
                 paired.save(dir)?;
                 eprintln!("Paired with {}. Start the link with: niro-phone run {}", paired.model, paired.id());
                 return Ok(());
@@ -132,7 +232,7 @@ async fn try_pair(service: &discovery::Service, id: &Identity, secret: &[u8], na
             }
             let model = answer["model"].as_str().unwrap_or("your phone").to_string();
             let phone_name = answer["name"].as_str().unwrap_or_default().to_string();
-            return Ok(Paired { key: pair::hex(&phone), model, name: phone_name, hosts: vec![], last: None });
+            return Ok(Paired { key: pair::hex(&phone), model, name: phone_name, hosts: vec![], last: None, owner: false });
         }
     }
 }
@@ -156,21 +256,59 @@ async fn run(dir: &std::path::Path, phone: &str) -> Result<()> {
                 tries.push(t);
             }
         }
+        let mut joined = None;
         for (addr, port) in tries {
             match link::connect(&addr, port, &id, Some(key)).await {
                 Ok((tls, _)) => {
                     let _ = Paired::update(dir, phone, |p| p.last = Some(format!("{addr}:{port}")));
-                    let hello = |name: &str| {
-                        let _ = Paired::update(dir, phone, |p| p.name = name.into());
-                    };
-                    let why = session(tls, &mut stdin, &mut stdout, hello).await;
-                    line(&mut stdout, &json!({"t": "niro-disconnected", "why": format!("{why:#}")})).await?;
-                    if why.to_string() == "stdin closed" {
-                        return Ok(());
-                    }
+                    joined = Some((tls, NEARBY));
                     break;
                 }
                 Err(e) => eprintln!("niro-phone: {addr}:{port}: {e:#}"),
+            }
+        }
+        // Not nearby: through the relay, where the phone waits while no computer is linked.
+        // A guest's phone gets no relay (it is the owner's server): it links on the same network only.
+        let relay = Relay::load(dir).filter(|_| paired.owner);
+        if joined.is_none()
+            && let Some(relay) = &relay
+        {
+            match relay::dial(relay, &relay::room(&paired.key)).await {
+                Ok(tcp) => match link::over(tcp, ServerName::try_from("niro-relay").expect("a name"), &id, Some(key)).await {
+                    Ok((tls, _)) => joined = Some((tls, RELAYED)),
+                    Err(e) => eprintln!("niro-phone: through the relay: {e:#}"),
+                },
+                // The usual answer while the phone is off, nearby or linked elsewhere: no line each time.
+                Err(e) if e.to_string().contains("isn't waiting") => {}
+                Err(e) => eprintln!("niro-phone: relay: {e:#}"),
+            }
+        }
+        if let Some((mut tls, beat)) = joined {
+            // Where to wait while no computer is linked; none named, and the phone waits nowhere.
+            let mut given = match &relay {
+                Some(r) => json!({"t": "relay", "owner": paired.owner, "address": r.address, "token": r.token}),
+                None => json!({"t": "relay", "owner": paired.owner}),
+            };
+            // This computer's screen, if it's shared: the phone opens it through the same relay.
+            if relay.is_some()
+                && let Some(screen) = Screen::load(dir)
+            {
+                given["screen"] = json!({"room": Screen::room(&id.fingerprint), "port": screen.port});
+            }
+            tls.write_all(&frame::message(&given).expect("small")).await?;
+            let hello = |name: &str| {
+                let _ = Paired::update(dir, phone, |p| p.name = name.into());
+            };
+            let why = session(tls, &mut stdin, &mut stdout, hello, &beat).await;
+            line(&mut stdout, &json!({"t": "niro-disconnected", "why": format!("{why:#}")})).await?;
+            if why.to_string() == "stdin closed" {
+                return Ok(());
+            }
+            // Unpaired on the phone (a phone has one computer): forgotten here too, and the daemon told.
+            if why.to_string() == UNPAIRED {
+                paired.forget(dir)?;
+                line(&mut stdout, &json!({"t": "unpaired"})).await?;
+                return Ok(());
             }
         }
         tokio::time::sleep(Duration::from_secs(5)).await;
@@ -185,6 +323,7 @@ async fn session<S: tokio::io::AsyncRead + AsyncWrite>(
     stdin: &mut tokio::io::Lines<impl AsyncBufRead + Unpin>,
     stdout: &mut (impl AsyncWrite + Unpin),
     mut named: impl FnMut(&str),
+    beat: &Beat,
 ) -> anyhow::Error {
     let (mut rd, mut wr) = tokio::io::split(tls);
     let mut reader = frame::Reader::default();
@@ -192,7 +331,7 @@ async fn session<S: tokio::io::AsyncRead + AsyncWrite>(
     let mut heard = tokio::time::Instant::now();
     let mut asked = false;
     loop {
-        let wake = heard + if asked { GONE_AFTER } else { ASK_AFTER };
+        let wake = heard + if asked { beat.gone } else { beat.ask };
         tokio::select! {
             n = rd.read(&mut buf) => {
                 let n = match n { Ok(0) => return anyhow::anyhow!("the phone closed the link"), Ok(n) => n, Err(e) => return e.into() };
@@ -203,6 +342,7 @@ async fn session<S: tokio::io::AsyncRead + AsyncWrite>(
                     // shortcut: file pieces (kind 1) are dropped; transfers come with the daemon integration.
                     let Frame::Message(m) = f else { continue };
                     if m["t"] == "pong" { continue }
+                    if m["t"] == "unpaired" { return anyhow::anyhow!(UNPAIRED) }
                     if m["t"] == "hello" && let Some(name) = m["name"].as_str().filter(|n| !n.is_empty()) { named(name) }
                     if let Err(e) = line(stdout, &m).await { return e }
                 }
@@ -290,20 +430,20 @@ mod tests {
         let computer = tokio::spawn(async move {
             let (mut out, mut stdin) = (Vec::new(), BufReader::new(stdin).lines());
             let mut name = String::new();
-            let why = session(link, &mut stdin, &mut out, |n| name = n.into()).await;
+            let why = session(link, &mut stdin, &mut out, |n| name = n.into(), &NEARBY).await;
             (why.to_string(), String::from_utf8(out).unwrap(), name)
         });
         let mut reader = frame::Reader::default();
         phone.write_all(&frame::message(&json!({"t": "hello", "name": "Redmi 12"})).unwrap()).await.unwrap();
         // It answers the first time: the link stays, and its answer is not passed on.
         assert_eq!(next(&mut phone, &mut reader).await["t"], "ping");
-        assert_eq!(start.elapsed().as_secs(), ASK_AFTER.as_secs());
+        assert_eq!(start.elapsed().as_secs(), NEARBY.ask.as_secs());
         phone.write_all(&frame::message(&json!({"t": "pong", "id": 0})).unwrap()).await.unwrap();
         // Then it is gone, its side of the link still open.
         assert_eq!(next(&mut phone, &mut reader).await["t"], "ping");
         let (why, out, name) = computer.await.unwrap();
         assert_eq!(why, "the phone stopped answering");
-        assert_eq!(start.elapsed().as_secs(), (ASK_AFTER + GONE_AFTER).as_secs());
+        assert_eq!(start.elapsed().as_secs(), (NEARBY.ask + NEARBY.gone).as_secs());
         assert_eq!(name, "Redmi 12");
         assert!(out.contains("hello") && !out.contains("pong"));
     }

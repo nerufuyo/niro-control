@@ -8,8 +8,9 @@ package dev.niro.phone
  * them (Guide.all in core; a test keeps the two in step). Each id is a section on that page.
  */
 object Guides {
-    data class Guide(val id: String, val title: String, val summary: String) {
-        val url get() = "https://ramiejleh.github.io/Nearside/guides/#$id" // Nearside's own guides: they apply to Niro as is
+    /** [link] for a page of Niro's own; otherwise the guide's section on Nearside's site. */
+    data class Guide(val id: String, val title: String, val summary: String, val link: String? = null) {
+        val url get() = link ?: "https://ramiejleh.github.io/Nearside/guides/#$id" // Nearside's own guides: they apply to Niro as is
     }
 
     val all = listOf(

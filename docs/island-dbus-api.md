@@ -223,14 +223,14 @@ is not paired is `InvalidArgs`.
 
 | Member | Signature | |
 |---|---|---|
-| `StartPairing()` | `s` | Opens a pairing code for ten minutes and returns its rows of 0s and 1s, a JSON array of strings. Another code opened before is closed. The code is only ever returned here; no property holds it, because any program on the bus can read a property. Phones adb can reach that are not linked yet open it by themselves; the phone asks before it pairs either way. |
+| `StartPairing(b owner)` | `s` | Opens a pairing code for ten minutes and returns `{"rows", "code"}` as JSON: its rows of 0s and 1s (strings), and the six digits the phone shows before Pair, from this computer's key, for the user to compare ("OW" before them for the owner's phone). Another code opened before is closed. The code is only ever returned here; no property holds it, because any program on the bus can read a property. Only a phone that scans it can pair, and it asks first. `owner`: the phone gets this computer's own data (its clipboard, servers, relay and screen); a guest's phone gets none of it. |
 | `CancelPairing()` | | Closes the code. |
 | `Forget(s phone)` | | Drops the pairing on this computer, the link and the phone's window. |
 | `Mirror(s phone, b on)` | | Opens the phone's screen in a window (scrcpy over adb: a cable with USB debugging on, or Wireless debugging) or closes it. Each phone can have one open. `Failed` says why it did not open, in words for the user. |
 | `Notifications(s phone)` | `s` | What the phone shows now, newest first: `[{app, title, text, when}]`. |
 | `Send(s phone, s message)` | | A message to the phone's app, as a JSON object with `t` (`{"t":"media-cmd","do":"pause"}`). `InvalidArgs` otherwise. |
 | `Clip(s text)` | signal | Text copied or shared on a phone, for the clipboard. Sent to GNOME Shell alone. |
-| `State` | `s` | `{phones, pairing}`: whether a code is open, and for each phone `{id, name, connected, android, status, media, notifications, news, mirroring}`. `android` is its version; `status` is `{battery, charging, network, signal, wifi, temp, ram, storage}` (`temp` in °C; `ram` and `storage` are `[free, total]` in MB) or null while it is away, each null where the phone did not say; `media` is `{app, title, artist, playing, pos, dur}` or null; `notifications` is how many it shows, and `news` moves whenever they change. |
+| `State` | `s` | `{phones, pairing, servers}`: whether a code is open; the servers listed in `~/.config/niro-control/servers.json`, read over SSH every minute, each `{name, ok, warn, line}` (`ok` false when unreachable, `warn` when its memory or disk is 90% full or its processor busy, `line` the reading in words); and for each phone `{id, name, connected, owner, android, status, media, notifications, news, mirroring}`, `owner` for the owner's phone, which alone gets this computer's clipboard and servers. `android` is its version; `status` is `{battery, charging, network, signal, wifi, temp, ram, storage}` (`temp` in °C; `ram` and `storage` are `[free, total]` in MB) or null while it is away, each null where the phone did not say; `media` is `{app, title, artist, playing, pos, dur}` or null; `notifications` is how many it shows, and `news` moves whenever they change. |
 
 ## org.niro.island.Clipboard1
 

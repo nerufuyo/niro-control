@@ -32,6 +32,14 @@ pub fn same(a: &str, b: &str) -> bool {
     a.as_bytes().ct_eq(b.as_bytes()).into()
 }
 
+/// Six digits from this computer's key, shown beside the code and by the phone before Pair: the same on
+/// both, and the phone pairs with the computer in front of you, not another one named alike ("fedora").
+/// The phone app makes them the same way (PendingPairing.code).
+pub fn code(computer: &[u8]) -> String {
+    let n = u32::from_be_bytes([computer[0], computer[1], computer[2], computer[3]]) % 1_000_000;
+    format!("{:03} {:03}", n / 1000, n % 1000)
+}
+
 /// What the QR code shows. The name is percent-encoded as Swift's `.alphanumerics + "-._~"`.
 pub fn link(secret: &[u8], computer: &[u8], name: &str) -> String {
     let name: String = name
@@ -57,6 +65,12 @@ mod tests {
             "d8e08a2c0491f91f1b6037c9a0da04e62312229f2d49e486f14c27841460ce6e"
         );
         assert!(same("ab", "ab") && !same("ab", "ac") && !same("ab", "abc"));
+    }
+
+    #[test]
+    fn the_code_to_compare() {
+        assert_eq!(code(&[2; 32]), "686 018", "0x02020202 % 1000000, as the phone app counts it");
+        assert_eq!(code(&[0; 32]), "000 000");
     }
 
     #[test]

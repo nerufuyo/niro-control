@@ -8,11 +8,11 @@ all: test
 
 build:
 	npm run --silent build
-	cargo build --release -p island-daemon -p niro-phone
+	cargo build --release -p island-daemon -p niro-phone -p niro-relay
 
 test:
 	npm test
-	cargo test -p island-core -p island-daemon -p niro-flow -p niro-phone
+	cargo test -p island-core -p island-daemon -p niro-flow -p niro-phone -p niro-relay
 	# without glslc or Vulkan, the processor-only build, as packaging/build.sh does
 	cargo test -p island-whisper $$({ command -v glslc >/dev/null && pkg-config --exists vulkan; } || echo --no-default-features)
 

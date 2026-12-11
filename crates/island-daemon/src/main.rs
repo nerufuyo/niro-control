@@ -20,6 +20,7 @@ mod media;
 mod meeting;
 mod mirror;
 mod phone;
+mod servers;
 mod pomodoro;
 mod reminders;
 mod share;
@@ -254,6 +255,7 @@ async fn run() -> anyhow::Result<()> {
     tokio::spawn(pomodoro::run(pomodoro));
     let phone = server.interface::<_, phone::PhoneService>(OBJECT_PATH).await?;
     tokio::spawn(phone::run(phone, session.clone()));
+    tokio::spawn(servers::run());
 
     // Runs until the session bus goes (the session ended) or the name is lost; never outlives its
     // session, which would leave it polling with nobody to tell.

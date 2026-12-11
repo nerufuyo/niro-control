@@ -1,0 +1,13 @@
+[package]
+name = "niro-relay"
+description = "Niro Relay: joins a phone and a computer on different networks, for a server both can reach"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# Only tokio: it builds as one static program (x86_64-unknown-linux-musl) for any Linux server.
+[dependencies]
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "sync", "time"] }

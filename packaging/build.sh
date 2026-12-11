@@ -47,9 +47,9 @@ install -D -m 644 shell/emulator/metadata.json "$EXT/metadata.json"
 
 # --- The island's programs (Rust): daemon, shelf window, speech recognition
 FEATURES=(); { command -v glslc >/dev/null && pkg-config --exists vulkan; } || FEATURES=(--no-default-features)
-cargo build --release -p island-daemon -p island-shelf -p niro-phone >&2
+cargo build --release -p island-daemon -p island-shelf -p niro-phone -p niro-relay >&2
 cargo build --release -p island-whisper "${FEATURES[@]}" >&2
-for b in island-daemon island-shelf island-whisper niro-phone; do install -D -m 755 "target/release/$b" "$P/usr/bin/$b"; done
+for b in island-daemon island-shelf island-whisper niro-phone niro-relay; do install -D -m 755 "target/release/$b" "$P/usr/bin/$b"; done
 install -D -m 755 scripts/island-charge-limit "$P/usr/bin/island-charge-limit"
 install -D -m 755 scripts/island-setup-voice.sh "$P/usr/bin/island-setup-voice"
 install -D -m 755 scripts/install-scrcpy.sh "$P/usr/bin/niro-install-scrcpy"
@@ -59,6 +59,7 @@ for u in org.niro.island.Daemon.service org.niro.island.ShelfWindow.service; do
 done
 sed -e 's|@BINDIR@|/usr/bin|' -e 's|file://%h/.local/share/doc/island|file:///usr/share/doc/niro-control|' data/island-daemon.service \
   | install -D -m 644 /dev/stdin "$P/usr/lib/systemd/user/island-daemon.service"
+sed 's|@BINDIR@|/usr/bin|' data/niro-screen.service | install -D -m 644 /dev/stdin "$P/usr/lib/systemd/user/niro-screen.service"
 install -D -m 644 data/fonts/InterVariable.ttf "$P/usr/share/fonts/$FONTDIR/InterVariable.ttf"
 install -D -m 644 data/fonts/Inter-LICENSE.txt "$P/usr/share/fonts/$FONTDIR/Inter-LICENSE.txt"
 install -D -m 644 README.md "$P/usr/share/doc/niro-control/README.md"
