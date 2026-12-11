@@ -4,7 +4,7 @@ Section: gnome
 Priority: optional
 Architecture: amd64
 Maintainer: nerufuyo <local@localhost>
-Depends: gnome-shell (>= 46), dconf-cli, libgtk-4-1, libvulkan1, fontconfig, gjs, gir1.2-gtk-4.0, gir1.2-adw-1, gnome-shell-extensions, gnome-shell-extension-appindicator, gnome-shell-extension-ubuntu-tiling-assistant
+Depends: gnome-shell (>= 46), dconf-cli, libgtk-4-1, libvulkan1, fontconfig, gjs, gir1.2-gtk-4.0, gir1.2-adw-1, gnome-shell-extensions, gnome-shell-extension-appindicator, gnome-shell-extension-ubuntu-tiling-assistant, python3-gi, gir1.2-gstreamer-1.0, gstreamer1.0-pipewire, gstreamer1.0-plugins-good, gstreamer1.0-plugins-ugly
 Recommends: adb, scrcpy, tesseract-ocr, tesseract-ocr-ind
 Replaces: neru-isle, neru-macos-dock, neru-digup-shell, neru-desktop-defaults
 Conflicts: neru-isle, neru-macos-dock, neru-digup-shell, neru-desktop-defaults

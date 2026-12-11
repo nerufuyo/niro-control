@@ -3,7 +3,8 @@
 
 // Controls page: the settings of the computer one reaches for, in the island. Four views under a row of tabs:
 //   Quick      the sound, microphone and screen as thick sliders (easy to hit, always showing the level), and six switch tiles:
-//              Wi-Fi and Bluetooth (each with an arrow into its list), Airplane, Do Not Disturb, Night Light and Dark style.
+//              Wi-Fi and Bluetooth (each with an arrow into its list), Airplane, Record screen (niro-record, to ~/Videos/Niro),
+//              Do Not Disturb, Night Light and Dark style.
 //   Wi-Fi      the networks, joined with a click; a new secured one asks its password right there.
 //   Bluetooth  the paired devices, with their batteries, to connect and disconnect.
 //   Sound      the outputs and inputs, each with its own level.
@@ -14,6 +15,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {VERTICAL} from '../compat.js';
 import {signalBars} from '../powerRules.js';
@@ -32,6 +34,39 @@ const SIGNAL_OPACITY = [90, 130, 190, 255];
 function settingsFor(schemaId) {
     const source = Gio.SettingsSchemaSource.get_default();
     return source?.lookup(schemaId, true) ? new Gio.Settings({schema_id: schemaId}) : null;
+}
+
+/** The screen recording under way (niro-record), kept outside the page: a page built again still stops it. */
+let recorder = null;
+/** A recording left running stops by itself after this long, so a forgotten one cannot fill the disk. */
+const RECORD_MAX_SECONDS = 1800;
+
+/** Starts niro-record, or stops the one running (SIGTERM: it ends the file properly). `changed` is told both times. */
+function toggleRecording(changed) {
+    if (recorder) {
+        recorder.send_signal(15);
+        return;
+    }
+    try {
+        recorder = Gio.Subprocess.new(['niro-record', '--seconds', String(RECORD_MAX_SECONDS)],
+            Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE);
+    } catch (e) {
+        Main.notify('Screen recording', `Could not start: ${e.message}`);
+        return;
+    }
+    changed();
+    recorder.communicate_utf8_async(null, null, (proc, result) => {
+        let out = '', err = '';
+        try {
+            [, out, err] = proc.communicate_utf8_finish(result);
+        } catch (e) {
+            err = e.message;
+        }
+        recorder = null;
+        changed();
+        const file = out.trim();
+        Main.notify('Screen recording', file ? `Saved to ${file}` : (err.trim().split('\n').pop() || 'Nothing was recorded'));
+    });
 }
 
 function run(command) {
@@ -209,6 +244,7 @@ class ControlsPage extends Page {
             run(`rfkill ${airplaneOn(radioOn) ? 'unblock' : 'block'} all`);
             this.later('airplane', 600, () => this._sync());
         });
+        add(0, 'record', 'island-record-symbolic', 'Record screen', () => toggleRecording(() => this._sync?.()));
         const notifications = settingsFor('org.gnome.desktop.notifications');
         const night = settingsFor('org.gnome.settings-daemon.plugins.color');
         const interfaceSettings = settingsFor('org.gnome.desktop.interface');
@@ -527,6 +563,7 @@ class ControlsPage extends Page {
             this._bluetooth.powered ? (connected.length ? connected.map(device => device.name).join(', ') : 'No device') : 'Off');
         const airplane = airplaneOn(radioOn);
         this._tile('airplane', airplane === true, airplane !== null, airplane ? 'On' : 'Off');
+        this._tile('record', Boolean(recorder), true, recorder ? 'Recording · click to stop' : 'Off');
         const {notifications, night, interfaceSettings} = this._settingsFor;
         const dnd = notifications ? !notifications.get_boolean('show-banners') : false;
         this._tile('dnd', dnd, true, dnd ? 'On' : 'Off');
