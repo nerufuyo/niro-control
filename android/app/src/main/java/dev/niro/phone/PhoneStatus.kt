@@ -5,6 +5,7 @@ package dev.niro.phone
 
 import android.app.ActivityManager
 import android.app.usage.StorageStatsManager
+import android.bluetooth.BluetoothDevice
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -13,6 +14,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -28,9 +30,10 @@ import org.json.JSONObject
 /**
  * The phone's battery, signal, network, memory and storage, for the computer's phones page:
  *   {"t":"phone-status","battery":82,"charging":false,"signal":3,"network":"5G","wifi":true,
- *    "temp":34,"ram":[2100,7500],"storage":[41000,128000]}
+ *    "temp":34,"ram":[2100,7500],"storage":[41000,128000],
+ *    "watch":{"name":"Watch","connected":true,"battery":80}}
  * (`signal` 0–4 bars, absent without a SIM; `network` absent when unknown; `temp` the battery's, in °C;
- * `ram` and `storage` free and total, in MB).
+ * `ram` and `storage` free and total, in MB; `watch` the one picked in the app, absent with none).
  *
  * Listens only while a computer is connected, and sends only when something it shows changes: what
  * drifts (the battery's percent and warmth, memory, storage) at most every 30 s, anything else at once.
@@ -49,6 +52,7 @@ object PhoneStatus {
         val temp: Int? = null,
         val ram: List<Long>? = null,
         val storage: List<Long>? = null,
+        val watch: Watch.State? = null,
     ) {
         /** This, with what drifts as it is in [other]. */
         fun driftedTo(other: Snapshot) = copy(battery = other.battery, temp = other.temp, ram = other.ram, storage = other.storage)
@@ -75,6 +79,15 @@ object PhoneStatus {
         listening = true
         sent = null
         ctx.registerReceiver(battery, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.let(::readBattery)
+        val bluetooth = IntentFilter().apply {
+            addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
+            addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
+            addAction("android.bluetooth.device.action.BATTERY_LEVEL_CHANGED")
+        }
+        // Exported, as these come from the Bluetooth app; only the system may send them.
+        if (Build.VERSION.SDK_INT >= 33) ctx.registerReceiver(watch, bluetooth, Context.RECEIVER_EXPORTED)
+        else ctx.registerReceiver(watch, bluetooth)
+        watchChanged()
 
         val telephony = ctx.getSystemService(TelephonyManager::class.java)
         if (telephony != null) {
@@ -102,6 +115,7 @@ object PhoneStatus {
         listening = false
         main.removeCallbacks(delayedPublish)
         runCatching { ctx.unregisterReceiver(battery) }
+        runCatching { ctx.unregisterReceiver(watch) }
         telephonyCallback?.let { cb -> runCatching { ctx.getSystemService(TelephonyManager::class.java)?.unregisterTelephonyCallback(cb) } }
         networkCallback?.let { cb -> runCatching { ctx.getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) } }
         telephonyCallback = null
@@ -111,6 +125,16 @@ object PhoneStatus {
 
     private val battery = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = readBattery(intent)
+    }
+
+    private val watch = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = watchChanged()
+    }
+
+    /** Also after the app's user picks another watch (main thread). */
+    fun watchChanged() {
+        val ctx = context ?: return
+        if (listening) update(current.copy(watch = Watch.read(ctx)))
     }
 
     private fun readBattery(intent: Intent) {
@@ -207,6 +231,9 @@ object PhoneStatus {
         current.temp?.let { msg.put("temp", it) }
         current.ram?.let { msg.put("ram", JSONArray(it)) }
         current.storage?.let { msg.put("storage", JSONArray(it)) }
+        current.watch?.let { watch ->
+            msg.put("watch", JSONObject().put("name", watch.name).put("connected", watch.connected).putOpt("battery", watch.battery))
+        }
         if (HelperConnection.send(msg)) {
             sent = current
             sentAt = SystemClock.uptimeMillis()

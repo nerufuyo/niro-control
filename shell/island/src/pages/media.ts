@@ -15,14 +15,17 @@ import {VERTICAL, onUiScale, px} from '../compat.js';
 import {EXPANDED_WIDTH, LARGE_WIDTH, PAGE_HEIGHT} from '../expanded.js';
 import * as Format from '../format.js';
 import * as Playback from '../playback.js';
-import {Art, Bars, Slider, fence, icon, iconButton, label, ownIcon, restsAt, setButtonIcon, setEnabled, slideBy, smallCover, coverKey} from '../widgets.js';
+import {Art, Bars, Slider, WaveSlider, fence, icon, iconButton, label, ownIcon, restsAt, setButtonIcon, setEnabled, slideBy, smallCover, coverKey} from '../widgets.js';
 import {dur, motionMode, motionOn} from '../motion.js';
 import {REVEAL_RISE_PX, revealDelays} from '../surfaceMotion.js';
 import {LyricsPane} from './lyrics.js';
 import {Page} from './page.js';
 
 /** The cover beside the player: as tall as its column. Sizes in CSS pixels (see `px`). */
-const ART_SIZE = 104;
+const ART_SIZE = 80;
+/** CSS px the player takes off the page's height without a line to show, and adds with one. */
+const PLAYER_SHORTER = 6;
+const PLAYER_TALLER = 26;
 /** The island widens to this while lyrics are shown. */
 const LYRICS_WIDTH = 720;
 /** The lyrics fade in over the last this many px the island widens to them (see `uncover`). */
@@ -69,9 +72,11 @@ class MediaPage extends Page {
             height,
         });
         this.name = 'music';
+        /** The height Settings → Size asks for; the player is shorter or taller than it (see `_fit`). */
+        this._base = height;
         this._audio = audio;
         /** 'player', 'lyrics' or 'audio' (volume and outputs). */
-        this._mode = 'lyrics';
+        this._mode = 'player';
         this._tint = null;
         this._tintPath = null;
         // Each layout has its own copy of these; they update together.
@@ -84,6 +89,8 @@ class MediaPage extends Page {
         this._scrubbers = [];
         this._playButtons = [];
         this._transports = [];
+        this._muteButtons = [];
+        this._volumeSliders = [];
         /** Each layout's pieces in reveal order (cover, title and artist, progress, controls); see `_reveal`. */
         this._pieces = {player: [], lyrics: []};
         /** Whether a track was shown last (a track coming after none reveals; one going leaves, see `_update`), and the retreat under way. */
@@ -127,9 +134,27 @@ class MediaPage extends Page {
         return LYRICS_WIDTH + (this.pageHeight > PAGE_HEIGHT ? LARGE_WIDTH - EXPANDED_WIDTH : 0);
     }
 
+    get pageHeight() {
+        return super.pageHeight;
+    }
+
+    set pageHeight(height) {
+        this._base = height;
+        this._fit();
+    }
+
+    /** The player's height follows whether there is a lyric line to show. */
+    _fit() {
+        const height = this._shown('player') ? this._base + (this._line.visible ? PLAYER_TALLER : -PLAYER_SHORTER) : this._base;
+        if (height === super.pageHeight)
+            return;
+        super.pageHeight = height;
+        this.emit('height-changed');
+    }
+
     /** Settings → Size: the cover as much larger as the page is taller, the lyrics as much wider as the island. */
     onPageHeight(height) {
-        this._playerArt?.resize(Math.round(ART_SIZE * height / PAGE_HEIGHT / 2) * 2, 16);
+        this._playerArt?.resize(Math.round(ART_SIZE * this._base / PAGE_HEIGHT / 2) * 2, 16);
         this.emit('width-changed');
     }
 
@@ -138,9 +163,9 @@ class MediaPage extends Page {
         return this._shown('lyrics') ? px(this._lyricsWidth) : null;
     }
 
-    /** The cover's colour, behind the lyrics only. */
+    /** The cover's colour, behind the player and the lyrics. */
     get tint() {
-        return this._shown('lyrics') ? this._tint : null;
+        return this._shown('lyrics') || this._shown('player') ? this._tint : null;
     }
 
     /** Whether `mode` is on screen (the special modes need a track). */
@@ -203,19 +228,28 @@ class MediaPage extends Page {
     }
 
     /** Elapsed time, scrubber and time left; letting go of the scrubber seeks. */
-    _progress() {
-        const row = new St.BoxLayout({style_class: 'island-player-progress'});
+    _progress({wave = false} = {}) {
+        const row = new St.BoxLayout({...wave ? VERTICAL : {}, style_class: 'island-player-progress'});
         const elapsed = label('0:00', 'island-time');
         const remaining = label('\u22120:00', 'island-time island-time-end');
-        const scrubber = new Slider();
+        const scrubber = wave ? new WaveSlider() : new Slider();
         scrubber.connect('released', (_slider, fraction) => {
             const length = this.daemon.state.nowPlaying?.length_us ?? 0;
             if (length > 0)
                 this.daemon.call('media', 'SetPosition', Math.round(fraction * length));
         });
-        row.add_child(elapsed);
-        row.add_child(scrubber);
-        row.add_child(remaining);
+        if (wave) {
+            elapsed.x_expand = true;
+            const times = new St.BoxLayout();
+            times.add_child(elapsed);
+            times.add_child(remaining);
+            row.add_child(scrubber);
+            row.add_child(times);
+        } else {
+            row.add_child(elapsed);
+            row.add_child(scrubber);
+            row.add_child(remaining);
+        }
         this._elapsed.push(elapsed);
         this._remaining.push(remaining);
         this._scrubbers.push(scrubber);
@@ -246,21 +280,19 @@ class MediaPage extends Page {
 
     // Layouts.
 
-    /** The standard view: cover beside title, mode buttons, progress and controls. */
+    /** The standard view: cover, title and controls with the volume under them, the progress across, and the line sung. */
     _buildPlayer() {
-        const player = new St.BoxLayout({style_class: 'island-player', x_expand: true, y_expand: true});
+        const player = new St.BoxLayout({...VERTICAL, style_class: 'island-player', x_expand: true, y_expand: true,
+            y_align: Clutter.ActorAlign.CENTER});
+        const top = new St.BoxLayout({style_class: 'island-player-top'});
         const artBox = this._art(ART_SIZE, 16);
-        player.add_child(artBox);
+        top.add_child(artBox);
         // The cover itself (`_art` gives it with its badge round it), resized with the page (`onPageHeight`).
         this._playerArt = this._arts[this._arts.length - 1];
+        top.add_child(this._texts('island-track-title', 'island-track-subtitle'));
 
-        const column = new St.BoxLayout({...VERTICAL, x_expand: true, y_align: Clutter.ActorAlign.CENTER, style_class: 'island-player-column'});
-        // Title and artist, with lyrics and output as small buttons at the right.
-        const head = new St.BoxLayout({style_class: 'island-player-head'});
-        const texts = this._texts('island-track-title', 'island-track-subtitle');
-        texts.y_align = Clutter.ActorAlign.START;
-        head.add_child(texts);
-        const modes = new St.BoxLayout({style_class: 'island-player-modes', y_align: Clutter.ActorAlign.START});
+        const side = new St.BoxLayout({...VERTICAL, style_class: 'island-player-side', y_align: Clutter.ActorAlign.CENTER});
+        const buttons = new St.BoxLayout({style_class: 'island-player-modes', x_align: Clutter.ActorAlign.END});
         // With more than one player running: switch to the next, shown by its app's icon.
         this._playerIcon = new St.Icon({icon_size: 16});
         this._playerSwitch = new St.Button({style_class: 'island-button island-button-flat island-player-switch', child: this._playerIcon,
@@ -269,26 +301,72 @@ class MediaPage extends Page {
             if (this._nextPlayer)
                 this.daemon.call('media', 'Choose', this._nextPlayer.name);
         });
-        modes.add_child(this._playerSwitch);
-        modes.add_child(this._modeButton('lyrics', 'island-lyrics', 'Show lyrics', false));
-        modes.add_child(this._modeButton('audio', 'island-output', 'Volume and output', false));
+        buttons.add_child(this._playerSwitch);
+        // Lyrics without times have no line to show here: the whole text is a button away.
+        this._plainButton = this._modeButton('lyrics', 'island-lyrics', 'Show lyrics', false);
+        buttons.add_child(this._plainButton);
         // While paused: put this player away until it plays again (a tab's video that is over).
         this._dismiss = iconButton('island-close-symbolic', 'island-button-flat island-player-dismiss',
             () => this.daemon.call('media', 'Dismiss'), {size: 14, accessibleName: 'Hide until it plays again'});
         this._dismiss.visible = false;
-        modes.add_child(this._dismiss);
-        // The last icon on the page's right edge, as the header's settings; its padding hangs past it.
-        onUiScale(modes, scale => (modes.translation_x = 5 * scale));
-        head.add_child(modes);
-        column.add_child(head);
-        const progress = this._progress();
-        column.add_child(progress);
-        const transport = this._transport();
-        transport.x_align = Clutter.ActorAlign.CENTER;
-        column.add_child(transport);
-        player.add_child(column);
-        this._pieces.player = [artBox, head, progress, transport];
+        buttons.add_child(this._dismiss);
+        buttons.add_child(this._transport());
+        side.add_child(buttons);
+
+        const volume = new St.BoxLayout({style_class: 'island-player-volume'});
+        volume.add_child(this._modeButton('audio', 'island-output', 'Volume and output', false));
+        volume.add_child(this._volume());
+        side.add_child(volume);
+        top.add_child(side);
+        player.add_child(top);
+
+        const progress = this._progress({wave: true});
+        player.add_child(progress);
+
+        this._lineNow = label('', 'island-player-line', {x_align: Clutter.ActorAlign.CENTER});
+        this._lineNext = label('', 'island-player-line next', {x_align: Clutter.ActorAlign.CENTER});
+        const lines = new St.BoxLayout({...VERTICAL});
+        for (const text of [this._lineNow, this._lineNext]) {
+            text.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+            lines.add_child(text);
+        }
+        this._line = new St.Button({style_class: 'island-player-lines', child: lines, x_expand: true, can_focus: true,
+            visible: false, accessible_name: 'Show all lyrics'});
+        this._line.connect('clicked', () => this._toggleMode('lyrics'));
+        player.add_child(this._line);
+        this._pieces.player = [artBox, top.get_child_at_index(1), progress, side];
         return player;
+    }
+
+    /** A volume slider on the default output. */
+    _volume() {
+        const slider = new Slider({scrollStep: 0.05});
+        slider.connect('value-changed', (_slider, value) => {
+            // Over 100% (boosted in Settings) the slider stays full: its end leaves the boost be.
+            if (value >= 1 && this._audio.volume > 1)
+                return;
+            this._audio.volume = value;
+        });
+        this._volumeSliders.push(slider);
+        return slider;
+    }
+
+    /** The line being sung and the next, for synced lyrics; hidden without them. Again at the next line while playing. */
+    _syncLine() {
+        const {nowPlaying, lyrics} = this.daemon.state;
+        const lines = lyrics?.status === 'synced' && Playback.hasTrack(nowPlaying) ? lyrics.lines ?? [] : [];
+        this._line.visible = lines.length > 0;
+        this._plainButton.visible = lyrics?.status === 'plain';
+        this.cancel('line');
+        if (lines.length) {
+            const index = Playback.lineIndexAt(lines, Playback.positionMs(nowPlaying));
+            this._lineNow.text = lines[index]?.text.trim() || '♪';
+            this._lineNext.text = lines.slice(index + 1).find(line => line.text.trim())?.text.trim() ?? '';
+            const wait = Playback.isPlaying(nowPlaying) ? Playback.msUntilLine(nowPlaying, lines, index) : null;
+            if (wait !== null && this.active)
+                this.later('line', wait + 30, () => this._syncLine());
+        }
+        this._fit();
     }
 
     /** The player in a column beside the lyrics. */
@@ -331,18 +409,12 @@ class MediaPage extends Page {
         const layout = new St.BoxLayout({...VERTICAL, style_class: 'island-audio-layout', x_expand: true, y_expand: true, visible: false});
 
         const volume = new St.BoxLayout({style_class: 'island-volume-row'});
-        this._muteButton = iconButton('audio-volume-high-symbolic', 'island-button-flat',
+        const mute = iconButton('audio-volume-high-symbolic', 'island-button-flat',
             () => this._audio.toggleMuted(), {size: 18, accessibleName: 'Mute'});
-        this._volumeSlider = new Slider({scrollStep: 0.05});
-        this._volumeSlider.connect('value-changed', (_slider, value) => {
-            // Over 100% (boosted in Settings) the slider stays full: its end leaves the boost be.
-            if (value >= 1 && this._audio.volume > 1)
-                return;
-            this._audio.volume = value;
-        });
+        this._muteButtons.push(mute);
         this._volumeText = label('', 'island-volume-text');
-        volume.add_child(this._muteButton);
-        volume.add_child(this._volumeSlider);
+        volume.add_child(mute);
+        volume.add_child(this._volume());
         volume.add_child(this._volumeText);
         volume.add_child(this._modeButton('audio', 'island-output', 'Back to the player', true));
         layout.add_child(volume);
@@ -385,6 +457,7 @@ class MediaPage extends Page {
         this._mode = this._mode === mode ? 'player' : mode;
         this._syncWatching();
         this._update();
+        this._fit();
         this.emit('width-changed');
         this.emit('tint-changed');
     }
@@ -497,6 +570,7 @@ class MediaPage extends Page {
         }
         const hadTrack = this._hadTrack;
         if (!this._syncMode()) {
+            this._fit();
             this._hadTrack = false;
             return;
         }
@@ -513,7 +587,7 @@ class MediaPage extends Page {
         const [playerTitle, sideTitle] = this._titles;
         const [playerArtist, sideArtist] = this._artists;
         playerTitle.text = sideTitle.text = nowPlaying.title;
-        playerArtist.text = [nowPlaying.artist, nowPlaying.album].filter(Boolean).join(' — ') || nowPlaying.identity;
+        playerArtist.text = nowPlaying.artist || nowPlaying.identity;
         sideArtist.text = nowPlaying.artist || nowPlaying.identity;
         for (const art of this._arts)
             art.setPath(nowPlaying.art_path);
@@ -535,6 +609,7 @@ class MediaPage extends Page {
         for (const scrubber of this._scrubbers)
             scrubber.reactive = nowPlaying.can_seek && nowPlaying.length_us > 0;
         this._lyricsPane.update();
+        this._syncLine();
         this._syncBars();
         this._tickProgress();
     }
@@ -564,8 +639,10 @@ class MediaPage extends Page {
     /** Mute icon, slider and percentage, from the default output. */
     _updateVolume() {
         const audio = this._audio;
-        setButtonIcon(this._muteButton, audio.iconName);
-        this._volumeSlider.value = audio.muted ? 0 : audio.volume;
+        for (const button of this._muteButtons)
+            setButtonIcon(button, audio.iconName);
+        for (const slider of this._volumeSliders)
+            slider.value = audio.muted ? 0 : audio.volume;
         this._volumeText.text = audio.muted ? 'Muted' : `${Math.round(audio.volume * 100)}%`;
     }
 
@@ -617,7 +694,7 @@ class MediaPage extends Page {
             if (key !== this._tintPath || this._destroyed)
                 return;
             this._tint = vividColorOfFile(cover ?? path);
-            if (this._shown('lyrics'))
+            if (this.tint)
                 this.emit('tint-changed');
         });
     }
@@ -656,6 +733,7 @@ class MediaPage extends Page {
         this._syncBars();
         this._tickProgress();
         this._lyricsPane.follow();
+        this._syncLine();
         if (Playback.hasTrack(this.daemon.state.nowPlaying))
             this._reveal();
     }

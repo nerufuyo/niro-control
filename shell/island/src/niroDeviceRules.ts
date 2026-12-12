@@ -40,6 +40,15 @@ export function phoneSystem(phone) {
     ].filter(Boolean).join(' · ');
 }
 
+/** The watch picked on a phone, as its card shows it; null with none, or while the phone is away. */
+export function phoneWatch(phone) {
+    const watch = phone.connected ? phone.status?.watch : null;
+    if (!watch?.name)
+        return null;
+    const battery = typeof watch.battery === 'number' ? ` · ${watch.battery}%` : '';
+    return {name: watch.name, online: Boolean(watch.connected), status: watch.connected ? `Connected to ${phone.name}${battery}` : 'Not connected'};
+}
+
 /** What it plays, as "Song · Artist", or empty. */
 export function phoneMedia(phone) {
     return [phone.media?.title, phone.media?.artist].filter(Boolean).join(' · ');

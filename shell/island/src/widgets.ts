@@ -1441,3 +1441,38 @@ class RecordingDot extends St.Widget {
         });
     }
 });
+
+/** The player's progress: a still wave up to where the song is, a flat track after it, and a bar to drag. */
+export const WaveSlider = GObject.registerClass(
+class WaveSlider extends Slider {
+    _init(params = {}) {
+        super._init(params);
+        this.add_style_class_name('island-wave-slider');
+        this._fill.destroy();
+        this._fill = new St.DrawingArea({style_class: 'island-wave'});
+        this._fill.connect('repaint', area => {
+            const cr = area.get_context();
+            const [width, height] = area.get_surface_size();
+            const color = area.get_theme_node().get_foreground_color();
+            cr.setSourceRGBA(color.red / 255, color.green / 255, color.blue / 255, color.alpha / 255);
+            cr.setLineWidth(px(2));
+            for (let x = 0; x <= width; x++)
+                cr.lineTo(x, height / 2 + Math.sin(x / px(14) * 2 * Math.PI) * px(3));
+            cr.stroke();
+            cr.$dispose();
+        });
+        this.insert_child_below(this._fill, this._knob);
+        this._knob.opacity = 255;
+    }
+
+    _syncKnob() {}
+
+    vfunc_allocate(box) {
+        super.vfunc_allocate(box);
+        const [width, height] = [box.get_width(), box.get_height()];
+        const [wave, line, bar] = [px(10), px(4), px(4)];
+        allocateAt(this._fill, 0, Math.round((height - wave) / 2), this._filled, wave);
+        allocateAt(this._track, this._filled, Math.round((height - line) / 2), width - this._filled, line);
+        allocateAt(this._knob, Math.round(width * this.value - bar / 2), Math.round((height - px(14)) / 2), bar, px(14));
+    }
+});

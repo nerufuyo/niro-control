@@ -13,7 +13,7 @@ import Pango from 'gi://Pango';
 import St from 'gi://St';
 
 import {VERTICAL} from '../compat.js';
-import {noteLine, phoneMedia, phoneStatus, phoneSystem} from '../niroDeviceRules.js';
+import {noteLine, phoneMedia, phoneStatus, phoneSystem, phoneWatch} from '../niroDeviceRules.js';
 import {GREETING_MS, baseMood, greetingFor, summarize} from '../niroMascotRules.js';
 import {SlimeView} from '../slimeView.js';
 import {iconButton, label, pillButton, wrapFixedLines} from '../widgets.js';
@@ -177,6 +177,7 @@ class NiroDevicePage extends Page {
             online: phone.connected,
             status: phoneStatus(phone),
             system: phoneSystem(phone),
+            watch: phoneWatch(phone),
             media: this._sharing ? '' : phoneMedia(phone),
             playing: Boolean(phone.media?.playing),
             notes: this._sharing && notes.length ? [`${phone.notifications} notifications, hidden while sharing`] : notes,
@@ -207,8 +208,11 @@ class NiroDevicePage extends Page {
             this._list.add_child(this._codeCard());
         if (this._codeError)
             this._list.add_child(this._text(this._codeError, 'island-nd-error'));
-        for (const view of views)
+        for (const view of views) {
             this._list.add_child(this._phoneCard(view));
+            if (view.watch)
+                this._list.add_child(this._watchCard(view.watch));
+        }
         if (!phones.length && !pairing) {
             this._list.add_child(this._text('No phone yet. Install the Niro app on your phones and add each one: their status, ' +
                 'notifications and screens show here.', 'island-nd-note'));
@@ -265,6 +269,17 @@ class NiroDevicePage extends Page {
         // Another computer named alike can't pass for this one: its digits differ.
         steps.add_child(this._text(`Tap Pair only if the phone shows ${this._code.code}`, 'island-nd-name'));
         card.add_child(steps);
+        return card;
+    }
+
+    /** The watch a phone has: whether it is on it, and its battery. */
+    _watchCard(watch) {
+        const card = new St.BoxLayout({style_class: `island-nd-row${watch.online ? ' online' : ''}`});
+        card.add_child(new St.Widget({style_class: 'island-nd-dot', y_align: Clutter.ActorAlign.START}));
+        const words = new St.BoxLayout({...VERTICAL, style_class: 'island-nd-words', x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+        words.add_child(this._line(watch.name, 'island-nd-name'));
+        words.add_child(this._line(watch.status));
+        card.add_child(words);
         return card;
     }
 
