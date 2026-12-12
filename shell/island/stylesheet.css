@@ -468,9 +468,14 @@
 
 /* ── Music ────────────────────────────────────────────── */
 
-.island-player { spacing: 20px; }
-.island-player-column { spacing: 4px; }
-.island-player-head { spacing: 8px; }
+.island-player { spacing: 4px; }
+.island-player-side { spacing: 4px; }
+.island-player-volume { spacing: 6px; width: 170px; }
+.island-player-volume .island-button { padding: 3px; color: rgba(255, 255, 255, 0.75); }
+.island-player-lines { padding-top: 2px; }
+.island-player-line { font-size: 14px; font-weight: 700; color: #ffffff; }
+.island-player-line.next { font-size: 12px; font-weight: 500; color: rgba(255, 255, 255, 0.55); }
+.island-wave { color: #ffffff; }
 .island-player-modes { spacing: 2px; }
 .island-player-modes .island-button { padding: 5px; color: rgba(255, 255, 255, 0.75); }
 .island-player-top { spacing: 14px; }

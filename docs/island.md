@@ -56,7 +56,7 @@ appear in the same place instead of in the middle of the screen.
 </td>
 <td width="50%" valign="top">
 <img src="docs/images/lyrics.png" alt="Synced lyrics" width="100%"><br>
-<b>Synced lyrics</b> from <a href="https://lrclib.net">LRCLIB</a>: the line being sung large and bright, pauses as breathing dots. The island widens and takes the cover's colour; click a line to jump to it.
+<b>Synced lyrics</b> from <a href="https://lrclib.net">LRCLIB</a>: the line being sung large and bright, pauses as breathing dots. The music page shows the line sung and the next, and shrinks without them; click them for the whole text, where the island widens and a line jumps to it.
 </td>
 </tr>
 <tr>
