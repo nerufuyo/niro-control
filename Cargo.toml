@@ -15,7 +15,7 @@ members = [
 default-members = ["crates/island-core", "crates/island-daemon", "crates/niro-flow", "crates/niro-phone", "crates/niro-relay"]
 
 [workspace.package]
-version = "1.8.0"
+version = "1.9.0"
 edition = "2024"
 # island-core and island-daemon use let chains (1.88); island-shelf sets its own, for gtk-rs.
 rust-version = "1.88"
