@@ -4,6 +4,7 @@
 package dev.niro.phone
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
@@ -258,6 +259,7 @@ class MainActivity : Activity() {
         PhoneUpdate.ready(this)?.let { _ ->
             row("Update ready", false, "", PhoneUpdate.HELP, action = "Install" to { PhoneUpdate.install(this) })
         }
+        watchRow(Desktop.name(this))
         row("Runs in the background", battery,
             "Android won't pause Niro.", "Android may pause Niro, and your ${Desktop.name(this@MainActivity)} loses touch with it.",
             action = "Allow" to {
@@ -418,6 +420,7 @@ class MainActivity : Activity() {
         row("Away from home", relay != null,
             "Reachable from other networks through your relay (${relay?.first?.substringBeforeLast(':')}).",
             "Only on the same Wi-Fi. A relay set on your $computer (niro-phone relay set) reaches it from anywhere.")
+        watchRow(computer)
         row("Runs in the background", battery,
             "Android won't pause Niro.", "Android may pause Niro, and your $computer loses touch with it.",
             action = "Allow" to {
@@ -425,6 +428,26 @@ class MainActivity : Activity() {
             }, last = true)
         val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: ""
         footer.text = "Version $version · Based on Nearside, © The Nearside contributors · AGPL-3.0"
+    }
+
+    /** Optional: the watch whose link and battery the computer shows. */
+    private fun watchRow(computer: String) {
+        val watch = if (Watch.allowed(this)) Watch.chosen(this) else null
+        row("Watch", watch != null,
+            "${runCatching { watch?.name }.getOrNull()} shows on your $computer.", "Pick your watch to see its battery on your $computer.",
+            action = (if (watch != null) "Change" else "Choose") to ::chooseWatch, keepAction = true)
+    }
+
+    private fun chooseWatch() {
+        if (!Watch.allowed(this)) return requestPermissions(arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT), 1)
+        val devices = Watch.paired(this)
+        val names = devices.map { runCatching { it.name }.getOrNull() ?: it.address }
+        AlertDialog.Builder(this).setTitle("Your watch")
+            .setItems((names + "None").toTypedArray()) { _, i ->
+                Watch.choose(this, devices.getOrNull(i)?.address)
+                PhoneStatus.watchChanged()
+                render()
+            }.show()
     }
 
     /** Xiaomi's list of apps that may start by themselves; the app's own settings on other phones. */
@@ -436,7 +459,7 @@ class MainActivity : Activity() {
 
     /** One checklist line: its state, what it means, and a button when there's something to do. */
     private fun row(title: String, ok: Boolean, okText: String, todoText: String,
-                    action: Pair<String, () -> Unit>? = null, last: Boolean = false) {
+                    action: Pair<String, () -> Unit>? = null, last: Boolean = false, keepAction: Boolean = false) {
         val line = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -451,7 +474,7 @@ class MainActivity : Activity() {
             addView(text(16f, bold = true).apply { text = title })
             addView(text(14f).apply { text = if (ok) okText else todoText; setTextColor(soft); setPadding(0, dp(2), 0, 0) })
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        if (!ok && action != null) line.addView(pill(action.first, onClick = action.second))
+        if ((!ok || keepAction) && action != null) line.addView(pill(action.first, onClick = action.second))
         checklist.addView(line)
         if (!last) checklist.addView(View(this).apply { setBackgroundColor(divider) },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply { marginStart = dp(58) })

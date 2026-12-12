@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
-import {buttonCommand, noteLine, phoneMedia, phoneStatus, phoneSystem} from '../../shell/island/build/src/niroDeviceRules.js';
+import {buttonCommand, noteLine, phoneMedia, phoneStatus, phoneSystem, phoneWatch} from '../../shell/island/build/src/niroDeviceRules.js';
 
 const phone = {connected: true, android: '15', media: null,
     status: {battery: 96, charging: true, wifi: true, network: '5G', signal: 3, temp: 34, ram: [2100, 7500], storage: [41200, 128000]}};
@@ -28,6 +28,14 @@ test('what a phone did not say is left out', () => {
     assert.equal(phoneSystem({connected: true, status: null}), '');
     // A phone app from before these.
     assert.equal(phoneSystem({connected: true, android: null, status: {battery: 50, temp: null, ram: null, storage: null}}), '');
+});
+
+test('a watch shows while its phone is here, with a battery if it told one', () => {
+    const at = watch => ({...phone, name: 'POCO', status: {watch}});
+    assert.deepEqual(phoneWatch(at({name: 'Band', connected: true, battery: 80})), {name: 'Band', online: true, status: 'Connected to POCO · 80%'});
+    assert.deepEqual(phoneWatch(at({name: 'Band', connected: false})), {name: 'Band', online: false, status: 'Not connected'});
+    assert.equal(phoneWatch(phone), null);
+    assert.equal(phoneWatch({...at({name: 'Band', connected: true}), connected: false}), null);
 });
 
 test('what it plays and shows fits a line', () => {

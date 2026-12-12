@@ -39,6 +39,10 @@
     <!-- Recent photos in the Mac's panel; granted or revoked by the Mac's setting. -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
 
+    <!-- The watch's name, link and battery on the computer; only the one picked in the app. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
     <!-- SMS in the Mac's Messages window; granted by the Mac over adb. -->
     <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.SEND_SMS" />

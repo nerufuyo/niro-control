@@ -498,7 +498,7 @@ async fn handle(id: &str, notes: &mut Notes, msg: Value) {
             gone(id, notes).await;
         }
         "phone-status" => {
-            let keys = ["battery", "charging", "network", "signal", "wifi", "temp", "ram", "storage"];
+            let keys = ["battery", "charging", "network", "signal", "wifi", "temp", "ram", "storage", "watch"];
             let status: Value = keys.iter().map(|k| (k.to_string(), msg[k].clone())).collect();
             change_phone(id, |p| p.status = status).await;
         }
@@ -734,13 +734,14 @@ mod tests {
         let (_tx, events) = unbounded_channel();
         let mut notes = Notes { proxy: None, shown: HashMap::new(), icons: HashMap::new(), events, closing: vec![] };
         handle("b", &mut notes, json!({"t": "hello", "name": "POCO", "android": "16"})).await;
-        handle("b", &mut notes, json!({"t": "phone-status", "battery": 80, "ram": [2, 8]})).await;
+        handle("b", &mut notes, json!({"t": "phone-status", "battery": 80, "ram": [2, 8], "watch": {"name": "Band", "connected": true}})).await;
         assert_eq!(to_b.try_recv().unwrap()["t"], "notif-filter");
         assert!(to_a.try_recv().is_err());
         let state = json!(*STATE.lock().unwrap());
         assert_eq!(state["phones"][0]["connected"], false);
         assert_eq!(state["phones"][1]["name"], "POCO");
         assert_eq!(state["phones"][1]["status"]["ram"], json!([2, 8]));
+        assert_eq!(state["phones"][1]["status"]["watch"]["name"], "Band");
 
         // Its notifications are counted in the state, never told there.
         notes.shown.insert("k".into(), (1, json!({"app": "Chat", "title": "secret", "when": 1})));
