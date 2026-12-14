@@ -567,7 +567,7 @@ export const INDEX = [
   "menu": "Island",
   "group": "Appearance and Behavior",
   "title": "Take GNOME's top bar away",
-  "help": "With the island on, GNOME's own top bar is slid off the screen and no room is kept for it: windows use the whole screen and the island stands alone…",
+  "help": "With the island on, GNOME's own top bar is slid off the screen and the island stands alone at the top.",
   "key": "hide-top-bar",
   "kind": "switch",
   "managed": false
@@ -1427,7 +1427,7 @@ export const INDEX = [
   "menu": "Dock",
   "group": "Applications and Indicators",
   "title": "Auto-hide",
-  "help": "Whether to auto-hide the dock when the pointer moves away",
+  "help": "Whether to auto-hide the dock when the pointer moves away.",
   "key": "auto-hide",
   "kind": "switch",
   "managed": false

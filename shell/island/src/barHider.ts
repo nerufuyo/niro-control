@@ -2,15 +2,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // With the island on, GNOME's own top bar is not needed (the island has the clock, the calendar, the system and power
-// pages, the notifications): this takes it away, so windows have the whole screen and the island stands alone at the top.
-// Setting `hide-top-bar`.
+// pages, the notifications): this takes it away, so the island stands alone at the top. Its room stays reserved, so
+// maximized windows start under the island rather than behind it. Setting `hide-top-bar`.
 //
 // The bar is slid off the screen, not hidden: its buttons then still have a place (Quick Settings on Super+S, the calendar and
-// the menus of other extensions anchor to them), and it is not under the pointer. GNOME reserves the room for it in windows'
-// work area from where the bar is and how big (`LayoutManager._updateRegions` does not look at whether it is shown), so it
-// is also taken out of the struts, and put back as it was.
+// the menus of other extensions anchor to them), and it is not under the pointer. GNOME reserves the room for a bar from
+// where it is (`LayoutManager._updateRegions`), so a bar slid off keeps none: an empty strut holds its place instead.
 
 import Clutter from 'gi://Clutter';
+import {isWayland} from './compat.js';
 import {dur} from './motion.js';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -44,33 +44,61 @@ export class BarHider {
     _hide(animate) {
         const box = Main.layoutManager.panelBox;
         this._hidden = true;
-        // No room reserved for it in the work area; it still goes away with a full-screen window as before.
+        // The room is the empty strut's now; the bar still goes away with a full-screen window as before.
         Main.layoutManager.untrackChrome(box);
         Main.layoutManager.trackChrome(box, {affectsStruts: false, trackFullscreen: true});
-        // The bar's height may change (scale, another style): it stays out.
+        this._room = new Clutter.Actor();
+        // X11 only (GNOME 49 and older): out of the input region, so a full-screen window keeps its clicks there.
+        const params = {affectsStruts: true};
+        if (!isWayland())
+            params.affectsInputRegion = false;
+        Main.layoutManager.addChrome(this._room, params);
+        this._monitorsId = Main.layoutManager.connect('monitors-changed', () => this._placeRoom());
+        this._placeRoom();
+        // The bar's height may change (scale, another style): it stays out, and the room follows.
         this._heightId = box.connect('notify::height', () => {
-            if (this._hidden)
+            if (this._hidden) {
                 box.translation_y = -box.height;
+                this._placeRoom();
+            }
         });
         this._slide(-box.height, animate, Clutter.AnimationMode.EASE_IN_QUAD);
+    }
+
+    /** Across the top of the main display, as tall as the bar.
+     * shortcut: main display only, as GNOME's bar; reserve on others if the island there gets in the way. */
+    _placeRoom() {
+        const monitor = Main.layoutManager.primaryMonitor;
+        if (!monitor)
+            return;
+        this._room.set_position(monitor.x, monitor.y);
+        this._room.set_size(monitor.width, Main.layoutManager.panelBox.height);
     }
 
     _show(animate) {
         const box = Main.layoutManager.panelBox;
         this._hidden = false;
+        Main.layoutManager.disconnect(this._monitorsId);
+        const room = this._room;
+        this._room = null;
         if (this._heightId) {
             box.disconnect(this._heightId);
             this._heightId = 0;
         }
         Main.layoutManager.untrackChrome(box);
         Main.layoutManager.trackChrome(box, {affectsStruts: true, trackFullscreen: true});
-        this._slide(0, animate, Clutter.AnimationMode.EASE_OUT_QUAD);
+        // The room stays until the bar is back: gone at once, windows grew to the top and shrank again.
+        this._slide(0, animate, Clutter.AnimationMode.EASE_OUT_QUAD, () => {
+            Main.layoutManager.removeChrome(room);
+            room.destroy();
+        });
     }
 
-    _slide(to, animate, mode) {
+    _slide(to, animate, mode, after = null) {
         const box = Main.layoutManager.panelBox;
         box.remove_all_transitions();
         const done = () => {
+            after?.();
             Main.layoutManager._queueUpdateRegions?.();
             this._onChange();
         };

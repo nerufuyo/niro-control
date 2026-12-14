@@ -1688,39 +1688,46 @@ export class Controller {
         return alertMotion(this._alert, {reduced: Motion.motionMode() === 'reduced'}).spring;
     }
 
-    /** The closed island's size on a display with the top bar (`onBar`) or without, `compact` styled for it. */
-    _compactShape(compact, onBar) {
+    /** The closed island's height and corners on a display with the top bar (`onBar`) or without, its content
+     * `inset` from the top. */
+    _closedShape(onBar) {
         const scale = uiScale();
         const top = onBar ? this._topBar.height : 0;
         const inBar = onBar && this._settings.get_boolean('island-in-top-bar');
-        compact.inBar = this._compactInBar(onBar);
         const gap = this._pillGapOn(onBar);
         if (gap !== null) {
             // A pill: centred in the bar, or PILL_HEIGHT tall off it; round all over (the island caps the radius).
             const body = inBar ? Math.max(0, top - 2 * gap) : PILL_HEIGHT * scale;
-            compact.pill = true;
-            compact.bodyHeight = body;
-            compact.style = `padding-top: ${gap / scale}px;`;
-            return {width: compact.preferredWidth, height: gap + body, radius: body / 2, shoulder: 0};
+            return {inset: gap, height: gap + body, radius: body / 2, shoulder: 0};
         }
-        compact.pill = false;
         // Closed inside the bar, it leaves the bar's last few pixels free (Settings); open, it fills the bar.
-        const band = top - (inBar ? this._topBar.gap : 0);
-        const depth = this._settings.get_int('notch-depth') * scale;
-        compact.bodyHeight = inBar ? band : depth;
-        const size = {
-            width: compact.preferredWidth,
-            height: inBar ? band : top + depth,
+        return {
+            inset: inBar ? 0 : top,
+            height: inBar ? top - this._topBar.gap : top + this._settings.get_int('notch-depth') * scale,
             radius: (inBar ? IN_BAR_RADIUS : COMPACT_RADIUS) * scale,
             shoulder: (inBar ? IN_BAR_SHOULDER : COMPACT_SHOULDER) * scale,
         };
-        compact.style = inBar ? null : `padding-top: ${top / scale}px;`;
-        return size;
+    }
+
+    /** The closed island's size on a display with the top bar (`onBar`) or without, `compact` styled for it. */
+    _compactShape(compact, onBar) {
+        const {inset, ...shape} = this._closedShape(onBar);
+        compact.inBar = this._compactInBar(onBar);
+        compact.pill = this._pillGapOn(onBar) !== null;
+        compact.bodyHeight = shape.height - inset;
+        compact.style = compact.pill || inset ? `padding-top: ${inset / uiScale()}px;` : null;
+        return {...shape, width: compact.preferredWidth};
     }
 
     /** An alert's size on a display with the top bar (`onBar`) or without, `peek` (showing it) styled for it. */
     _peekShape(peek, onBar) {
         const scale = uiScale();
+        // A notice is as tall as the closed island: it covers nothing under it.
+        if (peek.oneLine) {
+            const {inset, ...shape} = this._closedShape(onBar);
+            peek.style = `padding-top: ${inset / scale}px;`;
+            return {...shape, width: peek.preferredWidth};
+        }
         // Off a black bar its room above counts from the screen's top, as much as below; a pill's from where it floats.
         const gap = this._pillGapOn(onBar);
         const inset = gap ?? (this._blendsInOn(onBar) ? this._topBar.height : 0);

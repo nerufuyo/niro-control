@@ -364,7 +364,7 @@ export default class IslandPreferences extends ExtensionPreferences {
             ['pill', 'Pill'],
         ]));
         look.add(switchRow(settings, 'hide-top-bar', 'Take GNOME’s top bar away',
-            'The island stands alone at the top and windows use the whole screen; Super+S still opens Quick Settings'));
+            'The island stands alone at the top and maximized windows start under it; Super+S still opens Quick Settings'));
         look.add(topBarRow(settings, window));
         look.add(blackBesideWindowsRow(settings, window));
         look.add(switchRow(settings, 'compact-top-bar', 'Compact top bar', 'Smaller text and spacing in the top bar; slimmer too with the island below it'));

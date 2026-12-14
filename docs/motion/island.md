@@ -88,6 +88,7 @@ The springs are untouched: width and height values and velocities before and aft
 ## Known limits
 
 - Content waits for room, so on an open the page is fully there about 450 ms after the move starts (before: about 410 ms, but cut).
-- The voice and the alerts (peek) views do not follow edges yet; they were not part of the measured defect.
+- The voice view does not follow edges yet. The alerts (peek) view keeps its content still and fades its row in once the surface
+  holds it (`roomGate`): a one-line notice mostly grows sideways, so it was cut at both ends while the island widened.
 
 - The `Clutter.Clone` ghost of a leaving sign is drawn in the place the sign had in the compact view; it is not tracked if the layout moves under it in the 140 ms.

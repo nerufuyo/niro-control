@@ -257,6 +257,13 @@ class WrapLayout extends Clutter.LayoutManager {
     _init(spacing = 0) {
         super._init();
         this._spacing = spacing;
+        this._oneLine = false;
+    }
+
+    /** Never goes on to a line below: it asks for the width of them all. */
+    set oneLine(oneLine) {
+        this._oneLine = oneLine;
+        this.layout_changed();
     }
 
     set spacing(spacing) {
@@ -286,7 +293,7 @@ class WrapLayout extends Clutter.LayoutManager {
     vfunc_get_preferred_width(container, _forHeight) {
         const widths = container.get_children().filter(child => child.visible).map(child => child.get_preferred_width(-1));
         const natural = widths.reduce((sum, [, width]) => sum + width, 0) + this._spacing * Math.max(0, widths.length - 1);
-        return [Math.max(0, ...widths.map(([min]) => min)), natural];
+        return [this._oneLine ? natural : Math.max(0, ...widths.map(([min]) => min)), natural];
     }
 
     vfunc_get_preferred_height(container, forWidth) {
@@ -1159,20 +1166,11 @@ class LevelBar extends St.Widget {
         /** Its width in stage pixels, from `width` in CSS pixels. */
         this._width = 0;
         this._level = 0;
-        /** The delay of a grow waiting for the bar to be on screen; see `growTo`. */
-        this._pendingGrow = null;
-        // The fill is mapped after the bar, and ease() skips it until then.
-        this._fill.connect('notify::mapped', () => {
-            if (this._fill.mapped && this._pendingGrow !== null)
-                this._grow();
-        });
         onUiScale(this, scale => {
             this._width = width * scale;
             this.width = this._width;
-            if (this._pendingGrow === null) {
-                this._fill.remove_transition('width');
-                this._fill.width = Math.round(this._width * this._level);
-            }
+            this._fill.remove_transition('width');
+            this._fill.width = Math.round(this._width * this._level);
         });
     }
 
@@ -1184,8 +1182,6 @@ class LevelBar extends St.Widget {
     /** Sets the level; on screen, the fill glides to it. */
     set level(value) {
         this._level = Math.min(1, Math.max(0, value));
-        if (this._pendingGrow !== null)
-            return;
         const fill = Math.round(this._width * this._level);
         if (restsAt(this._fill, 'width', fill))
             return;
@@ -1199,28 +1195,6 @@ class LevelBar extends St.Widget {
     /** 0..1. */
     get level() {
         return this._level;
-    }
-
-    /** Grows from empty to `value`, for an alert just shown; off screen, once shown. */
-    growTo(value, {delay = 0} = {}) {
-        this._fill.remove_transition('width');
-        this._fill.width = 0;
-        this._pendingGrow = delay;
-        this.level = value;
-        if (this._fill.mapped)
-            this._grow();
-    }
-
-    /** Eases the fill out from empty after the waiting delay. */
-    _grow() {
-        const delay = this._pendingGrow;
-        this._pendingGrow = null;
-        this._fill.ease({
-            width: Math.round(this._width * this._level),
-            delay,
-            duration: dur(500),
-            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-        });
     }
 
     /** CSS colour of the filled part. */

@@ -4,6 +4,8 @@
 
 // Short-lived alerts the island grows to show. An alert has a key (same key replaces), an icon, art, ring or bot, a
 // title and subtitle, tone, a value or level, actions, duration and priority; `setAlert` reads the rest.
+// A notice is one line, as tall as the closed island, so it covers nothing under it; one that asks for a decision
+// (Allow or Deny, a command to run) is as big as it takes to read it whole.
 
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
@@ -12,29 +14,26 @@ import Pango from 'gi://Pango';
 import St from 'gi://St';
 
 import {BotIcon} from './botIcon.js';
-import {VERTICAL, onUiScale, px} from './compat.js';
+import {HORIZONTAL, VERTICAL, onUiScale, px} from './compat.js';
 import * as Palette from './palette.js';
 import * as Theme from './theme.js';
 import {Art, LevelBar, Ring, VolumeGlyph, WrapLayout, cornerClose, icon, isSymbolic, ownIcon, pillButton, playMotion,
     revealClose, slideBy, wrapLines} from './widgets.js';
 import {dur, motionMode} from './motion.js';
-import {REVEAL_RISE_PX, revealDelays} from './surfaceMotion.js';
+import {REVEAL_RISE_PX, revealDelays, roomGate} from './surfaceMotion.js';
 
 /** A critical alert's pieces rise in after the island has made room for them (ms), each fading over this long. */
 const REVEAL_AFTER_MS = 90;
 const REVEAL_MS = 240;
 
-/** The widest an alert gets; narrower, it fits its content. Sizes are in CSS pixels (see `px`). */
-const MAX_WIDTH = 380;
+/** The widest a notice gets (with a button, `ACTIONS_WIDTH`); narrower, it fits its content. Sizes are in
+ * CSS pixels (see `px`). */
+const LINE_WIDTH = 440;
 /** Room round the badge, as much on every side (see .island-peek-row); PEEK_RADIUS in controller.js is the
  * badge's radius plus this, so the corners follow it. */
 const PADDING = 12;
 /** Room round one lit along its edges (an agent's ask): its buttons clear of the light (see .island-peek-row-glow). */
 const GLOW_PADDING = 16;
-/** Height of the part that hangs below the top bar: the badge and its room above and below. */
-const HEIGHT = 32 + 2 * PADDING;
-/** A two-line title's width: the widest alert less its padding, badge (32) and spacing (10). */
-const TITLE_WRAP_WIDTH = MAX_WIDTH - 2 * PADDING - 42;
 /** The widest an alert that asks (Allow, Deny…) gets; narrower, it fits what it says. The assistant is this big beside it. */
 const DECISION_WIDTH = 440;
 /** As wide as its buttons need, up to this (the open island is 600); past it, they go on to a line below. */
@@ -42,6 +41,8 @@ const ACTIONS_WIDTH = 560;
 /** Between its buttons, and between their lines. */
 const ACTIONS_SPACING = 8;
 const BOT_SIZE = 46;
+/** A notice's badge: the assistant, a cover or a ring, to fit its one line. */
+const LINE_BADGE_SIZE = 20;
 /** Its texts' widest: less its padding, the assistant and the spacing (12); see .island-peek-row-asks. */
 const DECISION_TEXT_WIDTH = DECISION_WIDTH - 2 * PADDING - BOT_SIZE - 12;
 /** Its answer shows this long (ms), the assistant hopping or shaking, before the alert goes. */
@@ -49,9 +50,8 @@ const ANSWERED_MS = 850;
 /** Buttons that answer (Allow, Run) take no press this soon after they show. */
 const ARMED_AFTER_MS = 500;
 
-/** The ring starts sweeping once the island has made room; a level bar grows a little sooner. */
+/** The ring starts sweeping once the island has made room. */
 const RING_DELAY = 350;
-const LEVEL_DELAY = 200;
 /** As wide as a digit in tabular figures: a counting "7%" keeps the width of "64%". */
 const FIGURE_SPACE = '\u2007';
 
@@ -115,9 +115,9 @@ export const PeekView = GObject.registerClass({
         this._badge = new St.Bin({y_align: Clutter.ActorAlign.CENTER});
         this._icon = new St.Icon({icon_size: 16});
         // Cover art, with the playing app's icon on its corner.
-        this._art = new Art({size: 32, radius: 8});
+        this._art = new Art({size: LINE_BADGE_SIZE, radius: 5});
         this._art.connect('shown', () => this._syncArtBadge());
-        this._artBadgeIcon = new St.Icon({icon_size: 12});
+        this._artBadgeIcon = new St.Icon({icon_size: 8});
         this._artBadge = new St.Bin({
             style_class: 'island-app-badge',
             child: this._artBadgeIcon,
@@ -126,7 +126,7 @@ export const PeekView = GObject.registerClass({
             x_align: Clutter.ActorAlign.END,
             y_align: Clutter.ActorAlign.END,
         });
-        onUiScale(this._artBadge, scale => this._artBadge.set_translation(4 * scale, 4 * scale, 0));
+        onUiScale(this._artBadge, scale => this._artBadge.set_translation(2 * scale, 2 * scale, 0));
         // Not widened by the badge's expand flags; see `_art()` in pages/media.js.
         this._artBox = new St.Widget({layout_manager: new Clutter.BinLayout(), x_expand: false, y_expand: false});
         this._artBox.add_child(this._art);
@@ -134,21 +134,22 @@ export const PeekView = GObject.registerClass({
         // A level as a ring around a lit badge, like the other alerts' badges.
         this._ringIcon = new St.Icon({icon_size: 12});
         this._ringBadge = new St.Bin({style_class: 'island-peek-ring-badge', child: this._ringIcon});
-        this._ring = new Ring({size: 32, lineWidth: 3, child: this._ringBadge});
+        this._ring = new Ring({size: LINE_BADGE_SIZE + 2, lineWidth: 2.5, child: this._ringBadge});
         this._volume = new VolumeGlyph();
         // The assistant, for what it or an AI agent asks or has done.
         this._bot = new BotIcon(BOT_SIZE);
         // The badge, with a × on its corner under the pointer; a fixed-size box, so the × moves nothing.
-        this._close = cornerClose(() => this.emit('close-requested'));
+        this._close = cornerClose(() => this.emit('close-requested'), {out: 4});
         this._lead = new St.Widget({layout_manager: new Clutter.BinLayout(), y_align: Clutter.ActorAlign.CENTER});
         this._lead.add_child(this._badge);
         this._lead.add_child(this._close);
         this._row.add_child(this._lead);
 
-        const texts = new St.BoxLayout({...VERTICAL, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+        // Side by side for a notice, one above the other for one that asks (see `setAlert`).
+        const texts = new St.BoxLayout({style_class: 'island-peek-texts', x_expand: true, y_align: Clutter.ActorAlign.CENTER});
         this._texts = texts;
-        this._title = new St.Label({style_class: 'island-peek-title'});
-        this._subtitle = new St.Label({style_class: 'island-peek-subtitle'});
+        this._title = new St.Label({style_class: 'island-peek-title', y_align: Clutter.ActorAlign.CENTER});
+        this._subtitle = new St.Label({style_class: 'island-peek-subtitle', y_align: Clutter.ActorAlign.CENTER});
         for (const text of [this._title, this._subtitle]) {
             text.clutter_text.ellipsize = Pango.EllipsizeMode.END;
             texts.add_child(text);
@@ -158,11 +159,6 @@ export const PeekView = GObject.registerClass({
         this._title.clutter_text.line_wrap = false;
         this._titleLines = 1;
         this._lineHeight = 0;
-        // A notification's words may wrap to a second line too (see `setAlert`).
-        wrapLines(this._subtitle, Pango.EllipsizeMode.END);
-        this._subtitle.clutter_text.line_wrap = false;
-        this._subtitleLines = 1;
-        this._subtitleLineHeight = 0;
         // What an agent wants to run, and the answers to give it.
         this._code = new St.Label({style_class: 'island-peek-code', x_align: Clutter.ActorAlign.START});
         // Whole, over as many lines as it takes: what is allowed is all there to read.
@@ -171,6 +167,7 @@ export const PeekView = GObject.registerClass({
         texts.add_child(this._code);
         // Its buttons small, each as wide as its label, from where the texts start; whole, a line below if need be.
         const wrap = new WrapLayout();
+        this._wrap = wrap;
         this._actions = new St.Widget({style_class: 'island-peek-actions', layout_manager: wrap, x_expand: true});
         onUiScale(this._actions, scale => (wrap.spacing = ACTIONS_SPACING * scale));
         texts.add_child(this._actions);
@@ -195,6 +192,7 @@ export const PeekView = GObject.registerClass({
         this._row.add_child(this._accessory);
 
         this._actionButton = null;
+        this._asks = false;
         this._forget();
         /** A value counting up with the ring's sweep: {final, digits, target}. */
         this._count = null;
@@ -214,6 +212,13 @@ export const PeekView = GObject.registerClass({
         this._artBadge.visible = Boolean(this._artBadgeIcon.gicon) && !this._art.showsIcon;
     }
 
+    /** A line wider than the surface would be cut at both ends while the island widens, or narrows past it: it shows once
+     * there is room (see the island's `_followViews`). */
+    followSurface(state) {
+        this._row.opacity = state
+            ? Math.round(255 * roomGate(state.width, state.finalWidth, {edge: px(10), ramp: px(24)})) : 255;
+    }
+
     /** A critical alert's pieces (badge, words, the value or button at the end) come in one after another, each rising into place,
      * once the island has made room: the quiet ones just fade in with the view. Not with reduced motion or none. Called with
      * the view on screen (see the controller's `_showAlert`). */
@@ -227,43 +232,50 @@ export const PeekView = GObject.registerClass({
             piece.remove_transition('opacity');
             piece.opacity = 0;
             piece.ease({opacity: 255, delay, duration: dur(REVEAL_MS), mode: Clutter.AnimationMode.EASE_OUT_QUAD});
-            slideBy(piece, 'y', px(REVEAL_RISE_PX), 0, {delay, duration: dur(REVEAL_MS + 80)});
+            // A notice's strip has no room to rise in.
+            slideBy(piece, 'y', this._asks ? px(REVEAL_RISE_PX) : 0, 0, {delay, duration: dur(REVEAL_MS + 80)});
         });
     }
 
     /** What the alert shown last was, so one updating in place doesn't animate in again. */
     _forget() {
-        this._ringKey = this._levelKey = this._volumeKey = this._motionKey = this._underKey = null;
+        this._ringKey = this._volumeKey = this._motionKey = null;
+    }
+
+    /** Whether the alert shown is a notice: one line, as tall as the closed island. */
+    get oneLine() {
+        return !this._asks;
     }
 
     /** Fills the view from an alert; `onDone` runs after its button did its job. `fresh`: shown anew under the
-     * last one's key (a second "Charging"); `under`: its one button goes under the words, as two or three do. */
-    setAlert(alert, onDone = null, {fresh = false, under = false} = {}) {
+     * last one's key (a second "Charging"). */
+    setAlert(alert, onDone = null, {fresh = false} = {}) {
         if (fresh)
             this._forget();
-        // Its button stays under its words while it updates in place, the same button under the pointer.
-        under = Boolean(alert.action) && (under || alert.key === this._underKey);
         const rgb = Theme.semantic(TONE_COLORS[alert.tone] ?? TONE_COLORS.neutral);
         const color = css(rgb);
         const gicon = alert.gicon ? ownIcon(alert.gicon) : icon(alert.icon ?? 'dialog-information-symbolic');
         const hasRing = alert.ring !== undefined && alert.ring !== null;
 
-        const action = under ? null : alert.action;
-        // Moved under, it keeps its colour (a Join stays blue).
-        const actions = alert.actions ?? (under ? [{...alert.action, accent: alert.action.primary}] : []);
-        this._asks = actions.length > 0;
+        const action = alert.action;
+        const actions = alert.actions ?? [];
+        // Only what is allowed or run on a yes: it must be read whole.
+        const asks = this._asks = Boolean(alert.code) || actions.some(each => each.answer);
         this._shown = alert;
         // One that asks reads from the left, like a dialog, the assistant level with its title.
-        const decision = this._asks || Boolean(alert.code);
         this._lit = Boolean(alert.glow);
-        this._row.style_class = decision ? `island-peek-row island-peek-row-asks${this._lit ? ' island-peek-row-glow' : ''}` : 'island-peek-row';
-        this._lead.y_align = this._texts.y_align = decision ? Clutter.ActorAlign.START : Clutter.ActorAlign.CENTER;
+        this._row.style_class = asks ? `island-peek-row island-peek-row-asks${this._lit ? ' island-peek-row-glow' : ''}`
+            : 'island-peek-row island-peek-row-line';
+        this._lead.y_align = this._texts.y_align = asks ? Clutter.ActorAlign.START : Clutter.ActorAlign.CENTER;
+        this._texts.set(asks ? VERTICAL : HORIZONTAL);
+        this._wrap.oneLine = !asks;
         // One that asks is answered with its own buttons; the volume and the like pass by themselves.
         // From what it is, not where its button went: one moved under its words keeps its ×.
         this._closable = alert.closable ?? (!(alert.actions?.length || alert.code) && !alert.transient);
         if (!this._closable)
             this.showClose(false);
         if (alert.bot) {
+            this._bot.size = asks ? BOT_SIZE : LINE_BADGE_SIZE;
             this._bot.look = alert.bot.look;
             this._bot.form = alert.bot.form ?? 'attentive';
             this._bot.badge = alert.bot.glyph ? {color: rgb, glyph: alert.bot.glyph} : null;
@@ -278,7 +290,7 @@ export const PeekView = GObject.registerClass({
         } else if (hasRing) {
             this._ring.color = rgb;
             this._ringIcon.gicon = gicon;
-            this._ringIcon.icon_size = alert.ringIconSize ?? 12;
+            this._ringIcon.icon_size = Math.round((alert.ringIconSize ?? 12) * 0.75);
             this._ringIcon.style = `color: ${color};`;
             this._ringBadge.style = badgeStyle(rgb, (alert.tone ?? 'neutral') === 'neutral');
             this._setChild(this._badge, this._ring);
@@ -300,7 +312,7 @@ export const PeekView = GObject.registerClass({
             // An app's own colour icon stands alone; a symbolic one gets a badge.
             const appIcon = alert.appIcon && !isSymbolic(gicon);
             this._icon.gicon = gicon;
-            this._icon.icon_size = appIcon ? 28 : 16;
+            this._icon.icon_size = asks ? (appIcon ? 28 : 16) : (appIcon ? 18 : 12);
             this._icon.style = appIcon ? null : `color: ${color};`;
             this._setChild(this._badge, this._icon);
             this._badge.style_class = appIcon ? '' : 'island-peek-icon';
@@ -318,32 +330,22 @@ export const PeekView = GObject.registerClass({
             playMotion(moving, alert.motion, {delay: RING_DELAY});
         this._motionKey = motionKey;
 
-        // The texts' widest: less where it is lit, with more room round it.
-        const textWidth = decision ? DECISION_TEXT_WIDTH - (this._lit ? 2 * (GLOW_PADDING - PADDING) : 0) : TITLE_WRAP_WIDTH;
-        // A few lines at most for a title that may run long (an answer, a reminder); the island widens and
-        // grows by the line. Cut here: with wrapping, Pango's own … would keep the first line alone.
-        let title = alert.title ?? '';
+        // One line for a notice, cut where it does not fit. A title that asks may run long (a phone's name): the
+        // island widens and grows by the line. Cut here: with wrapping, Pango's own … would keep the first line alone.
+        const oneLine = text => text.replace(/\s+/g, ' ');
+        let title = asks ? alert.title ?? '' : oneLine(alert.title ?? '');
         this._titleLines = 1;
-        if (alert.titleLines > 1)
+        if (asks && alert.titleLines > 1) {
+            const textWidth = DECISION_TEXT_WIDTH - (this._lit ? 2 * (GLOW_PADDING - PADDING) : 0);
             [title, this._titleLines, this._lineHeight] = this._fitLines(title, alert.titleLines, px(textWidth));
+        }
         const wrap = this._titleLines > 1;
         this._title.clutter_text.line_wrap = wrap;
         this._title.clutter_text.ellipsize = wrap ? Pango.EllipsizeMode.NONE : Pango.EllipsizeMode.END;
         // Its height set: the column would measure a wrapped title as one line and sit off centre.
         this._title.height = wrap ? Math.ceil(this._titleLines * this._lineHeight) : -1;
         this._title.text = title;
-        // Cut short: what says how to read it all.
-        let subtitle = (title !== (alert.title ?? '') && alert.cutSubtitle) || alert.subtitle || '';
-        // A notification's words may take a second line before they are cut.
-        this._subtitleLines = 1;
-        if (alert.subtitleLines > 1 && subtitle) {
-            [subtitle, this._subtitleLines, this._subtitleLineHeight] = this._fitLines(subtitle, alert.subtitleLines,
-                px(textWidth), this._subtitle);
-        }
-        const wrapSubtitle = this._subtitleLines > 1;
-        this._subtitle.clutter_text.line_wrap = wrapSubtitle;
-        this._subtitle.clutter_text.ellipsize = wrapSubtitle ? Pango.EllipsizeMode.NONE : Pango.EllipsizeMode.END;
-        this._subtitle.height = wrapSubtitle ? Math.ceil(this._subtitleLines * this._subtitleLineHeight) : -1;
+        const subtitle = oneLine(alert.subtitle ?? '');
         this._subtitle.text = subtitle;
         this._subtitle.visible = Boolean(subtitle);
 
@@ -363,8 +365,6 @@ export const PeekView = GObject.registerClass({
         this._actionKey = alert.key;
         this._actionLabel = actionLabel;
         this._count = null;
-        if (alert.level === undefined || alert.level === null || action)
-            this._levelKey = null;
         if (action) {
             // The one thing to do now (Join) in the accent colour, as a default button.
             if (!keepButton) {
@@ -375,11 +375,7 @@ export const PeekView = GObject.registerClass({
             }
             this._setChild(this._accessory, this._actionButton);
         } else if (alert.level !== undefined && alert.level !== null) {
-            if (alert.key !== this._levelKey)
-                this._level.growTo(alert.level, {delay: LEVEL_DELAY});
-            else
-                this._level.level = alert.level;
-            this._levelKey = alert.key;
+            this._level.level = alert.level;
             this._level.fillColor = color;
             this._levelText.text = alert.levelText ?? '';
             this._levelText.visible = Boolean(alert.levelText);
@@ -398,23 +394,16 @@ export const PeekView = GObject.registerClass({
         } else {
             this._setChild(this._accessory, null);
         }
-        // Fitted once the island measures it, on the stage and styled (see `_fit`).
-        this._unfitted = alert.action || alert.actions?.length ? {alert, onDone, under} : null;
+        // Styled once the island measures it, on the stage (see `_fit`).
+        this._unfitted = Boolean(alert.action || alert.actions?.length);
     }
 
-    /** Its button, placed once it can be measured: one beside words that would be cut goes under them. */
+    /** Styles its buttons before the first measure (see `styleNow`). */
     _fit() {
         if (!this._unfitted || !this.get_stage())
             return;
-        const {alert, onDone, under} = this._unfitted;
-        this._unfitted = null;
+        this._unfitted = false;
         styleNow(this._row);
-        if (!under && this._shownAction && this._row.get_preferred_width(-1)[1] > px(MAX_WIDTH)) {
-            this._underKey = alert.key;
-            this.setAlert(alert, onDone, {under: true});
-            this._unfitted = null;
-            styleNow(this._row);
-        }
     }
 
     // The answers an alert offers, each {label, primary, answer: allow | deny, callback}; an allow or deny shows a moment.
@@ -511,20 +500,16 @@ export const PeekView = GObject.registerClass({
         this._value.opacity = shown > 0 ? 255 : 0;
     }
 
-    /** The height below the top bar this alert needs: less with a title alone. */
+    /** The height below the top bar one that asks needs: as tall as its lines, code and buttons, with even room
+     * above and below. A notice is the closed island's height (see `oneLine`). */
     get preferredHeight() {
         this._fit();
-        // One that asks: as tall as its lines, code and buttons, with even room above and below.
-        if (this._asks || this._code.visible) {
-            // Its texts as wide as the island leaves them: a narrower one wraps its code sooner.
-            const [, row] = this._row.get_preferred_width(-1);
-            const [, texts] = this._texts.get_preferred_width(-1);
-            const [, natural] = this._texts.get_preferred_height(this.preferredWidth - (row - texts));
-            const [, lead] = this._lead.get_preferred_height(-1);
-            return Math.round(Math.max(lead, natural) + px(2 * (this._lit ? GLOW_PADDING : PADDING)));
-        }
-        return px(HEIGHT) + Math.round((this._titleLines - 1) * this._lineHeight +
-            (this._subtitleLines - 1) * this._subtitleLineHeight);
+        // Its texts as wide as the island leaves them: a narrower one wraps its code sooner.
+        const [, row] = this._row.get_preferred_width(-1);
+        const [, texts] = this._texts.get_preferred_width(-1);
+        const [, natural] = this._texts.get_preferred_height(this.preferredWidth - (row - texts));
+        const [, lead] = this._lead.get_preferred_height(-1);
+        return Math.round(Math.max(lead, natural) + px(2 * (this._lit ? GLOW_PADDING : PADDING)));
     }
 
     /** `text` cut to whole words that fit in `max` lines `width` (stage px) wide, with … if cut (by letters when one word is
@@ -581,16 +566,11 @@ export const PeekView = GObject.registerClass({
     get preferredWidth() {
         this._fit();
         const [, natural] = this._row.get_preferred_width(-1);
-        if (this._asks || this._code.visible) {
-            // Its words up to the usual width; its buttons, whole, a little wider if they need it.
-            const widest = Math.max(px(DECISION_WIDTH), Math.min(px(ACTIONS_WIDTH), this._actionsWidth()));
-            if (this._titleLines > 1 || this._subtitleLines > 1)
-                return Math.round(widest);
-            return Math.round(Math.min(widest, natural));
-        }
-        if (this._titleLines > 1 || this._subtitleLines > 1)
-            return px(MAX_WIDTH);
-        return Math.round(Math.min(px(MAX_WIDTH), natural));
+        if (!this._asks)
+            return Math.round(Math.min(px(this._actions.visible || this._shownAction ? ACTIONS_WIDTH : LINE_WIDTH), natural));
+        // Its words up to the usual width; its buttons, whole, a little wider if they need it.
+        const widest = Math.max(px(DECISION_WIDTH), Math.min(px(ACTIONS_WIDTH), this._actionsWidth()));
+        return Math.round(this._titleLines > 1 ? widest : Math.min(widest, natural));
     }
 
     /** Puts `child` in `bin`; no child hides the bin. */
