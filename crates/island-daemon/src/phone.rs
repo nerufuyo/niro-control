@@ -485,8 +485,13 @@ async fn handle(id: &str, notes: &mut Notes, msg: Value) {
             change_phone(id, |p| p.watching = on).await;
             if on && owners().iter().any(|o| o == id) {
                 let list = STATE.lock().unwrap().servers.clone();
-                tell(id, json!({"t": "servers", "list": list}));
+                tell(id, json!({"t": "servers", "list": list, "orca": crate::orca::installed()}));
             }
+        }
+        // Its Agents screen (orca.rs), the owner's phone only. Off the link's loop, which must not wait for Orca.
+        "agents-get" | "agent-send" if owners().iter().any(|o| o == id) => {
+            let (id, msg) = (id.to_owned(), msg.clone());
+            tokio::spawn(async move { tell(&id, crate::orca::answer(&msg).await) });
         }
         // The phone unpaired this computer, and niro-phone forgot it: the list is read again now.
         "unpaired" => {
@@ -729,6 +734,9 @@ mod tests {
         let (_guest, events) = unbounded_channel();
         let mut guest = Notes { proxy: None, shown: HashMap::new(), icons: HashMap::new(), events, closing: vec![] };
         handle("c", &mut guest, json!({"t": "servers-watch", "on": true})).await;
+        // Nor Orca's agents: a guest's prompt is dropped, with no answer.
+        handle("c", &mut guest, json!({"t": "agent-send", "pane": "t:a", "text": "hi"})).await;
+        tokio::time::sleep(Duration::from_secs(1)).await;
         assert!(to_a.try_recv().is_err() && to_b.try_recv().is_err() && to_c.try_recv().is_err());
 
         let (_tx, events) = unbounded_channel();

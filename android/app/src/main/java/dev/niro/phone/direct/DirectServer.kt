@@ -327,7 +327,13 @@ class DirectServer : Service() {
                 while (true) {
                     val msg = unread?.also { unread = null } ?: read(input, current.label) { stream, bytes -> DirectFiles.data(current, stream, bytes) } ?: break
                     if (msg.optString("t") in DirectFiles.types) { DirectFiles.handle(context, current, msg); continue }
-                    if (msg.optString("t") == "servers") { DirectServers.list = msg.optJSONArray("list") ?: org.json.JSONArray(); continue }
+                    if (msg.optString("t") == "servers") {
+                        DirectServers.list = msg.optJSONArray("list") ?: org.json.JSONArray()
+                        if (msg.has("orca")) DirectAgents.available = msg.optBoolean("orca")
+                        continue
+                    }
+                    if (msg.optString("t") == "agents") { DirectAgents.view = msg; continue }
+                    if (msg.optString("t") == "agent-sent") { DirectAgents.sent = msg; continue }
                     if (msg.optString("t") == "relay") {
                         DirectRelay.set(context, msg.optString("address"), msg.optString("token"))
                         DirectKeys.setOwner(context, current.fingerprint, msg.optBoolean("owner"))

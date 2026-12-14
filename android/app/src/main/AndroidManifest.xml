@@ -80,6 +80,13 @@
 
         <!-- A computer's pairing link (from Niro's website, scanned from the computer's
              screen): asks before pairing, every time. -->
+        <!-- Orca's agents on the computer, for the owner's phone. -->
+        <activity
+            android:name=".AgentsActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@android:style/Theme.DeviceDefault.DayNight" />
+
         <activity
             android:name=".direct.PairActivity"
             android:exported="true"
