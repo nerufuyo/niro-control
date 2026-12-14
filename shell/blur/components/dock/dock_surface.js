@@ -43,6 +43,9 @@ export class DockSurface {
         this.connections = new Connections();
         this.update_id = 0;
         this.cached_parent = null;
+        this.live = Boolean(target.live);
+        this.switched_on = target.switched_on ?? (() => true);
+        this.restyle = target.restyle ?? true;
 
         const schedule_update = () => this.schedule_update();
         this.connections.connect(this.dash, GEOMETRY_SIGNALS, schedule_update);
@@ -53,7 +56,7 @@ export class DockSurface {
             this.connections.connect(this.dash_background, GEOMETRY_SIGNALS, schedule_update);
         this.connections.connect(
             dash_container,
-            [...GEOMETRY_SIGNALS, 'notify::style-class-name'],
+            [...GEOMETRY_SIGNALS, 'notify::style-class'],
             schedule_update
         );
         // DTD briefly clears its inline style to read the theme colors
@@ -82,6 +85,9 @@ export class DockSurface {
             this.remove_dash_blur();
             this.dash_blur.queue_discovery();
         });
+        // a shelf beside its dock, rather than inside it, can be destroyed before it
+        if (this.live)
+            this.connections.connect(this.dash_background, 'destroy', () => this.remove_dash_blur());
         this.connections.connect(dash_blur, 'remove-dashes', () => this.remove_dash_blur());
         this.connections.connect(dash_blur, 'override-style', () => this.override_style());
         this.connections.connect(dash_blur, 'remove-style', () => this.remove_style());
@@ -90,6 +96,10 @@ export class DockSurface {
         this.connections.connect(dash_blur, 'change-blur-type', () => this.change_blur_type());
         this.connections.connect(dash_blur, 'update-pipeline', () => this.update_pipeline());
         this.update_visibility();
+    }
+
+    get is_static() {
+        return this.dash_blur.is_static && !this.live;
     }
 
     set_blur({ background, background_group, bg_manager, pipeline, rounded_pipeline, corner_settings }) {
@@ -110,7 +120,7 @@ export class DockSurface {
     /// through a dynamic blur inside it.
     stop_parent_caching() {
         const parent = this.background_group.get_parent();
-        if (this.dash_blur.is_static || parent.offscreen_redirect !== Clutter.OffscreenRedirect.ALWAYS)
+        if (this.is_static || parent.offscreen_redirect !== Clutter.OffscreenRedirect.ALWAYS)
             return;
 
         this.cached_parent = parent;
@@ -149,7 +159,7 @@ export class DockSurface {
     }
 
     get_styled_actors() {
-        return new Set([this.dash, this.dash_container, this.dash_background]
+        return new Set((this.restyle ? [this.dash, this.dash_container, this.dash_background] : [])
             .filter(actor => actor instanceof St.Widget));
     }
 
@@ -260,7 +270,7 @@ export class DockSurface {
             ancestor = ancestor.get_parent();
         }
         this.background_group.opacity = opacity;
-        this.background_group.visible = visible
+        this.background_group.visible = visible && this.switched_on()
             && !(this.settings.dash_to_dock.UNBLUR_IN_OVERVIEW && Main.overview.visible);
     }
 
@@ -279,7 +289,7 @@ export class DockSurface {
             !has_valid_allocation(this.dash_background))
             return;
 
-        if (this.dash_blur.is_static) {
+        if (this.is_static) {
             let monitor = Main.layoutManager.findMonitorForActor(this.dash_container);
             if (!monitor) return;
 

@@ -25,7 +25,7 @@
     <key name="hide-top-bar" type="b">
       <default>true</default>
       <summary>Take GNOME's top bar away</summary>
-      <description>With the island on, GNOME's own top bar is slid off the screen and no room is kept for it: windows use the whole screen and the island stands alone at the top. Its buttons still answer to their shortcuts (Super+S for Quick Settings). Off: the bar stays as GNOME has it.</description>
+      <description>With the island on, GNOME's own top bar is slid off the screen and the island stands alone at the top. Its room stays reserved, so maximized windows start under the island. Its buttons still answer to their shortcuts (Super+S for Quick Settings). Off: the bar stays as GNOME has it.</description>
     </key>
     <key name="top-bar-style" type="s">
       <choices>

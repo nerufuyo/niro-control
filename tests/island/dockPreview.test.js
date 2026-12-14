@@ -4,8 +4,16 @@ import assert from 'node:assert/strict';
 import {registerHooks} from 'node:module';
 
 let built = 0;
+const timers = [];
+/** The pointer rests past the open delay. */
+const linger = () => {
+    const i = timers.findLastIndex(t => t?.ms === 400);
+    const t = timers[i];
+    delete timers[i];
+    t?.run();
+};
 class Actor {
-    opacity = 255; y = 0; pending = null;
+    opacity = 255; y = 0; pending = null; hover = true;
     constructor(p) { if (p?.style_class === 'dock-preview-popup') built++; this.clutter_text = {set_ellipsize() {}}; }
     ease(p) { this.pending = p; }                       // an animation stays "running" until the test says otherwise
     remove_all_transitions() { this.pending = null; }
@@ -20,7 +28,7 @@ class Actor {
 }
 globalThis.__fake = {
     Clutter: {ActorAlign: {}, AnimationMode: {}, EVENT_STOP: true, EVENT_PROPAGATE: false},
-    GLib: {timeout_add: () => 1, source_remove() {}},
+    GLib: {timeout_add: (_priority, ms, run) => timers.push({ms, run}), source_remove(id) { delete timers[id - 1]; }},
     St: {BoxLayout: Actor, Label: Actor, Button: Actor},
     Shell: {},
 };
@@ -42,6 +50,7 @@ test('dock window preview does not blink when the pointer returns', async () => 
     const a = app(1), icon = new Actor();
 
     p.show(a, icon);
+    linger();
     p.show(a, icon);                                    // again while still fading in
     assert.equal(built, 1);
 
@@ -61,6 +70,7 @@ test('a dismissed dock preview is not revived by a returning pointer', async () 
     const p = new WindowPreviewPopup();
     const a = app(1), icon = new Actor();
     p.show(a, icon);
+    linger();
 
     const popup = p._popup, before = built;
     p.dismiss();                                        // thumbnail clicked, or previews turned off
@@ -68,5 +78,20 @@ test('a dismissed dock preview is not revived by a returning pointer', async () 
     assert.equal(popup.pending.opacity, 0);
 
     p.show(a, icon);                                    // a new hover on the icon opens a fresh one
+    linger();
     assert.equal(built, before + 1);
+});
+
+test('a sweep along the dock opens nothing: the pointer has to rest on an icon', async () => {
+    const {WindowPreviewPopup} = await import('../../shell/dock/dist/lib/windowPreview.js');
+    const p = new WindowPreviewPopup();
+    const before = built;
+    p.show(app(1), new Actor());
+    p.scheduleHide();                                   // the pointer left before the delay
+    linger();
+    const gone = new Actor();
+    gone.hover = false;
+    p.show(app(1), gone);                               // the timer runs, the pointer is elsewhere
+    linger();
+    assert.equal(built, before);
 });

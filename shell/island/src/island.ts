@@ -469,6 +469,12 @@ export const Island = GObject.registerClass({
     /** Animates to `size` ({width, height, radius, shoulder}) and shows `view`, already sized to fit. `spring` overrides the size
      * spring for this move (an alert's, see surfaceMotion.ts `alertMotion`); the next morph names its own. */
     morph(size, view, {spring = null} = {}) {
+        // The same shape again while one axis waits its turn (an alert measured once more): the wait runs on, not from the start.
+        const lag = this._lagHeld;
+        const aim = axis => lag?.spring === axis ? lag.wanted : axis.target;
+        if (lag && view === this._view && aim(this._width) === size.width && aim(this._height) === size.height
+            && this._radius.target === size.radius && this._shoulder.target === size.shoulder)
+            return;
         // Content travels with the shape: out with it as it grows, in from it as it shrinks.
         const growing = size.height + size.width > this._height.target + this._width.target;
         this._pointerAtMorph = global.get_pointer();
@@ -489,6 +495,8 @@ export const Island = GObject.registerClass({
         // Each move names its springs, so an alert's snappy or calm one never lingers into the next move.
         const sizeSpring = spring && !plan.instant ? spring : plan.size;
         this._lastPlan = {order: plan.order, widthDelay: plan.widthDelay, heightDelay: plan.heightDelay, size: sizeSpring, instant: plan.instant};
+        // The views travel no further than the height does: a notice is as tall as the closed island, where a slide only cuts it.
+        const rise = Math.min(px(VIEW_SHIFT), Math.abs(size.height - this._height.target));
         this._width.setTarget(size.width, sizeSpring);
         this._height.setTarget(size.height, sizeSpring);
         this._radius.setTarget(size.radius, plan.radius);
@@ -516,7 +524,7 @@ export const Island = GObject.registerClass({
             // Already its size (an alert updating in place): no frame to run.
             this._driver.start();
         }
-        this._showView(view, growing);
+        this._showView(view, growing, rise);
         // Before the first frame: the content is laid out for the new size at once and must not show there.
         this._followViews();
     }
@@ -787,12 +795,11 @@ export const Island = GObject.registerClass({
     }
 
     /** Cross-fades from the shown view to `view`, both sliding the way the shape moves. */
-    _showView(view, growing = true) {
+    _showView(view, growing, shift) {
         if (view === this._view)
             return;
 
         const previous = this._view;
-        const shift = px(VIEW_SHIFT);
         // Down as the island takes room, up as it gives it; never sideways, it hangs from the top.
         if (previous) {
             previous.remove_all_transitions();

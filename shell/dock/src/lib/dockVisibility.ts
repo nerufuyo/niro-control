@@ -104,6 +104,10 @@ export class DockVisibility {
     this._edge = edge;
   }
 
+  setDockHeight(height: number): void {
+    this._dockHeight = height;
+  }
+
   setPreviewPopup(popup: WindowPreviewPopup): void {
     this._previewPopup = popup;
   }

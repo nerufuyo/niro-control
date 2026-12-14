@@ -47,14 +47,12 @@ export class DockManager {
   private _iconManager: IconManager | null = null;
   private _magnification: Magnification | null = null;
   private _settings: Gio.Settings | null = null;
-  private _lastFocusedApp: Shell.App | null = null;
-  private _recentlyLaunched: Set<string> = new Set();
-  private _debounceSourceId: number | null = null;
   private _repositionSourceId: number | null = null;
   private _originalDashVisible?: boolean;
   private _dockPosition: number = POSITIONS.BOTTOM;
-  private _blurEffect: Shell.BlurEffect | null = null;
   private _bg: InstanceType<typeof St.Widget> | null = null;
+  /** The empty strut that keeps the dock's edge clear while it does not auto-hide (see `_syncRoom`). */
+  private _room: InstanceType<typeof St.Widget> | null = null;
   private _bgExtra: [number, number] = [0, 0];
   private _bgSyncId: number | null = null;
   private _launching: { app: Shell.App; time: number } | null = null;
@@ -72,7 +70,6 @@ export class DockManager {
 
   private static readonly MARGIN_BOTTOM = 12;
   private static readonly MIN_DOCK_WIDTH = 300;
-  private static readonly LAUNCH_DEBOUNCE_MS = 400;
 
   constructor() {
     this._signals = new SignalManager();
@@ -105,7 +102,9 @@ export class DockManager {
     // Hide the default GNOME dash to avoid conflict.
     this._hideDefaultDash();
 
+    // Named, with the shelf below, for the Blur extension to find (its components/dock).
     this._container = new St.BoxLayout({
+      name: "niroDock",
       style_class: "dock-container",
       ...box(false),
       reactive: true,
@@ -116,20 +115,14 @@ export class DockManager {
     Main.layoutManager.addTopChrome(this._container);
 
     // Separate background actor so the dock "shelf" can grow with the magnified icons.
-    this._bg = new St.Widget({ style_class: "dock-bg", reactive: false });
+    this._bg = new St.Widget({ name: "niroDockShelf", style_class: "dock-bg", reactive: false });
     Main.layoutManager.addTopChrome(this._bg);
     this._container.get_parent()?.set_child_below_sibling(this._bg, this._container);
-    for (const prop of [
-      "x",
-      "y",
-      "width",
-      "height",
-      "opacity",
-      "visible",
-      "translation-x",
-      "translation-y",
-    ])
+    for (const prop of ["x", "y", "width", "height", "visible"])
       this._signals.connect(this._container, `notify::${prop}`, () => this._queueSyncBg());
+    // The slide and the fade change in the frame being drawn: an idle would run after it and the shelf would trail by one.
+    for (const prop of ["opacity", "translation-x", "translation-y"])
+      this._signals.connect(this._container, `notify::${prop}`, () => this._syncBg());
 
     // Icon manager: populates the container with app buttons.
     const iconManager = new IconManager(
@@ -273,9 +266,16 @@ export class DockManager {
       this._updatePosition();
     });
 
-    // Watch for newly launched apps so we can bounce their dock icon.
-    const tracker = Shell.WindowTracker.get_default();
-    this._signals.connect(tracker, "notify::focus-app", () => this._onFocusAppChanged());
+    // An app starting from elsewhere (Search, the overview) jumps once; a dock click keeps it jumping (_launchBounce).
+    this._signals.connect(
+      Shell.AppSystem.get_default(),
+      "app-state-changed",
+      (_s: unknown, app: unknown) => {
+        const starting = (app as Shell.App).get_state() === Shell.AppState.STARTING;
+        if (starting && this._settings?.get_boolean("bounce-on-launch"))
+          this._iconManager?.bounceForApp(app as Shell.App);
+      },
+    );
 
     // Live settings.
     this._signals.connect(settings, "changed::icon-size", () => {
@@ -287,7 +287,6 @@ export class DockManager {
       this._signals.connect(settings, `changed::${key}`, () => {
         iconManager.setIconSpacing(this._iconSpacing());
         this._applyDockStyle();
-        if (this._visibility) this._startAutoHide();
         this._updatePosition();
       });
     }
@@ -309,6 +308,7 @@ export class DockManager {
       ),
     );
     const syncHiding = () => {
+      this._syncRoom();
       if (this._hidingWanted()) {
         this._startAutoHide();
       } else if (!this._fsForced) {
@@ -354,7 +354,6 @@ export class DockManager {
     this._signals.connect(settings, "changed::dock-background-color", () => this._applyDockStyle());
     this._signals.connect(settings, "changed::dock-border-radius", () => this._applyDockStyle());
     this._signals.connect(settings, "changed::dock-blur-enabled", () => this._applyDockStyle());
-    this._signals.connect(settings, "changed::dock-blur-sigma", () => this._applyDockStyle());
     this._signals.connect(settings, "changed::dock-position", () => this._applyDockPosition());
     this._signals.connect(settings, "changed::show-applications-button", () => {
       iconManager.setShowAppButton(settings.get_boolean("show-applications-button"));
@@ -594,10 +593,6 @@ export class DockManager {
     this._signals.disconnectAll();
     stopGenies();
 
-    if (this._debounceSourceId !== null) {
-      GLib.source_remove(this._debounceSourceId);
-      this._debounceSourceId = null;
-    }
     if (this._repositionSourceId !== null) {
       GLib.source_remove(this._repositionSourceId);
       this._repositionSourceId = null;
@@ -611,6 +606,8 @@ export class DockManager {
       GLib.source_remove(this._bgSyncId);
       this._bgSyncId = null;
     }
+
+    this._removeRoom();
 
     if (this._bg) {
       Main.layoutManager.removeChrome(this._bg);
@@ -648,6 +645,7 @@ export class DockManager {
     this._stopAutoHide();
 
     this._intellihide = new Intellihide();
+    this._intellihide.ownRoom = !this._settings.get_boolean("auto-hide");
     this._visibility = new DockVisibility(
       this._container,
       this._intellihide,
@@ -814,17 +812,11 @@ export class DockManager {
   // macOS keeps the icon jumping until the app's window is up (at most 10 s).
   private _launchBounce(app: Shell.App): void {
     if (!this._settings?.get_boolean("bounce-on-launch")) return;
-    const id = app.get_id();
-    this._recentlyLaunched.add(id); // the focus-change bounce would be a second jump
     const started = Date.now();
     const step = (): boolean => {
       if (!this._iconManager || app.get_windows().length > 0 || Date.now() - started > 10000) {
         this._launchBounceId = null;
         this._visibility?.setLaunching(false);
-        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1500, () => {
-          this._recentlyLaunched.delete(id);
-          return GLib.SOURCE_REMOVE;
-        });
         return GLib.SOURCE_REMOVE;
       }
       this._iconManager.bounceForApp(app);
@@ -851,43 +843,42 @@ export class DockManager {
     }
   }
 
-  private _onFocusAppChanged(): void {
-    if (!this._settings) return;
-    if (!this._settings.get_boolean("bounce-on-launch")) return;
-    if (!this._iconManager) return;
-
-    const tracker = Shell.WindowTracker.get_default();
-    const app = tracker.focus_app;
-    if (!app) {
-      this._lastFocusedApp = null;
+  /**
+   * With Auto-hide off the dock's edge of the display is its own: maximized and tiled windows stop short of it. The dock itself
+   * cannot hold that room (GNOME wants a strut as long as the edge), so an empty actor does.
+   */
+  private _syncRoom(): void {
+    const monitor = Main.layoutManager.primaryMonitor;
+    if (!monitor || !this._settings || this._settings.get_boolean("auto-hide")) {
+      this._removeRoom();
       return;
     }
-    const appId = app.get_id();
-    if (this._lastFocusedApp === app) return;
-    this._lastFocusedApp = app;
-
-    if (this._recentlyLaunched.has(appId)) return;
-    this._recentlyLaunched.add(appId);
-
-    if (this._debounceSourceId !== null) {
-      GLib.source_remove(this._debounceSourceId);
+    if (!this._room) {
+      this._room = new St.Widget();
+      // X11 only (GNOME 49 and older): out of the input region, so windows moved there keep their clicks.
+      const params = { affectsStruts: true, ...(isWayland() ? {} : { affectsInputRegion: false }) };
+      Main.layoutManager.addChrome(this._room, params);
     }
-
-    this._debounceSourceId = GLib.timeout_add(
-      GLib.PRIORITY_DEFAULT,
-      DockManager.LAUNCH_DEBOUNCE_MS,
-      () => {
-        this._recentlyLaunched.delete(appId);
-        this._debounceSourceId = null;
-        return GLib.SOURCE_REMOVE;
-      },
+    const size = this._dockHeight + DockManager.MARGIN_BOTTOM;
+    const at = this._dockPosition;
+    const side = at === POSITIONS.LEFT || at === POSITIONS.RIGHT;
+    this._room.set_size(side ? size : monitor.width, side ? monitor.height : size);
+    this._room.set_position(
+      monitor.x + (at === POSITIONS.RIGHT ? monitor.width - size : 0),
+      monitor.y + (at === POSITIONS.BOTTOM ? monitor.height - size : 0),
     );
+  }
 
-    this._iconManager.bounceForApp(app);
+  private _removeRoom(): void {
+    if (!this._room) return;
+    Main.layoutManager.removeChrome(this._room);
+    this._room.destroy();
+    this._room = null;
   }
 
   private _updatePosition(): void {
     if (!this._container) return;
+    this._syncRoom();
 
     // The show/hide animation owns the container's translation, so a layout
     // update mid-animation would conflict with it: try again once it is done.
@@ -969,6 +960,7 @@ export class DockManager {
     this._syncBg();
 
     if (this._visibility) {
+      this._visibility.setDockHeight(this._dockHeight);
       this._visibility.updateShownY(y);
       this._visibility.updateDockBounds(x, y, w, h);
     }
@@ -1049,18 +1041,9 @@ export class DockManager {
       border-radius: ${radius}px;
     `;
 
-    // Handle blur effect
-    const sigma = this._settings.get_int("dock-blur-sigma");
-    if (blurEnabled && !this._blurEffect) {
-      this._blurEffect = new Shell.BlurEffect();
-      this._blurEffect.set({ sigma, mode: Shell.BlurMode.BACKGROUND });
-      this._bg.add_effect(this._blurEffect);
-    } else if (blurEnabled && this._blurEffect) {
-      this._blurEffect.set({ sigma });
-    } else if (!blurEnabled && this._blurEffect) {
-      this._bg.remove_effect(this._blurEffect);
-      this._blurEffect = null;
-    }
+    // The blur is the Blur extension's (its strength too): it follows this switch.
+    if (blurEnabled) this._container.add_style_class_name("niro-dock-blur");
+    else this._container.remove_style_class_name("niro-dock-blur");
   }
 
   private _applyCustomCss(css: string): void {

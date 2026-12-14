@@ -46,7 +46,7 @@
 }
 
 /* Buttons: grey (solid, so an alert's glow never tints it), white text, lighter under the pointer.
- * 25 px tall wherever they are: an alert's, a card's, Clear. */
+ * 25 px tall on a card, an Allow/Deny alert and Clear; about 23 in a notice's one line. */
 .island-pill-small {
   font-size: 12px;
   padding: 5px 14px;
@@ -285,6 +285,16 @@
 .island-peek-value { font-size: 20px; font-weight: 600; letter-spacing: -0.5px; }
 .island-peek-level-box { spacing: 8px; }
 .island-peek-level-text { font-size: 12px; font-weight: 600; min-width: 30px; text-align: right; }
+/* A notice: one line as tall as the closed island (peek.js). */
+.island-peek-row-line { padding: 0 10px; spacing: 8px; }
+.island-peek-row-line .island-peek-texts { spacing: 6px; }
+.island-peek-row-line .island-peek-icon { width: 20px; height: 20px; border-radius: 10px; }
+.island-peek-row-line .island-peek-ring-badge { width: 14px; height: 14px; border-radius: 7px; }
+.island-peek-row-line .island-peek-title { font-size: 13px; }
+.island-peek-row-line .island-peek-value { font-size: 13px; letter-spacing: 0; }
+.island-peek-row-line .island-peek-status { padding: 1px 8px; }
+.island-peek-row-line .island-peek-actions { padding-top: 0; }
+.island-peek-row-line .island-pill-small { font-size: 11px; padding: 4px 12px; }
 
 /* ── Voice assistant ──────────────────────────────────── */
 

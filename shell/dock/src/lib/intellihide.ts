@@ -8,6 +8,9 @@ export class Intellihide {
   private _status: OverlapStatus = false;
   private _onStatusChanged: ((status: OverlapStatus) => void) | null = null;
   private _dockRect: { x: number; y: number; width: number; height: number } | null = null;
+  /** The dock has its edge to itself (Auto-hide off): maximized windows stop short of it, so only a full-screen one covers it.
+   * Their size is not asked: it follows the reserved room a moment later, with no signal to look again. */
+  ownRoom = false;
 
   constructor() {
     this._signals = new SignalManager();
@@ -74,7 +77,7 @@ export class Intellihide {
       if (!workspace) continue;
       if (workspace !== global.workspace_manager.get_active_workspace()) continue;
 
-      if (!metaWin.maximized_vertically && !metaWin.fullscreen) continue;
+      if (!metaWin.fullscreen && (this.ownRoom || !metaWin.maximized_vertically)) continue;
 
       const rect = metaWin.get_frame_rect();
       const winX1 = rect.x;

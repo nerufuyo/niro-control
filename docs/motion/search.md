@@ -45,7 +45,8 @@ are therefore available on the first frame; `text-changed` keeps working while t
 The box is top-anchored; the list grows downward, the input row never moves. Rows reveal with `rowReveal(reveal, i)`: opacity and a 4 px
 slide, start offset from `staggerDelay(i)` (28 ms steps, capped at 160 ms), first 8 rows only. The reveal is one spring, not one per row.
 `planUpdate` decides, after each rebuild:
-- new query text: select row 0, reveal all rows;
+- new query text: select row 0; rows already showing are swapped in place (they fade in only as the palette opens or the list fills from empty:
+  a fade on every key blinked);
 - late answer for the same text: select the same result by identity (`resultKey`), reveal only rows that were not there, restore the scroll
   offset (`anchoredScroll`: the selected row is put back at the same place in the viewport, measured after a synchronous allocation, see below).
 Empty: the existing status line; while a currency rate is in flight it says "Looking up the exchange rate...".

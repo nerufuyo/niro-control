@@ -46,6 +46,13 @@ class BotIcon extends St.DrawingArea {
         });
     }
 
+    /** The box's size in CSS pixels. */
+    set size(size) {
+        this._size = size;
+        this.set_size(px(size), px(size));
+        this.queue_repaint();
+    }
+
     /** {shape, palette} from Settings (see bot.js). */
     set look({shape, palette}) {
         this._bot.palette = palette;

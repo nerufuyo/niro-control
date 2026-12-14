@@ -113,7 +113,7 @@ export default class DockPreferences extends ExtensionPreferences {
 
     const blurRow = new Adw.SwitchRow({
       title: "Enable blur",
-      subtitle: "Frosted glass effect behind the dock",
+      subtitle: "Frosted glass behind the dock. Needs Niro's Blur extension.",
     });
     settings.bind("dock-blur-enabled", blurRow, "active", BIND_FLAGS);
     bgGroup.add(blurRow);

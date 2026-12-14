@@ -5,6 +5,9 @@ const DASH_TO_DOCK_CONTAINER = 'dashtodockContainer';
 const DHRUVA_CONTAINER = 'DhruvaContainer';
 const SIMPLE_TASKBAR_CONTAINER = 'SimpleTaskbarDock';
 const SIMPLE_TASKBAR_DOCK = 'panel';
+// Niro's dock: its icons and its shelf are two actors, siblings straight in uiGroup.
+const NIRO_DOCK_CONTAINER = 'niroDock';
+const NIRO_DOCK_SHELF = 'niroDockShelf';
 
 function find_child(actor, name) {
     return actor.get_children().find(child => child.get_name() === name);
@@ -23,6 +26,10 @@ function is_dhruva(actor) {
 
 function is_simple_taskbar(actor) {
     return actor.get_name() === SIMPLE_TASKBAR_CONTAINER;
+}
+
+function is_niro_dock(actor) {
+    return actor.get_name() === NIRO_DOCK_CONTAINER;
 }
 
 function is_native_dash(actor) {
@@ -84,6 +91,32 @@ function resolve_simple_taskbar(container) {
     };
 }
 
+function resolve_niro_dock(container) {
+    if (!is_niro_dock(container))
+        return null;
+
+    const parent = container.get_parent();
+    const shelf = parent && find_child(parent, NIRO_DOCK_SHELF);
+    if (!shelf)
+        return null;
+
+    return {
+        content: container,
+        content_parent: parent,
+        background: shelf,
+        // under the shelf, so its tint stays over the blur
+        sibling: shelf,
+        slider: null,
+        theme_manager: null,
+        // always live: a window behind an auto-hidden dock shows through, not the wallpaper
+        live: true,
+        // it dresses itself: none of our style classes on it
+        restyle: false,
+        // the switch is the dock's own setting
+        switched_on: () => container.has_style_class_name('niro-dock-blur'),
+    };
+}
+
 function resolve_native_dash(container) {
     if (!is_native_dash(container))
         return null;
@@ -130,10 +163,11 @@ export function is_dock_ready(container, target) {
 
 export function is_supported_dock_container(actor) {
     return is_dash_to_dock(actor) || is_dhruva(actor) || is_simple_taskbar(actor)
-        || is_native_dash(actor);
+        || is_native_dash(actor) || is_niro_dock(actor);
 }
 
 export function resolve_dock_target(container) {
     return resolve_dash_to_dock(container) ?? resolve_dhruva(container)
-        ?? resolve_simple_taskbar(container) ?? resolve_native_dash(container);
+        ?? resolve_simple_taskbar(container) ?? resolve_native_dash(container)
+        ?? resolve_niro_dock(container);
 }

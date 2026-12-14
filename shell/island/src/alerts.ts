@@ -330,8 +330,6 @@ export function notification(item, urgent, {onShown, onSeen, onWithdrawn}, share
         icon: 'dialog-information-symbolic',
         title,
         subtitle: body,
-        // Its words on up to two lines before they are cut.
-        subtitleLines: 2,
         // A critical one stands out in red.
         tone: urgent ? 'bad' : 'neutral',
         priority: urgent ? 'instant' : undefined,
@@ -401,10 +399,9 @@ export function reminder({id, text}, onShown) {
         key: `reminder:${id}`,
         icon: 'island-bell',
         motion: 'ring',
+        // Its words are the point: nothing shares their line (the bell says it is a reminder).
         title: text,
-        // Its words are the point: two lines, as a meeting's title.
-        titleLines: 2,
-        subtitle: 'Reminder',
+        subtitle: '',
         tone: 'neutral',
         duration: REMINDER_DURATION,
         // Its time only runs while someone is there to see it.
@@ -795,10 +792,7 @@ export function assistant(state, open) {
         icon: failed ? 'dialog-warning-symbolic' : 'island-mic-symbolic',
         motion: failed ? 'shake' : 'bounce',
         title: text,
-        // An answer may take three lines, so a question at its end still shows.
-        titleLines: 3,
-        subtitle: failed ? state.hint ?? '' : 'Island Assistant',
-        cutSubtitle: failed ? undefined : 'Island Assistant · Click to read more',
+        subtitle: failed ? state.hint ?? '' : '',
         tone: failed ? 'bad' : 'good',
         // Long enough to read, as the open island gives it.
         duration: Math.min(ANSWER_MAX_DURATION, STATUS_DURATION + 45 * text.length),

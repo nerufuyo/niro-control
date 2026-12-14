@@ -43,7 +43,7 @@ It costs nothing when it is not in view: no frames and no timers while the islan
 
 ## Screenshots
 
-The island alone at the top (GNOME's top bar is taken away; windows use the whole screen), with the dock below:
+The island alone at the top (GNOME's top bar is taken away; maximized windows start under the island), with the dock below:
 
 ![The Niro island on the top bar and the dock below it on a GNOME desktop](docs/images/island-active.png)
 

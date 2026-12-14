@@ -233,7 +233,7 @@ export const DashBlur = class DashBlur extends Signals.EventEmitter {
             name: 'bms-dash-backgroundgroup', width: 0, height: 0
         });
 
-        if (this.settings.dash_to_dock.STATIC_BLUR) {
+        if (this.settings.dash_to_dock.STATIC_BLUR && !target.live) {
             const bg_managers = [];
             const pipeline = new Pipeline(
                 this.effects_manager,
