@@ -564,7 +564,9 @@ export default class Tile extends Extension {
             return;
         // A glide still running leaves the picture offset from the frame: start from where it is drawn, not from the old frame.
         const dx = from.x - to.x + actor.translation_x, dy = from.y - to.y + actor.translation_y;
-        actor.remove_all_transitions();
+        // Only its own two: the Shell's open animation may still be running on the same actor.
+        actor.remove_transition('translation-x');
+        actor.remove_transition('translation-y');
         actor.translation_x = dx;
         actor.translation_y = dy;
         actor.ease({translation_x: 0, translation_y: 0, duration: 200, mode: Clutter.AnimationMode.EASE_OUT_CUBIC});

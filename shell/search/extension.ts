@@ -1139,6 +1139,7 @@ export default class NiroSearch extends Extension {
         this._findFiles(query);
         // A late answer for the same text (rates, files, the web) keeps the selection on the same result and the scroll where it was.
         const queryChanged = query !== this._lastQuery;
+        const opened = this._lastQuery === null;
         this._lastQuery = query;
         const adj = this._scroll.vadjustment ?? this._scroll.get_vscroll_bar?.().adjustment;
         const selRow = this._rows[this._selected];
@@ -1153,7 +1154,9 @@ export default class NiroSearch extends Extension {
         if (failure) {
             this._say(`Search failed: ${failure}`);
         } else if (!results.length && !this._status.visible) {
-            this._say((this._rateBusy || (this._held && !this._rested)) && moneyQuery(query) ? 'Looking up the exchange rate…' : query.trim() ? `Nothing matches "${query.trim()}". Try an app name, a setting, "profile", or a sum like 2 + 2.` : 'Start typing to search.');
+            // A search still under way has not found "nothing" yet.
+            const pending = this._findRun || this._grepRun || this._rateBusy || (this._held && !this._rested) || [...this._wanted ?? []].some(key => this._net.get(key)?.busy);
+            this._say(pending ? (moneyQuery(query) ? 'Looking up the exchange rate…' : 'Searching…') : query.trim() ? `Nothing matches "${query.trim()}". Try an app name, a setting, "profile", or a sum like 2 + 2.` : 'Start typing to search.');
         }
         let section = null;
         results.forEach((r, i) => {
@@ -1181,7 +1184,8 @@ export default class NiroSearch extends Extension {
         this._keys.forEach((k, i) => this._rowByKey.set(k, this._rows[i]));
         this._select(plan.selected, {instant: true, scroll: queryChanged});
         if (plan.keepScroll && adj) this._keepScroll(adj, plan.selected, anchor);
-        if (plan.animate.some(Boolean)) { this._motion?.revealList(); }
+        // Rows fade in as the palette opens, fills or gets late answers; typing on swaps them in place (a fade per key blinked).
+        if (plan.animate.some(Boolean) && (opened || !queryChanged || !before.keys.length)) { this._motion?.revealList(); }
         this._drawMotion();
         this._queuePlace();                                // the list's height changed: it may now reach the island, or fit again
     }
