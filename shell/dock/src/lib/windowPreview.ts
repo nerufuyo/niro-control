@@ -17,6 +17,8 @@ interface ThumbData {
 
 const UPDATE_INTERVAL_MS = 200; // 5fps
 const CLOSE_DELAY_MS = 300;
+/** How long the pointer rests on an icon before the first preview opens. */
+const OPEN_DELAY_MS = 400;
 const MAX_COLUMNS = 4;
 
 export class WindowPreviewPopup {
@@ -25,6 +27,7 @@ export class WindowPreviewPopup {
   private _thumbs: ThumbData[] = [];
   private _updateTimer: number | null = null;
   private _closeTimer: number | null = null;
+  private _openTimer: number | null = null;
   private _refreshTimer: number | null = null;
   private _visible = false;
   /** The fade-out is running; `_restY` is where the popup rests, so a returning pointer can bring it back. */
@@ -60,6 +63,21 @@ export class WindowPreviewPopup {
   }
 
   show(app: Shell.App, iconActor: IconActor): void {
+    this._cancelOpenTimer();
+    // One already up (the pointer is browsing) switches at once.
+    if (this._popup && !this._dismissed) {
+      this._open(app, iconActor);
+      return;
+    }
+    this._openTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, OPEN_DELAY_MS, () => {
+      this._openTimer = null;
+      // No window left first: a quit app's icon is already destroyed.
+      if (app.get_windows().length > 0 && iconActor.hover) this._open(app, iconActor);
+      return GLib.SOURCE_REMOVE;
+    });
+  }
+
+  private _open(app: Shell.App, iconActor: IconActor): void {
     const windows = app.get_windows();
     // An app with no window has nothing to preview, and another app's popup must not stay up under its icon.
     if (windows.length === 0) {
@@ -80,6 +98,7 @@ export class WindowPreviewPopup {
   }
 
   hide(): void {
+    this._cancelOpenTimer();
     this._cancelCloseTimer();
     this._cancelRefreshTimer();
     this._stopUpdateTimer();
@@ -98,6 +117,7 @@ export class WindowPreviewPopup {
   }
 
   scheduleHide(): void {
+    this._cancelOpenTimer();
     this._cancelCloseTimer();
     this._closeTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, CLOSE_DELAY_MS, () => {
       this.hide();
@@ -125,6 +145,7 @@ export class WindowPreviewPopup {
   }
 
   stop(): void {
+    this._cancelOpenTimer();
     this._cancelCloseTimer();
     this._cancelRefreshTimer();
     this._stopUpdateTimer();
@@ -457,6 +478,13 @@ export class WindowPreviewPopup {
     this._closing = false;
     this._dismissed = false;
     this._currentApp = null;
+  }
+
+  private _cancelOpenTimer(): void {
+    if (this._openTimer !== null) {
+      GLib.source_remove(this._openTimer);
+      this._openTimer = null;
+    }
   }
 
   private _cancelCloseTimer(): void {

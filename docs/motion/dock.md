@@ -51,7 +51,8 @@ Unlisted events keep the state. `DockVisibility` dispatches reveal/dismiss/settl
 - **Magnification**: `gaussianScale` for the target, one engine `Spring` per icon (same constants as before). Neighbour
   displacement and stable bar growth are unchanged and still prevent overlap. The hump height comes from icon geometry
   (`riseAbove`), not `get_transformed_position`.
-- **Cost**: background sync coalesced to one per main-loop turn (`GLib.PRIORITY_HIGH` idle, before the redraw); actor pick
+- **Cost**: the shelf follows the slide and the fade in the same frame; size and position changes are coalesced to one sync
+  per main-loop turn (`GLib.PRIORITY_HIGH` idle). Actor pick
   only when the pointer is near the dock (`pointerNearDock`). No loop runs at rest: the slide and magnification timelines stop
   themselves; the 250 ms poll still runs only while shown.
 - **Feedback**: a bounce cuts the previous one short; running marks are reconciled (no leak) and fade in; a window that

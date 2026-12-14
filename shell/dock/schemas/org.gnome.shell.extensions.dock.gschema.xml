@@ -11,12 +11,12 @@
     <key name="auto-hide" type="b">
       <default>true</default>
       <summary>Auto-hide</summary>
-      <description>Whether to auto-hide the dock when the pointer moves away</description>
+      <description>Whether to auto-hide the dock when the pointer moves away. Off, the dock keeps its edge of the screen: maximized and tiled windows stop short of it.</description>
     </key>
     <key name="hide-when-maximized" type="b">
       <default>true</default>
       <summary>Hide under maximized and full-screen windows</summary>
-      <description>The dock stays up on the desktop and over small windows, and slides away while a maximized or full-screen window covers it; the screen edge brings it back. With Auto-hide on it hides whenever the pointer leaves.</description>
+      <description>The dock stays up on the desktop and over small windows, and slides away while a maximized or full-screen window covers it; the screen edge brings it back. With Auto-hide on it hides whenever the pointer leaves; off, maximized windows stop short of the dock, so only a full-screen one covers it.</description>
     </key>
     <key name="minimized-in-dock" type="b">
       <default>true</default>
@@ -159,13 +159,7 @@
     <key name="dock-blur-enabled" type="b">
       <default>false</default>
       <summary>Enable dock blur</summary>
-      <description>Apply blur effect behind the dock for a frosted glass look</description>
-    </key>
-    <key name="dock-blur-sigma" type="i">
-      <range min="0" max="100"/>
-      <default>30</default>
-      <summary>Internal: the dock's blur strength</summary>
-      <description>Written from Look's blur strength by the island; the sigma of the blur behind the dock.</description>
+      <description>Apply blur effect behind the dock for a frosted glass look. Drawn by Niro's Blur extension, which has to be on.</description>
     </key>
     <key name="dock-position" type="i">
       <default>0</default>

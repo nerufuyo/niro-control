@@ -656,6 +656,7 @@ export class IconManager {
     this._removePendingReloadSource();
     this._teardownDraggables();
     this._removeDropIndicator();
+    this._previewPopup?.dismiss(); // one still waiting to open would look for an icon that is gone
     // The stacks go first: the icons are placed before what is counted at the end.
     this._clearStacks();
     // Destroyed, not just detached: a detached icon would live on with its handlers (its closures keep it from being collected).
@@ -744,9 +745,12 @@ export class IconManager {
           scale_y: 0.8,
           duration: 200,
           mode: Clutter.AnimationMode.EASE_IN_QUAD,
-          onComplete: () => actor.destroy(),
+          // Only now is its slot free: sized earlier, the dock left its last icons hanging off the shelf.
+          onComplete: () => {
+            actor.destroy();
+            this._onIconsChanged?.();
+          },
         });
-        changed = true;
       }
     }
 
@@ -2394,7 +2398,6 @@ export class IconManager {
     if (item) this._removeMinItem(win.get_id(), item, true);
     this._updateMinSeparator();
     this._refreshAllIndicators();
-    if (this._onIconsChanged) this._onIconsChanged();
   }
 
   /** Total length of the minimized section along the dock, separator included, for the dock's size. */
@@ -2542,7 +2545,10 @@ export class IconManager {
       opacity: 0,
       duration: 140,
       mode: Clutter.AnimationMode.EASE_IN_QUAD,
-      onComplete: () => actor.destroy(),
+      onComplete: () => {
+        actor.destroy();
+        this._onIconsChanged?.();
+      },
     });
   }
 }
