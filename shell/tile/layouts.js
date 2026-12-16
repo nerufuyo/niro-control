@@ -152,6 +152,8 @@ function scrolling(n, area, gap, columnWidth, focus) {
         const at = Math.max(0, Math.min(visible - 1, i - firstVisible));
         const r = rect(area.x + at * (w + gap), area.y, w, area.height);
         if (i < firstVisible || i >= firstVisible + visible) r.hidden = true;
+        // where the column is on the unbounded strip the view moves along: off the area for a hidden one
+        r.strip = Math.round(area.x + (i - firstVisible) * (w + gap));
         out.push(r);
     }
     return out;

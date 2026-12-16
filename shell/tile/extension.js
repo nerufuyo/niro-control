@@ -34,6 +34,17 @@ try {
 }
 
 const RETILE_MS = 60;
+// The spring that carries pictures to their tiles (the island's and dock's engine): aimed elsewhere mid-way, it keeps its momentum.
+// The numbers are QuireTWM's camera spring: quick, with a barely visible settle.
+let Spring = null;
+try {
+    ({Spring} = await import('./shared/motionEngine.js'));
+} catch (e) {
+    console.warn(`Tile: windows are placed without motion: ${e.message}`);
+}
+const GLIDE_SPRING = {stiffness: 170, damping: 24, mass: 1};
+const spring = () => new Spring(0, GLIDE_SPRING, {restDistance: 0.5, restSpeed: 5});
+
 const SHELL_MAJOR = parseInt(PACKAGE_VERSION.split('.')[0], 10);
 const unmaximize = win => (SHELL_MAJOR >= 49 ? win.unmaximize() : win.unmaximize(Meta.MaximizeFlags.BOTH));
 // the grab operations that pull a window's edge or corner, with the pointer or the keys
@@ -72,6 +83,9 @@ export default class Tile extends Extension {
         this._winSignals = new Map();
         this._signals = [];
         this._retileId = 0;
+        this._glides = new Map();         // window: {x, y} springs, the offset of its picture from its frame
+        this._frames = null;
+        this._column = new Map();         // monitor: the tiled window focused last, where the strip stays
         this._state = new Map();          // window: "maximized|fullscreen" when last looked at
         this._dragging = null;            // the tiled window being moved with the pointer
         this._ghosts = [];                // the preview of the layout shown while a window is carried
@@ -182,6 +196,10 @@ export default class Tile extends Extension {
         this._floating = null;
         this._state = null;
         this._stopGhost();
+        for (const win of [...this._glides.keys()])
+            this._release(win);
+        this._stopFrames();
+        this._column = null;
         this._ratios = this._weights = this._shape = null;
         this._placed = null;
         this._from = null;
@@ -486,8 +504,16 @@ export default class Tile extends Extension {
             return;
         this._sync();
         this._applyOpacity();
-        if (!this._settings.get_boolean('enabled'))
+        const enabled = this._settings.get_boolean('enabled');
+        // a window the tiling no longer holds gets its picture back where it is
+        for (const win of [...this._glides.keys()]) {
+            if (!enabled || !this._order.includes(win) || !this._eligible(win))
+                this._release(win);
+        }
+        if (!enabled)
             return;
+        // columns are parked off view only with click-to-focus: otherwise focusing a hidden one would not bring it back
+        this._ribbon = Meta.prefs_get_focus_mode() === GDesktopEnums.FocusMode.CLICK;
         const workspace = global.workspace_manager.get_active_workspace();
         const focus = global.display.focus_window;
         for (let monitor = 0; monitor < global.display.get_n_monitors(); monitor++) {
@@ -496,8 +522,11 @@ export default class Tile extends Extension {
             if (!windows.length)
                 continue;
             const area = Main.layoutManager.getWorkAreaForMonitor(monitor);
+            // with the focus elsewhere (a dialog, a floating window, another monitor) the strip stays where it was
+            if (windows.includes(focus))
+                this._column.set(monitor, focus);
             const rects = arrange(layout, windows.length, {x: area.x, y: area.y, width: area.width, height: area.height},
-                this._options(Math.max(0, windows.indexOf(focus)), monitor, windows.length));
+                this._options(Math.max(0, windows.indexOf(this._column.get(monitor))), monitor, windows.length));
             windows.forEach((w, i) => this._place(w, rects[i]));
             if (layout === 'monocle' && focus && windows.includes(focus))
                 focus.raise();
@@ -510,6 +539,10 @@ export default class Tile extends Extension {
         const asked = this._placed.get(win);
         this._placed.set(win, r);
         const now = win.get_frame_rect();
+        // a hidden column sits in the edge column's slot: its picture belongs this far to the side, on the strip
+        const rest = this._ribbon && r.strip !== undefined ? r.strip - r.x : 0;
+        if (Spring && (rest || this._glides.has(win)))
+            this._aim(win, rest);
         // (a window asked to go elsewhere a moment ago may not have gone yet: it is asked again, or that older place would win)
         if (now.x === r.x && now.y === r.y && now.width === r.width && now.height === r.height
             && (!asked || (asked.x === r.x && asked.y === r.y && asked.width === r.width && asked.height === r.height)))
@@ -545,31 +578,116 @@ export default class Tile extends Extension {
     }
 
     /**
-     * The window glides from where it was to where it went, rather than jumping: its picture is moved back and let go. A window that is
-     * resized as well only moves once it has drawn its new size (Wayland), so its `position-changed` calls this again: moving the picture
-     * back before the window itself has moved would draw it a whole move away on the other side.
+     * The window glides from where it was to where it went, rather than jumping: its picture is moved back and let go on a spring. A
+     * window that is resized as well only moves once it has drawn its new size (Wayland), so its `position-changed` calls this again:
+     * moving the picture back before the window itself has moved would draw it a whole move away on the other side.
      */
     _glide(win) {
         const from = this._from?.get(win);
-        const actor = win.get_compositor_private();
-        if (!from || !actor)
+        if (!from || !win.get_compositor_private())
             return;
         const to = win.get_frame_rect();
         if (to.x === from.x && to.y === from.y)
             return;   // not moved yet
         this._from.delete(win);
-        // (GNOME 51's Accessibility › Reduced Motion leaves enable-animations on: the Shell fades instead of moving, the tiling just places)
-        const st = St.Settings.get();
-        if (!this._settings.get_boolean('animate') || !st.enable_animations || (St.ReducedMotion && st.reduced_motion === St.ReducedMotion.REDUCE))
+        if (!this._glides.has(win) && !this._animated())
             return;
-        // A glide still running leaves the picture offset from the frame: start from where it is drawn, not from the old frame.
-        const dx = from.x - to.x + actor.translation_x, dy = from.y - to.y + actor.translation_y;
-        // Only its own two: the Shell's open animation may still be running on the same actor.
-        actor.remove_transition('translation-x');
-        actor.remove_transition('translation-y');
-        actor.translation_x = dx;
-        actor.translation_y = dy;
-        actor.ease({translation_x: 0, translation_y: 0, duration: 200, mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
+        const g = this._springs(win);
+        // drawn where it was: a glide still running keeps its place and its speed
+        g.x.value += from.x - to.x;
+        g.y.value += from.y - to.y;
+        this._move(win, g);
+    }
+
+    /** A ribbon column's picture belongs `rest` px beside its window (0: on it). */
+    _aim(win, rest) {
+        const g = this._springs(win);
+        g.x.setTarget(rest);
+        this._move(win, g);
+    }
+
+    _springs(win) {
+        let g = this._glides.get(win);
+        if (!g)
+            this._glides.set(win, g = {x: spring(), y: spring()});
+        return g;
+    }
+
+    /** Draws the picture where its springs have it, and runs them if they have somewhere to go. */
+    _move(win, g) {
+        // (GNOME 51's Accessibility › Reduced Motion leaves enable-animations on: the Shell fades instead of moving, the tiling just places)
+        if (!this._animated()) {
+            g.x.reset(g.x.target);
+            g.y.reset(g.y.target);
+        }
+        if (g.x.settled && g.y.settled) {
+            this._rest(win, g);
+            return;
+        }
+        this._draw(win, g.x.value, g.y.value);
+        this._startFrames();
+    }
+
+    /** At rest: on its window, or, for a column off view, parked beyond every monitor (behind see-through glass it would show). */
+    _rest(win, g) {
+        if (g.x.target) {
+            this._draw(win, Math.sign(g.x.target) * global.stage.width, 0);
+        } else {
+            this._release(win);
+        }
+    }
+
+    _draw(win, x, y) {
+        const actor = win.get_compositor_private();
+        if (!actor)
+            return;
+        actor.translation_x = x;
+        actor.translation_y = y;
+    }
+
+    /** The picture back on its window, at once. */
+    _release(win) {
+        if (this._glides.delete(win))
+            this._draw(win, 0, 0);
+    }
+
+    _animated() {
+        const st = St.Settings.get();
+        return this._settings.get_boolean('animate') && st.enable_animations && !(St.ReducedMotion && st.reduced_motion === St.ReducedMotion.REDUCE);
+    }
+
+    // One step of every spring per painted frame, only while something moves
+    _startFrames() {
+        if (this._frames)
+            return;
+        let last = null;
+        const frames = new Clutter.Timeline({actor: global.stage, duration: 3_600_000});
+        frames.connect('new-frame', (_t, ms) => {
+            const dt = last === null ? 1 / 60 : (ms - last) / 1000;
+            last = ms;
+            let moving = false;
+            for (const [win, g] of [...this._glides]) {
+                if (g.x.settled && g.y.settled)
+                    continue;
+                const done = [g.x.step(dt), g.y.step(dt)].every(Boolean);
+                if (done) {
+                    this._rest(win, g);
+                } else {
+                    this._draw(win, g.x.value, g.y.value);
+                    moving = true;
+                }
+            }
+            if (!moving)
+                this._stopFrames();
+        });
+        this._frames = frames;
+        frames.start();
+    }
+
+    _stopFrames() {
+        const frames = this._frames;
+        this._frames = null;
+        frames?.stop();
     }
 
     // ---- Drag and drop, with a preview of the layout
@@ -582,6 +700,7 @@ export default class Tile extends Extension {
             return;
         op &= ~UNCONSTRAINED;
         if (op === Meta.GrabOp.MOVING) {
+            this._release(win);
             this._from.delete(win);   // carried by hand now: its moves are not the tiling's
             this._dragging = win;
             this._startGhost();

@@ -11,7 +11,7 @@ mkdir -p "$WORK"/{config,cache,home,data,run,state,share/glib-2.0/schemas}; chmo
 # The headless shell writes gnome-shell-disable-extensions into its runtime dir, and in the real one a later crash of the real shell would switch off every extension.
 export HOME="$WORK/home" XDG_CONFIG_HOME="$WORK/config" XDG_CACHE_HOME="$WORK/cache" XDG_DATA_HOME="$WORK/data" XDG_STATE_HOME="$WORK/state" XDG_RUNTIME_DIR="$WORK/run" GSETTINGS_BACKEND=keyfile
 EXT="$XDG_DATA_HOME/gnome-shell/extensions/tile@niro.local"; mkdir -p "$EXT/shared"
-cp -r "$ROOT/shell/tile/." "$EXT/"; cp "$ROOT"/shell/shared/{windowGroups,snapshot,monitorManager}.js "$EXT/shared/"
+cp -r "$ROOT/shell/tile/." "$EXT/"; cp "$ROOT"/shell/shared/{windowGroups,snapshot,monitorManager,motionEngine}.js "$EXT/shared/"
 rm -f "$EXT/schemas/gschemas.compiled"; glib-compile-schemas "$EXT/schemas"
 cp "$ROOT/control/org.niro.control.gschema.xml" "$WORK/share/glib-2.0/schemas/"; glib-compile-schemas "$WORK/share/glib-2.0/schemas"
 export XDG_DATA_DIRS="$WORK/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
@@ -54,6 +54,13 @@ L flurry;     ev "(function(){ const s = $TS; const seq = [\"master-left\", \"ve
 # made the main one, so that the tile order is not the stacking order) and nothing moves.
 L promote;    ev "(function(){ const w = global.get_window_actors().map(a => a.meta_window).find(m => m.title === \"w03\"); w.activate(global.get_current_time()); imports.gi.GLib.timeout_add(0, 300, () => { Main.extensionManager.lookup(\"tile@niro.local\").stateObj._promote(); return false; }); return 1; })()" > /dev/null; sleep 1.5
 L lock;       ev "(function(){ Main.sessionMode.pushMode(\"unlock-dialog\"); imports.gi.GLib.timeout_add(0, 700, () => { Main.sessionMode.popMode(\"unlock-dialog\"); return false; }); return 1; })()" > /dev/null; sleep 2.5
+# Scrolling: the focus walks along the strip
+FOCUS() { ev "global.get_window_actors().map(a => a.meta_window).find(m => m.title === \"$1\").activate(global.get_current_time()); 1" > /dev/null; }
+FOCUS w01; sleep 1
+L ribbon-in;    LAYOUT scrolling; sleep 1.5
+L ribbon-right; FOCUS w03; sleep 1.5
+L ribbon-left;  FOCUS w01; sleep 1.5
+L ribbon-out;   LAYOUT master-left; sleep 1.5
 ev "global.stage.queue_redraw(); 1" > /dev/null; sleep 0.3
 ev "global.__tg.on = false; global.stage.disconnect(global.__tg.id); imports.gi.GLib.file_set_contents(\"$OUT/glide.json\", JSON.stringify(global.__tg.rows)); 1" > /dev/null
 echo "SHELL_LOG_ERRORS $(grep -ciE "JS ERROR|TypeError|ReferenceError|Gjs-CRITICAL" "$WORK/shell.log")"

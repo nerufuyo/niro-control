@@ -12,7 +12,7 @@ LOG=$(mktemp); WORK=$(mktemp -d); RUNTIME=$(mktemp -d); chmod 700 "$RUNTIME"; tr
 export XDG_RUNTIME_DIR="$RUNTIME"
 if [ -n "${NIRO_EXT_ROOT:-}" ] && [ ! -f "$NIRO_EXT_ROOT/tile@niro.local/shared/windowGroups.js" ]; then
   mkdir -p "$NIRO_EXT_ROOT/tile@niro.local/shared"
-  cp shell/shared/windowGroups.js shell/shared/snapshot.js shell/shared/monitorManager.js "$NIRO_EXT_ROOT/tile@niro.local/shared/"
+  cp shell/shared/windowGroups.js shell/shared/snapshot.js shell/shared/monitorManager.js shell/shared/motionEngine.js "$NIRO_EXT_ROOT/tile@niro.local/shared/"
 fi
 cat > "$WORK/app.js" <<'J'
 imports.gi.versions.Gtk = "4.0"; const {Gtk} = imports.gi; Gtk.init(); const id = ARGV[0];
