@@ -37,7 +37,7 @@ import dev.niro.phone.link.HelperConnection
  * with a button wherever the user has something to do. Follows light and dark mode and keeps
  * clear of the system bars (the app draws edge to edge).
  */
-class MainActivity : Activity() {
+class MainActivity : NiroScreen() {
     private val handler = Handler(Looper.getMainLooper())
     private val refresh = object : Runnable {
         override fun run() {
@@ -45,13 +45,6 @@ class MainActivity : Activity() {
             handler.postDelayed(this, 1000)
         }
     }
-
-    private val dark get() = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-    private val pageColor get() = if (dark) 0xFF121214.toInt() else 0xFFF2F2F4.toInt()
-    private val surface get() = if (dark) 0xFF1E1E22.toInt() else Color.WHITE
-    private val ink get() = if (dark) 0xFFF2F2F4.toInt() else 0xFF1C1C1F.toInt()
-    private val soft get() = if (dark) 0xFF9E9EA6.toInt() else 0xFF5D5F66.toInt()
-    private val divider get() = if (dark) 0xFF2E2E34.toInt() else 0xFFE4E5E8.toInt()
 
     private lateinit var connection: LinearLayout
     private lateinit var connectionTitle: TextView
@@ -75,6 +68,7 @@ class MainActivity : Activity() {
     private lateinit var serversTitle: TextView
     private lateinit var serverList: LinearLayout
     private var shownServers = ""
+    private lateinit var agentsRow: LinearLayout
     /** Nearside's guides are about Wireless debugging: the setup without it shows Niro's own help instead. */
     private lateinit var guides: List<View>
     private lateinit var help: List<View>
@@ -82,11 +76,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        actionBar?.hide()
-        window.statusBarColor = Color.TRANSPARENT
-        window.navigationBarColor = Color.TRANSPARENT
-        window.decorView.systemUiVisibility = if (dark) 0 else
-            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        dressWindow()
 
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -113,6 +103,20 @@ class MainActivity : Activity() {
         column.addView(computersTitle, block(top = 28))
         computerList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = rounded(surface, 22) }
         column.addView(computerList, block())
+        agentsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(surface, 22)
+            setPadding(dp(18), dp(12), dp(16), dp(12))
+            visibility = View.GONE
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(text(16f, bold = true).apply { text = "Agents" })
+                addView(text(13.5f).apply { text = "Orca on your computer"; setTextColor(soft) })
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(pill("Open") { startActivity(Intent(this@MainActivity, AgentsActivity::class.java)) })
+        }
+        column.addView(agentsRow, block(top = 28))
         serversTitle = text(15f, bold = true).apply { text = "Servers"; setTextColor(soft); setPadding(dp(6), 0, 0, dp(8)); visibility = View.GONE }
         column.addView(serversTitle, block(top = 28))
         serverList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = rounded(surface, 22); visibility = View.GONE }
@@ -196,6 +200,7 @@ class MainActivity : Activity() {
         val computers = computers()
         showComputers(computers)
         showServers()
+        agentsRow.visibility = if (dev.niro.phone.direct.DirectAgents.available && dev.niro.phone.direct.DirectAgents.reachable(this)) View.VISIBLE else View.GONE
         // A pairing link opened while a computer is connected waits behind it: what's connected comes first.
         val pairing = PendingPairing.current?.takeUnless { it.expired }
         guides.forEach { it.visibility = if (simple) View.GONE else View.VISIBLE }
@@ -480,23 +485,6 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply { marginStart = dp(58) })
     }
 
-    /** A button: [brick] for the main thing to do, [quiet] (an outline in red) for undoing one. */
-    private fun pill(label: String, brick: Boolean = false, quiet: Boolean = false, onClick: () -> Unit) = text(14f, bold = true).apply {
-        text = label
-        gravity = Gravity.CENTER
-        setTextColor(when { quiet -> 0xFFE5484D.toInt(); brick || !dark -> Color.WHITE; else -> 0xFF141417.toInt() })
-        background = when {
-            quiet -> rounded(Color.TRANSPARENT, 99).apply { setStroke(dp(1), divider) }
-            brick -> rounded(Brand.BRICK, 99)
-            else -> rounded(if (dark) 0xFFF2F2F4.toInt() else 0xFF1C1C1F.toInt(), 99)
-        }
-        setPadding(dp(16), dp(8), dp(16), dp(8))
-        minHeight = dp(40)
-        isClickable = true
-        isFocusable = true
-        setOnClickListener { onClick() }
-    }
-
     /** The phone's own code scanner, then its camera (which reads codes on most phones), then Google Lens. */
     private fun scan() {
         val launch = { pkg: String -> Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(pkg) }
@@ -525,23 +513,6 @@ class MainActivity : Activity() {
             runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.microsoft.rdc.androidx"))) }
         }
     }
-
-    private fun text(size: Float, bold: Boolean = false) = TextView(this).apply {
-        textSize = size
-        setTextColor(ink)
-        setLineSpacing(0f, 1.15f)
-        if (bold) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-    }
-
-    private fun rounded(color: Int, radiusDp: Int) = GradientDrawable().apply {
-        setColor(color)
-        cornerRadius = dp(radiusDp).toFloat()
-    }
-
-    private fun block(top: Int = 0) = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        .apply { topMargin = dp(top) }
-
-    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     private companion object {
         /** Niro's issues, not Nearside's: problems with this fork go to its own repository. */
