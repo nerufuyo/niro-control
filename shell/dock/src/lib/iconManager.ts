@@ -1087,6 +1087,9 @@ export class IconManager {
     }
     const focused = tracker.focus_app === app;
     const isRunning = windowCount > 0 || focused;
+    // styled by the Windows 11 look only
+    if (focused) actor.add_style_pseudo_class("checked");
+    else actor.remove_style_pseudo_class("checked");
 
     if (!isRunning) {
       indicatorBox.visible = false;

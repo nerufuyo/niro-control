@@ -67,7 +67,7 @@ export function lookPreview(read) {
 }
 
 // ---- Dock
-const DOCK_IDS = ['dock.dock-position', 'dock.icon-size', 'dock.dock-border-radius', 'dock.dock-background-color', 'dock.dock-opacity',
+const DOCK_IDS = ['dock.dock-style', 'dock.dock-position', 'dock.icon-size', 'dock.dock-border-radius', 'dock.dock-background-color', 'dock.dock-opacity',
     'dock.running-indicators', 'dock.running-indicator-style', 'dock.magnification-enabled', 'dock.magnification-scale',
     'dock.magnification-falloff', 'dock.show-applications-button', 'dock.show-applications-button-position', 'dock.animation-duration',
     'dock.dock-blur-enabled'];
@@ -76,15 +76,16 @@ export function dockPreview(read) {
     const N = 7;
     const state = {hover: null, scales: new Array(N).fill(1)};
     const geometry = (w, h) => {
-        const pos = read('dock.dock-position') ?? 0, size = (read('dock.icon-size') ?? 48) * 0.62, gap = 7 * 0.8, pad = 9;
+        const bar = read('dock.dock-style') === 1, icon = read('dock.icon-size') ?? 48;
+        const pos = bar ? 0 : read('dock.dock-position') ?? 0, size = (bar ? Math.min(icon, 24) : icon) * 0.62, gap = 7 * 0.8, pad = 9;
         const vertical = pos === 1 || pos === 2;
         const apps = read('dock.show-applications-button') ? 1 : 0;
         const count = N + apps;
         const length = count * size + (count - 1) * gap + pad * 2;
-        return {pos, size, gap, pad, vertical, count, apps, length, depth: size + pad * 2 + 8};
+        return {bar, pos, size, gap, pad, vertical, count, apps, length, depth: size + pad * 2 + 8};
     };
     const targets = (g, along) => {
-        const mag = read('dock.magnification-enabled') ? (read('dock.magnification-scale') ?? 1.4) : 1;
+        const mag = !g.bar && read('dock.magnification-enabled') ? (read('dock.magnification-scale') ?? 1.4) : 1;
         const sigma = (read('dock.magnification-falloff') ?? 100) * 0.62 * 0.62;
         return Array.from({length: N}, (_v, i) => {
             if (state.hover === null || mag === 1) return 1;
@@ -100,10 +101,10 @@ export function dockPreview(read) {
         cr.save(); roundRect(cr, 0, 0, w, h, 10); cr.clip();
         wallpaper(cr, w, h);
         const along = g.vertical ? h : w, start = (along - g.length) / 2;
-        const dx = g.vertical ? (g.pos === 1 ? 10 : w - g.depth - 10) : start;
-        const dy = g.vertical ? start : (g.pos === 3 ? 10 : h - g.depth - 10);
-        const dw = g.vertical ? g.depth : g.length, dh = g.vertical ? g.length : g.depth;
-        const radius = (read('dock.dock-border-radius') ?? 16) * 0.8;
+        const dx = g.bar ? 0 : g.vertical ? (g.pos === 1 ? 10 : w - g.depth - 10) : start;
+        const dy = g.vertical ? start : (g.pos === 3 ? 10 : h - g.depth - (g.bar ? 0 : 10));
+        const dw = g.bar ? w : g.vertical ? g.depth : g.length, dh = g.vertical ? g.length : g.depth;
+        const radius = g.bar ? 0 : (read('dock.dock-border-radius') ?? 16) * 0.8;
         cr.save(); roundRect(cr, dx, dy, dw, dh, radius); cr.clip();
         if (read('dock.dock-blur-enabled')) wallpaper(cr, w, h, 0.9);
         set(cr, tint, opacity); cr.paint(); cr.restore();
@@ -121,7 +122,7 @@ export function dockPreview(read) {
             set(cr, palette[i], 0.95); roundRect(cr, ix, iy, size, size, size * 0.24); cr.fill();
             if (read('dock.running-indicators') && i < 3) {
                 set(cr, [1, 1, 1], 0.9);
-                const style = read('dock.running-indicator-style');
+                const style = g.bar ? 1 : read('dock.running-indicator-style');
                 const bx = g.vertical ? (g.pos === 1 ? dx + 4 : dx + g.depth - 4) : cx, by = g.vertical ? cy : (g.pos === 3 ? dy + 4 : dy + g.depth - 4);
                 if (style === 1) { if (g.vertical) roundRect(cr, bx - 1.5, by - size / 3, 3, size * 0.66, 1.5); else roundRect(cr, bx - size / 3, by - 1.5, size * 0.66, 3, 1.5); cr.fill(); }
                 else { cr.arc(bx, by, 2, 0, 6.3); cr.fill(); }

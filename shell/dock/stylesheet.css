@@ -36,6 +36,30 @@
   background-color: rgba(255, 255, 255, 0.85);
 }
 
+/* Windows 11 style: a highlight behind the icon, a short pill under a running app and a long one under the focused */
+.niro-dock-windows .dock-icon,
+.niro-dock-windows .dock-app-button {
+  border-radius: 6px;
+}
+
+.niro-dock-windows .dock-icon {
+  padding-top: 2px;
+}
+
+.niro-dock-windows .dock-icon:hover,
+.niro-dock-windows .dock-app-button:hover,
+.niro-dock-windows .dock-icon:checked {
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+.niro-dock-windows .dock-indicator-bar {
+  width: 6px;
+}
+
+.niro-dock-windows .dock-icon:checked .dock-indicator-bar {
+  width: 16px;
+}
+
 /* Tooltip */
 .dock-tooltip {
   background-color: rgba(30, 30, 30, 0.9);

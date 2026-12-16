@@ -75,8 +75,27 @@ export class DockManager {
     this._signals = new SignalManager();
   }
 
+  /** Style 1 (Windows 11): a flush bar along the whole bottom edge with small icons in its middle. */
+  private get _taskbar(): boolean {
+    return this._settings?.get_int("dock-style") === 1;
+  }
+
+  // shortcut: the taskbar caps icons at Windows 11's 24px; give it its own size key if someone wants them bigger
+  private _iconSize(): number {
+    const size = this._settings?.get_int("icon-size") ?? 38;
+    return this._taskbar ? Math.min(size, 24) : size;
+  }
+
+  private get _margin(): number {
+    return this._taskbar ? 0 : DockManager.MARGIN_BOTTOM;
+  }
+
+  private _indicatorStyle(): number {
+    return this._taskbar ? 1 : (this._settings?.get_int("running-indicator-style") ?? 0);
+  }
+
   private get _dockHeight(): number {
-    const iconSize = this._settings?.get_int("icon-size") ?? 38;
+    const iconSize = this._iconSize();
     const iconActorHeight = iconSize + 8;
     return iconActorHeight + 2 * this._verticalPadding();
   }
@@ -127,11 +146,11 @@ export class DockManager {
     // Icon manager: populates the container with app buttons.
     const iconManager = new IconManager(
       this._container,
-      settings.get_int("icon-size"),
+      this._iconSize(),
       settings.get_boolean("running-indicators"),
       settings.get_int("icon-quality"),
       settings.get_double("magnification-scale"),
-      settings.get_int("running-indicator-style"),
+      this._indicatorStyle(),
     );
     this._iconManager = iconManager;
     iconManager.setOnClicked((app) => this._onAppClicked(app));
@@ -279,7 +298,7 @@ export class DockManager {
 
     // Live settings.
     this._signals.connect(settings, "changed::icon-size", () => {
-      iconManager.setIconSize(settings.get_int("icon-size"));
+      iconManager.setIconSize(this._iconSize());
       this._updatePosition();
     });
     // Size of the dock: the space between icons and around them.
@@ -343,7 +362,7 @@ export class DockManager {
       iconManager.setQuality(settings.get_int("icon-quality"));
     });
     this._signals.connect(settings, "changed::running-indicator-style", () => {
-      iconManager.setIndicatorStyle(settings.get_int("running-indicator-style"));
+      iconManager.setIndicatorStyle(this._indicatorStyle());
     });
     this._signals.connect(settings, "changed::show-threshold", () => {
       if (this._visibility && this._hidingWanted()) {
@@ -355,6 +374,14 @@ export class DockManager {
     this._signals.connect(settings, "changed::dock-border-radius", () => this._applyDockStyle());
     this._signals.connect(settings, "changed::dock-blur-enabled", () => this._applyDockStyle());
     this._signals.connect(settings, "changed::dock-position", () => this._applyDockPosition());
+    this._signals.connect(settings, "changed::dock-style", () => {
+      iconManager.setIndicatorStyle(this._indicatorStyle());
+      iconManager.setIconSize(this._iconSize());
+      this._applyDockStyle();
+      this._applyDockPosition();
+      // its height and its reach changed
+      if (this._hidingWanted() || this._fsForced) this._startAutoHide();
+    });
     this._signals.connect(settings, "changed::show-applications-button", () => {
       iconManager.setShowAppButton(settings.get_boolean("show-applications-button"));
       this._updatePosition();
@@ -653,7 +680,7 @@ export class DockManager {
       this._settings.get_int("animation-duration"),
       this._settings.get_int("show-threshold"),
       this._dockPosition,
-      this._settings.get_double("magnification-scale"),
+      this._taskbar ? 1 : this._settings.get_double("magnification-scale"),
     );
     if (this._previewPopup) {
       this._visibility.setPreviewPopup(this._previewPopup);
@@ -781,7 +808,9 @@ export class DockManager {
     const vertical =
       this._dockPosition === POSITIONS.LEFT || this._dockPosition === POSITIONS.RIGHT;
     this._magnification?.setEnabled(
-      !vertical && (this._settings?.get_boolean("magnification-enabled") ?? false),
+      !vertical &&
+        !this._taskbar &&
+        (this._settings?.get_boolean("magnification-enabled") ?? false),
     );
   }
 
@@ -859,7 +888,7 @@ export class DockManager {
       const params = { affectsStruts: true, ...(isWayland() ? {} : { affectsInputRegion: false }) };
       Main.layoutManager.addChrome(this._room, params);
     }
-    const size = this._dockHeight + DockManager.MARGIN_BOTTOM;
+    const size = this._dockHeight + this._margin;
     const at = this._dockPosition;
     const side = at === POSITIONS.LEFT || at === POSITIONS.RIGHT;
     this._room.set_size(side ? size : monitor.width, side ? monitor.height : size);
@@ -904,7 +933,7 @@ export class DockManager {
     const iconCount = iconManager.getIconCount();
     const hasSeparator = iconManager.hasSeparator();
     const hasAppButton = iconManager.hasAppButton();
-    const iconPadded = (this._settings?.get_int("icon-size") ?? 38) + 12;
+    const iconPadded = this._iconSize() + 12;
     const spacing = this._iconSpacing();
     const padding = 2 * this._sidePadding();
     const separatorWidth = 9; // 1px width + 4px margin each side
@@ -933,7 +962,7 @@ export class DockManager {
         w = dockAxisSize;
         h = this._dockHeight;
         x = monitor.x + Math.floor((monitor.width - w) / 2);
-        y = monitor.y + monitor.height - h - DockManager.MARGIN_BOTTOM;
+        y = monitor.y + monitor.height - h - this._margin;
         break;
       case POSITIONS.TOP:
         w = dockAxisSize;
@@ -959,14 +988,17 @@ export class DockManager {
     this._container.set_position(x, y);
     this._syncBg();
 
+    // what reveals and hides the dock: the taskbar is its whole edge, not only its icons
+    const [left, width] = this._taskbar ? [monitor.x, monitor.width] : [x, w];
+
     if (this._visibility) {
       this._visibility.setDockHeight(this._dockHeight);
       this._visibility.updateShownY(y);
-      this._visibility.updateDockBounds(x, y, w, h);
+      this._visibility.updateDockBounds(left, y, width, h);
     }
 
     if (this._intellihide) {
-      this._intellihide.setDockRect(x, y, w, h);
+      this._intellihide.setDockRect(left, y, width, h);
     }
   }
 
@@ -1008,9 +1040,15 @@ export class DockManager {
     const [gx, gy] = c.get_transformed_position();
     const [ew, eh] = this._bgExtra;
     // A hidden dock has no position to follow (it reads as NaN, which Clutter refuses to allocate).
+    const monitor = Main.layoutManager.primaryMonitor;
     if (c.visible && Number.isFinite(gx) && Number.isFinite(gy)) {
-      bg.set_position(Math.round(gx - ew / 2), Math.round(gy - eh));
-      bg.set_size(Math.round(w + ew), Math.round(h + eh));
+      if (this._taskbar && monitor) {
+        bg.set_position(monitor.x, Math.round(gy));
+        bg.set_size(monitor.width, Math.round(h));
+      } else {
+        bg.set_position(Math.round(gx - ew / 2), Math.round(gy - eh));
+        bg.set_size(Math.round(w + ew), Math.round(h + eh));
+      }
     }
     bg.opacity = c.opacity;
     bg.visible = c.visible;
@@ -1036,11 +1074,18 @@ export class DockManager {
       padding: ${this._verticalPadding()}px ${this._sidePadding()}px;
       spacing: ${this._iconSpacing()}px;
     `;
+    // over blur, a little white in a grey tint: frosted rather than smoked; a chosen colour stays as picked
+    const grey = Math.max(r, g, b) - Math.min(r, g, b) < 16;
+    const milk = (c: number) => (blurEnabled && grey ? Math.round(c + (255 - c) * 0.1) : c);
     this._bg.style = `
-      background-color: rgba(${r}, ${g}, ${b}, ${alpha});
-      border-radius: ${radius}px;
-      border: 1px solid rgba(255, 255, 255, 0.16);
+      background-color: rgba(${milk(r)}, ${milk(g)}, ${milk(b)}, ${alpha});
+      border-radius: ${this._taskbar ? 0 : radius}px;
+      ${this._taskbar ? "border-top" : "border"}: 1px solid rgba(255, 255, 255, 0.16);
     `;
+    // the bar's empty ends are part of it: a click there does not reach a window underneath
+    this._bg.reactive = this._taskbar;
+    if (this._taskbar) this._container.add_style_class_name("niro-dock-windows");
+    else this._container.remove_style_class_name("niro-dock-windows");
 
     // The blur is the Blur extension's (its strength too): it follows this switch.
     if (blurEnabled) this._container.add_style_class_name("niro-dock-blur");
@@ -1130,7 +1175,10 @@ export class DockManager {
   private _applyDockPosition(): void {
     if (!this._container) return;
 
-    this._dockPosition = this._settings?.get_int("dock-position") ?? POSITIONS.BOTTOM;
+    // Windows 11 has its taskbar at the bottom only
+    this._dockPosition = this._taskbar
+      ? POSITIONS.BOTTOM
+      : (this._settings?.get_int("dock-position") ?? POSITIONS.BOTTOM);
 
     const isVertical =
       this._dockPosition === POSITIONS.LEFT || this._dockPosition === POSITIONS.RIGHT;

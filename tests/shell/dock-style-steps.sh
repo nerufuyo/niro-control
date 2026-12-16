@@ -1,0 +1,37 @@
+# The two dock styles in a real shell: Windows 11 is a flush bar along the whole bottom edge (also for a dock set to a side) with
+# small icons in its middle and no magnification; switching back gives the macOS dock as it was. Sourced by dock-session.sh:
+#   tests/shell/dock-session.sh shell/dock tests/shell/dock-style-steps.sh <outdir>      (prints ok/FAIL lines and DOCK_STYLE_FAILS n)
+HERE_STEPS=$(dirname "$STEPS")
+T="global.__t"
+E() { ev "$1"; }
+FAILS=0
+ok() { if [ "$2" = 1 ]; then echo "ok   $1"; else echo "FAIL $1 ($3)"; FAILS=$((FAILS + 1)); fi; }
+sleep 4
+E "eval(imports.byteArray.toString(imports.gi.Gio.File.new_for_path('$HERE_STEPS/dock-helper.js').load_contents(null)[1]))" > /dev/null
+DS="Main.extensionManager.lookup('dock@niro.local').stateObj.getSettings()"
+E "$DS.set_boolean('auto-hide', false); Main.overview.hide(); 1" > /dev/null
+sleep 3
+# shelf: x, width, gap to the screen's bottom; then the icons' size, whether they are centred, and whether magnification is on
+LOOK="(function(){ const d = $T.dm(), b = d._bg, c = d._container, m = Main.layoutManager.primaryMonitor; return [b.x - m.x, b.width, m.height - (b.y - m.y + b.height), $T.im()._iconSize, Math.abs(c.x + c.width / 2 - m.x - m.width / 2) <= 1, $T.mag()._enabled].join(' '); })()"
+WIDTH=$(E "Main.layoutManager.primaryMonitor.width")
+MAC=$(E "$LOOK"); shot mac
+read -r X W GAP ICON CENTRED MAG <<< "$MAC"
+ok "macOS: a floating dock that magnifies" "$([ "$W" -lt "$WIDTH" ] && [ "$GAP" = 12 ] && [ "$MAG" = true ] && echo 1 || echo 0)" "$MAC"
+
+E "$DS.set_int('dock-position', 1); $DS.set_int('dock-style', 1); 1" > /dev/null; sleep 2
+E "$T.im()._apps.values().next().value.activate(); 1" > /dev/null; sleep 4
+E "Main.overview.hide(); 1" > /dev/null; sleep 1.5
+WIN=$(E "$LOOK"); shot windows11
+read -r X W GAP ICON CENTRED MAG <<< "$WIN"
+ok "Windows 11: the bar runs along the whole bottom edge" "$([ "$X" = 0 ] && [ "$W" = "$WIDTH" ] && [ "$GAP" = 0 ] && echo 1 || echo 0)" "$WIN"
+ok "Windows 11: small centred icons, no magnification" "$([ "$ICON" -le 24 ] && [ "$CENTRED" = true ] && [ "$MAG" = false ] && echo 1 || echo 0)" "$WIN"
+FOCUS=$(E "[...$T.im()._icons.values()].filter(a => a.has_style_pseudo_class('checked')).length")
+ok "Windows 11: the focused app's icon is marked" "$([ "$FOCUS" = 1 ] && echo 1 || echo 0)" "$FOCUS icons marked"
+
+E "$DS.set_int('dock-position', 0); $DS.set_int('dock-style', 0); 1" > /dev/null; sleep 2
+BACK=$(E "$LOOK")
+read -r X W GAP ICON CENTRED MAG <<< "$BACK"
+ok "back to macOS: floating, magnifying, its own icon size" "$([ "$W" -lt "$WIDTH" ] && [ "$GAP" = 12 ] && [ "$ICON" = 38 ] && [ "$MAG" = true ] && echo 1 || echo 0)" "$BACK"
+ERRORS=$(grep -c "JS ERROR" "$WORK/shell.log")
+ok "no error in the shell's log" "$([ "$ERRORS" = 0 ] && echo 1 || echo 0)" "$ERRORS"
+echo "DOCK_STYLE_FAILS $FAILS"

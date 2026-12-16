@@ -8,7 +8,7 @@ export interface Values {
 }
 
 export const PRESETS: Record<PresetName, Values> = {
-    balanced: {opacity: 58, blur: true, 'blur-strength': 60, 'sidebar-opacity': 72, 'content-opacity': 78, 'elevated-opacity': 82, 'performance-mode': false},
+    balanced: {opacity: 58, blur: true, 'blur-strength': 60, 'sidebar-opacity': 73, 'content-opacity': 73, 'elevated-opacity': 82, 'performance-mode': false},
     crystal: {opacity: 30, blur: true, 'blur-strength': 60, 'sidebar-opacity': 62, 'content-opacity': 66, 'elevated-opacity': 70, 'performance-mode': false},
     solid: {opacity: 100, blur: false, 'blur-strength': 0, 'sidebar-opacity': 100, 'content-opacity': 100, 'elevated-opacity': 100, 'performance-mode': false},
     performance: {opacity: 90, blur: false, 'blur-strength': 10, 'sidebar-opacity': 85, 'content-opacity': 92, 'elevated-opacity': 96, 'performance-mode': true},
@@ -39,7 +39,7 @@ export function effective(v: Values, safety: Safety): Effective {
         content: clamp(v['content-opacity'], FLOORS.content), elevated: clamp(v['elevated-opacity'], FLOORS.elevated), reasons};
     if (v['performance-mode']) { e = {...e, blur: false, content: Math.max(e.content, 90), elevated: Math.max(e.elevated, 94), sidebar: Math.max(e.sidebar, 80)}; reasons.push('performance mode: no blur'); }
     // Without blur, what is behind shows sharp under the text: the window glass stays at least half solid (80 is alpha 0.5).
-    if (!e.blur) e = {...e, glass: Math.max(e.glass, 80)};
+    if (!e.blur) e = {...e, glass: Math.max(e.glass, 80), sidebar: Math.max(e.sidebar, 85), content: Math.max(e.content, 90)};
     if (safety.highContrast) { e = {...e, glass: 100, blur: false, sidebar: 100, content: 100, elevated: 100}; reasons.push('high contrast: solid surfaces'); }
     if (safety.safeMode) { e = {...e, glass: 100, blur: false, sidebar: 100, content: 100, elevated: 100}; reasons.push('safe mode: solid surfaces, no effects'); }
     return e;

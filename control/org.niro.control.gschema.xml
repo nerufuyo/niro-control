@@ -46,13 +46,13 @@
     </key>
     <key name="sidebar-opacity" type="i">
       <range min="62" max="100"/>
-      <default>72</default>
+      <default>73</default>
       <summary>Sidebar opacity</summary>
       <description>How solid sidebars are over the glass, from 62 to 100. Applies to the control panel and, with the GTK theme integration, to GTK applications.</description>
     </key>
     <key name="content-opacity" type="i">
       <range min="66" max="100"/>
-      <default>78</default>
+      <default>73</default>
       <summary>Content surface opacity</summary>
       <description>How solid the main content area is over the glass, from 66 to 100. Raise it for comfortable reading over bright wallpapers.</description>
     </key>

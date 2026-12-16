@@ -140,7 +140,7 @@ export const CATALOG: Item[] = [
   "source": "niro",
   "key": "sidebar-opacity",
   "type": "i",
-  "default": "72",
+  "default": "73",
   "unit": "",
   "kind": "stepper",
   "digits": 0,
@@ -158,7 +158,7 @@ export const CATALOG: Item[] = [
   "source": "niro",
   "key": "content-opacity",
   "type": "i",
-  "default": "78",
+  "default": "73",
   "unit": "",
   "kind": "stepper",
   "digits": 0,
@@ -2397,6 +2397,30 @@ export const CATALOG: Item[] = [
   "kind": "switch"
  },
  {
+  "id": "dock.dock-style",
+  "menu": "Dock",
+  "group": "Appearance",
+  "title": "Dock style",
+  "help": "The look of the dock: like macOS, floating and magnifying, or like Windows 11, a bar along the whole bottom edge with small icons in its middle.",
+  "detail": "The look of the dock: like macOS, floating and magnifying, or like Windows 11, a bar along the whole bottom edge with small icons in its middle. The Windows 11 style caps icons at 24 pixels and does not magnify (0=macOS, 1=Windows 11)",
+  "source": "dock",
+  "key": "dock-style",
+  "type": "i",
+  "default": "0",
+  "unit": "",
+  "kind": "select",
+  "options": [
+   {
+    "value": 0,
+    "label": "macOS"
+   },
+   {
+    "value": 1,
+    "label": "Windows 11"
+   }
+  ]
+ },
+ {
   "id": "dock.icon-size",
   "menu": "Dock",
   "group": "Appearance",
@@ -2496,7 +2520,12 @@ export const CATALOG: Item[] = [
   "type": "b",
   "default": "true",
   "unit": "",
-  "kind": "switch"
+  "kind": "switch",
+  "depends": {
+   "id": "dock.dock-style",
+   "op": "eq",
+   "value": "0"
+  }
  },
  {
   "id": "dock.magnification-scale",
@@ -2868,7 +2897,12 @@ export const CATALOG: Item[] = [
   "digits": 0,
   "step": 1,
   "min": 0,
-  "max": 40
+  "max": 40,
+  "depends": {
+   "id": "dock.dock-style",
+   "op": "eq",
+   "value": "0"
+  }
  },
  {
   "id": "dock.dock-blur-enabled",
@@ -2915,7 +2949,12 @@ export const CATALOG: Item[] = [
     "value": 3,
     "label": "Top"
    }
-  ]
+  ],
+  "depends": {
+   "id": "dock.dock-style",
+   "op": "eq",
+   "value": "0"
+  }
  },
  {
   "id": "dock.enable-keyboard-nav",
