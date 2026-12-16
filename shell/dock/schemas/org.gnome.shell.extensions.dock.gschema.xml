@@ -157,7 +157,7 @@
       <description>Corner radius of the dock in pixels</description>
     </key>
     <key name="dock-blur-enabled" type="b">
-      <default>false</default>
+      <default>true</default>
       <summary>Enable dock blur</summary>
       <description>Apply blur effect behind the dock for a frosted glass look. Drawn by Niro's Blur extension, which has to be on.</description>
     </key>

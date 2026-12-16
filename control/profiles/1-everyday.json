@@ -8,9 +8,9 @@
   "settings": {
     "niro.accent": "#E8472B",
     "niro.tint": "#1C1C1E",
-    "niro.opacity": 80,
+    "niro.opacity": 58,
     "niro.blur": true,
-    "niro.blur-strength": 30,
+    "niro.blur-strength": 60,
     "dock.auto-hide": false,
     "dock.magnification-enabled": true,
     "dock.magnification-scale": 1.4,

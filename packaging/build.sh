@@ -40,7 +40,7 @@ for pair in blur:blur corners:corners emoji:emoji tile:tile; do
   cp -r "shell/$src"/. "$EXT"/; rm -f "$EXT"/schemas/gschemas.compiled; glib-compile-schemas "$EXT/schemas"
 done
 # Tile imports the workspace cores from ./shared next to its extension.js
-for f in windowGroups snapshot monitorManager; do install -D -m 644 "shell/shared/$f.js" "$EXTDIR/tile@niro.local/shared/$f.js"; done
+for f in windowGroups snapshot monitorManager motionEngine; do install -D -m 644 "shell/shared/$f.js" "$EXTDIR/tile@niro.local/shared/$f.js"; done
 EXT="$EXTDIR/emulator@niro.local"
 install -D -m 644 shell/emulator/build/extension.js "$EXT/extension.js"
 install -D -m 644 shell/emulator/metadata.json "$EXT/metadata.json"

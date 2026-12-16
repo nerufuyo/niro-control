@@ -65,7 +65,7 @@ export class LayoutSwitcher {
         this._backdrop = new St.Bin({style_class: 'tile-switcher-backdrop', reactive: true, x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER});
         this._backdrop.set_position(monitor.x, monitor.y);
         this._backdrop.set_size(monitor.width, monitor.height);
-        const panel = box(true, {style_class: 'tile-switcher', reactive: true});
+        const panel = box(true, {style_class: 'tile-switcher bms-popup-blur-target niro-glass', reactive: true});
         this._panel = panel;
         this._backdrop.set_child(panel);
 

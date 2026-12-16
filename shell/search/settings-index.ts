@@ -87,7 +87,7 @@ export const INDEX = [
   "menu": "Look",
   "group": "Universal Appearance",
   "title": "Content surface opacity",
-  "help": "How solid the main content area is over the glass, from 70 to 100.",
+  "help": "How solid the main content area is over the glass, from 66 to 100.",
   "key": "content-opacity",
   "kind": "stepper",
   "managed": false
@@ -97,7 +97,7 @@ export const INDEX = [
   "menu": "Look",
   "group": "Universal Appearance",
   "title": "Elevated surface opacity",
-  "help": "How solid raised things (groups, cards, previews) are, from 80 to 100.",
+  "help": "How solid raised things (menus, popups, previews) are, from 70 to 100.",
   "key": "elevated-opacity",
   "kind": "stepper",
   "managed": false
@@ -1657,7 +1657,7 @@ export const INDEX = [
   "menu": "Dock",
   "group": "Appearance",
   "title": "Enable dock blur",
-  "help": "Apply blur effect behind the dock for a frosted glass look",
+  "help": "Apply blur effect behind the dock for a frosted glass look.",
   "key": "dock-blur-enabled",
   "kind": "switch",
   "managed": true

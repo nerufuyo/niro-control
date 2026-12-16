@@ -34,16 +34,16 @@ test('solid and safe mode give opaque surfaces; values below the floors are lift
     assert.match(solid, /\.popup-menu-content[^}]*rgba\(36, 36, 38, 1\)/);
     assert.match(solid, /\.search-entry \{ background-color: rgba\(28, 28, 30, 1\)/);
     const low = shellStylesheet({...look, sidebar: 0, content: 0, elevated: 0});
-    assert.match(low, /#panel \{ background-color: rgba\(28, 28, 30, 0\.7\)/);
-    assert.match(low, /\.popup-menu-content[^}]*rgba\(36, 36, 38, 0\.8\)/);
-    assert.match(low, /\.search-entry \{ background-color: rgba\(28, 28, 30, 0\.7\)/);
+    assert.match(low, /#panel \{ background-color: rgba\(28, 28, 30, 0\.62\)/);
+    assert.match(low, /\.popup-menu-content[^}]*rgba\(36, 36, 38, 0\.7\)/);
+    assert.match(low, /\.search-entry \{ background-color: rgba\(28, 28, 30, 0\.66\)/);
 });
 
 test('the shell\'s white text stays readable on every surface over black, white and mid wallpapers at the floors', () => {
     const base = baseColor('#1C1C1E');
     const over = (c, a, below) => c.map((v, i) => Math.round(v * a + below[i] * (1 - a)));
     for (const wall of [[0, 0, 0], [255, 255, 255], [128, 128, 128], [220, 40, 40]]) {
-        for (const [name, c, a] of [['panel', base, 0.70], ['content', base, FLOORS.content / 100], ['popup', base.map(v => Math.min(255, v + 8)), FLOORS.elevated / 100]]) {
+        for (const [name, c, a] of [['panel', base, FLOORS.sidebar / 100], ['content', base, FLOORS.content / 100], ['popup', base.map(v => Math.min(255, v + 8)), FLOORS.elevated / 100]]) {
             const bg = over(c, a, wall);
             assert.ok(contrast([255, 255, 255], bg) >= 4.5, `${name} over ${wall}: ${contrast([255, 255, 255], bg).toFixed(2)}`);
         }

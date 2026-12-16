@@ -134,7 +134,7 @@ if (!back.ok) fail('restore failed');
 for (const [source, key] of [['island', 'alert-power'], ['island', 'chimes'], ['dock', 'bounce-on-launch'], ['niro', 'opacity']])
     if (userSet(source, key)) fail(`${source}.${key} was written back as a chosen value instead of being unset`);
 if (!(back.reset >= 4)) fail(`restore reported ${back.reset} unset keys`);
-eq(value('niro.opacity'), 80, 'unset opacity is its default again');
+eq(value('niro.opacity'), 58, 'unset opacity is its default again');
 
 // a key that was explicitly set before stays explicit after a round trip (even when it equals the default)
 stores.by.niro.set_int('opacity', 80);

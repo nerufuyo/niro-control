@@ -4169,3 +4169,15 @@ StBoxLayout > StWidget > #dash.dark-dash > .dash-background,
 .bms-panel-overview-light-theme #panel:overview .panel-button.clock-display:checked {
     box-shadow: none !important;
 }
+
+/* Niro's own panels (Search, the switchers, the dock's tooltip and previews): their text is light, so their glass is dark
+ * in both colour schemes, with a brighter edge. */
+.bms-popup-background-dark .niro-glass.bms-popup-blur-target,
+.bms-popup-surface-dark .niro-glass.bms-popup-blur-target,
+.bms-popup-background-transparent .niro-glass.bms-popup-blur-target,
+.bms-popup-surface-transparent .niro-glass.bms-popup-blur-target,
+.bms-popup-background-light .niro-glass.bms-popup-blur-target,
+.bms-popup-surface-light .niro-glass.bms-popup-blur-target {
+    background: rgba(48, 48, 60, 0.48) !important;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+}

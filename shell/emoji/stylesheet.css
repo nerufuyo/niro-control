@@ -1,7 +1,8 @@
 /* The toggle buttons for the categories */
 
 .emoji-tooltip {
-  background-color: #222;
+  background-color: rgba(30, 30, 33, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   color: #fff;
   border-radius: 6px;
   padding: 4px 10px;

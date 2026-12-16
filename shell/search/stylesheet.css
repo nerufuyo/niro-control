@@ -1,7 +1,7 @@
 /* Search: the panel's colour and selection come from org.niro.control (set in code). */
 .niro-search {
   border-radius: 28px;
-  border: 1px solid rgba(255, 255, 255, 0.10);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   padding: 10px;
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
   font-family: "Inter Variable", Inter, sans-serif;
@@ -31,3 +31,5 @@
 .niro-confirm-title { font-size: 16px; font-weight: 700; padding-bottom: 6px; }
 .niro-confirm-body { font-size: 13px; }
 .niro-search-hint { color: #8e8e93; font-size: 11px; padding: 8px 12px 2px 12px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+/* The window switcher's panel: solid without blur, glass with it (the Blur extension's stylesheet). */
+.niro-switcher { background-color: rgba(28, 28, 32, 0.92); }

@@ -218,7 +218,7 @@ export class WindowPreviewPopup {
 
     // Create outer popup container
     this._popup = new St.BoxLayout({
-      style_class: "dock-preview-popup",
+      style_class: "dock-preview-popup bms-popup-blur-target niro-glass",
       ...box(true),
       reactive: true,
     });

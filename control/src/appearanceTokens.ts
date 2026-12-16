@@ -27,7 +27,7 @@ export function glassAlpha(opacity: number): number {
 
 /** Solidity of the surfaces, 0 to 100 each (see appearance.ts for the floors that keep text readable). */
 export interface Surfaces {sidebar: number; content: number; elevated: number}
-export const DEFAULT_SURFACES: Surfaces = {sidebar: 70, content: 85, elevated: 92};
+export const DEFAULT_SURFACES: Surfaces = {sidebar: 72, content: 78, elevated: 82};
 
 export function tokens(scheme: Scheme, opacity: number, tint?: string, surfaces: Surfaces = DEFAULT_SURFACES): Tokens {
     const L = (rgb: RGB, a: number): Layer => ({rgb, a});
@@ -36,14 +36,14 @@ export function tokens(scheme: Scheme, opacity: number, tint?: string, surfaces:
         const t = hexToRgb(tint ?? '');
         return {
             glass: L(t && luminance(t) < 0.12 ? t : [20, 20, 24], glassAlpha(opacity)),
-            sidebar: L([18, 18, 22], sb), content: L([16, 16, 20], ct), group: L([28, 28, 34], el), elevated: L([35, 35, 42], Math.min(1, el + 0.02)), hover: L([255, 255, 255], 0.07),
+            sidebar: L([18, 18, 22], sb), content: L([16, 16, 20], ct), group: L([255, 255, 255], 0.06), elevated: L([35, 35, 42], Math.min(1, el + 0.02)), hover: L([255, 255, 255], 0.07),
             text1: L([255, 255, 255], 0.96), text2: L([255, 255, 255], 0.75), text3: L([255, 255, 255], 0.60), textDisabled: L([255, 255, 255], 0.42),
-            divider: L([255, 255, 255], 0.10), border: L([255, 255, 255], 0.08),
+            divider: L([255, 255, 255], 0.10), border: L([255, 255, 255], 0.16),
         };
     }
     return {
         glass: L([244, 244, 248], glassAlpha(opacity)),
-        sidebar: L([238, 238, 243], sb), content: L([250, 250, 252], ct), group: L([255, 255, 255], el), elevated: L([255, 255, 255], Math.min(1, el + 0.02)), hover: L([0, 0, 0], 0.06),
+        sidebar: L([238, 238, 243], sb), content: L([250, 250, 252], ct), group: L([255, 255, 255], 0.45), elevated: L([255, 255, 255], Math.min(1, el + 0.02)), hover: L([0, 0, 0], 0.06),
         text1: L([0, 0, 0], 0.90), text2: L([0, 0, 0], 0.70), text3: L([0, 0, 0], 0.56), textDisabled: L([0, 0, 0], 0.38),
         divider: L([0, 0, 0], 0.10), border: L([0, 0, 0], 0.10),
     };
@@ -126,6 +126,6 @@ window.niro-window:not(.maximized):not(.fullscreen):not(.tiled), window.niro-win
  */
 export const EDGE = {
     radiusCard: 16, radiusPopup: 18, radiusSheet: 28,
-    borderDark: 'rgba(255, 255, 255, 0.10)', borderLight: 'rgba(0, 0, 0, 0.10)',
+    borderDark: 'rgba(255, 255, 255, 0.16)', borderLight: 'rgba(0, 0, 0, 0.10)',
     shadowDark: '0 8px 28px rgba(0, 0, 0, 0.45)', shadowLight: '0 8px 28px rgba(0, 0, 0, 0.25)',
 };

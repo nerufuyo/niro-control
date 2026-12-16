@@ -74,6 +74,14 @@ test('scrolling keeps the focused column in view and hides the ones that do not 
     assert.ok(!first[0].hidden && first[5].hidden);
 });
 
+test('scrolling: every column has its place on the strip, the hidden ones off the area', () => {
+    const r = arrange('scrolling', 6, AREA, {...OPT, focus: 3});
+    const step = r[1].strip - r[0].strip;
+    assert.ok(step > 0 && r.every((c, i) => i === 0 || Math.abs(c.strip - r[i - 1].strip - step) <= 1), 'evenly spaced, in order');
+    for (const c of r)
+        assert.ok(c.hidden ? c.strip + c.width <= AREA.x + 12 || c.strip >= AREA.x + AREA.width - 12 : c.strip === c.x);
+});
+
 test('monocle: all the same rectangle', () => {
     const r = arrange('monocle', 4, AREA, OPT);
     for (const x of r) assert.deepEqual(x, r[0]);

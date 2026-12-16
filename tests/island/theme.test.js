@@ -13,11 +13,11 @@ import * as Theme from '../../shell/island/build/src/theme.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../shell/island');
 
-test('the schema offers Black and Glass, Black by default', () => {
+test('the schema offers Black and Glass, Glass by default', () => {
     const schema = readFileSync(resolve(root, 'schemas/org.gnome.shell.extensions.island.gschema.xml'), 'utf8');
     const key = schema.match(/<key name="island-theme"[\s\S]*?<\/key>/)[0];
     assert.deepEqual([...key.matchAll(/<choice value="([^"]+)"\/>/g)].map(m => m[1]), ['black', 'glass']);
-    assert.match(key, /<default>'black'<\/default>/);
+    assert.match(key, /<default>'glass'<\/default>/);
 });
 
 test('glass shows what is behind it; black, and any name it doesn\'t know, is solid black', () => {

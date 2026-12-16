@@ -7,7 +7,7 @@ One shared look (Look in the control panel, `org.niro.control`) reaching the par
 | Layer | What it is | Who draws it |
 |---|---|---|
 | A. Glass | The window's own background: opacity, tint, blur, rounded corners, shadow | The application's own background (Niro panel, GTK theme integration) or the compositor's blur behind it (blur extension) |
-| B. Surfaces | Sidebar, content, groups, raised things, with fixed solidity (floors: sidebar 62, content 70, elevated 80) | The same stylesheet |
+| B. Surfaces | Sidebar, content, groups, raised things, with fixed solidity (floors: sidebar 62, content 66, elevated 70) | The same stylesheet |
 | C. Foreground | Text, icons, controls | Never touched by A or B. Contrast comes from colours |
 
 Adapters (each separate, each with its own off switch):
@@ -47,7 +47,7 @@ Adapters (each separate, each with its own off switch):
 
 ## Presets
 
-Balanced glass (default), Crystal glass, Solid, Performance; any hand edit makes it "custom". They are ordinary settings, so Niro Profiles carry them. Per-application rules are not part of profiles.
+Balanced glass (default: frosted), Crystal glass (clearer), Solid, Performance; any hand edit makes it "custom". They are ordinary settings, so Niro Profiles carry them. Per-application rules are not part of profiles.
 
 ## Reverting
 
