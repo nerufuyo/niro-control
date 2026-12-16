@@ -41,7 +41,7 @@
         <choice value="black"/>
         <choice value="glass"/>
       </choices>
-      <default>'black'</default>
+      <default>'glass'</default>
       <summary>The island's look</summary>
       <description>black: Island's own black island. glass: clear glass over what is behind it, blurred, its edge catching the light.</description>
     </key>

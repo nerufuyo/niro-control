@@ -129,7 +129,7 @@ export default class NiroSearch extends Extension {
         this._contents = new Map();
         this._soup = new Soup.Session({timeout: 6});
 
-        this._box = new St.BoxLayout({style_class: 'niro-search', ...VERTICAL, reactive: true, visible: false, width: WIDTH});
+        this._box = new St.BoxLayout({style_class: 'niro-search bms-popup-blur-target niro-glass', ...VERTICAL, reactive: true, visible: false, width: WIDTH});
         this._entry = new St.Entry({style_class: 'niro-search-entry', hint_text: 'Search apps, settings, windows, or type a calculation…', can_focus: true, x_expand: true});
         this._scroll = new St.ScrollView({style_class: 'niro-search-scroll', hscrollbar_policy: St.PolicyType.NEVER, overlay_scrollbars: true});
         this._list = new St.BoxLayout({style_class: 'niro-search-list', ...VERTICAL});
@@ -613,7 +613,10 @@ export default class NiroSearch extends Extension {
 
     _applyLook() {
         const [tr, tg, tb] = rgb(this._look.get_string('tint'));
-        this._box.set_style(`background-color: rgba(${tr}, ${tg}, ${tb}, ${this._look.get_int('opacity') / 100});`);
+        // an inline colour wins over the stylesheet: without blur it stays solid enough to read over anything
+        const flat = !this._look.get_boolean('blur') || this._look.get_boolean('safe-mode') || this._look.get_boolean('performance-mode');
+        const milk = (c: number) => flat ? c : Math.round(c + (255 - c) * 0.1);   // frosted, not smoked: a little white in the tint
+        this._box.set_style(`background-color: rgba(${milk(tr)}, ${milk(tg)}, ${milk(tb)}, ${Math.max(this._look.get_int('opacity'), flat ? 80 : 0) / 100});`);
         this._accent = rgb(this._look.get_string('accent'));
     }
 

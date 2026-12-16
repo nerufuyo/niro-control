@@ -1879,3 +1879,106 @@
   caret-color: #ffffff; selection-background-color: rgba(255, 255, 255, 0.35); border: 1px solid rgba(255, 255, 255, 0.18); }
 .island-ctl-entry:focus { border-color: rgba(255, 255, 255, 0.6); }
 .island-ctl-prompt-error { font-size: 11px; color: #ff8a80; }
+
+/* ── Glass ─────────────────────────────────────────────────
+ * The Blur extension puts .bms-popup-* on uiGroup while its popup blur is on: the black cards above are then frosted
+ * glass. Without blur (Solid, safe or performance mode, high contrast) they stay black. */
+.bms-popup-background-dark .popup-menu-boxpointer,
+.bms-popup-surface-dark .popup-menu-boxpointer,
+.bms-popup-background-transparent .popup-menu-boxpointer,
+.bms-popup-surface-transparent .popup-menu-boxpointer,
+.bms-popup-background-light .popup-menu-boxpointer,
+.bms-popup-surface-light .popup-menu-boxpointer { -arrow-background-color: transparent; -arrow-border-color: transparent; }
+.bms-popup-background-dark .popup-menu-boxpointer .popup-menu-content,
+.bms-popup-surface-dark .popup-menu-boxpointer .popup-menu-content,
+.bms-popup-background-transparent .popup-menu-boxpointer .popup-menu-content,
+.bms-popup-surface-transparent .popup-menu-boxpointer .popup-menu-content { background: rgba(48, 48, 60, 0.48) !important; background-color: rgba(48, 48, 60, 0.48) !important; border: 1px solid rgba(255, 255, 255, 0.16) !important; }
+.bms-popup-background-light .popup-menu-boxpointer .popup-menu-content,
+.bms-popup-surface-light .popup-menu-boxpointer .popup-menu-content { background: rgba(248, 248, 250, 0.7) !important; background-color: rgba(248, 248, 250, 0.7) !important; border: 1px solid rgba(255, 255, 255, 0.7) !important; }
+.bms-popup-background-dark .quick-settings .quick-toggle,
+.bms-popup-surface-dark .quick-settings .quick-toggle,
+.bms-popup-background-transparent .quick-settings .quick-toggle,
+.bms-popup-surface-transparent .quick-settings .quick-toggle,
+.bms-popup-background-dark .quick-settings .quick-menu-toggle .quick-toggle-arrow,
+.bms-popup-surface-dark .quick-settings .quick-menu-toggle .quick-toggle-arrow,
+.bms-popup-background-transparent .quick-settings .quick-menu-toggle .quick-toggle-arrow,
+.bms-popup-surface-transparent .quick-settings .quick-menu-toggle .quick-toggle-arrow,
+.bms-popup-background-dark .quick-settings .quick-slider,
+.bms-popup-surface-dark .quick-settings .quick-slider,
+.bms-popup-background-transparent .quick-settings .quick-slider,
+.bms-popup-surface-transparent .quick-settings .quick-slider,
+.bms-popup-background-dark .quick-settings .icon-button,
+.bms-popup-surface-dark .quick-settings .icon-button,
+.bms-popup-background-transparent .quick-settings .icon-button,
+.bms-popup-surface-transparent .quick-settings .icon-button,
+.bms-popup-background-dark .quick-settings .quick-menu-toggle .quick-toggle,
+.bms-popup-surface-dark .quick-settings .quick-menu-toggle .quick-toggle,
+.bms-popup-background-transparent .quick-settings .quick-menu-toggle .quick-toggle,
+.bms-popup-surface-transparent .quick-settings .quick-menu-toggle .quick-toggle,
+.bms-popup-background-dark .quick-settings StButton.quick-toggle,
+.bms-popup-surface-dark .quick-settings StButton.quick-toggle,
+.bms-popup-background-transparent .quick-settings StButton.quick-toggle,
+.bms-popup-surface-transparent .quick-settings StButton.quick-toggle,
+.bms-popup-background-dark .quick-settings .quick-menu-toggle .quick-toggle-arrow,
+.bms-popup-surface-dark .quick-settings .quick-menu-toggle .quick-toggle-arrow,
+.bms-popup-background-transparent .quick-settings .quick-menu-toggle .quick-toggle-arrow,
+.bms-popup-surface-transparent .quick-settings .quick-menu-toggle .quick-toggle-arrow { background: rgba(255, 255, 255, 0.09) !important; background-color: rgba(255, 255, 255, 0.09) !important; }
+.bms-popup-background-dark .quick-settings .quick-menu-toggle .quick-toggle:hover,
+.bms-popup-surface-dark .quick-settings .quick-menu-toggle .quick-toggle:hover,
+.bms-popup-background-transparent .quick-settings .quick-menu-toggle .quick-toggle:hover,
+.bms-popup-surface-transparent .quick-settings .quick-menu-toggle .quick-toggle:hover,
+.bms-popup-background-dark .quick-settings StButton.quick-toggle:hover,
+.bms-popup-surface-dark .quick-settings StButton.quick-toggle:hover,
+.bms-popup-background-transparent .quick-settings StButton.quick-toggle:hover,
+.bms-popup-surface-transparent .quick-settings StButton.quick-toggle:hover,
+.bms-popup-background-dark .quick-settings .quick-menu-toggle .quick-toggle-arrow:hover,
+.bms-popup-surface-dark .quick-settings .quick-menu-toggle .quick-toggle-arrow:hover,
+.bms-popup-background-transparent .quick-settings .quick-menu-toggle .quick-toggle-arrow:hover,
+.bms-popup-surface-transparent .quick-settings .quick-menu-toggle .quick-toggle-arrow:hover { background: rgba(255, 255, 255, 0.15) !important; background-color: rgba(255, 255, 255, 0.15) !important; }
+.bms-popup-background-dark .quick-settings .quick-menu-toggle .quick-toggle:checked,
+.bms-popup-surface-dark .quick-settings .quick-menu-toggle .quick-toggle:checked,
+.bms-popup-background-transparent .quick-settings .quick-menu-toggle .quick-toggle:checked,
+.bms-popup-surface-transparent .quick-settings .quick-menu-toggle .quick-toggle:checked,
+.bms-popup-background-dark .quick-settings StButton.quick-toggle:checked,
+.bms-popup-surface-dark .quick-settings StButton.quick-toggle:checked,
+.bms-popup-background-transparent .quick-settings StButton.quick-toggle:checked,
+.bms-popup-surface-transparent .quick-settings StButton.quick-toggle:checked,
+.bms-popup-background-dark .quick-settings .quick-menu-toggle .quick-toggle-arrow:checked,
+.bms-popup-surface-dark .quick-settings .quick-menu-toggle .quick-toggle-arrow:checked,
+.bms-popup-background-transparent .quick-settings .quick-menu-toggle .quick-toggle-arrow:checked,
+.bms-popup-surface-transparent .quick-settings .quick-menu-toggle .quick-toggle-arrow:checked { background: rgba(255, 255, 255, 0.22) !important; background-color: rgba(255, 255, 255, 0.22) !important; }
+.bms-popup-background-light .quick-settings .quick-toggle,
+.bms-popup-surface-light .quick-settings .quick-toggle,
+.bms-popup-background-light .quick-settings .quick-menu-toggle .quick-toggle-arrow,
+.bms-popup-surface-light .quick-settings .quick-menu-toggle .quick-toggle-arrow,
+.bms-popup-background-light .quick-settings .quick-slider,
+.bms-popup-surface-light .quick-settings .quick-slider,
+.bms-popup-background-light .quick-settings .icon-button,
+.bms-popup-surface-light .quick-settings .icon-button,
+.bms-popup-background-light .quick-settings .quick-menu-toggle .quick-toggle,
+.bms-popup-surface-light .quick-settings .quick-menu-toggle .quick-toggle,
+.bms-popup-background-light .quick-settings StButton.quick-toggle,
+.bms-popup-surface-light .quick-settings StButton.quick-toggle,
+.bms-popup-background-light .quick-settings .quick-menu-toggle .quick-toggle-arrow,
+.bms-popup-surface-light .quick-settings .quick-menu-toggle .quick-toggle-arrow { background: rgba(0, 0, 0, 0.07) !important; background-color: rgba(0, 0, 0, 0.07) !important; color: rgba(0, 0, 0, 0.85); }
+.bms-popup-background-light .quick-settings .quick-menu-toggle .quick-toggle:hover,
+.bms-popup-surface-light .quick-settings .quick-menu-toggle .quick-toggle:hover,
+.bms-popup-background-light .quick-settings StButton.quick-toggle:hover,
+.bms-popup-surface-light .quick-settings StButton.quick-toggle:hover,
+.bms-popup-background-light .quick-settings .quick-menu-toggle .quick-toggle-arrow:hover,
+.bms-popup-surface-light .quick-settings .quick-menu-toggle .quick-toggle-arrow:hover { background: rgba(0, 0, 0, 0.12) !important; background-color: rgba(0, 0, 0, 0.12) !important; }
+.bms-popup-background-light .quick-settings .quick-menu-toggle .quick-toggle:checked,
+.bms-popup-surface-light .quick-settings .quick-menu-toggle .quick-toggle:checked,
+.bms-popup-background-light .quick-settings StButton.quick-toggle:checked,
+.bms-popup-surface-light .quick-settings StButton.quick-toggle:checked,
+.bms-popup-background-light .quick-settings .quick-menu-toggle .quick-toggle-arrow:checked,
+.bms-popup-surface-light .quick-settings .quick-menu-toggle .quick-toggle-arrow:checked { background: rgba(0, 0, 0, 0.16) !important; background-color: rgba(0, 0, 0, 0.16) !important; color: rgba(0, 0, 0, 0.85); }
+/* the top bar's pill keeps its white text, so its glass is dark in both schemes */
+.bms-popup-background-dark #panel.island-panel #panelRight,
+.bms-popup-surface-dark #panel.island-panel #panelRight,
+.bms-popup-background-transparent #panel.island-panel #panelRight,
+.bms-popup-surface-transparent #panel.island-panel #panelRight,
+.bms-popup-background-light #panel.island-panel #panelRight,
+.bms-popup-surface-light #panel.island-panel #panelRight { background-color: rgba(16, 16, 20, 0.56) !important; border-color: rgba(255, 255, 255, 0.18); }
+#islandIsland.island-translucent .island-shelf-remove { background-color: rgba(255, 255, 255, 0.14); }
+#islandIsland.island-translucent .island-shelf-remove:hover { background-color: rgba(255, 255, 255, 0.26); }

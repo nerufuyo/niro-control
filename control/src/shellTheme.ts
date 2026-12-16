@@ -5,6 +5,7 @@
 // surfaces, one with dark text (Yaru's light look) gets light ones, so the text the theme draws is never put on a background it
 // was not made for. The extension measures that colour from the live shell (see `isDarkSurface`) and passes it in per group.
 // Foreground colours are never set here, and nothing lowers an opacity: only backgrounds carry alpha, never below the floors.
+import {FLOORS} from './appearance.js';
 import {EDGE, hexToRgb} from './appearanceTokens.js';
 import type {RGB} from './appearanceTokens.js';
 
@@ -46,10 +47,10 @@ export function shellStylesheet(look: ShellLook): string {
     const darkBase = baseColor(look.tint), lightBase: RGB = [250, 250, 252];
     const layer = (dark: boolean) => {
         const base = dark ? darkBase : lightBase;
-        return {surface: rgba(base, clamp(look.content, 70, 100) / 100), raised: rgba(dark ? lift(base, 8) : [255, 255, 255], clamp(look.elevated, 80, 100) / 100),
+        return {surface: rgba(base, clamp(look.content, FLOORS.content, 100) / 100), raised: rgba(dark ? lift(base, 8) : [255, 255, 255], clamp(look.elevated, FLOORS.elevated, 100) / 100),
             border: dark ? EDGE.borderDark : EDGE.borderLight, shadow: dark ? EDGE.shadowDark : EDGE.shadowLight};
     };
-    const bar = rgba(look.dark.panel ? darkBase : lightBase, clamp(look.sidebar, 70, 100) / 100);
+    const bar = rgba(look.dark.panel ? darkBase : lightBase, clamp(look.sidebar, FLOORS.sidebar, 100) / 100);
     const p = layer(look.dark.popup), q = layer(look.dark.quick), o = layer(look.dark.overview);
     const accentSolid = rgba(accent, 1), accentSoft = rgba(accent, 0.35);
     const own = look.own ?? {panel: false, popup: false, quick: false, overview: false};

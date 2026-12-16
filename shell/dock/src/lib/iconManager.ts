@@ -452,7 +452,7 @@ export class IconManager {
 
     // Initialize tooltip - add to top chrome layer like the dock
     this._tooltipText = new St.Label({
-      style_class: "dock-tooltip",
+      style_class: "dock-tooltip bms-popup-blur-target niro-glass",
       text: "",
       visible: false,
     });

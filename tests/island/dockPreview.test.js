@@ -14,7 +14,7 @@ const linger = () => {
 };
 class Actor {
     opacity = 255; y = 0; pending = null; hover = true;
-    constructor(p) { if (p?.style_class === 'dock-preview-popup') built++; this.clutter_text = {set_ellipsize() {}}; }
+    constructor(p) { if (p?.style_class?.startsWith('dock-preview-popup')) built++; this.clutter_text = {set_ellipsize() {}}; }
     ease(p) { this.pending = p; }                       // an animation stays "running" until the test says otherwise
     remove_all_transitions() { this.pending = null; }
     get_size() { return [100, 100]; }

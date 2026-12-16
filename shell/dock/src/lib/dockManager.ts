@@ -1039,6 +1039,7 @@ export class DockManager {
     this._bg.style = `
       background-color: rgba(${r}, ${g}, ${b}, ${alpha});
       border-radius: ${radius}px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
     `;
 
     // The blur is the Blur extension's (its strength too): it follows this switch.

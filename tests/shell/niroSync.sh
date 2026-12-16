@@ -70,9 +70,9 @@ ev "global.__N.set_string(\"color-scheme\", \"light\"); 1" > /dev/null; sleep 1.
 echo "GTK_FORCED_LIGHT $(grep -c "rgba(244, 244, 248" $CSS)" >> '"$OUT"'
 CSS3="'"$WORK"'/config/gtk-3.0/niro-glass.css"
 echo dark > '"$WORK"'/gtk3-answer; ev "global.__I.set_string(\"gtk-theme\", \"Whatever-1\"); 1" > /dev/null; sleep 2
-echo "GTK3_PROBE_DARK $(grep -c "rgba(16, 16, 20, 0.85" $CSS3)" >> '"$OUT"'
+echo "GTK3_PROBE_DARK $(grep -c "rgba(16, 16, 20, 0.78" $CSS3)" >> '"$OUT"'
 echo light > '"$WORK"'/gtk3-answer; ev "global.__I.set_string(\"gtk-theme\", \"Whatever-2\"); 1" > /dev/null; sleep 2
-echo "GTK3_PROBE_LIGHT $(grep -c "rgba(250, 250, 252, 0.85" $CSS3)" >> '"$OUT"'
+echo "GTK3_PROBE_LIGHT $(grep -c "rgba(250, 250, 252, 0.78" $CSS3)" >> '"$OUT"'
 echo unknown > '"$WORK"'/gtk3-answer; ev "global.__I.set_string(\"gtk-theme\", \"Whatever-3\"); 1" > /dev/null; sleep 2
 echo "GTK3_PROBE_UNKNOWN solid=$(grep -c "background-color: rgba(2[0-9]*, [0-9]*, [0-9]*, 1)" $CSS3) text=$(grep -c "\.view, textview text { color" $CSS3)" >> '"$OUT"'
 ev "new imports.gi.Gio.Settings({schema_id: \"org.gnome.desktop.a11y.interface\"}).set_boolean(\"high-contrast\", true); 1" > /dev/null; sleep 1.5

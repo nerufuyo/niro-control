@@ -37,7 +37,7 @@ export class Switcher {
 
         const monitor = Main.layoutManager.primaryMonitor;
         this._shade = new St.Bin({style: 'background-color: rgba(0, 0, 0, 0.45);', reactive: true, can_focus: true, x: monitor.x, y: monitor.y, width: monitor.width, height: monitor.height, x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER});
-        const panel = new St.BoxLayout({...VERTICAL, style: 'background-color: rgba(28, 28, 32, 0.92); border-radius: 20px; padding: 18px; spacing: 12px;'});
+        const panel = new St.BoxLayout({...VERTICAL, style_class: 'niro-switcher bms-popup-blur-target niro-glass', style: 'border-radius: 20px; padding: 18px; spacing: 12px;'});
         this._shade.set_child(panel);
         for (let start = 0; start < windows.length; start += this._cols) {
             const row = new St.BoxLayout({style: 'spacing: 12px;'});
