@@ -2,6 +2,12 @@
 <schemalist>
   <schema id="org.gnome.shell.extensions.dock"
           path="/org/gnome/shell/extensions/dock/">
+    <key name="dock-style" type="i">
+      <default>0</default>
+      <range min="0" max="1"/>
+      <summary>Dock style</summary>
+      <description>The look of the dock: like macOS, floating and magnifying, or like Windows 11, a bar along the whole bottom edge with small icons in its middle. The Windows 11 style caps icons at 24 pixels and does not magnify (0=macOS, 1=Windows 11)</description>
+    </key>
     <key name="icon-size" type="i">
       <default>38</default>
       <range min="16" max="128"/>

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the control panel's catalog from the schemas: docs/control-panel-items.{md,csv} and control/src/catalog.ts.
 
-Every setting the panel shows is one item here (242 in all). The schemas are the source of truth for keys, types, ranges and
+Every setting the panel shows is one item here (243 in all). The schemas are the source of truth for keys, types, ranges and
 defaults; this script adds what a person sees (title, help, group), the control to use, and a few UI-only hints
 (advanced, managed by Look, depends on). Run it again after a schema changes (`make catalog`)."""
 import csv, json, re, xml.etree.ElementTree as ET
@@ -25,7 +25,7 @@ UNITS = {'icon-size': 'px', 'dock-border-radius': 'px', 'preview-scale': 'px', '
          'magnification-falloff': 'px', 'usage-warn': '%', 'usage-critical': '%', 'dock-opacity': '%', 'glass-tint': '%',
          'top-bar-opacity': '%', 'border-width': 'px', 'opacity': '%', 'blur-strength': '%', 'magnification-framerate': 'fps'}
 # Whole numbers that are really choices (the schema gives the meaning in its help text).
-ENUMS = {'dock-position': ['Bottom', 'Left', 'Right', 'Top'], 'dock-workspace-mode': ['All workspaces', 'Current workspace only'],
+ENUMS = {'dock-style': ['macOS', 'Windows 11'], 'dock-position': ['Bottom', 'Left', 'Right', 'Top'], 'dock-workspace-mode': ['All workspaces', 'Current workspace only'],
          'running-indicator-style': ['Dots, one per window', 'Bar'], 'show-applications-button-position': ['Start', 'End']}
 RANGES = {'icon-size': (16, 128), 'icon-spacing': (0, 24), 'dock-padding': (2, 40), 'dock-border-radius': (0, 40), 'animation-duration': (0, 1000), 'magnification-falloff': (40, 300),
           'magnification-framerate': (15, 144), 'icon-quality': (0, 4), 'show-threshold': (0, 200), 'preview-scale': (100, 400),
@@ -53,6 +53,9 @@ DEPENDS = {
     'island.hover-delay': ('island.open-on', 'eq', 'hover'), 'island.auto-hide-delay': ('island.auto-hide', 'ne', 'off'),
     'island.event-alert-minutes': ('island.event-alerts', 'on', None),
     'island.call-preview': ('island.call-activity', 'on', None),
+    # the Windows 11 style is at the bottom, square and does not magnify
+    'dock.dock-position': ('dock.dock-style', 'eq', '0'), 'dock.dock-border-radius': ('dock.dock-style', 'eq', '0'),
+    'dock.magnification-enabled': ('dock.dock-style', 'eq', '0'),
     'dock.preview-scale': ('dock.window-previews', 'on', None), 'dock.magnification-scale': ('dock.magnification-enabled', 'on', None),
     'dock.magnification-falloff': ('dock.magnification-enabled', 'on', None), 'dock.running-indicator-style': ('dock.running-indicators', 'on', None),
     'dock.show-applications-button-position': ('dock.show-applications-button', 'on', None), 'dock.show-threshold': ('dock.auto-hide', 'on', None),
@@ -279,7 +282,7 @@ items += [
 ids = [i['id'] for i in items]
 assert len(ids) == len(set(ids)), 'duplicate ids'
 from collections import Counter; print(dict(Counter(i['menu'] for i in items)), dict(Counter((i['menu'],i['group']) for i in items if i['menu']=='Dock')))
-assert len(items) == 242, f'expected 242 items, got {len(items)}'
+assert len(items) == 243, f'expected 243 items, got {len(items)}'
 for i in items:
     assert '&' not in re.sub(r'&\s', '', i['title'] + i['help']) or '&apos;' not in i['title'], i
 

@@ -45,6 +45,21 @@ export default class DockPreferences extends ExtensionPreferences {
     });
     page.add(positionGroup);
 
+    const styleRow = new Adw.ComboRow({
+      title: "Dock style",
+      subtitle:
+        "macOS: a floating dock. Windows 11: a bar along the bottom with small, centred icons",
+      model: new Gtk.StringList({ strings: ["macOS", "Windows 11"] }),
+      selected: settings.get_int("dock-style"),
+    });
+    this._signals.connect(styleRow, "notify::selected", () => {
+      settings.set_int("dock-style", styleRow.selected);
+    });
+    this._signals.connect(settings, "changed::dock-style", () => {
+      styleRow.selected = settings.get_int("dock-style");
+    });
+    positionGroup.add(styleRow);
+
     const positionModel = new Gtk.StringList({
       strings: ["Bottom", "Left", "Right", "Top"],
     });

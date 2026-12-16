@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
-import {contrast, glassAlpha, stylesheet, textContrast, tokens} from '../../control/build/appearanceTokens.js';
+import {contrast, glassAlpha, overGlass, stylesheet, textContrast, tokens} from '../../control/build/appearanceTokens.js';
 
 const WALLPAPERS = {black: [0, 0, 0], white: [255, 255, 255], mid: [128, 128, 128], red: [220, 40, 40], sky: [120, 180, 240]};
 const OPACITIES = [0, 20, 50, 80, 100];
@@ -35,7 +35,8 @@ test('the stylesheet: foreground colours carry no opacity property, libadwaita d
         assert.deepEqual([...css.matchAll(/opacity: ([^;]+);/g)].map(m => m[1]).filter(v => v !== '1'), []);
     }
     // the only thing in the stylesheet that depends on the opacity is the glass colour
-    const strip = css => css.replace(/@define-color niro_glass [^;]+;/, '');
+    // (and the surfaces over it, which take the glass into account so that the two add up to what they say)
+    const strip = css => css.replace(/@define-color niro_(glass|sidebar|content) [^;]+;/g, '');
     assert.equal(strip(stylesheet('dark', 10)), strip(stylesheet('dark', 100)));
 });
 
@@ -59,6 +60,14 @@ test('the dark tint is used for the glass only when it is dark; a light tint fal
     assert.deepEqual(tokens('dark', 80, '#FFFFFF').glass.rgb, [20, 20, 24]);
     assert.deepEqual(tokens('dark', 80, 'nonsense').glass.rgb, [20, 20, 24]);
     assert.deepEqual(tokens('light', 80, '#101820').glass.rgb, [244, 244, 248]);
+});
+
+test('a surface over the glass adds up to what it says, not more', () => {
+    const together = (s, g) => 1 - (1 - g) * (1 - overGlass({rgb: [0, 0, 0], a: s}, g).a);
+    for (const [s, g] of [[0.73, 0.2], [0.78, 0.42], [0.9, 0.5]]) assert.ok(Math.abs(together(s, g) - s) < 1e-9, `${s} over ${g}`);
+    assert.ok(Math.abs(together(0.62, 0.42) - 0.73) < 1e-9, 'never clearer than what keeps text readable');
+    assert.equal(overGlass({rgb: [0, 0, 0], a: 1}, 1).a, 1);
+    assert.equal(overGlass({rgb: [0, 0, 0], a: 0.73}, 1).a, 0);
 });
 
 test('contrast helper: black on white is 21', () => assert.equal(Math.round(contrast([0, 0, 0], [255, 255, 255])), 21));

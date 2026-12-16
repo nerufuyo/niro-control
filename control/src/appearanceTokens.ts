@@ -27,7 +27,7 @@ export function glassAlpha(opacity: number): number {
 
 /** Solidity of the surfaces, 0 to 100 each (see appearance.ts for the floors that keep text readable). */
 export interface Surfaces {sidebar: number; content: number; elevated: number}
-export const DEFAULT_SURFACES: Surfaces = {sidebar: 72, content: 78, elevated: 82};
+export const DEFAULT_SURFACES: Surfaces = {sidebar: 73, content: 73, elevated: 82};
 
 export function tokens(scheme: Scheme, opacity: number, tint?: string, surfaces: Surfaces = DEFAULT_SURFACES): Tokens {
     const L = (rgb: RGB, a: number): Layer => ({rgb, a});
@@ -55,10 +55,18 @@ export function contrast(a: RGB, b: RGB): number {
     const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
     return (hi + 0.05) / (lo + 0.05);
 }
+/**
+ * A surface is painted over the glass, and two layers add up (0.42 and 0.78 make 0.87: all but solid). This is the alpha that makes the
+ * two together as solid as the surface says, never under 0.73, where secondary text on a card still reads over white. A solid one stays solid.
+ */
+export function overGlass(layer: Layer, glass: number): Layer {
+    const target = Math.max(layer.a, 0.73);
+    return {rgb: layer.rgb, a: layer.a >= 1 ? 1 : target <= glass ? 0 : (target - glass) / (1 - glass)};
+}
 /** The colour behind a row of text: wallpaper, glass, content, group. `where` says which of them the text sits on. */
 export function surfaceBehind(t: Tokens, wallpaper: RGB, where: 'group' | 'content' | 'sidebar'): RGB {
-    const glass = over(t.glass, wallpaper);
-    return where === 'group' ? over(t.group, over(t.content, glass)) : where === 'content' ? over(t.content, glass) : over(t.sidebar, glass);
+    const glass = over(t.glass, wallpaper), content = overGlass(t.content, t.glass.a);
+    return where === 'group' ? over(t.group, over(content, glass)) : where === 'content' ? over(content, glass) : over(overGlass(t.sidebar, t.glass.a), glass);
 }
 export function textContrast(t: Tokens, text: keyof Tokens, wallpaper: RGB, where: 'group' | 'content' | 'sidebar'): number {
     const bg = surfaceBehind(t, wallpaper, where);
@@ -73,8 +81,8 @@ export function stylesheet(scheme: Scheme, opacity: number, tint?: string, surfa
     const t = tokens(scheme, opacity, tint, surfaces);
     return `
 @define-color niro_glass ${rgba(t.glass)};
-@define-color niro_sidebar ${rgba(t.sidebar)};
-@define-color niro_content ${rgba(t.content)};
+@define-color niro_sidebar ${rgba(overGlass(t.sidebar, t.glass.a))};
+@define-color niro_content ${rgba(overGlass(t.content, t.glass.a))};
 @define-color niro_group ${rgba(t.group)};
 @define-color niro_elevated ${rgba(t.elevated)};
 @define-color niro_hover ${rgba(t.hover)};

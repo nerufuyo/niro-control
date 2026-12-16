@@ -13,7 +13,7 @@
 * `.dark-panel`
 */
 #panel.dark-panel {
-    background-color: rgba(30, 30, 33, 0.5) !important;
+    background-color: rgba(48, 48, 60, 0.48) !important;
     box-shadow: none !important;
     transition-duration: 500ms;
 }
@@ -555,13 +555,13 @@ StBoxLayout > StWidget > #dash.light-dash > .dash-background,
 StBoxLayout > StWidget > #dash.dark-dash > .dash-background,
 .dark-dash .multimonitor-dock .dash-background,
 .multimonitor-dock.dark-dash .dash-background {
-    background: rgba(30, 30, 33, 0.5) !important;
-    background-color: rgba(30, 30, 33, 0.5) !important;
+    background: rgba(48, 48, 60, 0.48) !important;
+    background-color: rgba(48, 48, 60, 0.48) !important;
     border: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 .dark-dash.plank-like-dock-bg {
-    background: rgba(30, 30, 33, 0.5) !important;
+    background: rgba(48, 48, 60, 0.48) !important;
     border: 1px solid rgba(255, 255, 255, 0.06) !important;
     box-shadow: none !important;
 }
@@ -927,7 +927,7 @@ StBoxLayout > StWidget > #dash.dark-dash > .dash-background,
 .bms-popup-surface-dark .clipboard-dialog,
 .bms-popup-background-dark .bms-popup-blur-target,
 .bms-popup-surface-dark .bms-popup-blur-target {
-    background: rgba(30, 30, 33, 0.5) !important;
+    background: rgba(48, 48, 60, 0.48) !important;
     border-color: rgba(255, 255, 255, 0.06);
 }
 
@@ -1325,7 +1325,7 @@ StBoxLayout > StWidget > #dash.dark-dash > .dash-background,
 .bms-popup-surface-dark .bms-keyboard-surface,
 .bms-popup-background-transparent .bms-keyboard-surface,
 .bms-popup-surface-transparent .bms-keyboard-surface {
-    background: rgba(30, 30, 33, 0.5) !important;
+    background: rgba(48, 48, 60, 0.48) !important;
     border: 1px solid rgba(255, 255, 255, 0.06);
 }
 
@@ -3943,7 +3943,7 @@ StBoxLayout > StWidget > #dash.dark-dash > .dash-background,
 
 .app-folder-dialog.appfolder-dialogs-dark {
     color: rgba(255, 255, 255, 0.9);
-    background-color: rgba(30, 30, 33, 0.5) !important;
+    background-color: rgba(48, 48, 60, 0.48) !important;
     border: 1px solid rgba(255, 255, 255, 0.06);
     box-shadow: none;
 }

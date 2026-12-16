@@ -6,8 +6,8 @@ Look,Tone,Accent colour,color,,#E8472B,"The accent of Niro's own surfaces: the i
 Look,Tone,Surface tint,color,,#1C1C1E,The colour of the dark surfaces: the dock and the search panel.,tint,niro.tint
 Look,Universal Appearance,Enable system-wide appearance,switch,,true,"Off puts every part of Universal Appearance to rest: the panel, the GNOME Shell parts and the GTK theme integration go back to their own look.",universal-enabled,niro.universal-enabled
 Look,Universal Appearance,Appearance preset,select,Balanced / Crystal / Solid / Performance / Custom,balanced,"Balanced glass: subtle transparency, strong readability.",preset,niro.preset
-Look,Universal Appearance,Sidebar opacity,stepper,62–100,72,"How solid sidebars are over the glass, from 62 to 100.",sidebar-opacity,niro.sidebar-opacity
-Look,Universal Appearance,Content surface opacity,stepper,66–100,78,"How solid the main content area is over the glass, from 66 to 100.",content-opacity,niro.content-opacity
+Look,Universal Appearance,Sidebar opacity,stepper,62–100,73,"How solid sidebars are over the glass, from 62 to 100.",sidebar-opacity,niro.sidebar-opacity
+Look,Universal Appearance,Content surface opacity,stepper,66–100,73,"How solid the main content area is over the glass, from 66 to 100.",content-opacity,niro.content-opacity
 Look,Universal Appearance,Elevated surface opacity,stepper,70–100,82,"How solid raised things (menus, popups, previews) are, from 70 to 100.",elevated-opacity,niro.elevated-opacity
 Look,Universal Appearance,Light or dark,select,System / Dark / Light,system,The scheme of the control panel.,color-scheme,niro.color-scheme
 Look,Schedule,"Light by day, dark by night",switch,,false,Switches GNOME between its light and dark style at the two times below.,theme-schedule,niro.theme-schedule
@@ -140,6 +140,7 @@ Island,AI Usage,Show DeepSeek's balance,switch,,false,"The money left on your De
 Island,AI Usage,Warn at this share of a limit (%),slider,50–99,80,,usage-warn,island.usage-warn
 Island,AI Usage,Warn again at this share of a limit (%),slider,50–100,95,,usage-critical,island.usage-critical
 Island,Alerts,"Play a sound when a focus session or break ends, and for reminders",switch,,true,,chimes,island.chimes
+Dock,Appearance,Dock style,select,macOS / Windows 11,0,"The look of the dock: like macOS, floating and magnifying, or like Windows 11, a bar along the whole bottom edge with small icons in its middle.",dock-style,dock.dock-style
 Dock,Appearance,Icon size,slider,16–128,38,Size of dock icons in pixels (16-128),icon-size,dock.icon-size
 Dock,Applications and Indicators,Auto-hide,switch,,true,Whether to auto-hide the dock when the pointer moves away.,auto-hide,dock.auto-hide
 Dock,Applications and Indicators,Hide under maximized and full-screen windows,switch,,true,"The dock stays up on the desktop and over small windows, and slides away while a maximized or full-screen window covers it; the screen edge brings it…",hide-when-maximized,dock.hide-when-maximized

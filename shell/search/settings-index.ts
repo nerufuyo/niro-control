@@ -1413,6 +1413,16 @@ export const INDEX = [
   "managed": false
  },
  {
+  "id": "dock.dock-style",
+  "menu": "Dock",
+  "group": "Appearance",
+  "title": "Dock style",
+  "help": "The look of the dock: like macOS, floating and magnifying, or like Windows 11, a bar along the whole bottom edge with small icons in its middle.",
+  "key": "dock-style",
+  "kind": "select",
+  "managed": false
+ },
+ {
   "id": "dock.icon-size",
   "menu": "Dock",
   "group": "Appearance",
