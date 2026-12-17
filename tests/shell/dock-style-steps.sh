@@ -1,5 +1,5 @@
-# The two dock styles in a real shell: Windows 11 is a flush bar along the whole bottom edge (also for a dock set to a side) with
-# small icons in its middle and no magnification; switching back gives the macOS dock as it was. Sourced by dock-session.sh:
+# The two dock styles in a real shell: Windows 11 sits flush on the bottom edge (also for a dock set to a side) with small
+# icons in its middle, nothing painted behind them and no magnification; switching back gives the macOS dock as it was. Sourced by dock-session.sh:
 #   tests/shell/dock-session.sh shell/dock tests/shell/dock-style-steps.sh <outdir>      (prints ok/FAIL lines and DOCK_STYLE_FAILS n)
 HERE_STEPS=$(dirname "$STEPS")
 T="global.__t"
@@ -25,6 +25,8 @@ WIN=$(E "$LOOK"); shot windows11
 read -r X W GAP ICON CENTRED MAG <<< "$WIN"
 ok "Windows 11: the bar runs along the whole bottom edge" "$([ "$X" = 0 ] && [ "$W" = "$WIDTH" ] && [ "$GAP" = 0 ] && echo 1 || echo 0)" "$WIN"
 ok "Windows 11: small centred icons, no magnification" "$([ "$ICON" -le 24 ] && [ "$CENTRED" = true ] && [ "$MAG" = false ] && echo 1 || echo 0)" "$WIN"
+BARE=$(E "(function(){ const d = $T.dm(), n = d._bg.get_theme_node(); return [n.get_background_color().alpha, n.get_border_width(imports.gi.St.Side.TOP), d._bg.reactive, d._container.has_style_class_name('niro-dock-blur')].join(' '); })()")
+ok "Windows 11: no background, edge or blur, and clicks pass its empty ends" "$([ "$BARE" = "0 0 false false" ] && echo 1 || echo 0)" "$BARE"
 FOCUS=$(E "[...$T.im()._icons.values()].filter(a => a.has_style_pseudo_class('checked')).length")
 ok "Windows 11: the focused app's icon is marked" "$([ "$FOCUS" = 1 ] && echo 1 || echo 0)" "$FOCUS icons marked"
 
