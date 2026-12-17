@@ -486,6 +486,12 @@ fn parse_answer(text: &str) -> anyhow::Result<Answer> {
     if let Some(actions) = value["actions"].as_array_mut() {
         for action in actions.iter_mut().filter_map(Value::as_object_mut) {
             action.retain(|_, field| !field.is_null());
+            // Back from its JSON text (see `strict`).
+            if let Some(args) = action.get("args").and_then(Value::as_str)
+                && let Ok(object @ Value::Object(_)) = serde_json::from_str(args)
+            {
+                action.insert("args".into(), object);
+            }
         }
     }
     let mut answer: Answer = serde::Deserialize::deserialize(&value)?;
@@ -562,6 +568,10 @@ fn strict(schema: &str) -> anyhow::Result<String> {
         let keys = match object.get_mut("properties") {
             Some(Value::Object(properties)) => {
                 for (key, property) in properties.iter_mut() {
+                    // A free-form object (`args`) is refused when strict: asked for as its JSON text instead.
+                    if property["type"] == "object" && property.get("properties").is_none() {
+                        *property = serde_json::json!({"type": "string", "description": "a JSON object, as text"});
+                    }
                     tighten(property);
                     if !required.contains(key) {
                         if let Some(kind) = property.get("type").cloned() {
@@ -810,6 +820,13 @@ mod tests {
         assert_eq!(item["additionalProperties"], false);
         let fields = item["properties"].as_object().unwrap().len();
         assert!(fields > 15 && item["required"].as_array().unwrap().len() == fields);
+        // A free-form object is asked for as text, and read back as the object.
+        assert_eq!(item["properties"]["args"]["type"], serde_json::json!(["string", "null"]));
+        let answer = parse_answer(
+            r#"{"say":"","actions":[{"type":"niro","action":"profile.apply","args":"{\"id\":\"gaming\"}"}]}"#,
+        )
+        .unwrap();
+        assert_eq!(answer.actions[0]["args"]["id"], "gaming");
         // The action type stays required and limited to the known ones.
         assert_eq!(item["properties"]["type"]["type"], "string");
         assert!(item["properties"]["type"]["enum"].is_array());
