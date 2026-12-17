@@ -61,6 +61,7 @@ import {GREETING, InstalledApps, UNDO_MS, VoiceView, stopUnit, actionTypes, aiSe
 import {autoHide, revealBand} from './visibilityRules.js';
 import {BarHider} from './barHider.js';
 import {SessionRestore} from './sessionRestore.js';
+import {ScreenControl} from './screen.js';
 import {TextWriter} from './writer.js';
 import * as Motion from './motion.js';
 import {Coalescer, SurfacePresenter, alertMotion} from './surfaceMotion.js';
@@ -329,6 +330,7 @@ export class Controller {
         this._appUsage = new AppUsage(this._daemon);
         this._clearingAppUsage = false;
         this._writer = new TextWriter(this._clipboard);
+        this._screen = new ScreenControl(this._clipboard.keyboard, this._writer);
     }
 
     /** The island and its closed, alert and voice views; the pages follow a step at a time. */
@@ -3025,6 +3027,9 @@ export class Controller {
         const state = this._daemon.state.assistant;
         if (!state)
             return;
+        // Screen control is allowed for one request at a time.
+        if (!VOICE_WORKING.includes(state.phase))
+            this._screen.end();
         // Built again (turned back on after a lock) while a request was at work: it carries on as if asked with the
         // island closed. A batch island-daemon still waits on is told as cut short, never run twice (it may have happened).
         if (!this._assistantSeen) {
@@ -3347,6 +3352,9 @@ export class Controller {
             notifications: this._notifications,
             target: this._voiceTarget,
             writer: this._writer,
+            screen: this._screen,
+            // Out of the way of what it looks at; the request carries on as with the island closed.
+            close: () => this._voiceOpen && this.collapse(),
             decide: action => this._decide(action),
             // The answer shows for a moment, then the page.
             showNotifications: () => this._later('voice-page', 1200, () => {
@@ -3527,6 +3535,7 @@ export class Controller {
         // The views listen to the services below, so they go first.
         this._destroyMirrors();
         this._island.destroy();
+        this._screen.destroy();
         this._writer.destroy();
         this._installedApps.destroy();
         this._appUsage.destroy();
@@ -3620,7 +3629,7 @@ export class Controller {
         for (const part of [this._sessionRestore, this._barHider])
             part?.destroy();
         this._sessionRestore = this._barHider = null;
-        for (const service of [this._topBar, this._writer, this._appUsage, this._clipboard, this._focusMode, this._call,
+        for (const service of [this._topBar, this._screen, this._writer, this._appUsage, this._clipboard, this._focusMode, this._call,
             this._privacy, this._audio, this._notifications, this._daemon])
             service?.destroy();
         this._settings = null;

@@ -1377,6 +1377,12 @@ const ACTIONS = {
     },
     screenshot: (_action, {closeThen}) => closeThen(() => Main.screenshotUI.open()),
     lock: (_action, {closeThen}) => closeThen(() => Main.screenShield?.lock(true)),
+    // The AI's eyes and hands (see screen.ts): allowed once per request.
+    look: (_action, {screen, decide, close}) => screen.look(decide, close),
+    click: (action, {screen}) => screen.click(action),
+    scroll: (action, {screen}) => screen.scroll(action),
+    press: (action, {screen}) => screen.press(action),
+    type_text: (action, {screen}) => screen.type(action),
     // Closed first, so the keys go back to the window the user asked from.
     write: ({text}, {closeThen, target, writer}) => {
         if (typeof text === 'string' && text)

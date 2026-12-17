@@ -29,6 +29,7 @@ island-core = { path = "crates/island-core" }
 niro-flow = { path = "crates/niro-flow" }
 
 anyhow = "1"
+base64 = "0.22"
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
 dirs = "6"
 # Plain log lines: the journal adds the time, and filters are simple module names.

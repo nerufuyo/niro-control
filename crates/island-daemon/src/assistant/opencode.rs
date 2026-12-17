@@ -124,6 +124,8 @@ pub struct Opencode {
     opencode2: bool,
     pub conversation: Option<String>,
     pub web: bool,
+    /// A picture to send with the next turn (the screen).
+    pub image: Option<PathBuf>,
 }
 
 /// One turn's settings, merged over `config()`: Island's prompt, and web search off unless `web`.
@@ -274,6 +276,7 @@ impl Opencode {
             ),
             conversation: resume.map(str::to_owned),
             web: true,
+            image: None,
         })
     }
 
@@ -295,13 +298,16 @@ impl Opencode {
             }
         }
         // A resumed session opencode no longer has (deleted, or never stored): start a new one, once.
-        match answer {
+        let answer = match answer {
             Err(err) if self.conversation.is_some() && session_missing(&err) => {
                 self.conversation = None;
                 self.turn(prompt, activity).await
             }
             other => other,
-        }
+        };
+        // Kept until here for the retries, and for no later turn.
+        self.image = None;
+        answer
     }
 
     /// One `opencode run`.
@@ -346,6 +352,10 @@ impl Opencode {
         }
         if let Some(id) = &self.conversation {
             command.arg(format!("--session={id}"));
+        }
+        // With `=`: --file takes a list, and would swallow what follows it.
+        if let Some(path) = &self.image {
+            command.arg(format!("--file={}", path.display()));
         }
         let mut child = child::spawn(&mut command)
             .context("could not start opencode; is opencode installed?")?;

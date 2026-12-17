@@ -89,6 +89,8 @@ pub struct Codex {
     ready: bool,
     pub conversation: Option<String>,
     pub web: bool,
+    /// A picture to send with the next turn (the screen).
+    pub image: Option<PathBuf>,
     program: PathBuf,
     /// Counted for `prune` until the process above is gone (dropped after it).
     _alive: Alive,
@@ -184,6 +186,7 @@ impl Codex {
             ready: false,
             conversation: resume.map(str::to_owned),
             web,
+            image: None,
             program: program.to_owned(),
             _alive: alive,
         };
@@ -309,7 +312,11 @@ impl Codex {
     ) -> anyhow::Result<Answer> {
         self.open().await?;
         let thread = self.conversation.clone().unwrap_or_default();
-        let params = json!({"threadId": thread, "input": [{"type": "text", "text": prompt}],
+        let mut input = vec![json!({"type": "text", "text": prompt})];
+        if let Some(path) = self.image.take() {
+            input.insert(0, json!({"type": "localImage", "path": path}));
+        }
+        let params = json!({"threadId": thread, "input": input,
             "outputSchema": self.schema, "effort": effort()});
         let started = self.send("turn/start", params).await?;
         let mut turn = None;
