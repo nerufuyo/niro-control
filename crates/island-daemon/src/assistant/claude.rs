@@ -10,6 +10,7 @@ use std::process::Stdio;
 use std::sync::{Arc, Mutex};
 
 use anyhow::{Context, bail};
+use base64::Engine as _;
 use chrono::{DateTime, Local, NaiveDate};
 use serde::Deserialize;
 use serde_json::Value;
@@ -32,6 +33,8 @@ pub struct Claude {
     stderr: Arc<Mutex<VecDeque<String>>>,
     pub conversation: Option<String>,
     pub web: bool,
+    /// A picture to send with the next turn (the screen).
+    pub image: Option<PathBuf>,
     /// What it was started with, to start it again (see `cut_web`).
     launch: (PathBuf, String, PathBuf, String),
 }
@@ -121,6 +124,7 @@ impl Claude {
             stderr,
             conversation: resume.map(str::to_owned),
             web,
+            image: None,
             launch: (
                 program.to_owned(),
                 model.to_owned(),
@@ -155,8 +159,12 @@ impl Claude {
         activity: Option<&UnboundedSender<String>>,
         draft: Option<&UnboundedSender<String>>,
     ) -> anyhow::Result<Answer> {
+        let content = match self.image.take() {
+            Some(path) => with_image(prompt, &path)?,
+            None => prompt.into(),
+        };
         let message =
-            serde_json::json!({"type": "user", "message": {"role": "user", "content": prompt}});
+            serde_json::json!({"type": "user", "message": {"role": "user", "content": content}});
         // Claude Code that quit at once (signed out) still left its reason on stdout: read it then.
         let sent = self
             .stdin
@@ -206,6 +214,16 @@ impl Claude {
         sent.context("claude stopped")?;
         bail!("claude stopped")
     }
+}
+
+/// A user message's content holding the picture at `path` before the words.
+fn with_image(prompt: &str, path: &Path) -> anyhow::Result<Value> {
+    let png = std::fs::read(path).context("could not read the screenshot")?;
+    Ok(serde_json::json!([
+        {"type": "image", "source": {"type": "base64", "media_type": "image/png",
+            "data": base64::engine::general_purpose::STANDARD.encode(png)}},
+        {"type": "text", "text": prompt},
+    ]))
 }
 
 /// What Claude starts doing in a message, for the island: its web searches and the pages it reads.

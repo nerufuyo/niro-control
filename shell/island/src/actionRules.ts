@@ -46,6 +46,11 @@ export function describeActions(actions = []) {
         screenshot: 'Taking a screenshot…',
         lock: 'Locking the screen…',
         write: 'Typing it out…',
+        look: 'Looking at the screen…',
+        click: 'Clicking…',
+        scroll: 'Scrolling…',
+        press: `Pressing ${first.keys ?? 'a key'}…`,
+        type_text: 'Typing…',
     }[first.type] ?? 'Working on it…';
     return actions.length > 1 ? `${what.replace(/…$/, '')} and ${actions.length - 1} more…` : what;
 }
@@ -122,6 +127,44 @@ export function linkCard(url, id) {
         return null;
     return {id, link: true, why: /^mailto:/i.test(url) ? 'Write this email?' : 'Open this link?', command: url,
         status: 'waiting'};
+}
+
+/** The card that asks, once per request, to let the AI see and use the screen. */
+export function screenCard(id) {
+    return {id: `screen-${id}`, link: true, screen: true, why: 'Let Island use your screen?',
+        detail: 'Your AI sees it. Move the mouse to stop.', command: 'see the screen, click and type', status: 'waiting'};
+}
+
+/** Longest side of the picture the AI gets: models shrink larger ones, and their x, y would then miss. */
+export const LOOK_EDGE = 1366;
+
+/** Picture point (x, y) on the stage, `factor` stage pixels to one of the picture; null if it is off it. */
+export function toStage(x, y, factor, width, height) {
+    if (!Number.isFinite(x) || !Number.isFinite(y))
+        return null;
+    const at = [x * factor, y * factor];
+    return at[0] >= 0 && at[1] >= 0 && at[0] < width && at[1] < height ? at : null;
+}
+
+const MODIFIERS = {ctrl: 0xffe3, shift: 0xffe1, alt: 0xffe9};
+const KEYS = {
+    return: 0xff0d, enter: 0xff0d, tab: 0xff09, escape: 0xff1b, esc: 0xff1b, backspace: 0xff08, delete: 0xffff,
+    space: 0x20, left: 0xff51, up: 0xff52, right: 0xff53, down: 0xff54, home: 0xff50, end: 0xff57,
+    pageup: 0xff55, pagedown: 0xff56,
+    ...Object.fromEntries(Array.from({length: 12}, (_, i) => [`f${i + 1}`, 0xffbe + i])),
+};
+
+/** The keysyms `keys` ("ctrl+l", "Return") holds down in order; null for none the AI may press: Super and
+ * Ctrl+Alt are the desktop's shortcuts, and Alt+F2 runs commands. */
+export function keysyms(keys) {
+    const parts = String(keys ?? '').toLowerCase().split('+').map(part => part.trim().replaceAll('_', ''));
+    const last = parts.pop();
+    const key = KEYS[last] ?? (/^[\x21-\x7e]$/.test(last) ? last.charCodeAt(0) : null);
+    if (!key || !parts.every(part => Object.hasOwn(MODIFIERS, part)))
+        return null;
+    if (parts.includes('alt') && (parts.includes('ctrl') || last === 'f2'))
+        return null;
+    return [...parts.map(part => MODIFIERS[part]), key];
 }
 
 /** The line `command` is typed into a terminal as, its lines joined by `&&` (a newline would be an Enter of its

@@ -299,6 +299,21 @@ impl Brain {
         Ok(())
     }
 
+    /// Whether it takes pictures, so it can see the screen.
+    pub fn sees(&self) -> bool {
+        matches!(self, Brain::Claude(_) | Brain::Codex(_) | Brain::Opencode(_))
+    }
+
+    /// The picture at `path` goes with the next turn (see `sees`).
+    pub fn see(&mut self, path: PathBuf) {
+        match self {
+            Brain::Claude(claude) => claude.image = Some(path),
+            Brain::Codex(codex) => codex.image = Some(path),
+            Brain::Opencode(opencode) => opencode.image = Some(path),
+            Brain::Agy(_) | Brain::Grok(_) => {}
+        }
+    }
+
     /// Gets ready for the first turn, so it need not wait: Codex opens its conversation now.
     pub async fn warm(&mut self) -> anyhow::Result<()> {
         match self {

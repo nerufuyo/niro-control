@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
-import {ROOT_WRAPPER, RUN_WRAPPER, describeActions, failed, linkCard, namesProject, outcomeOf, runnable, slotsFor, stoppable, terminalLine} from '../../shell/island/build/src/actionRules.js';
+import {ROOT_WRAPPER, RUN_WRAPPER, describeActions, failed, keysyms, linkCard, namesProject, outcomeOf, runnable, slotsFor, stoppable, terminalLine, toStage} from '../../shell/island/build/src/actionRules.js';
 
 test('an action says what it did, or why it could not', () => {
     assert.deepEqual(outcomeOf(undefined), {ok: true, detail: ''});
@@ -135,4 +135,21 @@ test('action titles and descriptions have no apostrophe or quote: gdbus prints s
     const src = readFileSync(new URL('../../shell/search/actions.ts', import.meta.url), 'utf8');
     for (const m of src.matchAll(/id: '([a-z.]+)', title: '((?:[^'\\]|\\.)*)', description: '((?:[^'\\]|\\.)*)'/g))
         assert.ok(!/['"\\]/.test(m[2] + m[3]), `${m[1]}: ${m[2]} / ${m[3]}`);
+});
+
+test('the AI presses keys of the window, never the desktop\'s own shortcuts', () => {
+    assert.deepEqual(keysyms('Return'), [0xff0d]);
+    assert.deepEqual(keysyms('ctrl+L'), [0xffe3, 0x6c]);
+    assert.deepEqual(keysyms('ctrl+shift+Tab'), [0xffe3, 0xffe1, 0xff09]);
+    assert.deepEqual(keysyms('page_down'), [0xff56]);
+    assert.deepEqual(keysyms('alt+F4'), [0xffe9, 0xffc1]);
+    for (const keys of ['super', 'super+a', 'alt+F2', 'ctrl+alt+t', 'ctrl+alt+Delete', 'hello', '', undefined, 'constructor+a'])
+        assert.equal(keysyms(keys), null, String(keys));
+});
+
+test('a point on the screenshot becomes one on the screen', () => {
+    assert.deepEqual(toStage(683, 384, 1920 / 1366, 1920, 1080), [683 * (1920 / 1366), 384 * (1920 / 1366)]);
+    assert.equal(toStage(1366, 0, 1920 / 1366, 1920, 1080), null);
+    assert.equal(toStage(-1, 5, 1, 1920, 1080), null);
+    assert.equal(toStage(undefined, 5, 1, 1920, 1080), null);
 });

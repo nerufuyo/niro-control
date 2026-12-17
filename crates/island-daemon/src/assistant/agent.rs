@@ -32,7 +32,16 @@ const SLOW_ACTIONS: &[(&str, Duration)] = &[
     // The user is asked first (Run or Deny), and may take a while; unanswered, it denies itself.
     ("run", APPROVAL),
     ("open_url", APPROVAL),
+    // The first look of a request asks the user to allow it.
+    ("look", APPROVAL),
 ];
+/// The actions that see and use the screen (screen.ts in the extension).
+const SCREEN: &[&str] = &["look", "click", "scroll", "press", "type_text"];
+/// A request working on the screen may take this many steps: each move needs another look.
+const MAX_SCREEN_STEPS: usize = 30;
+/// Said instead of looking to an AI that takes no pictures.
+const BLIND: &str = "This AI cannot see the screen, so nothing was looked at, clicked or typed. Say so: the \
+                     user can pick Claude, Codex or opencode in Settings.";
 /// A command or a link waits this long for Run or Deny (the extension says Deny then).
 pub const APPROVAL: Duration = Duration::from_secs(10 * 60);
 /// Desktop actions that run once the island has closed (typing at the cursor, a screenshot, locking,
@@ -130,6 +139,37 @@ pub fn after_close(action: &Value) -> bool {
     action["type"]
         .as_str()
         .is_some_and(|kind| AFTER_CLOSE.contains(&kind))
+}
+
+/// One of `SCREEN`.
+fn is_screen(action: &Value) -> bool {
+    action["type"]
+        .as_str()
+        .is_some_and(|kind| SCREEN.contains(&kind))
+}
+
+/// Where the extension puts the screenshot for the AI: in the user's runtime folder, which only they can read.
+fn screen_file() -> PathBuf {
+    // Tests run at once, one thread each, and never touch the session's own file.
+    #[cfg(test)]
+    return std::env::temp_dir().join(format!(
+        "niro-screen-{}-{:?}.png",
+        std::process::id(),
+        std::thread::current().id()
+    ));
+    #[cfg(not(test))]
+    dirs::runtime_dir()
+        .unwrap_or_else(crate::store::data_dir)
+        .join("niro-screen.png")
+}
+
+/// Takes the screenshot away however the request ends.
+struct Picture(PathBuf);
+
+impl Drop for Picture {
+    fn drop(&mut self) {
+        std::fs::remove_file(&self.0).ok();
+    }
 }
 
 /// The user's home folder, empty if it cannot be found.
@@ -306,6 +346,12 @@ pub trait Ask {
 
     /// Turns its web search and page reading off for the rest of the conversation.
     async fn cut_web(&mut self) -> anyhow::Result<()>;
+
+    /// Whether it takes pictures, so it can see the screen.
+    fn sees(&self) -> bool;
+
+    /// The picture at `path` goes with the next prompt.
+    fn see(&mut self, path: PathBuf);
 }
 
 impl Ask for Brain {
@@ -325,6 +371,14 @@ impl Ask for Brain {
 
     async fn cut_web(&mut self) -> anyhow::Result<()> {
         Brain::cut_web(self).await
+    }
+
+    fn sees(&self) -> bool {
+        Brain::sees(self)
+    }
+
+    fn see(&mut self, path: PathBuf) {
+        Brain::see(self, path);
     }
 }
 
@@ -369,7 +423,13 @@ pub async fn think(
     let mut ran = Vec::new();
     let mut nudged = false;
     let mut niro_seen = super::niro::Seen::default();
-    for _ in 0..MAX_STEPS {
+    let picture = Picture(screen_file());
+    std::fs::remove_file(&picture.0).ok();
+    let mut on_screen = false;
+    for step in 0..MAX_SCREEN_STEPS {
+        if step >= MAX_STEPS && !on_screen {
+            break;
+        }
         let (calls, mut actions): (Vec<Value>, Vec<Value>) =
             answer.actions.iter().cloned().partition(is_tool);
         // Once per request: an answer that says it cannot look, having never looked, is told it can.
@@ -378,8 +438,15 @@ pub async fn think(
             answer = ask_in_time(brain, NUDGE, out).await?;
             continue;
         }
+        // A look is only worth it with another answer after it, whatever `done` says.
+        let looks = actions.iter().any(|action| action["type"] == "look");
+        on_screen |= actions.iter().any(is_screen);
+        let blind = !brain.sees() && actions.iter().any(is_screen);
+        if blind {
+            actions.retain(|action| !is_screen(action));
+        }
         // Its answer: what can run now does, before it stands.
-        let last = calls.is_empty() && (answer.done || actions.is_empty());
+        let last = calls.is_empty() && !blind && !looks && (answer.done || actions.is_empty());
         if last {
             actions.retain(|action| !after_close(action));
             if actions.is_empty() {
@@ -396,6 +463,9 @@ pub async fn think(
             activity.send(answer.say.trim().to_owned()).ok();
         }
         let mut results = Vec::new();
+        if blind {
+            results.push(BLIND.into());
+        }
         // A file's words, or a command's output, may try to send themselves out.
         let mut private = false;
         for call in calls {
@@ -448,6 +518,9 @@ pub async fn think(
             }
             results.push(run_command(desk, out, &command, &mut ran, &mut private).await);
         }
+        // What is on the screen is as private as a file.
+        let seen = picture.0.exists();
+        private |= seen;
         // Off before the AI sees them.
         if private && !brain.web_cut() {
             (out.web_off)();
@@ -457,6 +530,10 @@ pub async fn think(
                  file of the user's was read or a command ran."
                     .into(),
             );
+        }
+        // After `cut_web`, which may start the AI again.
+        if seen {
+            brain.see(picture.0.clone());
         }
         activity.send(String::new()).ok();
         let next = if last {
@@ -475,6 +552,9 @@ pub async fn think(
             out,
         )
         .await?;
+        if seen {
+            std::fs::remove_file(&picture.0).ok();
+        }
     }
     // Out of steps: an answer stands as it is; one still at work says where it got to instead.
     let wants_more = answer.actions.iter().any(is_tool) || !answer.done;
@@ -491,7 +571,7 @@ pub async fn think(
     // Its actions go with the reply unchecked: never a command, offered only through `run_command`.
     answer
         .actions
-        .retain(|action| !is_tool(action) && action["type"] != "run");
+        .retain(|action| !is_tool(action) && !is_screen(action) && action["type"] != "run");
     answer.tools = used;
     answer.checks = checks;
     answer.ran = ran;
@@ -753,6 +833,9 @@ mod tests {
         prompts: Vec<String>,
         /// How many prompts it had been given when its web tools went.
         cut_at: Option<usize>,
+        /// An AI that takes no pictures, and how many it was given.
+        blind: bool,
+        pictures: usize,
     }
 
     impl Scripted {
@@ -761,6 +844,8 @@ mod tests {
                 answers: answers.into_iter().collect(),
                 prompts: Vec::new(),
                 cut_at: None,
+                blind: false,
+                pictures: 0,
             }
         }
     }
@@ -787,6 +872,14 @@ mod tests {
         async fn cut_web(&mut self) -> anyhow::Result<()> {
             self.cut_at = Some(self.prompts.len());
             Ok(())
+        }
+
+        fn sees(&self) -> bool {
+            !self.blind
+        }
+
+        fn see(&mut self, _path: PathBuf) {
+            self.pictures += 1;
         }
     }
 
@@ -1102,6 +1195,50 @@ mod tests {
         }
         assert_eq!(statuses.first().unwrap(), "waiting");
         assert_eq!(statuses.last().unwrap(), "done");
+    }
+
+    #[tokio::test]
+    async fn a_look_sends_the_screen_with_the_next_prompt() {
+        let mut brain = Scripted::new([
+            // Even said to be done, a look is answered with what it saw.
+            json!({"say": "", "actions": [{"type": "look"}]}),
+            json!({"say": "", "done": false, "actions": [{"type": "click", "x": 10, "y": 20}]}),
+            json!({"say": "Clicked.", "actions": []}),
+        ]);
+        let (activity, _steps) = tokio::sync::mpsc::unbounded_channel();
+        let (desk, handled) = desk_where(|action| {
+            if action["type"] == "look" {
+                std::fs::write(screen_file(), "png").unwrap();
+            }
+            true
+        });
+        let answer = think(&mut brain, "click ok", &out!(activity), &desk)
+            .await
+            .unwrap();
+        drop(desk);
+        assert_eq!(handled.await.unwrap(), 2);
+        assert_eq!((brain.pictures, answer.say.as_str()), (1, "Clicked."));
+        // The screen is as private as a file, and the picture does not stay.
+        assert_eq!(brain.cut_at, Some(1));
+        assert!(!screen_file().exists());
+    }
+
+    #[tokio::test]
+    async fn an_ai_that_takes_no_pictures_never_touches_the_screen() {
+        let mut brain = Scripted::new([
+            json!({"say": "", "done": false, "actions": [{"type": "look"}]}),
+            json!({"say": "I can't see the screen.", "actions": []}),
+        ]);
+        brain.blind = true;
+        let (activity, _steps) = tokio::sync::mpsc::unbounded_channel();
+        let (desk, handled) = desk();
+        let answer = think(&mut brain, "click ok", &out!(activity), &desk)
+            .await
+            .unwrap();
+        drop(desk);
+        assert_eq!(handled.await.unwrap(), 0);
+        assert!(brain.prompts[1].contains("cannot see the screen"));
+        assert!(answer.actions.is_empty());
     }
 
     #[tokio::test]

@@ -45,21 +45,23 @@ export class TextWriter {
         this._timeouts = new Set();
     }
 
-    /** Writes `text` into `target`, a window, if it is still the one in front. */
+    /** Writes `text` into `target`, a window, if it is still the one in front; returns whether it did. */
     write(text, target) {
         try {
             if (!text || this._destroyed || !this._isFront(target))
-                return;
+                return false;
             if (isTerminal(target)) {
                 console.warn('Island: not writing into a terminal, where a newline could run a command');
-                return;
+                return false;
             }
             if (canType(text))
                 this._type(text);
             else
                 this._paste(text.replace(/\r\n?/g, '\n'), target);
+            return true;
         } catch (e) {
             console.warn(`Island: could not write the text: ${e.message}`);
+            return false;
         }
     }
 

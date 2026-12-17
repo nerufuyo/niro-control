@@ -372,6 +372,7 @@ export const CommandCard = GObject.registerClass({
             this._statusText.text = done ?? text;
             this._status.style_class = `island-card-status ${styleClass}`;
         }
+        this._run.label_actor.text = card.screen ? 'Allow' : 'Run';
         this._foot.visible = waiting || running;
         this._deny.visible = this._run.visible = waiting;
         this._stopButton.visible = running;
