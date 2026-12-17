@@ -1417,7 +1417,7 @@ export const INDEX = [
   "menu": "Dock",
   "group": "Appearance",
   "title": "Dock style",
-  "help": "The look of the dock: like macOS, floating and magnifying, or like Windows 11, a bar along the whole bottom edge with small icons in its middle.",
+  "help": "The look of the dock: like macOS, floating and magnifying, or like Windows 11, small icons in the middle of the bottom edge with no bar behind them.",
   "key": "dock-style",
   "kind": "select",
   "managed": false

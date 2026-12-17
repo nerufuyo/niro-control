@@ -140,7 +140,7 @@ Island,AI Usage,Show DeepSeek's balance,switch,,false,"The money left on your De
 Island,AI Usage,Warn at this share of a limit (%),slider,50–99,80,,usage-warn,island.usage-warn
 Island,AI Usage,Warn again at this share of a limit (%),slider,50–100,95,,usage-critical,island.usage-critical
 Island,Alerts,"Play a sound when a focus session or break ends, and for reminders",switch,,true,,chimes,island.chimes
-Dock,Appearance,Dock style,select,macOS / Windows 11,0,"The look of the dock: like macOS, floating and magnifying, or like Windows 11, a bar along the whole bottom edge with small icons in its middle.",dock-style,dock.dock-style
+Dock,Appearance,Dock style,select,macOS / Windows 11,0,"The look of the dock: like macOS, floating and magnifying, or like Windows 11, small icons in the middle of the bottom edge with no bar behind them.",dock-style,dock.dock-style
 Dock,Appearance,Icon size,slider,16–128,38,Size of dock icons in pixels (16-128),icon-size,dock.icon-size
 Dock,Applications and Indicators,Auto-hide,switch,,true,Whether to auto-hide the dock when the pointer moves away.,auto-hide,dock.auto-hide
 Dock,Applications and Indicators,Hide under maximized and full-screen windows,switch,,true,"The dock stays up on the desktop and over small windows, and slides away while a maximized or full-screen window covers it; the screen edge brings it…",hide-when-maximized,dock.hide-when-maximized

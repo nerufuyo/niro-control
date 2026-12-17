@@ -75,7 +75,7 @@ export class DockManager {
     this._signals = new SignalManager();
   }
 
-  /** Style 1 (Windows 11): a flush bar along the whole bottom edge with small icons in its middle. */
+  /** Style 1 (Windows 11): small icons in the middle of the bottom edge, with no bar behind them. */
   private get _taskbar(): boolean {
     return this._settings?.get_int("dock-style") === 1;
   }
@@ -1077,18 +1077,19 @@ export class DockManager {
     // over blur, a little white in a grey tint: frosted rather than smoked; a chosen colour stays as picked
     const grey = Math.max(r, g, b) - Math.min(r, g, b) < 16;
     const milk = (c: number) => (blurEnabled && grey ? Math.round(c + (255 - c) * 0.1) : c);
-    this._bg.style = `
+    // The Windows 11 style is its icons only: no bar, edge or blur behind them.
+    this._bg.style = this._taskbar
+      ? ""
+      : `
       background-color: rgba(${milk(r)}, ${milk(g)}, ${milk(b)}, ${alpha});
-      border-radius: ${this._taskbar ? 0 : radius}px;
-      ${this._taskbar ? "border-top" : "border"}: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: ${radius}px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
     `;
-    // the bar's empty ends are part of it: a click there does not reach a window underneath
-    this._bg.reactive = this._taskbar;
     if (this._taskbar) this._container.add_style_class_name("niro-dock-windows");
     else this._container.remove_style_class_name("niro-dock-windows");
 
     // The blur is the Blur extension's (its strength too): it follows this switch.
-    if (blurEnabled) this._container.add_style_class_name("niro-dock-blur");
+    if (blurEnabled && !this._taskbar) this._container.add_style_class_name("niro-dock-blur");
     else this._container.remove_style_class_name("niro-dock-blur");
   }
 
