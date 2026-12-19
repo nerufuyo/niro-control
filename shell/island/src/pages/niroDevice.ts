@@ -22,12 +22,12 @@ import {Page} from './page.js';
 
 /** Niro's size beside the list, in CSS pixels. */
 const SLIME_SIZE = 108;
-/** Two phones' cards, whole. */
-const NIRO_HEIGHT = 240;
+/** As tall as the other tall pages: its list scrolls, the pairing code included. */
+const NIRO_HEIGHT = 176;
 /** The code's most: three pixels a module at 100%. */
 const CODE_HEIGHT = 172;
 /** A phone's newest notifications on its card; the rest are on the Notifications page. */
-const NOTES_SHOWN = 2;
+const NOTES_SHOWN = 1;
 
 export const NiroDevicePage = GObject.registerClass(
 class NiroDevicePage extends Page {

@@ -379,9 +379,10 @@ export const ExpandedView = GObject.registerClass({
         return this._pages[this._index];
     }
 
-    /** The open page's height, in CSS pixels. */
+    /** The room every page gets, in CSS pixels: the tallest page's, hidden ones too, so the island is as tall on each page
+     * and does not grow or shrink as they change (nor as a tab comes and goes). */
     get pageHeight() {
-        return this.page.pageHeight ?? PAGE_HEIGHT;
+        return Math.max(...this._pages.map(page => page.pageHeight ?? PAGE_HEIGHT));
     }
 
     /** Large (Settings → Size): wider, and every page taller, laid out for it (see `Page.onPageHeight`). */
@@ -399,8 +400,8 @@ export const ExpandedView = GObject.registerClass({
         return Boolean(this._large);
     }
 
-    /** Sizes the pages' area to the open page, telling the island when that is another height: it grows or shrinks
-     * at its bottom, the header where it is. */
+    /** Sizes the pages' area to `pageHeight`, telling the island when that is another height (Settings → Size): it grows or
+     * shrinks at its bottom, the header where it is. */
     syncHeight() {
         const height = this.pageHeight;
         if (height === this._shownHeight)

@@ -16,7 +16,7 @@ import {icon, label} from '../widgets.js';
 import {Page} from './page.js';
 
 /** The page's own height, in CSS pixels. */
-export const POWER_HEIGHT = 196;
+export const POWER_HEIGHT = 176;
 
 // [text, icon, command, asks for confirmation]
 /** What each power mode means, for the tiles shown when the computer has no battery to share the page with. */

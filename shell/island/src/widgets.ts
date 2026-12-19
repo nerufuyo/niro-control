@@ -208,14 +208,32 @@ export function iconButton(iconName, styleClass, onClick, {size = 16, accessible
 }
 
 /** A small × over the top-left corner of an alert's icon, shown under the pointer (see `revealClose`), taking
- * no room. `out` (CSS px) sets it further out from the corner, for a round icon whose corner is empty. */
+ * no room. `out` (CSS px) sets it further out from the corner, for a round icon whose corner is empty; `placeClose`
+ * moves it over the whole icon instead. */
 export function cornerClose(onClick, {out = 8} = {}) {
     const button = iconButton('island-close-symbolic', 'island-corner-close', onClick, {size: 8, accessibleName: 'Close'});
     // Always there, only faded out and untouchable: showing and hiding it would restyle the icon beside it.
     button.set({x_align: Clutter.ActorAlign.START, y_align: Clutter.ActorAlign.START, opacity: 0, reactive: false,
         can_focus: false});
-    onUiScale(button, scale => button.set_translation(-out * scale, -out * scale, 0));
+    button._out = out;
+    button._centred = false;
+    onUiScale(button, () => placeClose(button, button._centred));
     return button;
+}
+
+/** Puts a `cornerClose` on its icon's corner, or (`centred`) over the whole icon and a little larger: a notice's one
+ * line is as tall as the closed island, with no room for a corner to stand out of its rounded end. */
+export function placeClose(button, centred) {
+    button._centred = centred;
+    const align = centred ? Clutter.ActorAlign.CENTER : Clutter.ActorAlign.START;
+    button.set({x_align: align, y_align: align});
+    const move = centred ? 0 : -button._out * uiScale();
+    button.set_translation(move, move, 0);
+    button.child.icon_size = centred ? 12 : 8;
+    if (centred)
+        button.add_style_class_name('island-corner-close-centred');
+    else
+        button.remove_style_class_name('island-corner-close-centred');
 }
 
 /** Fades a `cornerClose` × in or out. */

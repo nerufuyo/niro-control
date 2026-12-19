@@ -509,7 +509,9 @@ export class DockManager {
   /**
    * Over a full-screen app the dock goes away whatever the auto-hide setting, and the screen edge it sits on brings it back while the
    * pointer is there. GNOME hides chrome under a full-screen window and gives it no way back, so the dock leaves that rule while
-   * it lasts (its edge strip has always been outside it) and takes the auto-hide animation.
+   * it lasts (its edge strip has always been outside it) and takes the auto-hide animation. The edge strip is reactive, so it
+   * takes only the dock's middle, where its icons are, then: a taskbar's edge is the display's whole width, and its ends would
+   * cover a video's controls.
    */
   private _syncFullscreen(): void {
     const settings = this._settings;
@@ -529,11 +531,10 @@ export class DockManager {
     }
     if (wanted) {
       if (!this._visibility) this._startAutoHide();
-      this._visibility?.setFullEdge(true);
-    } else {
-      this._visibility?.setFullEdge(false);
-      if (!this._hidingWanted()) this._stopAutoHide();
+    } else if (!this._hidingWanted()) {
+      this._stopAutoHide();
     }
+    this._updatePosition();
   }
 
   /** The dock's own slide for the Overview when it is not auto-hiding (DockVisibility does it when it is). */
@@ -693,7 +694,6 @@ export class DockManager {
     });
     this._visibility.setAlwaysHide(this._settings.get_boolean("auto-hide"));
     this._visibility.start();
-    this._visibility.setFullEdge(this._fsForced);
     if (this._overviewHidden) this._visibility.setOverviewHidden(true);
   }
 
@@ -988,8 +988,8 @@ export class DockManager {
     this._container.set_position(x, y);
     this._syncBg();
 
-    // what reveals and hides the dock: the taskbar is its whole edge, not only its icons
-    const [left, width] = this._taskbar ? [monitor.x, monitor.width] : [x, w];
+    // what reveals and hides the dock: the taskbar is its whole edge, not only its icons (but over a full-screen app, see `_syncFullscreen`)
+    const [left, width] = this._taskbar && !this._fsForced ? [monitor.x, monitor.width] : [x, w];
 
     if (this._visibility) {
       this._visibility.setDockHeight(this._dockHeight);
