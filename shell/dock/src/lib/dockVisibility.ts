@@ -60,8 +60,6 @@ export class DockVisibility {
   private _shown = false;
   /** The Overview is open: the dock stays out of it, whatever the pointer or a window does. */
   private _overviewHidden = false;
-  /** Over a full-screen app the whole screen edge brings the dock, not only the stretch in front of it. */
-  private _fullEdge = false;
   /** Auto-hide proper: the dock goes away whenever the pointer leaves it. Not: only while a maximized or full-screen window covers it. */
   private _alwaysHide = true;
   /** Told when the dock starts or stops being on screen (shown, or still sliding): the manager holds back a full-screen window's
@@ -144,12 +142,6 @@ export class DockVisibility {
 
   setAlwaysHide(always: boolean): void {
     this._alwaysHide = always;
-  }
-
-  setFullEdge(full: boolean): void {
-    if (full === this._fullEdge) return;
-    this._fullEdge = full;
-    this._updateEdgeActivatorBounds();
   }
 
   setEdge(edge: number): void {
@@ -519,27 +511,23 @@ export class DockVisibility {
     if (!monitor || !bounds || !activator) return;
 
     const thickness = Math.max(2, this._showThreshold);
-    // Along the edge: in front of the dock, or all of it over a full-screen app.
-    const spanX = this._fullEdge ? monitor.x : bounds.x;
-    const spanW = this._fullEdge ? monitor.width : bounds.width;
-    const spanY = this._fullEdge ? monitor.y : bounds.y;
-    const spanH = this._fullEdge ? monitor.height : bounds.height;
+    // Along the edge: in front of the dock.
     switch (this._edge) {
       case 0:
-        activator.set_position(spanX, monitor.y + monitor.height - thickness);
-        activator.set_size(spanW, thickness);
+        activator.set_position(bounds.x, monitor.y + monitor.height - thickness);
+        activator.set_size(bounds.width, thickness);
         break;
       case 1:
-        activator.set_position(monitor.x, spanY);
-        activator.set_size(thickness, spanH);
+        activator.set_position(monitor.x, bounds.y);
+        activator.set_size(thickness, bounds.height);
         break;
       case 2:
-        activator.set_position(monitor.x + monitor.width - thickness, spanY);
-        activator.set_size(thickness, spanH);
+        activator.set_position(monitor.x + monitor.width - thickness, bounds.y);
+        activator.set_size(thickness, bounds.height);
         break;
       case 3:
-        activator.set_position(spanX, monitor.y);
-        activator.set_size(spanW, thickness);
+        activator.set_position(bounds.x, monitor.y);
+        activator.set_size(bounds.width, thickness);
         break;
     }
   }

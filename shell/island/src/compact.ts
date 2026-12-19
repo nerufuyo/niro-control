@@ -28,8 +28,8 @@ import {Art, Bars, PrivacyDots, RecordingDot, Ring, icon, restsAt} from './widge
 /** Sizes hanging below the top bar, and inside it with smaller text, in CSS pixels. `clock` is the
  * island with nothing beside the clock, and the least it gets beside an activity. */
 const SIZES = {
-    hanging: {clock: 164, art: 24, artRadius: 6, ring: 20, bars: 16, moon: 14, call: 15, bot: 19.5},
-    inBar: {clock: 144, art: 22, artRadius: 6, ring: 18, bars: 14, moon: 13, call: 14, bot: 17.5},
+    hanging: {clock: 164, art: 24, ring: 20, bars: 16, moon: 14, call: 15, bot: 19.5},
+    inBar: {clock: 144, art: 22, ring: 18, bars: 14, moon: 13, call: 14, bot: 17.5},
 };
 /** The island's height below the top bar, or in it, until it is laid out (see `vfunc_allocate`); and its
  * corners' radius (COMPACT_RADIUS and IN_BAR_RADIUS in controller.js). */
@@ -187,6 +187,8 @@ export const CompactView = GObject.registerClass({
         /** The island's height where the signs sit, in stage pixels, once laid out; and the inset it gives. */
         this._pillHeight = 0;
         this._inset = -1;
+        /** The cover's corner radius, in CSS pixels: set by `_fit` to follow the island's end. */
+        this._artRadius = 6;
         // The sides are told not to expand, or their children's x_expand (which the alignment needs) would widen them.
         for (const actor of [this._timerIcon, this._ring, this._art, this._dot, this._recordingDot, this._phone, this._bars, this._micOff,
             this._serviceDown, this._assistant, this._secondRing, this._secondArt, this._secondPhone])
@@ -262,13 +264,19 @@ export const CompactView = GObject.registerClass({
             if (!actor.natural_width_set || actor.natural_width !== width)
                 actor.width = width;
         };
-        // Each end's square as far in as it is from the top and bottom, and the cover's corner no nearer the
-        // island's than that (a hanging island's are wider), in CSS pixels (St scales the style).
+        // Each end's square as far in as it is from the top and bottom, in CSS pixels (St scales the style), and the
+        // cover's corners follow the island's end, concentric with it: as far in from it as from the top and bottom.
         const place = this._inBar ? 'inBar' : 'hanging';
         const pill = this._pillHeight / uiScale() || PILL_HEIGHT[place];
-        // In a pill the ends are half its height round: a cover at an end keeps concentric with them.
+        // In a pill the ends are half its height round.
         const corner = this._pill ? pill / 2 : CORNER_RADIUS[place];
-        const inset = Math.max(0, Math.round((pill - size.art) / 2), Math.round(corner - size.artRadius));
+        const radius = Math.round(Math.max(0, Math.min(size.art / 2, corner - (pill - size.art) / 2)));
+        if (radius !== this._artRadius) {
+            this._artRadius = radius;
+            this._art.resize(size.art, radius);
+            this._secondArt.resize(size.art, radius);
+        }
+        const inset = Math.max(0, Math.round((pill - size.art) / 2), Math.round(corner - radius));
         if (inset !== this._inset) {
             this._inset = inset;
             this._row.style = `padding: 0 ${inset}px;`;
@@ -426,8 +434,8 @@ export const CompactView = GObject.registerClass({
     /** Sizes the signs set in stage pixels (cover, assistant, ring) for the place and the scale. */
     _sizeSigns() {
         const size = SIZES[this._inBar ? 'inBar' : 'hanging'];
-        this._art.resize(size.art, size.artRadius);
-        this._secondArt.resize(size.art, size.artRadius);
+        this._art.resize(size.art, this._artRadius);
+        this._secondArt.resize(size.art, this._artRadius);
         this._assistant.resize(size.art, size.bot);
         this._ring.resize(size.ring);
         this._secondRing.resize(size.ring);

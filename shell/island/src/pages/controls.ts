@@ -25,7 +25,7 @@ import {Page} from './page.js';
 import {radioOn} from './power.js';
 
 /** The page's own height, in CSS pixels: more than the usual 150, which would crush its sliders and lists. */
-export const CONTROLS_HEIGHT = 214;
+export const CONTROLS_HEIGHT = 176;
 
 const VIEWS = [['quick', 'Quick'], ['wifi', 'Wi-Fi'], ['bluetooth', 'Bluetooth'], ['sound', 'Sound']];
 /** How plain a network's signal shows: the Wi-Fi icon's opacity by bars (0..3). */

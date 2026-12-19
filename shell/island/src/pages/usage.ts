@@ -91,7 +91,7 @@ const ORDER = ['claude', 'deepseek', 'codex', 'opencode', 'grok'];
 /** The most limits a card has room for (Claude's week and its model's, ChatGPT's two, opencode Go's three). */
 const MAX_LIMITS = 3;
 /** The page's own height, in CSS pixels: enough for a card with three limits, which the usual 150 is not. */
-export const USAGE_HEIGHT = 226;
+export const USAGE_HEIGHT = 176;
 
 // The Usage page: every provider side by side, a column each (up to five), so all the numbers are in view at once with
 // nothing to scroll.
@@ -166,6 +166,8 @@ class UsagePage extends Page {
             this.emit('availability-changed');
         }
         const providers = this._providers();
+        // Four columns or more are too narrow for "resets in" beside a limit's name.
+        this._short = providers.length > 3;
         // Built anew only when what is shown changed; else the times move on in place.
         const key = JSON.stringify([providers.map(({updated_ms: _at, ...rest}) => rest), this._marks]);
         if (key !== this._key) {
@@ -210,7 +212,7 @@ class UsagePage extends Page {
             if (provider && (!provider.note || fromCodex))
                 stamp.text = updated(provider.updated_ms, fromCodex);
         }
-        this._resetLabels.forEach(([reset, ms]) => (reset.text = resets(ms)));
+        this._resetLabels.forEach(([reset, ms]) => (reset.text = resets(ms, this._short)));
     }
 
     /** One provider's column: its logo, name and plan, up to three limits (each a name and share, a bar, and when it
@@ -225,8 +227,14 @@ class UsagePage extends Page {
         name.clutter_text.ellipsize = Pango.EllipsizeMode.END;
         head.add_child(name);
         column.add_child(head);
-        if (provider.plan)
-            column.add_child(label(provider.plan, 'island-usage-plan', {x_align: Clutter.ActorAlign.START}));
+        // Beside its name where the column is wide enough, else under it.
+        if (provider.plan) {
+            const plan = label(provider.plan, 'island-usage-plan', {x_align: Clutter.ActorAlign.START, y_align: Clutter.ActorAlign.CENTER});
+            if (this._short)
+                column.add_child(plan);
+            else
+                head.add_child(plan);
+        }
 
         const limits = new St.BoxLayout({...VERTICAL, style_class: 'island-usage-limits', y_expand: true});
         for (const window of provider.windows.slice(0, MAX_LIMITS))
@@ -251,7 +259,7 @@ class UsagePage extends Page {
         return column;
     }
 
-    // A limit: its name and share on a line, the bar, and when it starts over under it.
+    // A limit: its name, when it starts over and its share on a line, and the bar under it.
     _limit({label: name, percent, resets_at_ms: resetsAt}, accent) {
         const used = Math.max(0, Math.min(100, percent));
         // Its colour from the number shown: "80%" is never left white for a 79.6.
@@ -262,33 +270,34 @@ class UsagePage extends Page {
         const title = label(name, 'island-usage-window', {x_expand: true});
         title.clutter_text.ellipsize = Pango.EllipsizeMode.END;
         line.add_child(title);
+        if (resetsAt > 0) {
+            const reset = label(resets(resetsAt, this._short), 'island-usage-reset', {y_align: Clutter.ActorAlign.CENTER});
+            this._resetLabels.push([reset, resetsAt]);
+            line.add_child(reset);
+        }
         line.add_child(label(`${shown}%`, `island-usage-percent ${level}`));
         limit.add_child(line);
 
         const bar = new Bar(used / 100, level, accent);
         this._bars.push(bar);
         limit.add_child(bar);
-        if (resetsAt > 0) {
-            const reset = label(resets(resetsAt), 'island-usage-reset', {x_align: Clutter.ActorAlign.START});
-            this._resetLabels.push([reset, resetsAt]);
-            limit.add_child(reset);
-        }
         return limit;
     }
 });
 
-/** "resets in 1h 20m", "resets in 2d 5h", "resets in 12m". */
-function resets(ms) {
+/** "resets in 1h 20m", "resets in 2d 5h", "resets in 12m"; `short`: "1h 20m", "2d 5h", "12m". */
+function resets(ms, short = false) {
     const minutes = Math.max(0, Math.round((ms - Date.now()) / 60000));
     if (minutes < 1)
-        return 'resets soon';
+        return short ? 'soon' : 'resets soon';
     const days = Math.floor(minutes / 1440);
     const hours = Math.floor((minutes % 1440) / 60);
+    const prefix = short ? '' : 'resets in ';
     if (days > 0)
-        return hours ? `resets in ${days}d ${hours}h` : `resets in ${days}d`;
+        return hours ? `${prefix}${days}d ${hours}h` : `${prefix}${days}d`;
     if (hours > 0)
-        return minutes % 60 ? `resets in ${hours}h ${minutes % 60}m` : `resets in ${hours}h`;
-    return `resets in ${minutes}m`;
+        return minutes % 60 ? `${prefix}${hours}h ${minutes % 60}m` : `${prefix}${hours}h`;
+    return `${prefix}${minutes}m`;
 }
 
 /** "Updated 14:32", or "From Codex, 14:32" for numbers as of Codex's last use; on another day, with its name. */

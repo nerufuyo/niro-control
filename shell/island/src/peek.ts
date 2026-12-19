@@ -17,7 +17,7 @@ import {BotIcon} from './botIcon.js';
 import {HORIZONTAL, VERTICAL, onUiScale, px} from './compat.js';
 import * as Palette from './palette.js';
 import * as Theme from './theme.js';
-import {Art, LevelBar, Ring, VolumeGlyph, WrapLayout, cornerClose, icon, isSymbolic, ownIcon, pillButton, playMotion,
+import {Art, LevelBar, Ring, VolumeGlyph, WrapLayout, cornerClose, icon, isSymbolic, ownIcon, pillButton, placeClose, playMotion,
     revealClose, slideBy, wrapLines} from './widgets.js';
 import {dur, motionMode} from './motion.js';
 import {REVEAL_RISE_PX, revealDelays, roomGate} from './surfaceMotion.js';
@@ -269,6 +269,8 @@ export const PeekView = GObject.registerClass({
         this._lead.y_align = this._texts.y_align = asks ? Clutter.ActorAlign.START : Clutter.ActorAlign.CENTER;
         this._texts.set(asks ? VERTICAL : HORIZONTAL);
         this._wrap.oneLine = !asks;
+        // A notice's × covers its badge (there is no corner to spare in one line); one that asks keeps it on the corner.
+        placeClose(this._close, !asks);
         // One that asks is answered with its own buttons; the volume and the like pass by themselves.
         // From what it is, not where its button went: one moved under its words keeps its ×.
         this._closable = alert.closable ?? (!(alert.actions?.length || alert.code) && !alert.transient);
@@ -482,7 +484,15 @@ export const PeekView = GObject.registerClass({
 
     /** Shows the × on the icon, under the pointer, unless the alert has no use for one. */
     showClose(shown) {
-        revealClose(this._close, shown && this._closable);
+        const on = shown && this._closable;
+        revealClose(this._close, on);
+        // A notice's × stands over its badge, which gives way to it: the × is glass, and the badge would show through.
+        const badge = on && this._close._centred ? 0 : 255;
+        if (badge === this._badgeTarget)
+            return;
+        this._badgeTarget = badge;
+        this._badge.remove_transition('opacity');
+        this._badge.ease({opacity: badge, duration: dur(badge ? 100 : 140), mode: Clutter.AnimationMode.EASE_OUT_QUAD});
     }
 
     /** A ring's percentage counts up as it sweeps. */

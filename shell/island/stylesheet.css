@@ -276,6 +276,7 @@
   background-color: #3a3a3c;
   border: 1px solid rgba(255, 255, 255, 0.14);
 }
+.island-corner-close-centred { width: 22px; height: 22px; }
 .island-corner-close:hover { color: #ffffff; background-color: #4a4a4e; }
 .island-corner-close:active { background-color: #5a5a5e; }
 .island-peek-answered { spacing: 6px; padding-top: 9px; }
@@ -1127,7 +1128,7 @@
 
 /* One provider at a time (usage.js): its mark, name and plan, then a line and a bar per limit;
  * dots on the right move between providers, as in a widget stack. */
-.island-usage-col { spacing: 6px; padding: 10px 12px; border-radius: 16px; background-color: rgba(255, 255, 255, 0.07); }
+.island-usage-col { spacing: 6px; padding: 8px 12px; border-radius: 16px; background-color: rgba(255, 255, 255, 0.07); }
 .island-usage-head { spacing: 7px; }
 .island-usage-mark { width: 9px; height: 9px; border-radius: 5px; }
 .island-usage-name { font-size: 14px; font-weight: 700; letter-spacing: -0.2px; }
@@ -1796,8 +1797,8 @@
 #panel.island-panel #panelRight .panel-button, #panel.island-panel #panelRight StBoxLayout, #panel.island-panel #panelRight StLabel, #panel.island-panel #panelRight StIcon { width: 0 !important; min-width: 0 !important; max-width: 0 !important; padding: 0 !important; margin: 0 !important; border-width: 0 !important; -natural-hpadding: 0px; -minimum-hpadding: 0px; font-size: 0px; icon-size: 0px !important; background-color: transparent !important; box-shadow: none !important; }
 
 /* ── Power page: the battery, the power mode and the session's actions ───────────────── */
-.island-power-top { spacing: 10px; padding-bottom: 10px; }
-.island-power-card { border-radius: 16px; background-color: rgba(255, 255, 255, 0.08); padding: 12px 14px; }
+.island-power-top { spacing: 10px; padding-bottom: 8px; }
+.island-power-card { border-radius: 16px; background-color: rgba(255, 255, 255, 0.08); padding: 10px 14px; }
 .island-power-battery { spacing: 8px; }
 .island-power-head { spacing: 12px; }
 .island-power-percent { font-size: 30px; font-weight: 700; color: #ffffff; }
@@ -1830,7 +1831,7 @@
 .island-power-on { background-color: #E8472B; color: #ffffff; }
 
 /* ── Controls page: sliders, switch tiles, and the Wi-Fi, Bluetooth and Sound lists ───── */
-.island-ctl-tabs { spacing: 6px; padding: 0 0 10px 0; }
+.island-ctl-tabs { spacing: 6px; padding: 0 0 8px 0; }
 .island-ctl-tab { padding: 5px 16px; }
 .island-ctl-quick { spacing: 12px; }
 .island-ctl-sliders { spacing: 8px; }
