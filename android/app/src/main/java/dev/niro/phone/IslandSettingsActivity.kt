@@ -125,7 +125,7 @@ class IslandSettingsActivity : NiroScreen() {
         }, block())
 
         column.addView(heading("Show"), block(top = 24))
-        column.addView(card(listOf(Feature.ALERTS, Feature.CALLS, Feature.MUSIC, Feature.PROGRESS, Feature.TIMERS, Feature.NAVIGATION, Feature.DELIVERY, Feature.PROMOS, Feature.CHARGING)), block())
+        column.addView(card(listOf(Feature.ALERTS, Feature.CALLS, Feature.MUSIC, Feature.PROGRESS, Feature.TIMERS, Feature.NAVIGATION, Feature.DELIVERY, Feature.PROMOS, Feature.DEVICES, Feature.CHARGING)), block())
         column.addView(heading("Buttons for what a message holds"), block(top = 24))
         column.addView(card(listOf(Feature.OTP, Feature.LINKS, Feature.PHONES, Feature.TRACKING, Feature.DIRECTIONS)) {
             addView(divider())
