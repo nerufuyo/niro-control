@@ -680,6 +680,30 @@
 .island-start-pill-box { spacing: 7px; }
 .island-start-pill-label { font-size: 15px; font-weight: 600; }
 
+/* ── Meeting ──────────────────────────────────────────── */
+
+.island-meeting-stage { spacing: 6px; }
+.island-meeting-head { spacing: 6px; height: 24px; }
+.island-meeting-body { spacing: 12px; }
+.island-meeting-dot { width: 8px; height: 8px; border-radius: 99px; background-color: #E8472B; margin-right: 2px; }
+.island-meeting-time { font-size: 12px; font-weight: 600; color: rgba(255, 255, 255, 0.7); }
+.island-meeting-button { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; color: rgba(255, 255, 255, 0.7); }
+.island-meeting-button:hover { background-color: rgba(255, 255, 255, 0.1); color: #ffffff; }
+.island-meeting-button:checked { background-color: rgba(255, 255, 255, 0.16); color: #ffffff; }
+.island-meeting-stop { padding: 3px 11px; border-radius: 999px; font-size: 11px; font-weight: 600; color: #ffffff; background-color: #E8472B; }
+.island-meeting-stop:hover { background-color: #F2603F; }
+.island-meeting-lines, .island-meeting-notes, .island-meeting-answer-list { spacing: 5px; }
+.island-meeting-line { spacing: 6px; }
+.island-meeting-tag { font-size: 10px; font-weight: 700; color: rgba(255, 255, 255, 0.45); min-width: 30px; padding-top: 2px; }
+.island-meeting-tag-me { color: #8DB8FF; }
+.island-meeting-text, .island-meeting-answer { font-size: 12px; color: rgba(255, 255, 255, 0.92); }
+.island-meeting-card { spacing: 4px; padding: 8px 10px; border-radius: 12px; background-color: rgba(255, 255, 255, 0.07); }
+.island-meeting-question, .island-meeting-section { font-size: 10px; font-weight: 700; color: rgba(255, 255, 255, 0.5); }
+#islandIsland.island-translucent .island-meeting-card { background-color: rgba(255, 255, 255, 0.1); }
+#islandIsland.island-translucent .island-meeting-question,
+#islandIsland.island-translucent .island-meeting-section,
+#islandIsland.island-translucent .island-meeting-time { color: rgba(255, 255, 255, 0.62); }
+
 /* ── Lists (notifications, calendar) ──────────────────── */
 
 /* Lists fade out at an edge that scrolls on, instead of being cut. */

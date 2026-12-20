@@ -69,6 +69,7 @@ class MainActivity : NiroScreen() {
     private lateinit var serverList: LinearLayout
     private var shownServers = ""
     private lateinit var agentsRow: LinearLayout
+    private lateinit var meetingRow: LinearLayout
     /** Nearside's guides are about Wireless debugging: the setup without it shows Niro's own help instead. */
     private lateinit var guides: List<View>
     private lateinit var help: List<View>
@@ -117,6 +118,20 @@ class MainActivity : NiroScreen() {
             addView(pill("Open") { startActivity(Intent(this@MainActivity, AgentsActivity::class.java)) })
         }
         column.addView(agentsRow, block(top = 28))
+        meetingRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(surface, 22)
+            setPadding(dp(18), dp(12), dp(16), dp(12))
+            visibility = View.GONE
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(text(16f, bold = true).apply { text = "Meeting" })
+                addView(text(13.5f).apply { text = "Transcript, answers and notes from your computer"; setTextColor(soft) })
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(pill("Open") { startActivity(Intent(this@MainActivity, MeetingActivity::class.java)) })
+        }
+        column.addView(meetingRow, block(top = 12))
         serversTitle = text(15f, bold = true).apply { text = "Servers"; setTextColor(soft); setPadding(dp(6), 0, 0, dp(8)); visibility = View.GONE }
         column.addView(serversTitle, block(top = 28))
         serverList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = rounded(surface, 22); visibility = View.GONE }
@@ -201,6 +216,7 @@ class MainActivity : NiroScreen() {
         showComputers(computers)
         showServers()
         agentsRow.visibility = if (dev.niro.phone.direct.DirectAgents.available && dev.niro.phone.direct.DirectAgents.reachable(this)) View.VISIBLE else View.GONE
+        meetingRow.visibility = if (dev.niro.phone.direct.DirectMeeting.live && dev.niro.phone.direct.DirectAgents.reachable(this)) View.VISIBLE else View.GONE
         // A pairing link opened while a computer is connected waits behind it: what's connected comes first.
         val pairing = PendingPairing.current?.takeUnless { it.expired }
         guides.forEach { it.visibility = if (simple) View.GONE else View.VISIBLE }

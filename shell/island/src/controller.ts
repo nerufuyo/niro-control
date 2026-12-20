@@ -44,6 +44,7 @@ import {AppsPage} from './pages/apps.js';
 import {CallPage} from './pages/call.js';
 import {CalendarPage} from './pages/calendar.js';
 import {DevicesPage} from './pages/devices.js';
+import {MeetingPage} from './pages/meeting.js';
 import {NiroDevicePage} from './pages/niroDevice.js';
 import {MediaPage} from './pages/media.js';
 import {NotificationsPage} from './pages/notifications.js';
@@ -182,7 +183,7 @@ const VOICE_WORKING = ['transcribing', 'thinking', 'acting'];
 
 // Pages that open by default when they have something to show, best first, unless one was picked
 // by hand lately. Notifications count only when some arrived unseen (others were shown as alerts).
-const DEFAULT_PAGE_ORDER = ['call', 'notifications', 'music', 'focus'];
+const DEFAULT_PAGE_ORDER = ['meeting', 'call', 'notifications', 'music', 'focus'];
 /** The AI agents Island can hear from (see `Agents1` in the daemon). */
 const AGENT_PROVIDERS = ['claude', 'codex', 'opencode'];
 
@@ -470,6 +471,7 @@ export class Controller {
         const size = {height: PAGE_HEIGHT};
         return [
             () => new CallPage(this._daemon, this._call, this._privacy, this._settings, size),
+            () => new MeetingPage(this._daemon, this._settings, size),
             () => new MediaPage(this._daemon, this._audio, size),
             () => new NotificationsPage(this._daemon, this._notifications, size),
             () => new TimerPage(this._daemon, size),

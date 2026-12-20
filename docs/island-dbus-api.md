@@ -9,7 +9,7 @@ milliseconds unless the name says `_us` (microseconds).
 What reads what the user copied (`Clipboard1.Items`, `GetText` and `Search`), steers the
 assistant (every `Assistant1` method but `ClearChat`), answer an AI agent
 (`Agents1.Resolve` and `SetPresent`), change an AI's settings (`Agents1.SetHooked`) or share
-with a phone (`Share1.Start`, `Stop` and `Answer`), pair a device (every `Devices1` method) or message the phone (`Phone1.Send`) answer GNOME Shell only, where the extension runs; any other caller gets
+with a phone (`Share1.Start`, `Stop` and `Answer`), pair a device (every `Devices1` method) or message the phone (`Phone1.Send`) or record a meeting (every `Meeting1` method and its `State`) answer GNOME Shell only, where the extension runs; any other caller gets
 `org.freedesktop.DBus.Error.AccessDenied`.
 
 `island-daemon --version`, `island-daemon --doctor` (what works: the service, speech
@@ -231,6 +231,29 @@ is not paired is `InvalidArgs`.
 | `Send(s phone, s message)` | | A message to the phone's app, as a JSON object with `t` (`{"t":"media-cmd","do":"pause"}`). `InvalidArgs` otherwise. |
 | `Clip(s text)` | signal | Text copied or shared on a phone, for the clipboard. Sent to GNOME Shell alone. |
 | `State` | `s` | `{phones, pairing, servers}`: whether a code is open; the servers listed in `~/.config/niro-control/servers.json`, read over SSH every minute, each `{name, ok, warn, line}` (`ok` false when unreachable, `warn` when its memory or disk is 90% full or its processor busy, `line` the reading in words); and for each phone `{id, name, connected, owner, android, status, media, notifications, news, mirroring}`, `owner` for the owner's phone, which alone gets this computer's clipboard and servers. `android` is its version; `status` is `{battery, charging, network, signal, wifi, temp, ram, storage, watch}` (`watch` is `{name, connected, battery?}`, the one picked in the phone app; `temp` in °C; `ram` and `storage` are `[free, total]` in MB) or null while it is away, each null where the phone did not say; `media` is `{app, title, artist, playing, pos, dur}` or null; `notifications` is how many it shows, and `news` moves whenever they change. |
+
+## org.niro.island.Meeting1
+
+Meeting notes. `Start` records two things at once: the microphone ("me") and what the computer plays, the
+other side of a call ("them", the default output's monitor, captured as `org.niro.island` so a call is never
+mistaken for it). Each side is cut into sentences at its pauses and made out by the same speech recognition as
+the voice assistant, on this computer; nothing leaves it but the words, which go to the AI the user picked
+(`Assistant1`'s settings), and only as text. While it runs, a question heard from the others is answered at
+once (with a diagram when a picture says it better); when it ends the AI writes the notes. Nothing of the
+sound is kept. Every method and `State` answer GNOME Shell only. The AI's own conversations are deleted as
+they end.
+
+| Member | Signature | |
+|---|---|---|
+| `Start(s context, b auto)` | | `context` is the assistant's JSON (the AI and models picked in Settings, `whisper_model` and `language`; `InvalidArgs` if it is not). Starts a meeting; `auto` answers questions as they are heard. Failing to start (speech recognition not set up) leaves `State.phase` `failed` with the reason in `error` and `hint`. Started while one is recording or being written, it does nothing. |
+| `Stop()` | | Ends the recording and starts the notes; with nothing said, there are none. |
+| `Ask(s question)` | | While recording: answers `question` now (at most 500 characters; empty: the last thing the others said), from the transcript so far. |
+| `SetAuto(b on)` | | Whether questions heard are answered by themselves. |
+| `Dismiss()` | | Clears a finished or failed meeting; `State` goes back to `idle`. |
+| `State` | `s` | `{phase, started_ms, ended_ms, lines, heard, reply, notes, auto, error, hint}`. `phase` is `idle`, `recording`, `writing`, `done` or `failed`. `lines` is the last 40 of `{who: "me"\|"them", text, at}`, and `heard` how many there have been. `reply` is `{question, say, diagram, status: "thinking"\|"done"\|"error", auto}` or null; `diagram` is `{nodes: [{id, label}], edges: [{from, to, label?}]}` (at most 12 and 24) or null. `notes` is `{summary, decisions, actions, email}` or null. `hint` says what is missing in words ("Only your microphone is heard…"). PropertiesChanged is sent to GNOME Shell alone. |
+
+A finished meeting is kept in `~/.local/share/island/meetings/<started_ms>.json` (`{started_ms, ended_ms, lines, notes}`, private to the
+user; the newest 30), and sent to the owner's phone as it changes (`Phone1`'s `{"t":"meeting", ...State}`).
 
 ## org.niro.island.Clipboard1
 

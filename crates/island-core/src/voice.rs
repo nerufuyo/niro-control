@@ -47,12 +47,20 @@ const SILENT_RMS: f32 = 1e-4;
 pub struct Endpointer {
     levels: Vec<f32>,
     speaking: bool,
+    /// The room's noise when it is known not to need guessing: none, for what a computer plays.
+    noise: Option<f32>,
 }
 
 impl Endpointer {
     /// A fresh recording, nothing heard yet.
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// For sound that comes from a computer, not a room (the other side of a call): it has no noise, so anything
+    /// above the quietest speech counts, however even the voice is. `new` would take a steady voice for the room.
+    pub fn digital() -> Self {
+        Self { noise: Some(0.0), ..Self::default() }
     }
 
     /// Whether speech has started.
@@ -67,6 +75,9 @@ impl Endpointer {
 
     /// The room's noise: the quietest tenth of the recording, digital silence aside.
     fn noise(&self) -> f32 {
+        if let Some(noise) = self.noise {
+            return noise;
+        }
         let mut heard: Vec<f32> = self
             .levels
             .iter()
@@ -191,6 +202,20 @@ mod tests {
         // Quieter than speech starts, louder than the room: still talking.
         assert_eq!(feed(&mut e, 0.01, 1000), Verdict::Listening);
         assert_eq!(feed(&mut e, 0.003, 1700), Verdict::Done);
+    }
+
+    #[test]
+    fn digital_sound_counts_however_even_it_is() {
+        // A steady loud voice between digital silences: `new` takes it for the room's noise and never hears it.
+        let mut room = Endpointer::new();
+        assert_eq!(feed(&mut room, 0.0, 500), Verdict::Listening);
+        feed(&mut room, 0.5, 2000);
+        assert!(!room.heard_speech());
+        let mut e = Endpointer::digital();
+        feed(&mut e, 0.0, 500);
+        assert_eq!(feed(&mut e, 0.5, 2000), Verdict::Listening);
+        assert!(e.heard_speech());
+        assert_eq!(feed(&mut e, 0.0, 1700), Verdict::Done);
     }
 
     #[test]

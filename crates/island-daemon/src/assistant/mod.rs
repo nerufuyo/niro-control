@@ -34,6 +34,7 @@ pub async fn niro_execute(call: &serde_json::Value, seen: &mut niro::Seen) -> St
     niro::execute(call, seen).await
 }
 mod opencode;
+mod scribe;
 mod sign_in;
 mod system;
 mod tasks;
@@ -54,6 +55,7 @@ use zbus::object_server::{InterfaceRef, SignalEmitter};
 use zbus::{Connection, fdo, interface};
 
 pub use self::agenda::Sources;
+pub use self::scribe::{MeetingService, run as run_meeting};
 use self::brain::{Brain, Failure};
 pub use self::brain::{Provider, install_dirs};
 use self::chat::{Chat, Item, Keep};

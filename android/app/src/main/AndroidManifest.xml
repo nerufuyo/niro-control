@@ -87,6 +87,12 @@
             android:windowSoftInputMode="adjustResize"
             android:theme="@android:style/Theme.DeviceDefault.DayNight" />
 
+        <!-- The meeting the computer is recording, for the owner's phone. -->
+        <activity
+            android:name=".MeetingActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.DeviceDefault.DayNight" />
+
         <activity
             android:name=".direct.PairActivity"
             android:exported="true"
