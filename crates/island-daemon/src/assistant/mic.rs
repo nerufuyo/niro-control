@@ -24,14 +24,19 @@ pub struct Mic {
 impl Mic {
     /// Starts recording; the recorder is killed when this is dropped.
     pub fn start() -> std::io::Result<Self> {
+        Self::capture("{ application.id = \"org.niro.island\" }")
+    }
+
+    /// What the computer plays (the other side of a call): the default output's monitor.
+    pub fn system() -> std::io::Result<Self> {
+        Self::capture("{ application.id = \"org.niro.island\", stream.capture.sink = true }")
+    }
+
+    fn capture(properties: &str) -> std::io::Result<Self> {
         let mut child = Command::new("pw-record")
             // Tagged as Island's own, so the island does not take it for a call.
             .args(["--rate", "16000", "--channels", "1", "--format", "s16"])
-            .args([
-                "-P",
-                "{ application.id = \"org.niro.island\" }",
-                "-",
-            ])
+            .args(["-P", properties, "-"])
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())

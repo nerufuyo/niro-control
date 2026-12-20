@@ -75,6 +75,8 @@ static PAIRING: Mutex<Option<AbortHandle>> = Mutex::new(None);
 /// The windows open, by phone.
 static MIRRORS: Mutex<Vec<(String, AbortHandle)>> = Mutex::new(Vec::new());
 /// The last clip a phone sent, and which: when the shell reports it back as a copy, it isn't echoed.
+/// The meeting under way (or just over), as the owner's phones were last told it: a phone that links meanwhile gets it.
+static MEETING: Mutex<Value> = Mutex::new(Value::Null);
 static FROM_PHONE: Mutex<(String, String)> = Mutex::new((String::new(), String::new()));
 
 /// Text copied on this computer (and kept by the clipboard history): to the owner's phones but the one it came from.
@@ -86,6 +88,15 @@ pub fn copied(text: &str) {
             let _ = link.send(json!({"t": "clip", "text": text, "ts": now_ms()}));
         }
     }
+}
+
+/// The live meeting (transcript, answer, notes) to the owner's phones, whose app shows it.
+pub fn meeting(mut state: Value) {
+    state["t"] = json!("meeting");
+    for id in owners() {
+        tell(&id, state.clone());
+    }
+    *MEETING.lock().unwrap() = state;
 }
 
 /// To a phone; false if none has that id.
@@ -477,6 +488,10 @@ async fn handle(id: &str, notes: &mut Notes, msg: Value) {
             // As Nearside on every connection: no app muted here, and what plays wanted.
             for m in [json!({"t": "notif-filter", "muted": []}), json!({"t": "media-watch", "on": true})] {
                 tell(id, m);
+            }
+            let meeting = MEETING.lock().unwrap().clone();
+            if meeting["phase"].as_str().is_some_and(|p| p != "idle") && owners().iter().any(|o| o == id) {
+                tell(id, meeting);
             }
         }
         // Its app opened (on) or closed: the servers' readings go to it meanwhile, from the last one.

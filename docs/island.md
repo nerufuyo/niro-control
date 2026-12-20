@@ -213,6 +213,12 @@ Click the gear right of the clock in the open island (or Island's gear in the
   a reminder before calendar events, and how many minutes before.
   Alerts other than a low battery are not shown while Do Not Disturb is on.
 - **Calls:** show calls in the island, and the live preview of the call.
+- **Meeting:** the Meeting page writes down a call as it goes: a transcript of your microphone and of what
+  the computer plays (speech recognition runs on this computer), an answer to each question the others ask
+  (switch it off with Auto answer; a diagram when a picture says it better), and, when you end it, a summary,
+  decisions, action items and a follow-up email, kept in `~/.local/share/island/meetings` (the newest 30).
+  The AI you picked in Settings gets the words, never the sound. It does not hide itself from a screen
+  share, and everyone on the call should know it is on. The owner's phone shows it too.
 - **Clipboard:** turn the history on or off, clear it, and choose apps whose copies
   are never kept (password managers are on the list from the start). What Super+V
   opens (the calendar or the clipboard history) is set with the other shortcuts, in

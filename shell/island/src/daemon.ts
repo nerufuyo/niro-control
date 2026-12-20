@@ -109,6 +109,16 @@ const INTERFACES = {
             <property name="State" type="s" access="read"/>`),
         properties: {State: 'phones'},
     },
+    meeting: {
+        xml: node('Meeting1', `
+            <method name="Start"><arg name="context" type="s" direction="in"/><arg name="auto" type="b" direction="in"/></method>
+            <method name="Stop"/>
+            <method name="Ask"><arg name="question" type="s" direction="in"/></method>
+            <method name="SetAuto"><arg name="on" type="b" direction="in"/></method>
+            <method name="Dismiss"/>
+            <property name="State" type="s" access="read"/>`),
+        properties: {State: 'meeting'},
+    },
     clipboard: {
         xml: node('Clipboard1', `
             <method name="AddText"><arg name="text" type="s" direction="in"/><arg name="app_id" type="s" direction="in"/><arg type="t" direction="out"/></method>

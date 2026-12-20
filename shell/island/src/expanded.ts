@@ -35,6 +35,7 @@ export const BOTTOM_PADDING = 20;
 /** Each page's tab: its icon, and the label shown while it is open. */
 const TABS = {
     call: {icon: 'island-phone', label: 'Call'},
+    meeting: {icon: 'island-meeting', label: 'Meeting'},
     music: {icon: 'island-music', label: 'Music'},
     notifications: {icon: 'island-bell', label: 'Notifications'},
     focus: {icon: 'island-timer', label: 'Timer'},

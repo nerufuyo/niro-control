@@ -334,6 +334,7 @@ class DirectServer : Service() {
                     }
                     if (msg.optString("t") == "agents") { DirectAgents.view = msg; continue }
                     if (msg.optString("t") == "agent-sent") { DirectAgents.sent = msg; continue }
+                    if (msg.optString("t") == "meeting") { DirectMeeting.view = msg; continue }
                     if (msg.optString("t") == "relay") {
                         DirectRelay.set(context, msg.optString("address"), msg.optString("token"))
                         DirectKeys.setOwner(context, current.fingerprint, msg.optBoolean("owner"))
