@@ -5,6 +5,7 @@ package dev.niro.phone
 import android.app.Notification
 import android.app.KeyguardManager
 import android.app.PendingIntent
+import android.bluetooth.BluetoothDevice
 import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -19,6 +20,7 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.media.MediaMetadata
 import android.net.Uri
+import android.media.AudioManager
 import android.os.BatteryManager
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
@@ -201,7 +203,34 @@ class Island(private val service: NotificationMirror) {
         }
     }
 
+    /** What the phone itself says happened, from system broadcasts only: nothing is polled. */
+    private val events = object : BroadcastReceiver() {
+        private val last = HashMap<String, Long>()
+        override fun onReceive(context: Context, intent: Intent) {
+            if (!settings.on(Feature.DEVICES)) return
+            val card = when (intent.action) {
+                Intent.ACTION_BATTERY_LOW -> IslandCard("battery-low", service.getDrawable(R.drawable.ic_bolt), "Battery low", "Plug in soon", accent = RED)
+                BluetoothDevice.ACTION_ACL_CONNECTED -> {
+                    // The name needs the Bluetooth permission; without it the card says so in general words.
+                    val device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                    val name = runCatching { device?.name }.getOrNull().orEmpty()
+                    if (SystemClock.uptimeMillis() - (last[name] ?: -20_000L) < 10_000) return // every profile of one device says it
+                    last[name] = SystemClock.uptimeMillis()
+                    IslandCard("bluetooth", appIcon(service.packageName), name.ifBlank { "Bluetooth device" }, "Connected", accent = VIOLET)
+                }
+                AudioManager.RINGER_MODE_CHANGED_ACTION -> when (service.getSystemService(AudioManager::class.java).ringerMode) {
+                    AudioManager.RINGER_MODE_SILENT -> IslandCard("ringer", appIcon(service.packageName), "Silent", "No sound or vibration", accent = AMBER)
+                    AudioManager.RINGER_MODE_VIBRATE -> IslandCard("ringer", appIcon(service.packageName), "Vibrate", "No sound", accent = AMBER)
+                    else -> IslandCard("ringer", appIcon(service.packageName), "Ring", "Sound is on", accent = DONE)
+                }
+                else -> return
+            }
+            alert(card)
+        }
+    }
+
     fun start() {
+        runCatching { service.registerReceiver(events, IntentFilter(Intent.ACTION_BATTERY_LOW).apply { addAction(BluetoothDevice.ACTION_ACL_CONNECTED); addAction(AudioManager.RINGER_MODE_CHANGED_ACTION) }) }
         android.util.Log.i("Niro", "island: ${mode(service)} (Xiaomi island ${HyperIsland.supported()}, allowed ${HyperIsland.allowed(service)}, overlay ${Settings.canDrawOverlays(service)})")
         HyperIsland.onButton = { i -> shown?.let { if (i >= 0) it.buttons.getOrNull(i)?.run?.invoke() else it.tap?.invoke() } }
         runCatching { service.registerReceiver(power, IntentFilter(Intent.ACTION_POWER_CONNECTED)) }
@@ -216,6 +245,7 @@ class Island(private val service: NotificationMirror) {
 
     fun stop() {
         runCatching { service.unregisterReceiver(power) }
+        runCatching { service.unregisterReceiver(events) }
         runCatching { service.unregisterReceiver(screen) }
         runCatching { sessionManager.removeOnActiveSessionsChangedListener(onSessions) }
         sessions.forEach { it.unregisterCallback(callback) }

@@ -399,6 +399,8 @@ internal class IslandOverlay(private val context: Context, private val events: E
         wm = (top ?: context).getSystemService(WindowManager::class.java)
         params.type = if (top != null) WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY else WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         params.token = null // the last window's, when it was of the other kind
+        // The system slides a window whose frame changed from its old place: here that is the pill sweeping in from the side.
+        if (Build.VERSION.SDK_INT >= 34) params.setCanPlayMoveAnimation(false)
         val metrics = wm.currentWindowMetrics
         val bars = metrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top
         val cut = metrics.windowInsets.displayCutout?.boundingRectTop?.takeIf { !it.isEmpty && abs(it.centerX() - metrics.bounds.centerX()) < dp(24) }
@@ -622,7 +624,11 @@ internal class IslandOverlay(private val context: Context, private val events: E
             val off = if (open) closed else opened
             off.animate().cancel(); off.animate().alpha(0f).setStartDelay(0).setDuration(if (still) 0 else 90).withEndAction { off.visibility = View.GONE }.start()
             on.animate().cancel(); on.visibility = View.VISIBLE
-            if (still) { on.alpha = 1f; on.scaleX = 1f; on.scaleY = 1f } else {
+            if (still) { on.alpha = 1f; on.scaleX = 1f; on.scaleY = 1f }
+            else if (!open) { // shrinking to a pill or changing pills: no delay and no pulse, or it looks like starting over
+                on.scaleX = 1f; on.scaleY = 1f; on.alpha = 0f
+                on.animate().alpha(1f).setStartDelay(0).setDuration(120).setInterpolator(DecelerateInterpolator()).withEndAction(null).start()
+            } else {
                 on.alpha = 0f; on.scaleX = 0.94f; on.scaleY = 0.94f
                 on.pivotX = w / 2f; on.pivotY = 0f
                 on.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(80).setDuration(220).setInterpolator(DecelerateInterpolator()).withEndAction(null).start()

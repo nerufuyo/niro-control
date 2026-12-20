@@ -16,6 +16,7 @@ class IslandSettings(context: Context) {
         TIMERS("timers", "Timers and stopwatches", "A running timer or stopwatch."),
         NAVIGATION("navigation", "Navigation", "The next turn and when you arrive."),
         CHARGING("charging", "Charging", "A card when the charger is plugged in.", default = false),
+        DEVICES("devices", "Device events", "Low battery, a Bluetooth device connecting, and the ringer going silent or back."),
         DELIVERY("delivery", "Orders", "Food and parcel orders from delivery apps, stage by stage."),
         PROMOS("promos", "Promos from delivery apps", "Offers and discounts: off unless you want them.", default = false),
         OTP("otp", "Copy codes", "A button that copies the code of a verification message."),
