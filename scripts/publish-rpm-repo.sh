@@ -26,8 +26,9 @@ if [ -n "$KEY" ]; then
     gpg --list-secret-keys "$KEY" >/dev/null 2>&1 || { echo "no secret key '$KEY' in the keyring"; exit 1; }
     rpmsign --addsign --define "_gpg_name $KEY" "$SITE/rpm/$(basename "$RPM")"
 fi
-# The three newest stay: an old one a computer still wants is there, the site does not grow for ever.
-(cd "$SITE/rpm" && ls -t niro-control-*.rpm | tail -n +4 | xargs -r rm -f)
+# The three newest stay: an old one a computer still wants is there, the site does not grow for ever. By version: a fresh clone gives
+# every file the same time, so `ls -t` would keep whichever came first and could drop the release just made.
+(cd "$SITE/rpm" && ls niro-control-*.rpm | sort -V | head -n -3 | xargs -r rm -f)
 createrepo_c -q --simple-md-filenames "$SITE/rpm"
 CHECK=0
 if [ -n "$KEY" ]; then
