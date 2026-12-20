@@ -41,6 +41,25 @@ This product includes code derived from the Android Open Source Project (adb).
   libcrypto_utils' android_pubkey_encode.
 
 -------------------------------------------------------------------------------
+This product includes code adapted from HyperBridge, and builds its island payloads the way
+HyperBridge and the HyperIsland-ToolKit document them.
+
+  Copyright D4vidDf
+  Licensed under the Apache License, Version 2.0 (LICENSES/Apache-2.0.txt)
+  https://github.com/D4vidDf/HyperBridge
+  https://github.com/D4vidDf/HyperIsland-ToolKit
+
+  Adapted in the Android app (android/app/src/main/java/dev/niro/phone/bridge), changed as
+  each file's header says:
+    - SmartActionsExtractor.kt, SmartActionsModels.kt   from service/smartactions and models
+    - TextPercentageExtractor.kt                         from service/translators
+    - DownloadNotificationClassifier.kt                  from service
+    - Live.kt                the notification types, progress and navigation parsing of
+                             NotificationReaderService, ProgressTranslator and NavTranslator
+    - ../HyperIsland.kt      the focus-notification payloads of its Progress, Timer, Nav,
+                             Message and Media translators
+
+-------------------------------------------------------------------------------
 This product depends on, and the Mac app statically links, the following.
 
   SwiftNIO SSL, SwiftNIO, Swift Atomics, Swift Collections, Swift System

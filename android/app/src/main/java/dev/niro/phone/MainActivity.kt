@@ -51,6 +51,7 @@ class MainActivity : NiroScreen() {
     private lateinit var connectionDetail: TextView
     /** Every computer set up with this phone: name, setup, and whether it's connected now. */
     private lateinit var computersTitle: TextView
+    private lateinit var setupTitle: TextView
     private lateinit var computerList: LinearLayout
     private var shownComputers: List<Computer> = emptyList()
     /** [screen]: the port here for its shared screen (DirectScreen), if it shares it. */
@@ -121,7 +122,8 @@ class MainActivity : NiroScreen() {
         column.addView(serversTitle, block(top = 28))
         serverList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = rounded(surface, 22); visibility = View.GONE }
         column.addView(serverList, block())
-        column.addView(text(15f, bold = true).apply { text = "Setup"; setTextColor(soft); setPadding(dp(6), 0, 0, dp(8)) }, block(top = 28))
+        setupTitle = text(15f, bold = true).apply { text = "Setup"; setTextColor(soft); setPadding(dp(6), 0, 0, dp(8)) }
+        column.addView(setupTitle, block(top = 28))
         checklist = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = rounded(surface, 22)
@@ -138,19 +140,7 @@ class MainActivity : NiroScreen() {
         footer = text(13f).apply { setTextColor(soft); setPadding(dp(6), 0, dp(6), 0) }
         column.addView(footer, block(top = 20))
 
-        val scroll = ScrollView(this).apply {
-            setBackgroundColor(pageColor)
-            isFillViewport = true
-            addView(column)
-            // Edge to edge: keep the content clear of the status and navigation bars.
-            setOnApplyWindowInsetsListener { view, insets ->
-                val bars = insets.getInsets(WindowInsets.Type.systemBars())
-                view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-                insets
-            }
-            clipToPadding = false
-        }
-        setContentView(scroll)
+        setContentView(page(column))
     }
 
     override fun onResume() {
@@ -249,7 +239,6 @@ class MainActivity : NiroScreen() {
 
         val battery = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
         val wireless = AdbWifi.isEnabled()
-        checklist.removeAllViews()
         row("Set up by your ${Desktop.name(this@MainActivity)}", AdbWifi.canWrite(this),
             "Your ${Desktop.name(this@MainActivity)} gave Niro what it needs.", "Pair with Niro on your ${Desktop.name(this@MainActivity)} to finish setup.")
         row("Wireless debugging", wireless ?: false,
@@ -260,6 +249,7 @@ class MainActivity : NiroScreen() {
         row("Notifications", NotificationMirror.instance != null,
             "Your notifications show on your ${Desktop.name(this@MainActivity)}.", "Allow notification access so they can.",
             action = "Allow" to { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) })
+        islandRow()
         // An update a computer sent that hasn't been installed yet (refused, or not now).
         PhoneUpdate.ready(this)?.let { _ ->
             row("Update ready", false, "", PhoneUpdate.HELP, action = "Install" to { PhoneUpdate.install(this) })
@@ -269,7 +259,8 @@ class MainActivity : NiroScreen() {
             "Android won't pause Niro.", "Android may pause Niro, and your ${Desktop.name(this@MainActivity)} loses touch with it.",
             action = "Allow" to {
                 startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
-            }, last = true)
+            })
+        showRows()
 
         val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: ""
         footer.text = "Last event: ${Status.lastEvent}\nVersion $version · Based on Nearside, © The Nearside contributors · AGPL-3.0"
@@ -399,7 +390,6 @@ class MainActivity : NiroScreen() {
         val computer = Desktop.name(this)
         val battery = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
         val paired = DirectKeys.paired(this).values
-        checklist.removeAllViews()
         row("Paired", paired.isNotEmpty(), "With ${paired.joinToString()}.", "Scan the code your $computer shows to pair.")
         if (PhoneUpdate.ready(this) != null) row("Update ready", false, "", PhoneUpdate.HELP,
             action = "Install" to { PhoneUpdate.install(this) })
@@ -410,6 +400,7 @@ class MainActivity : NiroScreen() {
             if (held) "Allowed, but this phone stopped it. Turn on Autostart for Niro." else "Allow notification access so they can.",
             action = if (held) "Open" to ::openAutostart
                 else "Allow" to { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) })
+        islandRow()
         // Texts, photos, calls and files are Nearside's Mac features: Niro's computer side doesn't take them, so
         // nothing is asked for them here.
         val relay = dev.niro.phone.direct.DirectRelay.relay(this)
@@ -423,16 +414,36 @@ class MainActivity : NiroScreen() {
                 action = "Allow" to { startActivity(Intent(Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS, Uri.parse("package:$packageName"))) })
         }
         row("Away from home", relay != null,
-            "Reachable from other networks through your relay (${relay?.first?.substringBeforeLast(':')}).",
+            "Reachable from other networks through your relay.",
             "Only on the same Wi-Fi. A relay set on your $computer (niro-phone relay set) reaches it from anywhere.")
         watchRow(computer)
         row("Runs in the background", battery,
             "Android won't pause Niro.", "Android may pause Niro, and your $computer loses touch with it.",
             action = "Allow" to {
                 startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
-            }, last = true)
+            })
+        showRows()
         val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: ""
         footer.text = "Version $version · Based on Nearside, © The Nearside contributors · AGPL-3.0"
+    }
+
+    /**
+     * The Dynamic Island on this phone's own screen. On Xiaomi's it is the system's island ("Focus
+     * notifications" allowed for Niro); elsewhere a window of ours ("Display over other apps").
+     */
+    private fun islandRow() {
+        val listening = NotificationMirror.instance != null
+        val mode = Island.mode(this)
+        row("Dynamic Island", listening && mode != Island.Mode.OFF,
+            if (mode == Island.Mode.NATIVE) "Your phone's own island shows calls, notifications and music."
+                else "Calls, notifications and music show at the top of this screen.",
+            when {
+                !listening -> "Allow notification access first."
+                else -> "Allow \"Display over other apps\" to show calls, notifications and music at the top of this screen."
+            },
+            action = if (!listening) null else if (mode == Island.Mode.OFF) "Allow" to {
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            } else "Settings" to { startActivity(Intent(this, IslandSettingsActivity::class.java)) }, keepAction = true)
     }
 
     /** Optional: the watch whose link and battery the computer shows. */
@@ -462,13 +473,20 @@ class MainActivity : NiroScreen() {
             .onFailure { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
     }
 
-    /** One checklist line: its state, what it means, and a button when there's something to do. */
+    /** The checklist lines of this render: [showRows] puts what needs doing first. */
+    private val lines = mutableListOf<Pair<Boolean, View>>()
+
+    /**
+     * One checklist line: its state, what it means, and a button when there's something to do. A line that
+     * is done stays quiet (its name only) unless it keeps a button.
+     */
     private fun row(title: String, ok: Boolean, okText: String, todoText: String,
-                    action: Pair<String, () -> Unit>? = null, last: Boolean = false, keepAction: Boolean = false) {
+                    action: Pair<String, () -> Unit>? = null, keepAction: Boolean = false) {
+        val quiet = ok && !(keepAction && action != null)
         val line = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(18), dp(16), dp(16), dp(16))
+            setPadding(dp(18), dp(if (quiet) 12 else 16), dp(16), dp(if (quiet) 12 else 16))
             contentDescription = "$title: ${if (ok) okText else todoText}"
         }
         line.addView(ImageView(this).apply { setImageResource(if (ok) R.drawable.ic_status_ok else R.drawable.ic_status_todo) },
@@ -476,13 +494,24 @@ class MainActivity : NiroScreen() {
         line.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), 0, dp(8), 0)
-            addView(text(16f, bold = true).apply { text = title })
-            addView(text(14f).apply { text = if (ok) okText else todoText; setTextColor(soft); setPadding(0, dp(2), 0, 0) })
+            addView(text(16f, bold = true).apply { text = title; if (quiet) setTextColor(soft) })
+            if (!quiet) addView(text(14f).apply { text = if (ok) okText else todoText; setTextColor(soft); setPadding(0, dp(2), 0, 0) })
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         if ((!ok || keepAction) && action != null) line.addView(pill(action.first, onClick = action.second))
-        checklist.addView(line)
-        if (!last) checklist.addView(View(this).apply { setBackgroundColor(divider) },
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply { marginStart = dp(58) })
+        lines += ok to line
+    }
+
+    /** What needs doing first, then what's done; the heading says how many are left. */
+    private fun showRows() {
+        val todo = lines.count { !it.first }
+        setupTitle.text = if (todo == 0) "Setup · all set" else "Setup · $todo to do"
+        checklist.removeAllViews()
+        lines.sortedBy { it.first }.forEachIndexed { i, (_, line) ->
+            if (i > 0) checklist.addView(View(this).apply { setBackgroundColor(divider) },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply { marginStart = dp(58) })
+            checklist.addView(line)
+        }
+        lines.clear()
     }
 
     /** The phone's own code scanner, then its camera (which reads codes on most phones), then Google Lens. */
