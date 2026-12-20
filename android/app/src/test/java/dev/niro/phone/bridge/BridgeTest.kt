@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Niro Control, 2026. See android/NOTICE.
+package dev.niro.phone.bridge
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BridgeTest {
+    private val all = SmartActionsConfig(enabled = true)
+
+    private fun signals(
+        pkg: String = "com.example", category: String? = null, template: String = "", chrono: Boolean = false, whenMs: Long = 0,
+        max: Int = 0, progress: Int = 0, indeterminate: Boolean = false, ongoing: Boolean = false,
+        title: String = "", text: String = "",
+    ) = Live.Signals(pkg, category, template, chrono, whenMs, max, progress, indeterminate, ongoing, null, title, text, "", "")
+
+    @Test fun otpIsFoundNextToItsKeyword() {
+        val found = SmartActionsExtractor.extract("Your verification code is 482 913. Do not share it.", all)
+        assertEquals(SmartActionType.OTP, found.first().type)
+        assertEquals("482913", found.first().target)
+    }
+
+    @Test fun aZipCodeIsNotAnOtp() {
+        assertTrue(SmartActionsExtractor.extract("Your zip code 28001 is saved", all).none { it.type == SmartActionType.OTP })
+    }
+
+    @Test fun nothingIsReadWhileOff() {
+        assertTrue(SmartActionsExtractor.extract("code 123456", SmartActionsConfig(enabled = false)).isEmpty())
+    }
+
+    @Test fun aLinkAndAPhoneNumber() {
+        val kinds = SmartActionsExtractor.extract("Call +34 612 345 678 or see https://example.com/a", all, maxActions = 4).map { it.type }
+        assertTrue(SmartActionType.URL in kinds && SmartActionType.PHONE in kinds)
+    }
+
+    @Test fun aDiscountIsNotProgress() {
+        assertNull(TextPercentageExtractor.extract("Store", "50% off today"))
+        assertEquals(42, TextPercentageExtractor.extract("Downloading", "42%"))
+    }
+
+    @Test fun kindsAreTold() {
+        assertEquals(Live.Kind.NAVIGATION, Live.kind(signals(category = "navigation")))
+        assertEquals(Live.Kind.NAVIGATION, Live.kind(signals(pkg = "com.google.android.apps.maps", ongoing = true)))
+        assertNull(Live.kind(signals(pkg = "com.google.android.apps.maps"))) // a maps notification that is no route
+        assertEquals(Live.Kind.TIMER, Live.kind(signals(chrono = true, whenMs = 1)))
+        assertEquals(Live.Kind.PROGRESS, Live.kind(signals(max = 100, progress = 5)))
+        assertNull(Live.kind(signals(template = "android.app.Notification\$MediaStyle", max = 100)))
+        assertNull(Live.kind(signals(title = "Hello", text = "Lunch?")))
+    }
+
+    @Test fun progressReadsTheBarThenTheText() {
+        assertEquals(25, Live.progress(signals(max = 200, progress = 50)).percent)
+        assertEquals(60, Live.progress(signals(title = "Updating", text = "60%", indeterminate = true)).percent)
+        assertTrue(Live.progress(signals(max = 10, progress = 10)).finished)
+        assertTrue(Live.progress(signals(text = "Download completed")).finished)
+        assertTrue(Live.progress(signals(indeterminate = true)).indeterminate)
+    }
+
+    @Test fun navSplitsDistanceAndInstruction() {
+        val n = Live.nav("200 m · Turn left onto Main St", "", "", "12:45 · ETA", 100, 30, "Maps")
+        assertEquals("200 m", n.distance)
+        assertEquals("Turn left onto Main St", n.instruction)
+        assertEquals("12:45 · ETA", n.eta)
+        assertEquals(30, n.percent)
+        assertEquals("Maps", Live.nav("", "", "", "", 0, 0, "Maps").instruction)
+    }
+
+    @Test fun aCodeIsMaskedHoweverItIsSpaced() {
+        assertEquals("Your code is ••••.", Sensitive.code("Your code is 482 913.", "482913"))
+        assertEquals("Your code is ••••.", Sensitive.code("Your code is 482913.", "482913"))
+    }
+
+    @Test fun aBanksSumsAndAccountsAreMasked() {
+        assertEquals("Transfer •••• ke •••• berhasil", Sensitive.money("Transfer Rp1.500.000,00 ke 1234567890 berhasil"))
+        assertEquals("Saldo ••••", Sensitive.money("Saldo IDR 25.000"))
+        assertEquals("Pembayaran berhasil 10:45", Sensitive.money("Pembayaran berhasil 10:45"))
+    }
+
+    @Test fun banksAreKnownAndChatsAreNot() {
+        assertTrue(Sensitive.finance("com.bca"))
+        assertTrue(!Sensitive.finance("com.whatsapp"))
+    }
+
+    private fun item(key: String, weight: Activities.Weight, at: Long = 0) = Activities.Item(key, weight, at, key)
+    private val going = listOf(item("song", Activities.Weight.MUSIC), item("file", Activities.Weight.PROGRESS),
+        item("route", Activities.Weight.NAVIGATION), item("old", Activities.Weight.TIMER, 1), item("new", Activities.Weight.TIMER, 2))
+
+    @Test fun activitiesGoByWeightAndTheNewestFirst() {
+        assertEquals(listOf("route", "new", "old", "song", "file"), Activities.order(going, null).map { it.key })
+    }
+
+    @Test fun aSwipedToActivityLeadsButNeverACall() {
+        assertEquals(listOf("song", "route"), Activities.order(going, "song").map { it.key }.take(2))
+        assertEquals(listOf("call", "song"), Activities.order(going + item("call", Activities.Weight.CALL), "song").map { it.key }.take(2))
+        assertEquals("route", Activities.order(going, "gone").first().key)
+    }
+
+    @Test fun swipingGoesRoundAll() {
+        var chosen: String? = null
+        val seen = (1..5).map { chosen = Activities.next(Activities.order(going, chosen), 1); chosen }
+        assertEquals(setOf("route", "new", "old", "song", "file"), seen.toSet())
+        assertNull(Activities.next(listOf(going[0]), 1))
+    }
+
+    @Test fun theArrowFollowsTheWords() {
+        mapOf("Turn left onto Main Street" to Live.Turn.LEFT, "Belok kanan ke Jl. Sudirman" to Live.Turn.RIGHT,
+            "Keep left at the fork" to Live.Turn.SLIGHT_LEFT, "Serong ke kanan" to Live.Turn.SLIGHT_RIGHT,
+            "Belok tajam ke kiri" to Live.Turn.SHARP_LEFT, "Make a U-turn" to Live.Turn.UTURN, "Putar balik" to Live.Turn.UTURN,
+            "Lurus, lalu belok kiri" to Live.Turn.STRAIGHT, "Your destination is on the right" to Live.Turn.ARRIVE,
+            "At the roundabout, take the exit on the left" to Live.Turn.ROUNDABOUT,
+        ).forEach { (words, turn) -> assertEquals(words, turn, Live.turn(words)) }
+        assertNull(Live.turn("Wright Street"))
+    }
+
+    @Test fun noProfileSilencesCallsAndTheOnesThatQuietEverythingKeepTimers() {
+        Profile.entries.forEach { assertTrue(it.title, IslandSettings.Feature.CALLS !in it.off) }
+        listOf(Profile.GAMING, Profile.DRIVING, Profile.SLEEP, Profile.WORK, Profile.BATTERY).forEach { assertTrue(it.title, IslandSettings.Feature.TIMERS !in it.off) }
+    }
+
+    @Test fun profilesQuietWhatTheySay() {
+        assertTrue(Profile.DEFAULT.off.isEmpty() && Profile.DEFAULT.idle && !Profile.DEFAULT.hideContent)
+        assertTrue(IslandSettings.Feature.ALERTS in Profile.GAMING.off && IslandSettings.Feature.ALERTS in Profile.SLEEP.off)
+        assertTrue(IslandSettings.Feature.NAVIGATION !in Profile.DRIVING.off && IslandSettings.Feature.MUSIC !in Profile.DRIVING.off)
+        assertTrue(Profile.PRIVACY.hideContent && !Profile.SLEEP.idle && !Profile.BATTERY.idle)
+        assertEquals(Profile.DEFAULT, Profile.named("gone"))
+        assertEquals(Profile.SLEEP, Profile.named("SLEEP"))
+    }
+
+    @Test fun anOrdersStageIsReadFromItsWords() {
+        mapOf("Mencari driver untuk pesananmu" to Delivery.Stage.FINDING, "Driver menuju restoran" to Delivery.Stage.ACCEPTED,
+            "Your driver is heading to the restaurant" to Delivery.Stage.ACCEPTED, "Pesanan sedang disiapkan" to Delivery.Stage.PREPARING,
+            "Driver dalam perjalanan ke lokasimu" to Delivery.Stage.DELIVERING, "Your order is on the way" to Delivery.Stage.DELIVERING,
+            "Driver telah tiba" to Delivery.Stage.ARRIVED, "Pesanan telah diterima" to Delivery.Stage.DELIVERED, "Order delivered" to Delivery.Stage.DELIVERED,
+        ).forEach { (words, stage) -> assertEquals(words, stage, Delivery.stage(words)) }
+        assertTrue(Delivery.stage("Driver telah tiba di restoran") != Delivery.Stage.ARRIVED)
+        assertNull(Delivery.stage("Dapatkan diskon 50% hari ini"))
+        assertTrue(Delivery.Stage.DELIVERED.fraction == 1f && Delivery.Stage.FINDING.fraction < Delivery.Stage.PREPARING.fraction)
+    }
+
+    @Test fun offersAreToldApartFromOrders() {
+        assertTrue(Delivery.promo("Gratis ongkir untuk kamu!") && Delivery.promo("Diskon 50% hari ini") && Delivery.promo("Flash sale dimulai"))
+        assertTrue(!Delivery.promo("Driver dalam perjalanan") && !Delivery.promo("Your order is being prepared"))
+    }
+
+    @Test fun anOrderRanksBetweenATimerAndMusic() {
+        assertTrue(Activities.Weight.TIMER.value > Activities.Weight.DELIVERY.value && Activities.Weight.DELIVERY.value > Activities.Weight.MUSIC.value)
+    }
+}

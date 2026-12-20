@@ -65,3 +65,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
+
+dependencies {
+    // Only the JVM tests of the pure notification logic (src/test); the app itself has no dependencies.
+    testImplementation("junit:junit:4.12")
+}
+

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="island_on_top">Niro: island over the status bar</string>
+    <string name="island_on_top_about">Draws the Dynamic Island over the status bar, so the icons it covers are hidden and the pill takes your taps. It is used for nothing else: it does not ask Android for what is on the screen, what you type or what you do in other apps.</string>
+</resources>

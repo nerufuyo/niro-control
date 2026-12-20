@@ -10,6 +10,9 @@
         android:protectionLevel="dangerous" />
 
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Not granted on install: the person gives it once from a computer (adb), so the island can quiet the
+         phone's own banner and icons while it is on (bridge/Quiet.kt). -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <!-- The setup without Wireless debugging only: computers paired with the phone connect to
          the app on the local network (DirectServer). It connects to nothing itself, and nothing
          listens unless that setup is in use. -->
@@ -22,6 +25,10 @@
     <uses-permission
         android:name="android.permission.WRITE_SECURE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
+
+    <!-- The Dynamic Island on phones without Xiaomi's own (Island draws it as a window): "Display over other
+         apps", allowed once on the phone. Without it the island stays away; nothing it shows leaves the phone. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <!-- Lets notification mirroring show each app's name and icon (Android 11 package visibility). -->
     <uses-permission
@@ -59,6 +66,7 @@
 
         <activity
             android:name=".MainActivity"
+            android:theme="@style/Theme.Niro.Glass"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -81,6 +89,12 @@
         <!-- A computer's pairing link (from Niro's website, scanned from the computer's
              screen): asks before pairing, every time. -->
         <!-- Orca's agents on the computer, for the owner's phone. -->
+        <!-- What the Dynamic Island shows and for which apps. -->
+        <activity
+            android:name=".IslandSettingsActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Niro.Glass" />
+
         <activity
             android:name=".AgentsActivity"
             android:exported="false"
@@ -146,6 +160,11 @@
             </intent-filter>
         </receiver>
 
+        <!-- A button of the island (or the island itself) pressed; Xiaomi's own island sends it here. -->
+        <receiver
+            android:name=".IslandAction"
+            android:exported="false" />
+
         <!-- "Stop" on the apps-open-on-your-Mac notification. -->
         <receiver
             android:name=".phone.InUseNotification$StopReceiver"
@@ -169,6 +188,20 @@
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
+        </service>
+
+        <!-- Optional, turned on by the person: only a window layer above the status bar, for the island. -->
+        <service
+            android:name=".IslandOnTop"
+            android:exported="true"
+            android:label="@string/island_on_top"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/island_on_top" />
         </service>
 
         <!--

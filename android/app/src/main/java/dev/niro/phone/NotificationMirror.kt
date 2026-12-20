@@ -53,8 +53,8 @@ class NotificationMirror : NotificationListenerService() {
         /** After a reply from the Mac, the app re-posts with our reply added: don't re-alert. */
         private const val QUIET_AFTER_ACTION_MS = 8_000L
         /** CallStyle's extras (hidden constants; their values are stable across releases). */
-        private const val EXTRA_CALL_TYPE = "android.callType"
-        private val CALL_INTENTS = listOf(
+        internal const val EXTRA_CALL_TYPE = "android.callType"
+        internal val CALL_INTENTS = listOf(
             "answer" to "android.answerIntent",
             "decline" to "android.declineIntent",
             "hangup" to "android.hangUpIntent",
@@ -85,11 +85,13 @@ class NotificationMirror : NotificationListenerService() {
         /** Called (on any thread) when the Mac connects: send what it missed. */
         fun macConnected() {
             val mirror = instance ?: return
-            mirror.main.post { mirror.catchUp() }
+            mirror.main.post { mirror.catchUp(); mirror.island?.linked() }
         }
     }
 
     private val main = Handler(Looper.getMainLooper())
+    /** The phone's own Dynamic Island: fed from here, shown without a computer. */
+    private var island: Island? = null
     /** What the Mac has, per key: so unchanged re-posts (progress ticks…) aren't re-sent. */
     private val delivered = HashMap<String, String>()
     /** Current notification per key, to run its actions when the Mac asks. */
@@ -101,25 +103,42 @@ class NotificationMirror : NotificationListenerService() {
 
     override fun onListenerConnected() {
         instance = this
+        island?.stop()
+        island = Island(this).also { it.start() }
         Status.lastEvent = "notification mirroring on"
         if (HelperConnection.macConnected) catchUp()
     }
 
     override fun onListenerDisconnected() {
         if (instance === this) instance = null
+        island?.stop(); island = null
     }
 
     override fun onDestroy() {
         if (instance === this) instance = null
+        island?.stop(); island = null
         super.onDestroy()
     }
 
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        island?.redraw()
+    }
+
+    /** Starts or stops the island's focus timer. */
+    fun pomodoro(on: Boolean) = main.post { island?.pomodoro(on) }
+
+    /** The island's place or who draws it changed. */
+    fun redrawIsland() = main.post { island?.redraw() }
+
     override fun onNotificationPosted(sbn: StatusBarNotification) {
+        island?.posted(sbn)
         mirror(sbn, quiet = false)
     }
 
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        island?.removed(sbn)
         active.remove(sbn.key)
         quietUntil.remove(sbn.key)
         if (calls.remove(sbn.key) != null) {
@@ -234,12 +253,7 @@ class NotificationMirror : NotificationListenerService() {
         val inputs = replyInputs(action)
         runCatching {
             if (text != null && inputs.isNotEmpty()) {
-                val fill = Intent().addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
-                RemoteInput.addResultsToIntent(inputs.toTypedArray(), fill, Bundle().apply {
-                    inputs.forEach { putCharSequence(it.resultKey, text) }
-                })
-                quietUntil[key] = SystemClock.uptimeMillis() + QUIET_AFTER_ACTION_MS
-                fire(action.actionIntent, fill)
+                answer(key, action, inputs, text)
             } else {
                 fire(action.actionIntent, null)
             }
@@ -308,7 +322,7 @@ class NotificationMirror : NotificationListenerService() {
     private val calls = HashMap<String, String>()
 
     /** A call screen's notification (CallStyle): the Phone app's and VoIP apps' alike. */
-    private fun isCall(n: Notification) =
+    internal fun isCall(n: Notification) =
         n.extras.getString(Notification.EXTRA_TEMPLATE) == "android.app.Notification\$CallStyle"
 
     /**
@@ -356,7 +370,7 @@ class NotificationMirror : NotificationListenerService() {
             .onFailure { android.util.Log.i("Niro", "call: $action failed: $it") }
     }
 
-    private fun callIntent(n: Notification, extra: String): PendingIntent? =
+    internal fun callIntent(n: Notification, extra: String): PendingIntent? =
         @Suppress("DEPRECATION") n.extras.getParcelable<PendingIntent>(extra)
 
     /** The caller's picture, if the call has one: a small JPEG. */
@@ -371,9 +385,39 @@ class NotificationMirror : NotificationListenerService() {
     }.getOrNull()
 
     /** Through the helper when linked (it may open activities from the background); else directly. */
+    private fun answer(key: String, action: Notification.Action, inputs: List<RemoteInput>, text: String) {
+        val fill = Intent().addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+        RemoteInput.addResultsToIntent(inputs.toTypedArray(), fill, Bundle().apply {
+            inputs.forEach { putCharSequence(it.resultKey, text) }
+        })
+        quietUntil[key] = SystemClock.uptimeMillis() + QUIET_AFTER_ACTION_MS
+        fire(action.actionIntent, fill)
+    }
+
+    /** Sends a reply to the conversation of [n], or null when it takes none. */
+    internal fun replyTo(key: String, n: Notification): ((String) -> Unit)? {
+        val action = usableActions(n).firstOrNull { replyInputs(it).isNotEmpty() } ?: return null
+        return { text ->
+            runCatching { answer(key, action, replyInputs(action), text) }.onFailure {
+                android.util.Log.w("Niro", "island: reply failed: $it")
+                android.widget.Toast.makeText(this, "Niro couldn't send the reply", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    /** The app posts its notification again with the reply in it: not news. */
+    internal fun justReplied(key: String) = SystemClock.uptimeMillis() < (quietUntil[key] ?: 0)
+
+    /** Starts what a card or its button points at. */
+    internal fun launch(intent: PendingIntent) { runCatching { fire(intent, null) }.onFailure { android.util.Log.w("Niro", "island: open failed: $it") } }
+
     private fun fire(intent: PendingIntent, fillIn: Intent?) {
         val viaHelper = runCatching { HelperConnection.helper?.sendIntent(intent, fillIn) == true }.getOrDefault(false)
-        if (!viaHelper) intent.send(this, 0, fillIn)
+        if (viaHelper) return
+        // From Android 14 the sender says it lets an activity start from the background; the tap is the person's.
+        val allow = if (android.os.Build.VERSION.SDK_INT < 34) null else android.app.ActivityOptions.makeBasic()
+            .setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle()
+        intent.send(this, 0, fillIn, null, null, null, allow)
     }
 
     private fun usableActions(n: Notification): List<Notification.Action> =
