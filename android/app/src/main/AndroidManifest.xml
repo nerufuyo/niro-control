@@ -33,6 +33,15 @@
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <!-- A small tap when a focus timer ends or the battery reaches its charge reminder (off in Island settings). -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Usage access, given by the person in the system's settings: when an app goes full screen, the island asks
+         which app is in front (that moment only) for its own full-screen rule. Without it every app follows one rule. -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
+
+    <!-- Island prayer times, off until turned on: the phone's coarse place, asked then, kept on the phone (typed by hand
+         instead if refused); and "Rain soon", also when turned on: that place to about 1 km, for Open-Meteo. Island steps,
+         off until turned on: today's steps from Health Connect (Android 14+). -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
 
     <!-- Lets notification mirroring show each app's name and icon (Android 11 package visibility). -->
     <uses-permission
@@ -49,6 +58,10 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Recent photos in the Mac's panel; granted or revoked by the Mac's setting. -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <!-- The island's screenshot card on Android 11 and 12, and its next-meeting card: each asked only when the
+         person turns it on in Island settings; read on the phone, never sent. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
 
     <!-- The watch's name, link and battery on the computer; only the one picked in the app. -->
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
@@ -98,6 +111,18 @@
             android:name=".IslandSettingsActivity"
             android:exported="false"
             android:theme="@style/Theme.Niro.Glass" />
+        <!-- Health Connect (Android 14) asks an app for this before it lets it ask for steps: why it reads them. Only the
+             system's permission screens may open it. -->
+        <activity-alias
+            android:name=".HealthRationale"
+            android:exported="true"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
+            android:targetActivity=".IslandSettingsActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
 
         <activity
             android:name=".AgentsActivity"

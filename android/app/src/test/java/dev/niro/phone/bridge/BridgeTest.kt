@@ -135,6 +135,9 @@ class BridgeTest {
             "Driver telah tiba" to Delivery.Stage.ARRIVED, "Pesanan telah diterima" to Delivery.Stage.DELIVERED, "Order delivered" to Delivery.Stage.DELIVERED,
         ).forEach { (words, stage) -> assertEquals(words, stage, Delivery.stage(words)) }
         assertTrue(Delivery.stage("Driver telah tiba di restoran") != Delivery.Stage.ARRIVED)
+        assertEquals("B 1234 XYZ", Delivery.plate("Driver B1234XYZ sedang menuju lokasimu"))
+        assertEquals(null, Delivery.plate("Pesanan 12345 sedang diantar"))
+        assertEquals("8 min", Delivery.eta("Tiba dalam 8 menit"))
         assertNull(Delivery.stage("Dapatkan diskon 50% hari ini"))
         assertTrue(Delivery.Stage.DELIVERED.fraction == 1f && Delivery.Stage.FINDING.fraction < Delivery.Stage.PREPARING.fraction)
     }
@@ -146,6 +149,13 @@ class BridgeTest {
 
     @Test fun anOrderRanksBetweenATimerAndMusic() {
         assertTrue(Activities.Weight.TIMER.value > Activities.Weight.DELIVERY.value && Activities.Weight.DELIVERY.value > Activities.Weight.MUSIC.value)
+    }
+
+    @Test fun rainIsSaidOnlyWhenLikelyAndNotFalling() {
+        assertEquals(70, Rain.soon(listOf(20, 70), code = 3)) // overcast, rain likely next hour
+        assertEquals(-1, Rain.soon(listOf(20, 40), code = 3))
+        assertEquals(-1, Rain.soon(listOf(90, 90), code = 63)) // it rains already
+        assertEquals(51.51, Rain.round(51.5074), 0.0)
     }
 
     @Test fun aChargeSaysWhatItGave() {

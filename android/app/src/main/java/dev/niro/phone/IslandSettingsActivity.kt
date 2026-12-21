@@ -2,6 +2,8 @@
 // Niro Control, 2026. See android/NOTICE.
 package dev.niro.phone
 
+import android.Manifest
+import android.app.AlertDialog
 import android.app.Dialog
 import android.app.Notification
 import android.app.NotificationChannel
@@ -14,6 +16,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
@@ -21,6 +24,9 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
+import android.health.connect.HealthPermissions
+import android.location.Location
+import android.location.LocationManager
 import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
@@ -36,7 +42,9 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewOutlineProvider
 import android.view.Window
+import android.text.InputType
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
@@ -50,6 +58,7 @@ import dev.niro.phone.bridge.Calibration
 import dev.niro.phone.bridge.IslandSettings
 import dev.niro.phone.bridge.IslandSettings.Feature
 import dev.niro.phone.bridge.Look
+import dev.niro.phone.bridge.Prayer
 import dev.niro.phone.bridge.Profile
 import dev.niro.phone.bridge.Quiet
 
@@ -67,7 +76,7 @@ class IslandSettingsActivity : NiroScreen() {
     // The token's light blue is made for black; on the light page its words need a deeper blue to be read (4.5:1).
     private val accent get() = if (dark) IslandTokens.ACCENT else 0xFF2563EB.toInt()
 
-    private enum class Page { MAIN, PLACE, MATCH, SHOWN, BUTTONS, FOCUS, APPS, BANNERS, SAMPLES, STOPS, PERMISSIONS, WELCOME }
+    private enum class Page { MAIN, PLACE, MATCH, SHOWN, BUTTONS, FOCUS, APPS, BANNERS, SAMPLES, STOPS, PERMISSIONS, WELCOME, FULLSCREEN, PRAYER }
     private val stack = ArrayDeque<Page>()
     /** Where each page under the top one was scrolled to, so back returns to the same row. */
     private val scrolls = ArrayDeque<Int>()
@@ -134,6 +143,8 @@ class IslandSettingsActivity : NiroScreen() {
             Page.STOPS -> stops(column)
             Page.PERMISSIONS -> permissions(column)
             Page.WELCOME -> welcome(column)
+            Page.FULLSCREEN -> fullscreen(column)
+            Page.PRAYER -> prayer(column)
         }
         holder.removeAllViews()
         holder.addView(column)
@@ -144,6 +155,8 @@ class IslandSettingsActivity : NiroScreen() {
 
     private fun main(c: LinearLayout) {
         c.addView(bar(s(R.string.set_title), root = true))
+        // Opened by Health Connect's "privacy policy" link: what Niro does with the steps, first.
+        if (intent.action == Intent.ACTION_VIEW_PERMISSION_USAGE) c.addView(note(s(R.string.steps_privacy)))
         c.addView(previewStrip())
 
         val mode = Island.mode(this)
@@ -184,13 +197,19 @@ class IslandSettingsActivity : NiroScreen() {
                 sheet(s(R.string.set_charge_reminder), s(R.string.set_charge_note), listOf(0, 80, 85, 90, 95, 100), settings.chargeLimit, ::percent) { settings.chargeLimit = it }
             },
         ))
+        c.addView(wellness())
         val apps = settings.excluded.size
         c.addView(group(s(R.string.set_sec_behavior),
             nav(R.drawable.ic_set_fullscreen, s(R.string.set_fullscreen), name(settings.fullscreen)) {
-                sheet(s(R.string.set_fullscreen), s(R.string.set_fullscreen_note), IslandSettings.Fullscreen.entries, settings.fullscreen, ::name) {
+                sheet(s(R.string.set_fullscreen), s(R.string.set_fullscreen_note), IslandSettings.Fullscreen.entries, settings.fullscreen, ::name, ::about) {
                     settings.fullscreen = it; NotificationMirror.instance?.redrawIsland()
                 }
             },
+            nav(R.drawable.ic_set_apps, s(R.string.set_fs_apps), when {
+                !Island.usageAllowed(this) -> s(R.string.set_not_allowed)
+                settings.fullscreenApps().isEmpty() -> s(R.string.fs_same)
+                else -> getString(R.string.set_fs_apps_count, settings.fullscreenApps().size)
+            }) { open(Page.FULLSCREEN) },
             toggle(R.drawable.ic_island_camera, s(R.string.set_cameras), null, settings.hideForCamera) { settings.hideForCamera = it; NotificationMirror.instance?.redrawIsland() },
             toggle(R.drawable.ic_set_rotate, s(R.string.set_sideways), null, settings.hideLandscape) { settings.hideLandscape = it; NotificationMirror.instance?.redrawIsland() },
             nav(R.drawable.ic_set_profile, s(R.string.set_profile), title(settings.profile)) {
@@ -312,10 +331,16 @@ class IslandSettingsActivity : NiroScreen() {
 
     private fun feature(f: Feature): View {
         val masked = f in settings.profile.off
+        val need = (if (f == Feature.WEATHER) android.Manifest.permission.ACCESS_COARSE_LOCATION else IslandSources.permission(f))?.takeIf { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
         // The profile holds it off: shown, but not a switch that would seem to do nothing.
-        return toggle(null, title(f), if (masked) s(R.string.set_off_in_profile) else about(f), settings.on(f)) { settings.set(f, it) }
-            .apply { if (masked) { isEnabled = false; alpha = 0.5f } }
+        return toggle(null, title(f), if (masked) s(R.string.set_off_in_profile) else if (need != null && settings.on(f)) s(R.string.set_not_allowed) else about(f), settings.on(f)) { on ->
+            // Asked only now, when the person turns it on; it stays off unless allowed.
+            if (on && need != null) { asking = f; requestPermissions(arrayOf(need), ASK) } else settings.set(f, on)
+            if (f in IslandSources.FEATURES) NotificationMirror.instance?.redrawIsland()
+        }.apply { if (masked) { isEnabled = false; alpha = 0.5f } }
     }
+
+    private var asking: Feature? = null
 
     private fun focus(c: LinearLayout) {
         c.addView(bar(s(R.string.set_focus)))
@@ -335,10 +360,44 @@ class IslandSettingsActivity : NiroScreen() {
         val rows = packageManager.queryIntentActivities(launcher, 0).map { it.activityInfo.applicationInfo }
             .distinctBy { it.packageName }.filter { it.packageName != packageName }
             .map { it to packageManager.getApplicationLabel(it).toString() }.sortedBy { it.second.lowercase() }
-            .map { (app, name) ->
-                toggle(null, name, null, settings.allows(app.packageName), picture = packageManager.getApplicationIcon(app)) { settings.allow(app.packageName, it) }
+            .map { (app, label) ->
+                val own = settings.previewOf(app.packageName)
+                toggle(null, label, own?.let(::name), settings.allows(app.packageName), picture = packageManager.getApplicationIcon(app)) { settings.allow(app.packageName, it) }.apply {
+                    // Touch and hold: what this app's notifications show, over the choice for all apps.
+                    setOnLongClickListener {
+                        sheet(label, null, listOf<IslandSettings.Preview?>(null) + IslandSettings.Preview.entries, own, { it?.let(::name) ?: s(R.string.prev_same) }) {
+                            settings.preview(app.packageName, it); render()
+                        }
+                        true
+                    }
+                }
             }
         c.addView(group(null, *rows.toTypedArray()))
+    }
+
+    /** A full-screen rule of each app's own. Which app went full screen is known only with Usage access. */
+    private fun fullscreen(c: LinearLayout) {
+        c.addView(bar(s(R.string.set_fs_apps)))
+        if (!Island.usageAllowed(this)) c.addView(group(null, warning(s(R.string.set_need_usage)) { usageSettings() }))
+        c.addView(note(s(R.string.set_fs_apps_note)))
+        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        @Suppress("DEPRECATION")
+        val apps = packageManager.queryIntentActivities(launcher, 0).map { it.activityInfo.applicationInfo }
+            .distinctBy { it.packageName }.filter { it.packageName != packageName }
+            .map { it to packageManager.getApplicationLabel(it).toString() }.sortedBy { it.second.lowercase() }
+        fun row(app: android.content.pm.ApplicationInfo, name: String): View {
+            val own = settings.fullscreenOf(app.packageName)
+            val game = app.category == android.content.pm.ApplicationInfo.CATEGORY_GAME
+            return nav(null, name, own?.let(::name) ?: s(if (game) R.string.fs_game else R.string.fs_same), picture = packageManager.getApplicationIcon(app)) {
+                sheet(name, null, listOf<IslandSettings.Fullscreen?>(null) + IslandSettings.Fullscreen.entries, own,
+                    { it?.let(::name) ?: s(if (game) R.string.fs_game else R.string.fs_same) }, { it?.let(::about) }) {
+                    settings.setFullscreenOf(app.packageName, it); NotificationMirror.instance?.redrawIsland()
+                }
+            }
+        }
+        val (ruled, rest) = apps.partition { settings.fullscreenOf(it.first.packageName) != null }
+        if (ruled.isNotEmpty()) c.addView(group(s(R.string.set_fs_ruled), *ruled.map { (app, name) -> row(app, name) }.toTypedArray()))
+        c.addView(group(s(R.string.set_fs_add), *rest.map { (app, name) -> row(app, name) }.toTypedArray()))
     }
 
     private fun banners(c: LinearLayout) {
@@ -367,6 +426,131 @@ class IslandSettingsActivity : NiroScreen() {
         }.toTypedArray()))
     }
 
+    // MARK: Prayer and wellness
+
+    /** Each off until chosen; choosing one asks for what it needs then. A profile may hold one off: said under it. */
+    private fun wellness(): View {
+        fun held(f: Feature) = if (f in settings.profile.off) s(R.string.set_off_in_profile) else null
+        fun every(h: Int) = s(when (h) { 0 -> R.string.set_off; 1 -> R.string.every_1; else -> R.string.every_2 })
+        fun reminder(f: Feature, icon: Int) = nav(icon, title(f), every(if (settings.chosen(f)) settings.every(f) else 0), held(f)) {
+            sheet(title(f), s(R.string.reminder_note), listOf(0, 1, 2), if (settings.chosen(f)) settings.every(f) else 0, ::every) {
+                if (it > 0) settings.every(f, it)
+                settings.set(f, it > 0)
+            }
+        }
+        fun hours(r: IntRange) = "%02d:00–%02d:00".format(r.first, r.last)
+        fun goal(n: Int) = if (n == 0) s(R.string.set_off) else java.text.NumberFormat.getIntegerInstance().format(n)
+        val stepsAllowed = IslandWellness.healthConnect(this) && checkSelfPermission(HealthPermissions.READ_STEPS) == PackageManager.PERMISSION_GRANTED
+        return group(s(R.string.set_sec_wellness),
+            nav(R.drawable.ic_island_prayer, title(Feature.PRAYER), onOff(settings.chosen(Feature.PRAYER))) { open(Page.PRAYER) },
+            reminder(Feature.WATER, R.drawable.ic_island_water),
+            reminder(Feature.STAND, R.drawable.ic_island_stand),
+            nav(R.drawable.ic_island_timer, s(R.string.set_waking), hours(settings.wakeFrom..settings.wakeUntil)) {
+                sheet(s(R.string.set_waking), null, listOf(6..21, 7..22, 8..22, 9..23), settings.wakeFrom..settings.wakeUntil, ::hours) { settings.wake(it.first, it.last) }
+            },
+            // Hidden where Health Connect is not part of the system (before Android 14): Niro takes no library for it.
+            if (!IslandWellness.healthConnect(this)) null else nav(R.drawable.ic_island_steps, title(Feature.STEPS),
+                if (!settings.chosen(Feature.STEPS)) s(R.string.set_off) else if (stepsAllowed) goal(settings.stepsGoal) else s(R.string.set_not_allowed),
+                held(Feature.STEPS) ?: s(R.string.steps_sub)) {
+                sheet(title(Feature.STEPS), s(R.string.steps_note), listOf(0, 5000, 8000, 10_000, 12_000), if (settings.chosen(Feature.STEPS)) settings.stepsGoal else 0, ::goal) {
+                    if (it > 0) settings.stepsGoal = it
+                    when {
+                        it == 0 || stepsAllowed -> settings.set(Feature.STEPS, it > 0)
+                        // Refused before: Android asks no more. Health Connect then, whose App permissions allow it (its page for
+                        // one app is only for the system; the action is Jetpack's ACTION_HEALTH_CONNECT_SETTINGS, unnamed here).
+                        // shortcut: the island reads a grant made there from the next screen-on; tell it on return if that wait matters.
+                        settings.chosen(Feature.STEPS) -> runCatching { startActivity(Intent("android.health.connect.action.HEALTH_HOME_SETTINGS")) }
+                        // Health Connect's own screen, for this one kind of data; turned on with its answer.
+                        else -> requestPermissions(arrayOf(HealthPermissions.READ_STEPS), ASK_STEPS)
+                    }
+                }
+            },
+        )
+    }
+
+    private fun prayer(c: LinearLayout) {
+        c.addView(bar(title(Feature.PRAYER)))
+        val place = settings.prayerPlace
+        val method = settings.prayerMethod
+        c.addView(group(null,
+            toggle(null, title(Feature.PRAYER), s(R.string.prayer_sub), settings.chosen(Feature.PRAYER)) {
+                settings.set(Feature.PRAYER, it)
+                if (it && settings.prayerPlace == null) locate()
+            },
+            nav(null, s(R.string.prayer_method), name(method)) {
+                sheet(s(R.string.prayer_method), null, Prayer.Method.entries, method, ::name) { settings.prayerMethod = it }
+            },
+            nav(null, s(R.string.prayer_place), place?.let { "%.2f, %.2f".format(java.util.Locale.ROOT, it.first, it.second) } ?: s(R.string.prayer_place_none)) { placeDialog() },
+        ))
+        c.addView(note(s(R.string.prayer_place_note)))
+        if (place == null) return
+        val clock = android.text.format.DateFormat.getTimeFormat(this)
+        c.addView(group(s(R.string.prayer_today), *Prayer.day(java.time.LocalDate.now(), place.first, place.second, method).map { (n, at) ->
+            row(null, name(n), null, label(15f, t.text).apply { text = clock.format(java.util.Date(at.toEpochMilli())) })
+        }.toTypedArray()))
+    }
+
+    /** The phone's last known place, coarse, or one found now; typed by hand when there is none or it is not allowed. */
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun locate() {
+        if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED)
+            return requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), ASK_PLACE)
+        val places = getSystemService(LocationManager::class.java)
+        val on = places.getProviders(true)
+        val last = on.mapNotNull { runCatching { places.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time }
+        // A day old at most: the phone may have travelled since. An older one only when no new one comes.
+        if (last != null && System.currentTimeMillis() - last.time < 86_400_000L) return keep(last)
+        val provider = listOf(LocationManager.FUSED_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER).firstOrNull { it in on }
+            ?: return last?.let(::keep) ?: placeDialog(missing = true)
+        places.getCurrentLocation(provider, null, mainExecutor) { found -> if (!isDestroyed) (found ?: last)?.let(::keep) ?: placeDialog(missing = true) }
+    }
+
+    /** Kept to two decimals, about a kilometre: prayer times move a minute in some 25 km. */
+    private fun keep(place: Location) {
+        fun near(v: Double) = Math.round(v * 100) / 100.0
+        settings.prayerPlace = near(place.latitude) to near(place.longitude)
+        render()
+    }
+
+    private fun placeDialog(missing: Boolean = false) {
+        fun field(hint: Int, value: Double?) = EditText(this).apply {
+            setHint(hint); setText(value?.toString().orEmpty())
+            // A point or a comma, whichever the keyboard gives; the number pad all the same.
+            keyListener = android.text.method.DigitsKeyListener.getInstance("0123456789.,-")
+            setRawInputType(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED)
+        }
+        val place = settings.prayerPlace
+        val lat = field(R.string.prayer_lat, place?.first)
+        val lon = field(R.string.prayer_lon, place?.second)
+        val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0); addView(lat); addView(lon) }
+        val dialog = AlertDialog.Builder(this, if (dark) android.R.style.Theme_DeviceDefault_Dialog_Alert else android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+            .setTitle(R.string.prayer_place).setMessage(if (missing) R.string.prayer_no_location else R.string.prayer_place_note).setView(form)
+            .setPositiveButton(R.string.set_save, null).setNegativeButton(R.string.set_cancel, null)
+            .setNeutralButton(R.string.prayer_use_location) { _, _ -> locate() }.show()
+        // Its own listener, so a wrong number keeps the dialog open.
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            fun read(f: EditText) = f.text.toString().trim().replace(',', '.').replace('−', '-').toDoubleOrNull()
+            val a = read(lat); val o = read(lon)
+            if (a == null || o == null || a !in -90.0..90.0 || o !in -180.0..180.0) return@setOnClickListener Toast.makeText(this, R.string.prayer_bad_place, Toast.LENGTH_LONG).show()
+            settings.prayerPlace = a to o
+            dialog.dismiss(); render()
+        }
+    }
+
+    override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
+        super.onRequestPermissionsResult(code, permissions, results)
+        val granted = results.isNotEmpty() && results.all { it == PackageManager.PERMISSION_GRANTED }
+        // A feature's switch turned on: on only once allowed.
+        if (code == ASK) asking?.also { asking = null }?.let { f -> if (granted) { settings.set(f, true); NotificationMirror.instance?.redrawIsland() } }
+        if (code == ASK_PLACE) { if (granted) locate() else placeDialog() }
+        // On either way (an empty answer is a cancelled request): read from now, or the row says "Not allowed" and nothing is read.
+        if (code == ASK_STEPS && results.isNotEmpty()) {
+            settings.set(Feature.STEPS, true)
+            if (!granted) Toast.makeText(this, R.string.steps_denied, Toast.LENGTH_LONG).show()
+        }
+        render()
+    }
+
     // HyperOS stops apps it thinks idle; the island lives in Niro's notification access, so it goes with them.
     private fun stops(c: LinearLayout) {
         c.addView(bar(s(R.string.set_stops)))
@@ -385,6 +569,7 @@ class IslandSettingsActivity : NiroScreen() {
             nav(null, s(R.string.perm_overlay), allowed(Settings.canDrawOverlays(this)), s(R.string.perm_overlay_sub)) { overlaySettings() },
             nav(null, s(R.string.set_over), onOff(IslandOnTop.instance != null), s(R.string.set_over_sub)) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
             nav(null, s(R.string.set_banners), allowed(Quiet.allowed(this)), s(R.string.perm_banners_sub)) { open(Page.BANNERS) },
+            nav(null, s(R.string.perm_usage), allowed(Island.usageAllowed(this)), s(R.string.perm_usage_sub)) { usageSettings() },
         ))
     }
 
@@ -498,13 +683,14 @@ class IslandSettingsActivity : NiroScreen() {
             if (end != null) addView(end)
         }
 
-    private fun nav(iconId: Int?, title: String, value: String? = null, sub: String? = null, chevron: Boolean = true, iconColor: Int = t.text, go: () -> Unit): View {
+    private fun nav(iconId: Int?, title: String, value: String? = null, sub: String? = null, chevron: Boolean = true, iconColor: Int = t.text,
+                    picture: android.graphics.drawable.Drawable? = null, go: () -> Unit): View {
         val end = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             if (!value.isNullOrBlank()) addView(label(13f, t.text2).apply { text = value; maxWidth = dp(150); setPadding(dp(12), 0, dp(4), 0) })
             if (chevron) addView(icon(R.drawable.ic_set_chevron, t.text2), LinearLayout.LayoutParams(dp(20), dp(20)))
         }
-        return row(iconId, title, sub, end, iconColor = iconColor).apply {
+        return row(iconId, title, sub, end, picture, iconColor = iconColor).apply {
             background = press(); isClickable = true; isFocusable = true
             contentDescription = listOfNotNull(title, value, sub).joinToString(". ")
             setOnClickListener { go() }
@@ -663,7 +849,11 @@ class IslandSettingsActivity : NiroScreen() {
     private fun percent(v: Int) = if (v == 0) s(R.string.set_off) else "$v%"
     private fun weight(w: Int) = s(when (w) { 400 -> R.string.w_regular; 600 -> R.string.w_semibold; 700 -> R.string.w_bold; else -> R.string.w_medium })
     private fun name(p: IslandSettings.Preview) = s(when (p) { IslandSettings.Preview.FULL -> R.string.prev_full; IslandSettings.Preview.SENDER -> R.string.prev_sender; IslandSettings.Preview.APP -> R.string.prev_app })
-    private fun name(f: IslandSettings.Fullscreen) = s(when (f) { IslandSettings.Fullscreen.URGENT -> R.string.fs_urgent; IslandSettings.Fullscreen.HIDE -> R.string.fs_hide; IslandSettings.Fullscreen.SHOW -> R.string.fs_show })
+    private fun name(f: IslandSettings.Fullscreen) = s(when (f) {
+        IslandSettings.Fullscreen.URGENT -> R.string.fs_urgent; IslandSettings.Fullscreen.HIDE -> R.string.fs_hide
+        IslandSettings.Fullscreen.SHOW -> R.string.fs_show; IslandSettings.Fullscreen.DOT -> R.string.fs_dot
+    })
+    private fun about(f: IslandSettings.Fullscreen) = if (f == IslandSettings.Fullscreen.DOT) s(R.string.fs_dot_sub) else null
 
     private fun title(p: Profile) = s(when (p) {
         Profile.DEFAULT -> R.string.prof_default; Profile.WORK -> R.string.prof_work; Profile.GAMING -> R.string.prof_gaming
@@ -682,6 +872,17 @@ class IslandSettingsActivity : NiroScreen() {
         Feature.DELIVERY -> R.string.feat_delivery; Feature.PROMOS -> R.string.feat_promos; Feature.OTP -> R.string.feat_otp
         Feature.LINKS -> R.string.feat_links; Feature.PHONES -> R.string.feat_phones; Feature.TRACKING -> R.string.feat_tracking
         Feature.DIRECTIONS -> R.string.feat_directions; Feature.BANNERS -> R.string.feat_banners
+        Feature.WEATHER -> R.string.feat_weather
+        Feature.SPEED -> R.string.feat_speed; Feature.VOLUME -> R.string.feat_volume; Feature.SCREENSHOT -> R.string.feat_screenshot
+        Feature.CALENDAR -> R.string.feat_calendar
+        Feature.PRAYER -> R.string.feat_prayer; Feature.WATER -> R.string.feat_water; Feature.STAND -> R.string.feat_stand; Feature.STEPS -> R.string.feat_steps
+    })
+
+    private fun name(m: Prayer.Method) = s(when (m) { Prayer.Method.KEMENAG -> R.string.method_kemenag; Prayer.Method.MWL -> R.string.method_mwl; Prayer.Method.UMM_AL_QURA -> R.string.method_umm })
+
+    private fun name(n: Prayer.Name) = s(when (n) {
+        Prayer.Name.FAJR -> R.string.prayer_fajr; Prayer.Name.DHUHR -> R.string.prayer_dhuhr; Prayer.Name.ASR -> R.string.prayer_asr
+        Prayer.Name.MAGHRIB -> R.string.prayer_maghrib; Prayer.Name.ISHA -> R.string.prayer_isha
     })
 
     /** A short line only where the name does not say enough. */
@@ -689,11 +890,17 @@ class IslandSettingsActivity : NiroScreen() {
         Feature.DEVICES -> s(R.string.feat_devices_sub)
         Feature.CHARGING -> s(R.string.feat_charging_sub)
         Feature.PROMOS -> s(R.string.feat_promos_sub)
+        Feature.WEATHER -> s(R.string.feat_weather_sub)
+        Feature.SPEED -> s(R.string.feat_speed_sub)
+        Feature.VOLUME -> s(R.string.feat_volume_sub)
+        Feature.SCREENSHOT -> s(R.string.feat_screenshot_sub)
+        Feature.CALENDAR -> s(R.string.feat_calendar_sub)
         else -> null
     }
 
     private fun overlaySettings() = startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
     private fun listenerSettings() = startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+    private fun usageSettings() = runCatching { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
 
     private fun redraw() { NotificationMirror.instance?.redrawIsland(); applyQuiet() }
 
@@ -811,7 +1018,10 @@ class IslandSettingsActivity : NiroScreen() {
         const val DONE = "welcome-done"
         const val STEP = "welcome-step"
         const val PAGES = "pages"
+        const val ASK = 7
+        const val ASK_PLACE = 1
+        const val ASK_STEPS = 2
         val SHOWN_FEATURES = listOf(Feature.ALERTS, Feature.CALLS, Feature.MUSIC, Feature.PROGRESS, Feature.TIMERS, Feature.NAVIGATION,
-            Feature.DELIVERY, Feature.PROMOS, Feature.DEVICES, Feature.CHARGING, Feature.TORCH)
+            Feature.DELIVERY, Feature.PROMOS, Feature.DEVICES, Feature.CHARGING, Feature.TORCH, Feature.SPEED, Feature.VOLUME, Feature.SCREENSHOT, Feature.CALENDAR, Feature.WEATHER)
     }
 }

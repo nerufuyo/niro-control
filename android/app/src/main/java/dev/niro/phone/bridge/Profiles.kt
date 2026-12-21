@@ -13,9 +13,9 @@ import dev.niro.phone.bridge.IslandSettings.Feature.*
 enum class Profile(val title: String, val about: String, val off: Set<Feature> = emptySet(), val hideContent: Boolean = false, val idle: Boolean = true) {
     DEFAULT("Default", "Everything you have turned on."),
     WORK("Work", "No music, downloads or charging.", setOf(MUSIC, PROGRESS, CHARGING)),
-    GAMING("Gaming", "Calls and timers only.", setOf(ALERTS, DELIVERY, DEVICES, MUSIC, PROGRESS, CHARGING, NAVIGATION, OTP, LINKS, PHONES, TRACKING, DIRECTIONS)),
-    DRIVING("Driving", "Calls, routes and music; no notifications.", setOf(ALERTS, PROGRESS, CHARGING, OTP, LINKS, PHONES, TRACKING, DIRECTIONS)),
-    SLEEP("Sleep", "Calls and timers only, and no empty pill.", setOf(ALERTS, DELIVERY, DEVICES, MUSIC, PROGRESS, CHARGING, NAVIGATION, OTP, LINKS, PHONES, TRACKING, DIRECTIONS), idle = false),
+    GAMING("Gaming", "Calls and timers only.", setOf(WATER, STAND, STEPS, ALERTS, DELIVERY, DEVICES, MUSIC, PROGRESS, CHARGING, NAVIGATION, OTP, LINKS, PHONES, TRACKING, DIRECTIONS)),
+    DRIVING("Driving", "Calls, routes and music; no notifications.", setOf(WATER, STAND, STEPS, ALERTS, PROGRESS, CHARGING, OTP, LINKS, PHONES, TRACKING, DIRECTIONS)),
+    SLEEP("Sleep", "Calls and timers only, and no empty pill.", setOf(WATER, STAND, STEPS, ALERTS, DELIVERY, DEVICES, MUSIC, PROGRESS, CHARGING, NAVIGATION, OTP, LINKS, PHONES, TRACKING, DIRECTIONS), idle = false),
     PRIVACY("Privacy", "Notifications show only the app's name, with no buttons.", hideContent = true),
     BATTERY("Battery saver", "No music, downloads or charging, and no empty pill.", setOf(MUSIC, PROGRESS, CHARGING), idle = false);
 

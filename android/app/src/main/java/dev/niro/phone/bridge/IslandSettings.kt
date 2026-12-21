@@ -7,6 +7,7 @@ import android.content.Context
 /** What the island shows, and for which apps: kept on the phone, read each time something arrives. */
 class IslandSettings(context: Context) {
     private val prefs = context.getSharedPreferences("island-settings", Context.MODE_PRIVATE)
+    private companion object { const val FULLSCREEN_APP = "fullscreen:" }
 
     enum class Feature(val key: String, val title: String, val about: String, val default: Boolean = true) {
         ALERTS("alerts", "Notifications", "Each new notification, for a few seconds."),
@@ -26,13 +27,24 @@ class IslandSettings(context: Context) {
         TRACKING("tracking", "Track parcels", "A button for a parcel's tracking number."),
         DIRECTIONS("directions", "Directions", "A button for an address or a map link."),
         BANNERS("banners", "Hide the phone's banners", "The phone's own floating banner says the same thing again."),
+        WEATHER("weather", "Rain soon", "A card when rain is likely within the hour, from Open-Meteo.", default = false),
+        SPEED("speed", "Network speed", "Download and upload speed while it stays fast.", default = false),
+        VOLUME("volume", "Volume", "The media or ring volume as it changes.", default = false),
+        SCREENSHOT("screenshot", "Screenshots", "A new screenshot, with Share and Open.", default = false),
+        CALENDAR("calendar", "Calendar and meetings", "An event starting within 10 minutes, with Join for a meeting link.", default = false),
+        PRAYER("prayer", "Prayer times", "A countdown 10 minutes before each prayer, and a card at its time.", default = false),
+        WATER("water", "Drink water", "A reminder every hour or two in the waking hours.", default = false),
+        STAND("stand", "Stand up", "A reminder every hour or two in the waking hours.", default = false),
+        STEPS("steps", "Steps", "Today's steps from Health Connect, and a card at the goal.", default = false),
     }
 
     var profile: Profile
         get() = Profile.named(prefs.getString("profile", null))
         set(value) = prefs.edit().putString("profile", value.name).apply()
 
-    fun on(feature: Feature) = feature !in profile.off && prefs.getBoolean(feature.key, feature.default)
+    fun on(feature: Feature) = feature !in profile.off && chosen(feature)
+    /** The person's own switch, whatever the profile says. */
+    fun chosen(feature: Feature) = prefs.getBoolean(feature.key, feature.default)
     fun set(feature: Feature, value: Boolean) = prefs.edit().putBoolean(feature.key, value).apply()
 
     /** The phone's own island (Xiaomi) draws it instead of Niro. */
@@ -68,6 +80,11 @@ class IslandSettings(context: Context) {
         get() = Preview.entries.firstOrNull { it.name == prefs.getString("preview", null) } ?: Preview.FULL
         set(value) = prefs.edit().putString("preview", value.name).apply()
 
+    /** What one app's notifications show: its own choice, else [preview]. */
+    fun preview(pkg: String): Preview = previewOf(pkg) ?: preview
+    fun previewOf(pkg: String): Preview? = Preview.entries.firstOrNull { it.name == prefs.getString("preview:$pkg", null) }
+    fun preview(pkg: String, value: Preview?) = prefs.edit().apply { if (value == null) remove("preview:$pkg") else putString("preview:$pkg", value.name) }.apply()
+
     /** Says so once the battery charges to this percentage (0: never). Niro cannot stop the charging itself. */
     var chargeLimit: Int
         get() = prefs.getInt("charge-limit", 0)
@@ -78,12 +95,19 @@ class IslandSettings(context: Context) {
         get() = Calibration(prefs.getInt("cal-x", 0), prefs.getInt("cal-y", 0), prefs.getInt("cal-camera", 0), prefs.getInt("cal-height", Calibration.HEIGHT), prefs.getInt("cal-side", Calibration.SIDE))
         set(c) = prefs.edit().putInt("cal-x", c.x).putInt("cal-y", c.y).putInt("cal-camera", c.camera).putInt("cal-height", c.height).putInt("cal-side", c.side).apply()
 
-    /** What the island does while an app hides the status bar (a video, a game, a reader). */
-    enum class Fullscreen(val title: String) { URGENT("Calls and alarms only"), HIDE("Nothing"), SHOW("Everything") }
+    /** What the island does while an app hides the status bar (a video, a game, a reader). [DOT]: a dot beside the camera, and what is urgent. */
+    enum class Fullscreen(val title: String) { URGENT("Calls and alarms only"), HIDE("Nothing"), SHOW("Everything"), DOT("A dot only") }
 
     var fullscreen: Fullscreen
         get() = Fullscreen.entries.firstOrNull { it.name == prefs.getString("fullscreen", null) } ?: Fullscreen.URGENT
         set(value) = prefs.edit().putString("fullscreen", value.name).apply()
+
+    /** An app's own full-screen rule; null: as [fullscreen] says (a game: calls and alarms only, [FullscreenApps.rule]). */
+    fun fullscreenOf(pkg: String) = Fullscreen.entries.firstOrNull { it.name == prefs.getString(FULLSCREEN_APP + pkg, null) }
+    fun setFullscreenOf(pkg: String, rule: Fullscreen?) = prefs.edit().apply { if (rule == null) remove(FULLSCREEN_APP + pkg) else putString(FULLSCREEN_APP + pkg, rule.name) }.apply()
+
+    /** The apps with a full-screen rule of their own. */
+    fun fullscreenApps() = prefs.all.keys.filter { it.startsWith(FULLSCREEN_APP) }.map { it.removePrefix(FULLSCREEN_APP) }
 
     /** Keeps out of the way while an app uses a camera (a camera app, a scanner, a video call), as in full screen. */
     var hideForCamera: Boolean
@@ -103,6 +127,28 @@ class IslandSettings(context: Context) {
         set(l) = prefs.edit().putBoolean("look-match", l.match).putInt("look-text", l.text).putInt("look-weight", l.weight).putInt("look-icon", l.icon)
             .putInt("look-picture", l.picture).putInt("look-text-y", l.textY).putInt("look-icon-y", l.iconY).putInt("look-pad", l.pad)
             .putInt("look-bars", l.bars).putInt("look-clear", l.clear).apply()
+
+    /** How prayer times are worked out, and where: latitude and longitude, null until set. Kept on the phone only. */
+    var prayerMethod: Prayer.Method
+        get() = Prayer.Method.entries.firstOrNull { it.name == prefs.getString("prayer-method", null) } ?: Prayer.Method.KEMENAG
+        set(value) = prefs.edit().putString("prayer-method", value.name).apply()
+
+    var prayerPlace: Pair<Double, Double>?
+        get() = prefs.getString("prayer-lat", null)?.toDoubleOrNull()?.let { lat -> prefs.getString("prayer-lon", null)?.toDoubleOrNull()?.let { lat to it } }
+        set(p) = prefs.edit().putString("prayer-lat", p?.first?.toString()).putString("prayer-lon", p?.second?.toString()).apply()
+
+    /** Hours between reminders of [WATER][Feature.WATER] or [STAND][Feature.STAND]. */
+    fun every(feature: Feature) = prefs.getInt("${feature.key}-every", if (feature == Feature.WATER) 2 else 1)
+    fun every(feature: Feature, hours: Int) = prefs.edit().putInt("${feature.key}-every", hours).apply()
+
+    /** The hours reminders keep to: the first is [every] hours after [wakeFrom], the last at [wakeUntil] at most. */
+    val wakeFrom get() = prefs.getInt("wake-from", 8)
+    val wakeUntil get() = prefs.getInt("wake-until", 22)
+    fun wake(from: Int, until: Int) = prefs.edit().putInt("wake-from", from).putInt("wake-until", until).apply()
+
+    var stepsGoal: Int
+        get() = prefs.getInt("steps-goal", 8000)
+        set(value) = prefs.edit().putInt("steps-goal", value).apply()
 
     /** Keeps sign-in codes off the island, in the text and on the button ("Copy code"): on until turned off. */
     var hideCode: Boolean

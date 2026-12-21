@@ -2,9 +2,12 @@
 // Niro Control, 2026. See android/NOTICE.
 package dev.niro.phone
 
+import android.app.AppOpsManager
 import android.app.Notification
 import android.app.KeyguardManager
 import android.app.PendingIntent
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
 import android.bluetooth.BluetoothDevice
 import android.content.BroadcastReceiver
 import android.content.ClipData
@@ -13,6 +16,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -42,16 +47,21 @@ import android.service.notification.StatusBarNotification
 import dev.niro.phone.bridge.Activities
 import dev.niro.phone.bridge.Charge
 import dev.niro.phone.bridge.Delivery
+import dev.niro.phone.bridge.FullscreenApps
+import dev.niro.phone.bridge.GameSession
 import dev.niro.phone.bridge.IslandSettings
 import dev.niro.phone.bridge.IslandSettings.Feature
+import dev.niro.phone.bridge.IslandSettings.Fullscreen
 import dev.niro.phone.bridge.IslandSettings.Preview
 import dev.niro.phone.bridge.Live
+import dev.niro.phone.bridge.Played
 import dev.niro.phone.bridge.Quiet
 import dev.niro.phone.bridge.Sensitive
 import dev.niro.phone.bridge.SmartAction
 import dev.niro.phone.bridge.SmartActionsConfig
 import dev.niro.phone.bridge.SmartActionType
 import dev.niro.phone.bridge.SmartActionsExtractor
+import dev.niro.phone.bridge.Sources
 import kotlin.math.abs
 
 /**
@@ -76,6 +86,16 @@ class Island(private val service: NotificationMirror) {
             HyperIsland.ready(context) -> Mode.NATIVE
             else -> Mode.OFF
         }
+
+        /** Usage access, given by the person in the system's settings: with it the island asks which app went full screen. */
+        fun usageAllowed(context: Context): Boolean {
+            val mode = context.getSystemService(AppOpsManager::class.java).unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), context.packageName)
+            return if (mode == AppOpsManager.MODE_DEFAULT) context.checkSelfPermission(android.Manifest.permission.PACKAGE_USAGE_STATS) == PackageManager.PERMISSION_GRANTED
+                else mode == AppOpsManager.MODE_ALLOWED
+        }
+
+        /** How far back the app in front is looked for. */
+        private const val FRONT_MS = 3_600_000L
 
         /** Marks Niro's own sample order (the "Try it" button), which is the one case of a delivery card not made by a delivery app. */
         const val DEMO_ORDER = "niro.demo.order"
@@ -144,7 +164,7 @@ class Island(private val service: NotificationMirror) {
             chosen = Activities.next(ordered(), step) ?: return
             if (opened()) holdOpen() else update()
         }
-        override fun fullscreen(full: Boolean) { this@Island.full = full; update() }
+        override fun fullscreen(full: Boolean) { this@Island.full = full; inFront(full); update() }
         override fun touched() {
             if (alert != null) { main.removeCallbacks(clearAlert); main.postDelayed(clearAlert, BUTTONS_MS) }
             else if (opened()) peek()
@@ -197,14 +217,66 @@ class Island(private val service: NotificationMirror) {
         override fun onCameraAvailable(id: String) { if (camerasOpen.remove(id)) update() }
     }
 
-    /** A full-screen app, a camera in use or a sideways screen, as the person set it: the island shows only what [URGENT] allows, or nothing. */
+    /** The app that went full screen, and whether it is a game: asked once when it did, kept only until it ends. Null without Usage access. */
+    private var front: String? = null
+    private var frontGame = false
+
+    /** The full-screen rule now: the app's own, else a game's, else the one for all apps. */
+    private fun rule() = if (!full) settings.fullscreen else FullscreenApps.rule(settings.fullscreen, front?.let(settings::fullscreenOf), frontGame)
+
+    /** A camera in use or a sideways screen, as the person set it: out of the way whatever the full-screen rule. */
+    private fun aside() = (camerasOpen.isNotEmpty() && settings.hideForCamera) ||
+        (settings.hideLandscape && service.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE)
+
+    /** A full-screen app, a camera in use or a sideways screen, as the person set it: the island shows only what [URGENT] allows, a dot, or nothing. */
     // Only Niro's own window: where the system draws the island (HyperOS), full screen is the system's to handle.
-    private fun immersed() = mode(service) == Mode.OVERLAY && ((full && settings.fullscreen != IslandSettings.Fullscreen.SHOW) ||
-        (camerasOpen.isNotEmpty() && settings.hideForCamera) ||
-        (settings.hideLandscape && service.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE))
+    private fun immersed() = mode(service) == Mode.OVERLAY && ((full && rule() != Fullscreen.SHOW) || aside())
+
+    /** "A dot only" in full screen: a dot of what goes on instead of nothing. */
+    private fun dotOnly() = full && rule() == Fullscreen.DOT && !aside()
 
     /** What may still show then: a ringing call, a battery about to die, a focus timer's end. */
-    private fun urgent(card: IslandCard?) = card != null && settings.fullscreen != IslandSettings.Fullscreen.HIDE && (card.ringing || card.key in URGENT)
+    private fun urgent(card: IslandCard?) = card != null && rule() != Fullscreen.HIDE && (card.ringing || card.key in URGENT)
+
+    // MARK: The app in front, and games
+
+    private val game = GameSession()
+    /** Out of full screen a while with the screen on: the game's session is over. */
+    private val gameOver = Runnable {
+        if (service.getSystemService(PowerManager::class.java).isInteractive) game.end(SystemClock.elapsedRealtime())?.let(::played)
+    }
+
+    /** Full screen began or ended: which app it is (asked on this change only, never polled), and a game's time. */
+    private fun inFront(on: Boolean) {
+        val now = SystemClock.elapsedRealtime()
+        main.removeCallbacks(gameOver)
+        if (!on) { front = null; frontGame = false; game.leave(now); main.postDelayed(gameOver, GameSession.GAP_MS); return }
+        val app = foreground()
+        front = app
+        frontGame = app != null && runCatching { service.packageManager.getApplicationInfo(app, 0).category == ApplicationInfo.CATEGORY_GAME }.getOrDefault(false)
+        (if (app != null && frontGame) game.start(app, now) else game.end(now))?.let(::played)
+    }
+
+    /**
+     * The app in front: the one whose activity the system last saw resumed and not paused (Usage access). Read
+     * here and kept nowhere but [front].
+     */
+    private fun foreground(): String? {
+        if (!usageAllowed(service)) return null
+        val now = System.currentTimeMillis()
+        // shortcut: an app resumed over an hour before it goes full screen is not found and follows the rule for all apps; look further back if that is common.
+        val events = runCatching { service.getSystemService(UsageStatsManager::class.java).queryEvents(now - FRONT_MS, now) }.getOrNull() ?: return null
+        val e = UsageEvents.Event()
+        val seen = ArrayList<Pair<String, Boolean>>()
+        while (events.getNextEvent(e)) when (e.eventType) {
+            UsageEvents.Event.ACTIVITY_RESUMED -> seen += e.packageName to true
+            UsageEvents.Event.ACTIVITY_PAUSED -> seen += e.packageName to false
+        }
+        return FullscreenApps.front(seen)
+    }
+
+    /** A game session of [GameSession.MIN_MINUTES] or more ended: the time measured, said once. */
+    private fun played(p: Played) = alert(IslandCard("played", appIcon(p.pkg), "Played ${p.minutes} min", appName(p.pkg), accent = VIOLET))
 
     /** Notifications the system draws its own island for (HyperOS): while one is up, Niro's closed pill would cover it. */
     private val focus = HashSet<String>()
@@ -213,6 +285,8 @@ class Island(private val service: NotificationMirror) {
     /** Downloads that finished, so a re-post of "done" is not shown twice. */
     private val done = HashSet<String>()
     private val settings = IslandSettings(service)
+    /** Network speed, volume, screenshots and the next meeting: each off until turned on. */
+    private val sources = IslandSources(service, settings, { alert(it) }, { update() })
     private var openUntil = 0L
     private var lastTrack = ""
     private var lastLinked = -LINKED_EVERY_MS
@@ -244,10 +318,21 @@ class Island(private val service: NotificationMirror) {
         override fun onReceive(context: Context, intent: Intent) {
             away = intent.action == Intent.ACTION_SCREEN_OFF || (intent.action == Intent.ACTION_SCREEN_ON && locked())
             if (away) overlay.cancelReply()
+            else if (settings.on(Feature.WEATHER)) weather.check()
+            // A game's time stops with the screen; back on, it goes on if the game is still full screen, else the session ends.
+            val now = SystemClock.elapsedRealtime()
+            main.removeCallbacks(gameOver)
+            if (intent.action == Intent.ACTION_SCREEN_OFF) game.leave(now)
+            else if (!away) front.let { if (full && frontGame && it != null) game.start(it, now) else main.postDelayed(gameOver, GameSession.GAP_MS) }
+            sources.watch()
             update()
         }
     }
     private fun locked() = service.getSystemService(KeyguardManager::class.java).isKeyguardLocked
+    private val weather = Weather(service) { chance, celsius ->
+        alert(IslandCard("weather", service.getDrawable(R.drawable.ic_island_rain), "Rain likely within the hour",
+            listOfNotNull("$chance%", "%.0f °C".format(celsius).takeIf { !celsius.isNaN() }).joinToString(" · "), accent = IslandTokens.INFO))
+    }
 
     private val power = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -401,6 +486,9 @@ class Island(private val service: NotificationMirror) {
         }
     }
 
+    /** Prayer times, reminders and steps, each off until turned on. */
+    private val wellness = IslandWellness(service, ::alert, ::drop) { update() }
+
     fun start() {
         runCatching { service.registerReceiver(events, IntentFilter(Intent.ACTION_BATTERY_LOW).apply {
             addAction(BluetoothDevice.ACTION_ACL_CONNECTED); addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
@@ -426,9 +514,12 @@ class Island(private val service: NotificationMirror) {
             sessionManager.addOnActiveSessionsChangedListener(onSessions, listener, main)
             track(sessionManager.getActiveSessions(listener))
         }
+        sources.watch()
+        wellness.start()
     }
 
     fun stop() {
+        wellness.stop()
         runCatching { service.unregisterReceiver(power) }
         watchLevel(false)
         runCatching { cameras.unregisterTorchCallback(torch) }
@@ -438,6 +529,7 @@ class Island(private val service: NotificationMirror) {
         runCatching { service.unregisterReceiver(events) }
         runCatching { service.unregisterReceiver(screen) }
         runCatching { sessionManager.removeOnActiveSessionsChangedListener(onSessions) }
+        sources.stop()
         sessions.forEach { it.unregisterCallback(callback) }
         sessions = emptyList()
         main.removeCallbacksAndMessages(null)
@@ -466,7 +558,7 @@ class Island(private val service: NotificationMirror) {
         val locked = service.getSystemService(KeyguardManager::class.java).isKeyguardLocked
         val visibility = if (ranking.lockscreenVisibilityOverride != NO_OVERRIDE) ranking.lockscreenVisibilityOverride else n.visibility
         if (locked && visibility == Notification.VISIBILITY_SECRET) return
-        val preview = settings.preview
+        val preview = settings.preview(sbn.packageName)
         val hidden = (locked && (visibility == Notification.VISIBILITY_PRIVATE && !privateAllowed())) || settings.profile.hideContent || preview == Preview.APP
         val senderOnly = !hidden && preview == Preview.SENDER
         val extras = n.extras
@@ -575,7 +667,10 @@ class Island(private val service: NotificationMirror) {
         if (!settings.on(Feature.DELIVERY)) return true
         val n = sbn.notification
         val done = stage == Delivery.Stage.DELIVERED
-        val card = IslandCard("live:${sbn.key}", appIcon(sbn.packageName), stage.label, appName(sbn.packageName), open = n.contentIntent,
+        // What the app says of the driver: the plate and minutes to arrival when its words have them, its own picture (often the driver's).
+        val about = listOfNotNull(appName(sbn.packageName), Delivery.plate(words), Delivery.eta(words)).joinToString(" · ")
+        val picture = runCatching { n.getLargeIcon()?.loadDrawable(service) }.getOrNull()
+        val card = IslandCard("live:${sbn.key}", picture ?: appIcon(sbn.packageName), stage.label, about, open = n.contentIntent,
             kind = HyperIsland.Kind.PROGRESS, percent = (stage.fraction * 100).toInt(), finished = done, persistent = !done,
             accent = if (done) DONE else VIOLET, fraction = stage.fraction, stages = Delivery.Stage.entries.size)
         val fresh = lives.remove(sbn.key) == null
@@ -789,7 +884,8 @@ class Island(private val service: NotificationMirror) {
 
     private fun alert(card: IslandCard) {
         // Nobody sees it with the screen off, and a call has the island already. In full screen it is dropped, not kept for later.
-        if (call != null || !service.getSystemService(PowerManager::class.java).isInteractive || (immersed() && !urgent(card))) return
+        if (call != null || !service.getSystemService(PowerManager::class.java).isInteractive) return
+        if (immersed() && !urgent(card)) return update() // what it says may still colour the dot
         alert = card
         main.removeCallbacks(clearAlert)
         main.postDelayed(clearAlert, if (card.buttons.isEmpty()) ALERT_MS else BUTTONS_MS)
@@ -808,9 +904,11 @@ class Island(private val service: NotificationMirror) {
             Live.Kind.DELIVERY -> Activities.Weight.DELIVERY
         }, it.at, it.card)) }
         pomodoroCard()?.let { add(Activities.Item("pomodoro", Activities.Weight.POMODORO, 0, it)) }
+        wellness.card()?.let { add(Activities.Item(it.key, Activities.Weight.TIMER, 0, it)) }
         stopwatchCard()?.let { add(Activities.Item("stopwatch", Activities.Weight.TIMER, 0, it)) }
         torchCard()?.let { add(Activities.Item("torch", Activities.Weight.TORCH, 0, it)) }
         music()?.let { add(Activities.Item("music", Activities.Weight.MUSIC, 0, it)) }
+        addAll(sources.items())
     }, chosen)
 
     // MARK: Focus timer
@@ -890,7 +988,7 @@ class Island(private val service: NotificationMirror) {
     private fun quick() {
         fun go(label: String, icon: Int, run: () -> Unit) = IslandButton(label, GREY, icon) { unquick(); run() }
         fun open(intent: Intent) = runCatching { service.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
-        alert(IslandCard(QUICK, appIcon(service.packageName), "Quick actions", buttons = listOfNotNull(
+        alert(IslandCard(QUICK, appIcon(service.packageName), "Quick actions", wellness.stepsLine(), buttons = listOfNotNull(
             go(if (torchSince > 0) "Flashlight off" else "Flashlight", R.drawable.ic_island_torch) { setTorch(torchSince == 0L) }.takeIf { flashCamera() != null },
             // The clock app runs it: it rings when the phone sleeps, and its notification is the island's timer card.
             go("Timer, 5 minutes", R.drawable.ic_island_timer) {
@@ -906,8 +1004,11 @@ class Island(private val service: NotificationMirror) {
         main.removeCallbacks(clearAlert); main.postDelayed(clearAlert, QUICK_MS)
     }
 
-    private fun unquick() {
-        if (stack.removeAll { it.key == QUICK }) { main.removeCallbacks(clearAlert); if (stack.isNotEmpty()) main.postDelayed(clearAlert, NEXT_MS); update() }
+    private fun unquick() = drop(QUICK)
+
+    /** Takes the card of [key] away, said or waiting. */
+    private fun drop(key: String) {
+        if (stack.removeAll { it.key == key }) { main.removeCallbacks(clearAlert); if (stack.isNotEmpty()) main.postDelayed(clearAlert, NEXT_MS); update() }
     }
 
     // MARK: Calibrating
@@ -924,8 +1025,9 @@ class Island(private val service: NotificationMirror) {
     private var sampleUntil = 0L
 
     /**
-     * Shows a sample of [kind] (music, charging, call, message, timer, route, delivery, download, bluetooth, multi;
-     * anything else: the empty pill) for [PREVIEW_MS], opened when [open]. Its words say "Sample": no device data.
+     * Shows a sample of [kind] (music, charging, call, message, timer, route, delivery, download, bluetooth, multi,
+     * speed, volume, screenshot, meeting, prayer, water, stand, steps; anything else: the empty pill) for [PREVIEW_MS],
+     * opened when [open]. Its words say "Sample": no device data.
      */
     /** Debug builds: the overlay's geometry guides on or off ([IslandOverlay.guides]). */
     fun guides(on: Boolean) { overlay.guides = on }
@@ -959,6 +1061,11 @@ class Island(private val service: NotificationMirror) {
                 percent = 42, fraction = 0.42f, accent = IslandTokens.ACCENT) to null
             "bluetooth" -> IslandCard("sample-bluetooth", d(R.drawable.ic_island_bluetooth), "Sample earbuds", "Connected", accent = IslandTokens.INFO) to null
             "multi" -> music to timer
+            "speed" -> sources.speedCard(1_234_000, 48_000, sample = true) to null
+            "volume" -> sources.volumeCard(ring = false, percent = if (value >= 0) value else 60, sample = true) to null
+            "screenshot" -> sources.shotCard(null, null) to null
+            "meeting" -> sources.meetingCard(Sources.Event(0, "Sample meeting", now + 8 * 60_000 + 500, link = "https://meet.google.com/sample"), sample = true) to null
+            "prayer", "water", "stand", "steps" -> wellness.sample(kind)?.let { it to null }
             else -> null
         }
         sampleUntil = SystemClock.uptimeMillis() + PREVIEW_MS
@@ -984,8 +1091,16 @@ class Island(private val service: NotificationMirror) {
         if (away && IslandOnTop.instance != null && mode(service) == Mode.OVERLAY) return show(null, null)
         val items = ordered()
         val said = alert?.also { it.more = if (stack.size > 1) "+${stack.size - 1} more" else "" }
-        // Full screen and the like: only what is urgent, else nothing (no empty pill either); what goes on is kept for after.
-        if (immersed()) return show((call ?: said)?.takeIf(::urgent), null)
+        // Full screen and the like: only what is urgent, else a dot or nothing (no empty pill either); what goes on is kept for after.
+        if (immersed()) {
+            val urgent = (call ?: said)?.takeIf(::urgent)
+            val lead = items.firstOrNull()?.card
+            if (urgent != null || lead == null || !dotOnly()) return show(urgent, null)
+            main.removeCallbacks(tick)
+            shown = null
+            if (nativeUp) { nativeUp = false; HyperIsland.cancel(service) }
+            return overlay.dot(lead.accent) // what matters most going on, in its colour
+        }
         // The system's island has the camera now: Niro shows only what is opened (an alert, a ringing call, a long press).
         if (systemIsland() && mode(service) == Mode.OVERLAY && !opened()) return show(null, null)
         sampleNow()?.let { (first, second) -> return show(first, second?.let { Activities.Item(it.key, Activities.Weight.TIMER, 0, it) }) }
@@ -1031,5 +1146,5 @@ class Island(private val service: NotificationMirror) {
     }
 
     /** The screen turned or the settings changed: the window is made again for what is there now. */
-    fun redraw() { overlay.detach(); update() }
+    fun redraw() { overlay.detach(); sources.watch(); update() }
 }
