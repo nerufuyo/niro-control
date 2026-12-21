@@ -82,6 +82,12 @@ internal class IslandCard(
     val reply: ((String) -> Unit)? = null,
     /** A call that rings: open until it is answered. */
     val ringing: Boolean = false,
+    /** Where it came from and when, for a notification's card ("WhatsApp · 2 min"). */
+    val app: String = "", val time: Long = 0,
+    /** The battery's level, for a card about the battery: its large figure. */
+    val level: Int = -1,
+    /** An order's stages, drawn as points on a line: [fraction] is (the stage it is at + 1) / [stages]. */
+    val stages: Int = 0,
 ) {
     /** Set when others wait behind it ("+2 more"). */
     var more: String = ""
@@ -107,21 +113,23 @@ internal class IslandOverlay(private val context: Context, private val events: E
         fun swipe(step: Int)
         /** A finger is on it: it stays open a while longer. */
         fun touched()
+        /** The status bar went away (an app went full screen) or came back, settled for [SETTLE_MS]. */
+        fun fullscreen(full: Boolean)
     }
 
     private companion object {
         const val SPRING_K = 155f
-        const val SPRING_C = 18f
-        const val PILL_H = 34
+        const val SPRING_C = 20f // damping ratio 0.8: about 1.5% past the target, no bounce
         /** About the camera's size: what it grows from and goes back to. */
         const val SEED_W = 60
         const val GAP = 6
         /** Left free on each side of the camera, so nothing crowds it. */
         const val CLEAR = 8
-        /** What each side of a closed pill holds: a picture or a figure, and its padding. */
-        const val IDLE_SIDE = 36
-        const val SOFT = 0xFFB4B4BC.toInt()
-        const val GREY = 0x26FFFFFF
+        const val SETTLE_MS = 150L
+        /** How much of its square a normalized symbol fills: the status bar's icons show about 45 of 55 px. */
+        const val VISIBLE = 0.82f
+        const val SOFT = IslandTokens.TEXT_2
+        const val GREY = IslandTokens.ELEVATED
     }
 
     /** Position and velocity of one size, moved by [step] toward [target]. */
@@ -141,7 +149,38 @@ internal class IslandOverlay(private val context: Context, private val events: E
         fun set(to: Float) { target = to; snap() }
     }
 
-    /** Three bars that move while something plays. Decoration: it hears nothing. */
+    /** How far something is, as a thin line under an open card (the closed pill shows it round its edge instead). */
+    private inner class Meter : View(context) {
+        var fraction = -1f
+        var color = Color.WHITE
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        override fun onDraw(canvas: Canvas) {
+            val r = height / 2f
+            paint.color = IslandTokens.ELEVATED; canvas.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), r, r, paint)
+            paint.color = color; canvas.drawRoundRect(0f, 0f, maxOf(height.toFloat(), width * fraction.coerceIn(0f, 1f)), height.toFloat(), r, r, paint)
+        }
+    }
+
+    /** An order's stages as points on a line, those it has passed filled in the card's colour. */
+    private inner class Stages : View(context) {
+        var count = 0
+        var done = 0
+        var color = Color.WHITE
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        override fun onDraw(canvas: Canvas) {
+            if (count < 2) return
+            val r = dpf(4f); val y = height / 2f
+            val step = (width - 2 * r) / (count - 1)
+            paint.strokeWidth = dpf(2f)
+            for (i in 0 until count - 1) {
+                paint.color = if (i < done) color else IslandTokens.ELEVATED
+                canvas.drawLine(r + i * step, y, r + (i + 1) * step, y, paint)
+            }
+            for (i in 0 until count) { paint.color = if (i <= done) color else IslandTokens.ELEVATED; canvas.drawCircle(r + i * step, y, r, paint) }
+        }
+    }
+
+    /** Five bars, symmetric about the middle line, that move while something plays. Decoration: it hears nothing. */
     private inner class Bars : View(context) {
         var color = Color.WHITE
         var playing = false
@@ -151,9 +190,9 @@ internal class IslandOverlay(private val context: Context, private val events: E
 
         override fun onDraw(canvas: Canvas) {
             paint.color = color
-            val w = width / 7f
+            val w = width / 9f
             val t = SystemClock.uptimeMillis() / 1000f
-            for (i in 0..3) {
+            for (i in 0..4) {
                 val tall = if (playing && !still) 0.35f + 0.6f * abs(sin(t * (3.1f + i * 1.3f) + i)) else 0.25f
                 val h = height * tall
                 canvas.drawRoundRect(i * 2 * w, (height - h) / 2, i * 2 * w + w, (height + h) / 2, w / 2, w / 2, paint)
@@ -168,6 +207,19 @@ internal class IslandOverlay(private val context: Context, private val events: E
     private var wm = context.getSystemService(WindowManager::class.java)
     private fun dp(v: Int) = (v * context.resources.displayMetrics.density).roundToInt()
     private fun dpf(v: Float) = v * context.resources.displayMetrics.density
+
+    /** The person's corrections to place and size; read when the window is made. */
+    var tune = dev.niro.phone.bridge.Calibration()
+    /** The closed pill's words and pictures, at the status bar's scale; applied when the window is made. */
+    var look = dev.niro.phone.bridge.Look()
+    var haptics = true
+    private fun tall() = dp(tune.height)
+    private fun half(v: Int) = dpf(v / 2f)
+    /** A picture's size in the closed pill: a drawn symbol (a torch, an arrow) at the status icons' size, a cover or an app's icon at its own. */
+    private fun iconPx(glyph: Boolean) = if (!look.match) dp(22) else half(if (glyph) look.icon else look.picture).roundToInt()
+    private fun padPx() = if (look.match) half(look.pad).roundToInt() else dp(6)
+    private fun clearPx() = if (look.match) half(look.clear).roundToInt() else dp(CLEAR)
+    private fun feel(view: View, what: Int) { if (haptics) view.performHapticFeedback(what) }
 
     /** The system's animations are off: it changes shape at once. */
     private val still get() = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
@@ -190,18 +242,22 @@ internal class IslandOverlay(private val context: Context, private val events: E
 
     // Closed: a picture at one end, and at the other the one figure that matters.
     private val endIcon = picture(0.3f)
-    // In dp, not sp: the closed pill has one height, and a larger font would cut its figure.
+    // Sized by [applyLook]: the status bar's clock's size when matching it, else 11 dp.
     private val endText = Chronometer(context).also { style(it, 11f, Color.WHITE, true); it.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 11f) }
     private val endBars = Bars()
     /** In the status bar a bubble would cover the bar's own icons: the second thing is a small picture beside the first, never on it. */
     private val badge = picture(0.5f).apply { setBackgroundColor(Color.BLACK); setPadding(dp(1), dp(1), dp(1), dp(1)) }
-    private val leftEnd = FrameLayout(context).apply {
-        addView(endIcon, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER_VERTICAL or Gravity.START))
-        addView(badge, FrameLayout.LayoutParams(dp(12), dp(12), Gravity.CENTER_VERTICAL or Gravity.START).apply { marginStart = dp(22 + 3) })
+    // Three zones: the picture (and the second thing's beside it) centred in the left one, the camera's in the middle,
+    // the figure or the bars centred in the right one; both ends as wide as the wider's content ([layout]).
+    private val leftGroup = LinearLayout(context).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        addView(endIcon, LinearLayout.LayoutParams(dp(22), dp(22)))
+        addView(badge, LinearLayout.LayoutParams(dp(12), dp(12)))
     }
+    private val leftEnd = FrameLayout(context).apply { addView(leftGroup, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER)) }
     private val rightEnd = FrameLayout(context).apply {
-        addView(endText, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_VERTICAL or Gravity.END))
-        addView(endBars, FrameLayout.LayoutParams(dp(20), dp(16), Gravity.CENTER_VERTICAL or Gravity.END))
+        addView(endText, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+        addView(endBars, FrameLayout.LayoutParams(dp(20), dp(16), Gravity.CENTER))
     }
     private val closed = LinearLayout(context).apply { addView(leftEnd); addView(View(context)); addView(rightEnd) }
 
@@ -211,16 +267,25 @@ internal class IslandOverlay(private val context: Context, private val events: E
     private val sub = Chronometer(context).also { style(it, 13f, SOFT, false); it.maxLines = 2; it.isSingleLine = false }
     private val inline = LinearLayout(context)
     private val extra = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    /** Where a notification came from and when ("WhatsApp · 2 min. ago"), over its title. */
+    private val source = label(12f, IslandTokens.TEXT_3)
+    /** A card's one large figure (the battery's level, a download's share, a route's distance, a timer's time), in figures all as wide. */
+    private val figure = Chronometer(context).also { style(it, 28f, Color.WHITE, true); it.fontFeatureSettings = "tnum"; it.includeFontPadding = false }
+    private val meter = Meter()
+    private val stages = Stages()
     private val opened = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(16), dp(16), dp(16), dp(16))
         addView(LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(icon, LinearLayout.LayoutParams(dp(44), dp(44)))
-            addView(LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; addView(title); addView(sub) },
+            addView(LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; addView(source); addView(title); addView(sub) },
                 LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
+            addView(figure, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(12) })
             addView(inline)
         })
+        addView(meter, LinearLayout.LayoutParams(-1, dp(4)).apply { topMargin = dp(14) })
+        addView(stages, LinearLayout.LayoutParams(-1, dp(24)).apply { topMargin = dp(12) })
         addView(extra)
     }
     private var bar: SeekBar? = null
@@ -269,11 +334,58 @@ internal class IslandOverlay(private val context: Context, private val events: E
     private val part = Path()
     private val measure = PathMeasure()
 
+    /**
+     * Debug builds: lines over the pill to check its geometry against the camera (red: the cutout, green: the pill,
+     * blue: what is drawn at each end, yellow: the figures' baseline, cyan: the camera's centre lines, orange: the
+     * outer padding and the camera's room), and the figures behind them in the log ("island geometry").
+     */
+    var guides = false
+        set(value) { field = value; root.invalidate() }
+    private val guide = Paint().apply { style = Paint.Style.STROKE; strokeWidth = 1f }
+    private fun drawGuides(canvas: Canvas) {
+        val at = IntArray(2).also { root.getLocationOnScreen(it) }
+        fun box(v: View): android.graphics.RectF {
+            val p = IntArray(2).also { v.getLocationOnScreen(it) }
+            return android.graphics.RectF((p[0] - at[0]).toFloat(), (p[1] - at[1]).toFloat(), (p[0] - at[0] + v.width).toFloat(), (p[1] - at[1] + v.height).toFloat())
+        }
+        fun line(color: Int, r: android.graphics.RectF) { guide.color = color; canvas.drawRect(r, guide) }
+        cutRect?.let { line(Color.RED, android.graphics.RectF(it).apply { offset(-at[0].toFloat(), -at[1].toFloat()) }) }
+        val pill = android.graphics.RectF((root.width - shape()) / 2f, pillY.value, (root.width + shape()) / 2f, pillY.value + pillH.value)
+        line(Color.GREEN, pill)
+        guide.color = Color.CYAN
+        canvas.drawLine((anchorX - at[0]).toFloat(), 0f, (anchorX - at[0]).toFloat(), root.height.toFloat(), guide)
+        canvas.drawLine(0f, pill.centerY(), root.width.toFloat(), pill.centerY(), guide)
+        if (open) return
+        val l = box(leftEnd); val r = box(rightEnd)
+        line(0xFFFF9500.toInt(), android.graphics.RectF(l.left + leftEnd.paddingLeft, l.top, l.right, l.bottom))
+        line(0xFFFF9500.toInt(), android.graphics.RectF(r.left, r.top, r.right - rightEnd.paddingRight, r.bottom))
+        val icon = box(endIcon) // on screen: with its translation
+        val words = box(if (endText.visibility == View.VISIBLE) endText else endBars)
+        line(Color.BLUE, icon); line(Color.BLUE, words)
+        if (endText.visibility == View.VISIBLE) {
+            guide.color = Color.YELLOW
+            val base = words.top + endText.baseline
+            canvas.drawLine(words.left, base, words.right, base, guide)
+        }
+    }
+
+    /** The geometry as numbers, for the log while [guides] is on. */
+    private fun logGeometry() {
+        val at = IntArray(2).also { root.getLocationOnScreen(it) }
+        fun mid(v: View) = IntArray(2).also { v.getLocationOnScreen(it) }.let { "${it[0] + v.width / 2},${it[1] + v.height / 2}" }
+        val pillX = at[0] + (root.width - shape()) / 2f
+        android.util.Log.d("Niro", "island geometry: camera ${cutRect?.centerX()},${cutRect?.centerY()} anchor $anchorX,$anchorY " +
+            "pill x ${pillX.roundToInt()}..${(pillX + shape()).roundToInt()} centre ${(pillX + shape() / 2).roundToInt()},${(at[1] + pillY.value + pillH.value / 2).roundToInt()} h ${pillH.value.roundToInt()} " +
+            "zones ${leftEnd.width - leftEnd.paddingLeft}/${rightEnd.width - rightEnd.paddingRight} pad ${leftEnd.paddingLeft}/${rightEnd.paddingRight} " +
+            "icon ${mid(endIcon)} text ${if (endText.visibility == View.VISIBLE) mid(endText) else mid(endBars)} text '${endText.text}'")
+    }
+
     private val root: FrameLayout = object : FrameLayout(context) {
         override fun dispatchDraw(canvas: Canvas) {
             super.dispatchDraw(canvas)
+            if (guides && BuildConfig.DEBUG) drawGuides(canvas)
             val card = shown ?: return
-            if (card.fraction < 0) return
+            if (card.fraction < 0 || open) return // open, the card's own line shows it
             // The progress runs round the pill from the top middle.
             val i = dpf(1f)
             val x = (width - shape()) / 2 + i
@@ -305,15 +417,15 @@ internal class IslandOverlay(private val context: Context, private val events: E
             if (composing && event.keyCode == KeyEvent.KEYCODE_BACK) { if (event.action == KeyEvent.ACTION_UP) closeReply(); return true }
             return super.dispatchKeyEvent(event)
         }
-    }.apply { addView(body, FrameLayout.LayoutParams(-1, -1)); addView(bubble, FrameLayout.LayoutParams(dp(PILL_H), dp(PILL_H))) }
+    }.apply { addView(body, FrameLayout.LayoutParams(-1, -1)); addView(bubble, FrameLayout.LayoutParams(tall(), tall())) }
 
     private val gestures = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent) = true
         override fun onSingleTapConfirmed(e: MotionEvent): Boolean { events.tap(); return true }
         override fun onDoubleTap(e: MotionEvent): Boolean { events.doubleTap(); return true }
-        override fun onLongPress(e: MotionEvent) { body.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); events.expand() }
+        override fun onLongPress(e: MotionEvent) { feel(body, android.view.HapticFeedbackConstants.LONG_PRESS); events.expand() }
         override fun onFling(from: MotionEvent?, to: MotionEvent, vx: Float, vy: Float): Boolean {
-            if (abs(vx) > abs(vy)) events.swipe(if (vx < 0) 1 else -1) else if (vy < 0) events.collapse() else events.expand()
+            if (abs(vx) > abs(vy)) { feel(body, android.view.HapticFeedbackConstants.CLOCK_TICK); events.swipe(if (vx < 0) 1 else -1) } else if (vy < 0) events.collapse() else events.expand()
             return true
         }
     })
@@ -382,11 +494,41 @@ internal class IslandOverlay(private val context: Context, private val events: E
         shown = null; open = false; hiding = !idle; bubbleCard = null
         listOf(this.opened, closed).forEach { it.animate().cancel(); it.animate().alpha(0f).setStartDelay(0).setDuration(100).start() }
         moveBubble()
-        target(if (idle) idleWidth() else dp(SEED_W), dp(PILL_H), 0)
+        target(if (idle) idleWidth() else dp(SEED_W), tall(), 0)
     }
 
     /** As wide as a pill with something in it, so it does not jump when something comes. */
-    private fun idleWidth() = 2 * dp(IDLE_SIDE) + if (camera > 0) camera + 2 * dp(CLEAR) else dp(16)
+    private fun idleWidth() = 2 * dp(tune.side) + if (camera > 0) camera + 2 * clearPx() else dp(16)
+
+    // MARK: Full screen
+
+    /**
+     * A window of nothing: 1 px, see-through (alpha 0, so it never blocks a touch under it), never touchable or
+     * focusable, drawing nothing. Android tells an app's own overlay whether the status bar shows, which it does not
+     * tell the accessibility layer's window, so this one says when an app goes full screen, whichever window the
+     * island is in. Without "Display over other apps" there is none, and the island cannot tell.
+     */
+    private var probe: View? = null
+    private var barsHidden = false
+    private val settle = Runnable { events.fullscreen(barsHidden) }
+
+    fun watchBars(on: Boolean) {
+        val plain = context.getSystemService(WindowManager::class.java)
+        if (!on) { probe?.let { runCatching { plain.removeViewImmediate(it) } }; probe = null; main.removeCallbacks(settle); return }
+        if (probe != null || !Settings.canDrawOverlays(context)) return
+        val view = View(context).apply {
+            setOnApplyWindowInsetsListener { _, insets ->
+                val hidden = !insets.isVisible(WindowInsets.Type.statusBars())
+                // A swipe that shows the bars for a moment, or a video's controls going on and off, is not said twice.
+                if (hidden != barsHidden) { barsHidden = hidden; main.removeCallbacks(settle); main.postDelayed(settle, SETTLE_MS) }
+                insets
+            }
+        }
+        val p = WindowManager.LayoutParams(1, 1, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT).apply { gravity = Gravity.BOTTOM or Gravity.START; alpha = 0f; title = "Niro island bars" }
+        if (runCatching { plain.addView(view, p) }.onFailure { android.util.Log.w("Niro", "island: can't watch the status bar: $it") }.isSuccess) probe = view
+    }
 
     fun detach() {
         Choreographer.getInstance().removeFrameCallback(frame)
@@ -401,65 +543,197 @@ internal class IslandOverlay(private val context: Context, private val events: E
         params.token = null // the last window's, when it was of the other kind
         // The system slides a window whose frame changed from its old place: here that is the pill sweeping in from the side.
         if (Build.VERSION.SDK_INT >= 34) params.setCanPlayMoveAnimation(false)
+        place()
+        pillW.set(dp(SEED_W).toFloat()); pillH.set(tall().toFloat()); pillY.set(0f)
+        params.width = dp(SEED_W); params.height = tall()
+        params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        attached = runCatching { wm.addView(root, params) }.onFailure { android.util.Log.w("Niro", "island: can't add its window: $it") }.isSuccess
+        root.visibility = View.VISIBLE
+        return attached
+    }
+
+    /** The place, size or look were set (the settings' sliders): the window moves where it is, and the pill grows or shrinks from what it was. */
+    fun retune() {
+        if (!attached) return
+        place()
+        runCatching { wm.updateViewLayout(root, params) }
+    }
+
+    /** The camera as the system gives it and the centre the pill is put round, in screen pixels: for [guides]. */
+    private var cutRect: android.graphics.Rect? = null
+    private var anchorX = 0
+    private var anchorY = 0
+
+    /**
+     * Round the camera, with the person's calibration and the status bar's look. The camera's centre is the anchor:
+     * the pill's middle is put on it and grows the same to both sides. Across, that is the cutout's middle. Up and
+     * down too, unless the cutout is as tall as the whole status bar (POCO X8 Pro: 0 to 156 px), when it only says
+     * where across: then the bar's middle, and on HyperOS 2.75 dp below it, the line its clock (70 to 102 px) and its
+     * own island (33 to 142 px) are centred on there.
+     */
+    private fun place() {
         val metrics = wm.currentWindowMetrics
         val bars = metrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top
         val cut = metrics.windowInsets.displayCutout?.boundingRectTop?.takeIf { !it.isEmpty && abs(it.centerX() - metrics.bounds.centerX()) < dp(24) }
-        camera = if (below || cut == null) 0 else cut.width()
-        params.y = if (below) bars + dp(4) else if (cut != null) (cut.centerY() - dp(PILL_H) / 2).coerceAtLeast(dp(2)) else dp(6)
+        camera = if (below || cut == null) 0 else if (tune.camera > 0) dp(tune.camera) else cut.width()
+        cutRect = cut
+        anchorX = (cut?.centerX() ?: metrics.bounds.centerX()) + dp(tune.x)
+        anchorY = when {
+            below || cut == null -> 0
+            cut.top <= 0 && cut.height() >= bars - 1 -> (bars / 2f + if (HyperIsland.supported()) dpf(2.75f) else 0f).roundToInt()
+            else -> cut.centerY()
+        } + dp(tune.y)
+        params.x = anchorX - metrics.bounds.centerX() // the window is centred across: this puts its middle on the camera's
+        params.y = if (below) bars + dp(4) + dp(tune.y) else if (cut != null) (anchorY - tall() / 2).coerceAtLeast(dp(2)) else dp(6) + dp(tune.y)
         drop = if (below) 0 else (bars + dp(6) - params.y).coerceAtLeast(0)
-        pillW.set(dp(SEED_W).toFloat()); pillH.set(dp(PILL_H).toFloat()); pillY.set(0f)
-        params.width = dp(SEED_W); params.height = dp(PILL_H)
-        params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-        attached = runCatching { wm.addView(root, params) }.onFailure { android.util.Log.w("Niro", "island: can't add its window: $it") }.isSuccess
-        // A video or a game hides the status bar: the island goes with it, but for a call.
-        // shortcut: a window of the accessibility layer is never told the bar is there, so it stays over full-screen apps; revisit if that annoys.
-        root.setOnApplyWindowInsetsListener(if (top != null) null else View.OnApplyWindowInsetsListener { _, insets ->
-            val full = !insets.isVisible(WindowInsets.Type.statusBars())
-            root.visibility = if (full && shown?.key?.startsWith("call") != true) View.INVISIBLE else View.VISIBLE
-            insets
-        })
-        root.visibility = View.VISIBLE
-        return attached
+        applyLook()
+        bubble.layoutParams = FrameLayout.LayoutParams(tall(), tall())
+    }
+
+    /**
+     * The closed pill's words in the system's font at the size and weight of the status bar's clock, its pictures and
+     * bars at its icons' size. All of it is centred on one line, the pill's middle: the figures by their own outline
+     * (not the font's box, which has room for accents and descenders), the symbols by what is drawn of them. The
+     * person's offsets move everything of a kind alike. Sizes in sp follow the person's font size; [NotificationMirror]
+     * makes the window again when that changes.
+     */
+    private fun applyLook() {
+        val l = look
+        endText.includeFontPadding = false
+        endText.fontFeatureSettings = "tnum" // figures all as wide: a clock or a percentage that ticks never shifts
+        if (l.match) {
+            endText.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, l.text / 2f)
+            endText.typeface = Typeface.create(Typeface.DEFAULT, l.weight, false)
+        } else {
+            endText.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 11f)
+            endText.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }
+        endText.translationY = glyphShift(endText) + if (l.match) half(l.textY) else 0f
+        listOf(endIcon, badge, endBars).forEach { it.translationY = if (l.match) half(l.iconY) else 0f }
+        val bars = if (l.match) half(l.bars).roundToInt() else dp(16)
+        endBars.layoutParams = FrameLayout.LayoutParams(bars * 5 / 4, bars, Gravity.CENTER)
+        val b = iconPx(glyph = false)
+        badge.layoutParams = LinearLayout.LayoutParams(if (l.match) b else dp(12), if (l.match) b else dp(12)).apply { marginStart = dp(4) }
+    }
+
+    /** How far down a figure's outline is from the middle of its line: added, the figures' middle is the view's. */
+    private fun glyphShift(view: TextView): Float {
+        val fm = view.paint.fontMetrics
+        val r = android.graphics.Rect()
+        view.paint.getTextBounds("0", 0, 1, r)
+        return (fm.ascent + fm.descent) / 2 - (r.top + r.bottom) / 2f
+    }
+
+    /** The widest a figure of this form gets ("100%", "00:00"), so a change of digits never moves or clips it. */
+    private fun steadyWidth(text: CharSequence): Int {
+        val digits = text.toString().replace(Regex("[0-9]"), "0")
+        val widest = if (digits.endsWith("%") && digits.length < 4) "100%" else digits
+        return endText.paint.measureText(widest).roundToInt() + endText.paddingLeft + endText.paddingRight
+    }
+
+    /**
+     * A symbol drawn so what shows of it fills [VISIBLE] of a [box] px square, centred: vectors come with their own
+     * margins (a 24 dp torch, a 48 dp bolt in a disc), and the same box would show them at different sizes. Drawn
+     * once per symbol and size, at the size shown, so it stays sharp.
+     */
+    private val normal = HashMap<Pair<Any, Int>, android.graphics.Bitmap>()
+    private fun normalized(d: Drawable, box: Int): Drawable {
+        if (d !is android.graphics.drawable.VectorDrawable || box <= 0) return d
+        val key = (d.constantState ?: d) to box
+        val done = normal.getOrPut(key) {
+            val probe = box * 2
+            val ink = android.graphics.Bitmap.createBitmap(probe, probe, android.graphics.Bitmap.Config.ALPHA_8)
+            val copy = d.constantState?.newDrawable()?.mutate() ?: d
+            copy.setBounds(0, 0, probe, probe); copy.draw(Canvas(ink))
+            var x0 = probe; var y0 = probe; var x1 = -1; var y1 = -1
+            for (y in 0 until probe) for (x in 0 until probe) if (ink.getPixel(x, y) ushr 24 > 24) {
+                if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y
+            }
+            ink.recycle()
+            val out = android.graphics.Bitmap.createBitmap(box, box, android.graphics.Bitmap.Config.ARGB_8888)
+            if (x1 >= 0) {
+                val scale = box * VISIBLE / maxOf(x1 - x0 + 1, y1 - y0 + 1)
+                Canvas(out).apply {
+                    translate(box / 2f, box / 2f); scale(scale, scale); translate(-(x0 + x1 + 1) / 2f, -(y0 + y1 + 1) / 2f)
+                    copy.setBounds(0, 0, probe, probe); copy.draw(this)
+                }
+            }
+            out
+        }
+        return android.graphics.drawable.BitmapDrawable(context.resources, done)
     }
 
     // MARK: Filling it in
 
     /** [view] as a clock when the card has one (up from [IslandCard.since] or down to [IslandCard.until]), else as [words]. */
-    private fun clock(view: Chronometer, card: IslandCard, words: String) {
+    private fun clock(view: Chronometer, card: IslandCard, words: String, timed: Boolean = true) {
         view.stop()
         view.isCountDown = card.until > 0
-        if (card.until > 0 || card.since > 0) {
+        if (timed && (card.until > 0 || card.since > 0)) {
             view.base = SystemClock.elapsedRealtime() + (if (card.until > 0) card.until else card.since) - System.currentTimeMillis()
             view.start()
         } else view.text = words
     }
 
     private fun bindEnds(card: IslandCard) {
-        endIcon.setImageDrawable(card.icon)
+        val glyph = card.icon is android.graphics.drawable.VectorDrawable
+        val size = iconPx(glyph || card.kind == HyperIsland.Kind.NAV)
+        endIcon.setImageDrawable(card.icon?.let { if (look.match) normalized(it, size) else it })
+        if (endIcon.layoutParams?.width != size) endIcon.layoutParams = LinearLayout.LayoutParams(size, size)
         val player = card.player
         endBars.visibility = if (player != null) View.VISIBLE else View.GONE
         endText.visibility = if (player == null) View.VISIBLE else View.GONE
         endBars.color = card.accent
         endBars.playing = player?.playing == true
-        clock(endText, card, when {
-            card.finished -> "✓"
-            card.percent >= 0 && card.distance.isEmpty() -> "${card.percent}%"
-            card.distance.isNotEmpty() -> card.distance
-            else -> card.eta.ifEmpty { card.title }
-        })
+        clock(endText, card, short(card))
         endText.setTextColor(if (card.accent == Color.WHITE) Color.WHITE else card.accent)
+    }
+
+    /** The one short thing the closed pill's right end says: a figure, or a first name; never a sentence cut short. */
+    private fun short(card: IslandCard): String = when {
+        card.finished -> "✓"
+        card.level >= 0 -> "${card.level}%"
+        card.percent >= 0 && card.distance.isEmpty() -> "${card.percent}%"
+        card.distance.isNotEmpty() -> card.distance
+        card.eta.isNotEmpty() -> card.eta
+        card.sub.isNotBlank() && card.sub.length <= 10 -> card.sub
+        card.title.length <= 10 -> card.title
+        else -> card.title.substringBefore(' ').takeIf { it.length in 3..10 }.orEmpty()
     }
 
     private fun bindCard(card: IslandCard) {
         icon.setImageDrawable(card.icon)
         title.text = card.title
+        source.text = if (card.app.isEmpty()) "" else card.app + if (card.time > 0) " · " + android.text.format.DateUtils.getRelativeTimeSpanString(
+            card.time, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS, android.text.format.DateUtils.FORMAT_ABBREV_RELATIVE) else ""
+        source.visibility = if (card.app.isEmpty()) View.GONE else View.VISIBLE
+        stages.visibility = if (card.stages > 1) View.VISIBLE else View.GONE
+        stages.count = card.stages; stages.color = card.accent
+        stages.done = (card.stages * card.fraction.coerceIn(0f, 1f)).roundToInt() - 1; stages.invalidate()
         val timed = card.since > 0 || card.until > 0
+        // One large figure at the right of each kind's card: how full, how much, how far, or the time running.
+        val nav = card.kind == HyperIsland.Kind.NAV
+        val bigClock = timed && card.kind == HyperIsland.Kind.TIMER
+        val big = when {
+            card.level >= 0 -> "${card.level}%"
+            card.finished -> ""
+            nav -> card.distance
+            card.kind == HyperIsland.Kind.PROGRESS && card.percent >= 0 && card.stages <= 1 -> "${card.percent}%"
+            else -> ""
+        }
+        clock(figure, card, big, timed = bigClock)
+        figure.setTextColor(card.accent)
+        figure.visibility = if (bigClock || big.isNotEmpty()) View.VISIBLE else View.GONE
         clock(sub, card, when {
             card.finished -> "Complete"
-            card.percent >= 0 && card.distance.isEmpty() -> "${card.percent}%" + if (card.sub.isNotBlank()) " · ${card.sub}" else ""
+            nav -> (listOf(card.eta) + card.sub.split(" • ")).filter { it.isNotBlank() && it != card.distance }.distinct().plus(card.more).filter { it.isNotBlank() }.joinToString(" · ")
             else -> listOf(card.sub, card.more).filter { it.isNotBlank() }.joinToString(" · ")
-        })
-        sub.visibility = if (timed || sub.text.isNotBlank()) View.VISIBLE else View.GONE
+        }, timed = !bigClock)
+        sub.visibility = if ((timed && !bigClock) || sub.text.isNotBlank()) View.VISIBLE else View.GONE
+        meter.fraction = if (card.finished || card.stages > 1) -1f else card.fraction
+        meter.color = card.accent
+        meter.visibility = if (meter.fraction >= 0) View.VISIBLE else View.GONE
+        meter.invalidate()
         // The buttons are made again only when they are others: a tick of the song must not take one from under a finger.
         val shape = card.key + card.buttons.joinToString { it.label } + (card.player?.seek != null) + (card.player?.duration ?: 0) + (card.reply != null)
         if (shape != bound) { bound = shape; build(card) } else current = card
@@ -483,19 +757,26 @@ internal class IslandOverlay(private val context: Context, private val events: E
             if (player.duration > 0) extra.addView(times(player), LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(4) })
             extra.addView(LinearLayout(context).apply {
                 gravity = Gravity.CENTER
-                card.buttons.forEachIndexed { i, b -> addView(button(b, i), LinearLayout.LayoutParams(dp(52), dp(48)).apply { marginStart = dp(10); marginEnd = dp(10) }) }
+                card.buttons.forEachIndexed { i, b ->
+                    // Play and pause 30 dp, the others 24: the one used most is the largest.
+                    val view = button(b, i).apply { if (b.icon != R.drawable.ic_island_play && b.icon != R.drawable.ic_island_pause) setPadding(dp(14), dp(12), dp(14), dp(12)) }
+                    addView(view, LinearLayout.LayoutParams(dp(52), dp(48)).apply { marginStart = dp(10); marginEnd = dp(10) })
+                }
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
             return
         }
-        val words = card.buttons.withIndex().toList()
-        val call = card.key.startsWith("call")
-        val lineOf = if (call) inline else LinearLayout(context)
-        words.forEach { (i, b) ->
-            lineOf.addView(button(b, i), LinearLayout.LayoutParams(if (call) -2 else 0, dp(48), if (call) 0f else 1f).apply { marginStart = if (lineOf.childCount > 0 || call) dp(8) else 0 })
+        if (card.key.startsWith("call")) { // beside the caller's name
+            // Round, with the handset: answer, decline, hang up.
+            card.buttons.forEachIndexed { i, b -> inline.addView(button(b, i), LinearLayout.LayoutParams(if (b.icon != 0) dp(48) else -2, dp(48)).apply { marginStart = dp(8) }) }
+            return
         }
-        if (card.reply != null) lineOf.addView(button(IslandButton("Reply", GREY) { writeReply() }, -1),
-            LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = if (lineOf.childCount > 0) dp(8) else 0 })
-        if (!call && lineOf.childCount > 0) extra.addView(lineOf, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        // Four to a line at most, so each stays wide enough to hit.
+        val all = card.buttons.mapIndexed { i, b -> b to i } + listOfNotNull(card.reply?.let { IslandButton("Reply", GREY) { writeReply() } to -1 })
+        all.chunked(4).forEachIndexed { row, line ->
+            extra.addView(LinearLayout(context).apply {
+                line.forEach { (b, i) -> addView(button(b, i), LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = if (childCount > 0) dp(8) else 0 }) }
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(if (row == 0) 12 else 8) })
+        }
     }
 
     private fun times(player: IslandPlayer) = LinearLayout(context).apply {
@@ -526,10 +807,12 @@ internal class IslandOverlay(private val context: Context, private val events: E
     /** [index] finds the button again in the card shown when pressed, whose action is the newest; -1 runs [b] itself. */
     private fun button(b: IslandButton, index: Int): View {
         val view: View = if (b.icon != 0) ImageView(context).apply {
-            setImageResource(b.icon); setColorFilter(Color.WHITE); setPadding(dp(11), dp(9), dp(11), dp(9)); contentDescription = b.label
+            // A filled one (a quick action) holds a smaller picture than a player's bare one.
+            val pad = dp(if (Color.alpha(b.color) > 0) 12 else 9)
+            setImageResource(b.icon); setColorFilter(Color.WHITE); setPadding(dp(11), pad, dp(11), pad); contentDescription = b.label
         } else label(14f, Color.WHITE, bold = true).apply { text = b.label; gravity = Gravity.CENTER; setPadding(dp(16), 0, dp(16), 0) }
         fun round(color: Int) = GradientDrawable().apply { cornerRadius = dpf(24f); setColor(color) }
-        view.background = RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), round(if (b.icon != 0) Color.TRANSPARENT else b.color), round(Color.WHITE))
+        view.background = RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), round(b.color), round(Color.WHITE))
         view.accessibilityDelegate = object : View.AccessibilityDelegate() {
             override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {
                 super.onInitializeAccessibilityNodeInfo(host, info)
@@ -563,7 +846,7 @@ internal class IslandOverlay(private val context: Context, private val events: E
         extra.addView(LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(field, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(button(IslandButton("Send", card.accent, R.drawable.ic_island_send) {
+            addView(button(IslandButton("Send", Color.TRANSPARENT, R.drawable.ic_island_send) {
                 val text = field.text.toString().trim()
                 if (text.isEmpty() || !composing) return@IslandButton // one press, one message
                 closeReply()
@@ -597,6 +880,7 @@ internal class IslandOverlay(private val context: Context, private val events: E
     private fun layout(another: Boolean) {
         val w: Int
         val h: Int
+        body.setBackgroundColor(if (open) IslandTokens.EXPANDED else IslandTokens.ISLAND)
         if (open) {
             w = width()
             opened.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
@@ -604,16 +888,24 @@ internal class IslandOverlay(private val context: Context, private val events: E
             opened.layoutParams = FrameLayout.LayoutParams(w, h, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = drop }
         } else {
             val any = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-            endText.maxWidth = dp(if (camera > 0) 64 else 120)
-            rightEnd.setPadding(0, 0, 0, 0)
-            rightEnd.measure(any, any)
-            // The picture (and the small one beside it, 3 dp off) after the 6 dp of padding; 6 dp after the figure.
-            val side = maxOf(dp(IDLE_SIDE), dp(if (badge.visibility == View.VISIBLE) 6 + 22 + 3 + 12 else 22 + 6), rightEnd.measuredWidth + dp(6))
-            val gap = if (camera > 0) camera + 2 * dp(CLEAR) else dp(16)
-            h = dp(PILL_H)
+            // Kept to the room between the bar's clock and its icons (POCO X8 Pro: the right icons start 238 px from
+            // the camera's middle): words that would not fit go, not cut short; clocks always fit (9:59:59).
+            endText.maxWidth = dp(if (camera > 0) 42 else 120)
+            val ticking = shown?.let { it.until > 0 || it.since > 0 } == true
+            if (!ticking && endText.paint.measureText(endText.text.toString()) > endText.maxWidth) endText.text = ""
+            // Three zones: both ends as wide as the wider's content (a figure at its widest form), each centred in
+            // its own, the camera's room between; the same outer padding at both ends.
+            leftGroup.measure(any, any)
+            val right = maxOf(
+                if (endText.visibility == View.VISIBLE) { endText.measure(any, any); maxOf(endText.measuredWidth, steadyWidth(endText.text).coerceAtMost(endText.maxWidth)) } else 0,
+                if (endBars.visibility == View.VISIBLE) endBars.layoutParams.width else 0)
+            val pad = padPx()
+            val side = pad + maxOf(dp(tune.side) - pad, leftGroup.measuredWidth, right)
+            val gap = if (camera > 0) camera + 2 * clearPx() else dp(16)
+            h = tall()
             w = side * 2 + gap
-            leftEnd.setPadding(dp(6), 0, 0, 0)
-            rightEnd.setPadding(0, 0, dp(6), 0)
+            leftEnd.setPadding(pad, 0, 0, 0)
+            rightEnd.setPadding(0, 0, pad, 0)
             leftEnd.layoutParams = LinearLayout.LayoutParams(side, -1)
             closed.getChildAt(1).layoutParams = LinearLayout.LayoutParams(gap, 1)
             rightEnd.layoutParams = LinearLayout.LayoutParams(side, -1)
@@ -629,9 +921,9 @@ internal class IslandOverlay(private val context: Context, private val events: E
                 on.scaleX = 1f; on.scaleY = 1f; on.alpha = 0f
                 on.animate().alpha(1f).setStartDelay(0).setDuration(120).setInterpolator(DecelerateInterpolator()).withEndAction(null).start()
             } else {
-                on.alpha = 0f; on.scaleX = 0.94f; on.scaleY = 0.94f
-                on.pivotX = w / 2f; on.pivotY = 0f
-                on.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(80).setDuration(220).setInterpolator(DecelerateInterpolator()).withEndAction(null).start()
+                // Only faded in: the pill's shape grows on its own springs, and its content is never scaled with it.
+                on.alpha = 0f; on.scaleX = 1f; on.scaleY = 1f
+                on.animate().alpha(1f).setStartDelay(80).setDuration(220).setInterpolator(DecelerateInterpolator()).withEndAction(null).start()
             }
         }
         moveBubble()
@@ -651,7 +943,7 @@ internal class IslandOverlay(private val context: Context, private val events: E
 
     private fun target(w: Int, h: Int, y: Int) {
         pillW.target = w.toFloat(); pillH.target = h.toFloat(); pillY.target = y.toFloat()
-        val beside = if (bubbleCard != null) 2 * dp(PILL_H + GAP) else 0
+        val beside = if (bubbleCard != null) 2 * (tall() + dp(GAP)) else 0
         val moving = pillW.value != pillW.target || pillH.value != pillH.target || pillY.value != pillY.target
         // The window first, as big as either shape; it shows nothing but the pill.
         if (moving) fit(maxOf(w + beside, params.width), maxOf(h + y, params.height))
@@ -686,7 +978,8 @@ internal class IslandOverlay(private val context: Context, private val events: E
         if (moving) return Choreographer.getInstance().postFrameCallback(frame)
         lastFrame = 0L
         if (hiding) return detach()
-        fit(pillW.target.roundToInt() + if (bubbleCard != null) 2 * dp(PILL_H + GAP) else 0, (pillH.target + pillY.target).roundToInt())
+        fit(pillW.target.roundToInt() + if (bubbleCard != null) 2 * (tall() + dp(GAP)) else 0, (pillH.target + pillY.target).roundToInt())
+        if (guides && BuildConfig.DEBUG) root.postDelayed({ logGeometry() }, 100)
         // The window was made smaller round its middle: the bubble's place in it moved.
         root.post { bubble.translationX = (root.width + pillW.value) / 2 + dp(GAP); root.invalidate() }
     }

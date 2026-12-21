@@ -5,7 +5,7 @@ package dev.niro.phone.bridge
 /** Which of the things going on the island shows first, and which beside it. */
 object Activities {
     /** The higher, the more it matters. An alert is not here: it shows over all of them, and they come back after it. */
-    enum class Weight(val value: Int) { CALL(95), NAVIGATION(70), TIMER(65), POMODORO(60), DELIVERY(60), MUSIC(55), PROGRESS(50) }
+    enum class Weight(val value: Int) { CALL(95), NAVIGATION(70), TIMER(65), POMODORO(60), DELIVERY(60), MUSIC(55), PROGRESS(50), TORCH(45) }
 
     class Item<T>(val key: String, val weight: Weight, val at: Long, val card: T)
 

@@ -43,6 +43,7 @@ class NotificationMirror : NotificationListenerService() {
     companion object {
         @Volatile var instance: NotificationMirror? = null
             private set
+        private const val SAMPLE = BuildConfig.APPLICATION_ID + ".SAMPLE"
         private const val MAX_TEXT = 2000
         private const val MAX_ACTIONS = 3
         /** Catch-up shows this many newest as banners; older ones go quietly to the list. */
@@ -105,6 +106,9 @@ class NotificationMirror : NotificationListenerService() {
         instance = this
         island?.stop()
         island = Island(this).also { it.start() }
+        if (BuildConfig.DEBUG && !sampling) runCatching {
+            registerReceiver(samples, android.content.IntentFilter(SAMPLE), android.Manifest.permission.DUMP, main, RECEIVER_EXPORTED); sampling = true
+        }
         Status.lastEvent = "notification mirroring on"
         if (HelperConnection.macConnected) catchUp()
     }
@@ -114,7 +118,21 @@ class NotificationMirror : NotificationListenerService() {
         island?.stop(); island = null
     }
 
+    /**
+     * Debug builds only: `adb shell am broadcast -a dev.niro.phone.dev.SAMPLE --es kind music --ez open true` shows a
+     * sample on the island, for checking it on a phone; `--ez guides true` draws its geometry guides. Only a sender
+     * holding DUMP (adb's shell, the system) reaches it.
+     */
+    private var sampling = false
+    private val samples = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context, intent: android.content.Intent) {
+            if (intent.hasExtra("guides")) island?.guides(intent.getBooleanExtra("guides", false))
+            else island?.sample(intent.getStringExtra("kind").orEmpty(), intent.getBooleanExtra("open", false), intent.getIntExtra("value", -1))
+        }
+    }
+
     override fun onDestroy() {
+        if (sampling) runCatching { unregisterReceiver(samples) }.also { sampling = false }
         if (instance === this) instance = null
         island?.stop(); island = null
         super.onDestroy()
@@ -130,6 +148,12 @@ class NotificationMirror : NotificationListenerService() {
 
     /** The island's place or who draws it changed. */
     fun redrawIsland() = main.post { island?.redraw() }
+
+    /** The island's place or size is being set: it shows, empty if nothing goes on, so the person sees it move. */
+    fun previewIsland() = main.post { island?.preview() }
+
+    /** A sample of [kind] on the real island, for the settings' preview (see [Island.sample]). */
+    fun sampleIsland(kind: String, open: Boolean = false) = main.post { island?.sample(kind, open) }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         island?.posted(sbn)

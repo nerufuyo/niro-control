@@ -29,6 +29,10 @@
     <!-- The Dynamic Island on phones without Xiaomi's own (Island draws it as a window): "Display over other
          apps", allowed once on the phone. Without it the island stays away; nothing it shows leaves the phone. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- The island's quick "Timer": the clock app runs it (AlarmClock.ACTION_SET_TIMER). Granted at install. -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <!-- A small tap when a focus timer ends or the battery reaches its charge reminder (off in Island settings). -->
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <!-- Lets notification mirroring show each app's name and icon (Android 11 package visibility). -->
     <uses-permission

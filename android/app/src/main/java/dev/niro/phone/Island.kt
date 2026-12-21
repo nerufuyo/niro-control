@@ -18,6 +18,12 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.net.ConnectivityManager
+import android.net.Network
+import android.provider.AlarmClock
+import android.provider.MediaStore
 import android.media.MediaMetadata
 import android.net.Uri
 import android.media.AudioManager
@@ -34,9 +40,11 @@ import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import dev.niro.phone.bridge.Activities
+import dev.niro.phone.bridge.Charge
 import dev.niro.phone.bridge.Delivery
 import dev.niro.phone.bridge.IslandSettings
 import dev.niro.phone.bridge.IslandSettings.Feature
+import dev.niro.phone.bridge.IslandSettings.Preview
 import dev.niro.phone.bridge.Live
 import dev.niro.phone.bridge.Quiet
 import dev.niro.phone.bridge.Sensitive
@@ -86,12 +94,21 @@ class Island(private val service: NotificationMirror) {
         private const val LINKED_EVERY_MS = 60_000L
         // A colour means one thing: red ends a call, green answers it or says done, violet is under way, amber is time.
         // The two buttons are dark enough for white words (over 4.5:1).
-        private const val RED = 0xFFC62A2F.toInt()
-        private const val GREEN = 0xFF18794E.toInt()
-        private const val DONE = 0xFF34D399.toInt()
-        private const val AMBER = 0xFFFBBF24.toInt()
-        private const val VIOLET = 0xFFA78BFA.toInt()
-        private const val GREY = 0x33FFFFFF
+        // The design's colours (IslandTokens), by what they say here.
+        private const val RED = IslandTokens.ERROR
+        private const val GREEN = IslandTokens.SUCCESS
+        private const val DONE = IslandTokens.SUCCESS
+        private const val AMBER = IslandTokens.WARNING
+        private const val VIOLET = IslandTokens.ACCENT
+        private const val GREY = IslandTokens.ELEVATED
+        private const val GREY_TEXT = IslandTokens.TEXT_2
+        private const val RED_TEXT = IslandTokens.ERROR
+        /** The panel a tap or a long press on the empty pill opens. */
+        private const val QUICK = "quick"
+        private const val SYSTEM_MS = 3000L
+        private val URGENT = setOf("battery-low", "pomodoro-done")
+        private const val QUICK_MS = 10_000L
+        private const val PREVIEW_MS = 6000L
         /** Ranking.lockscreenVisibilityOverride when the user set none. */
         private const val NO_OVERRIDE = -1000
     }
@@ -110,9 +127,9 @@ class Island(private val service: NotificationMirror) {
             card.tap?.invoke() ?: card.open?.let { service.launch(it) }
         }
         override fun tapSecond() { second?.let { chosen = it; expand() } }
-        override fun expand() = holdOpen()
+        override fun expand() = if (shown == null) quick() else holdOpen()
         override fun collapse() { main.removeCallbacks(clearAlert); stack.clear(); openUntil = 0; update() }
-        override fun outside() { if (alert == null && openUntil > 0) collapse() }
+        override fun outside() { if (alert?.key == QUICK) unquick() else if (alert == null && openUntil > 0) collapse() }
         override fun doubleTap() {
             val player = player() ?: return
             if (playing(player)) player.transportControls.pause() else player.transportControls.play()
@@ -127,6 +144,7 @@ class Island(private val service: NotificationMirror) {
             chosen = Activities.next(ordered(), step) ?: return
             if (opened()) holdOpen() else update()
         }
+        override fun fullscreen(full: Boolean) { this@Island.full = full; update() }
         override fun touched() {
             if (alert != null) { main.removeCallbacks(clearAlert); main.postDelayed(clearAlert, BUTTONS_MS) }
             else if (opened()) peek()
@@ -155,6 +173,41 @@ class Island(private val service: NotificationMirror) {
             arrived[card.key] = SystemClock.uptimeMillis()
             if (stack.size > STACK_MAX) stack.removeAt(0)
         }
+    private var zenAt = -10_000L
+
+    /**
+     * HyperOS draws an island of its own, with no notification behind it, for Do Not Disturb and the charger: Niro's
+     * pill would sit on it, so it steps aside for [SYSTEM_MS] (measured: gone by then) and comes back.
+     */
+    private var systemUntil = 0L
+    private fun systemSays() {
+        systemUntil = SystemClock.uptimeMillis() + SYSTEM_MS
+        update(); main.postDelayed({ update() }, SYSTEM_MS + 50)
+    }
+    private fun systemIsland() = focus.isNotEmpty() || SystemClock.uptimeMillis() < systemUntil
+    private fun dndOn() = service.getSystemService(android.app.NotificationManager::class.java).currentInterruptionFilter > android.app.NotificationManager.INTERRUPTION_FILTER_ALL
+
+    // MARK: Keeping out of the way
+
+    /** An app hides the status bar (told by [IslandOverlay.watchBars]); cameras some app has open now. */
+    private var full = false
+    private val camerasOpen = HashSet<String>()
+    private val cameraUse = object : CameraManager.AvailabilityCallback() {
+        override fun onCameraUnavailable(id: String) { if (camerasOpen.add(id)) update() }
+        override fun onCameraAvailable(id: String) { if (camerasOpen.remove(id)) update() }
+    }
+
+    /** A full-screen app, a camera in use or a sideways screen, as the person set it: the island shows only what [URGENT] allows, or nothing. */
+    // Only Niro's own window: where the system draws the island (HyperOS), full screen is the system's to handle.
+    private fun immersed() = mode(service) == Mode.OVERLAY && ((full && settings.fullscreen != IslandSettings.Fullscreen.SHOW) ||
+        (camerasOpen.isNotEmpty() && settings.hideForCamera) ||
+        (settings.hideLandscape && service.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE))
+
+    /** What may still show then: a ringing call, a battery about to die, a focus timer's end. */
+    private fun urgent(card: IslandCard?) = card != null && settings.fullscreen != IslandSettings.Fullscreen.HIDE && (card.ringing || card.key in URGENT)
+
+    /** Notifications the system draws its own island for (HyperOS): while one is up, Niro's closed pill would cover it. */
+    private val focus = HashSet<String>()
     /** What is going on, by the key of the notification that says so. */
     private val lives = LinkedHashMap<String, LiveCard>()
     /** Downloads that finished, so a re-post of "done" is not shown twice. */
@@ -198,8 +251,111 @@ class Island(private val service: NotificationMirror) {
 
     private val power = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            // The current takes a moment to settle after the plug goes in.
-            if (intent.action == Intent.ACTION_POWER_CONNECTED) main.postDelayed({ charging() }, 1500)
+            if (intent.action == Intent.ACTION_POWER_CONNECTED) {
+                if (HyperIsland.supported()) systemSays() // its charging island; Niro's card (watts, warmth) comes after it
+                plugged = battery()?.let { percent(it) to SystemClock.elapsedRealtime() }
+                watchLevel(true)
+                // The current takes a moment to settle after the plug goes in; on HyperOS its own island goes first.
+                main.postDelayed({ charging() }, if (HyperIsland.supported()) SYSTEM_MS else 1500)
+            } else {
+                watchLevel(false)
+                unplugged()
+            }
+        }
+    }
+
+    /** The level and the time the charger went in, for what the charge did when it comes out. */
+    private var plugged: Pair<Int, Long>? = null
+    private var lastLevel = -1
+    /** Only while charging: every change of the battery, for the person's charge reminder. */
+    private val level = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val now = percent(intent)
+            val limit = settings.chargeLimit
+            if (Charge.reached(limit, lastLevel, now)) {
+                alert(IslandCard("charge-limit", service.getDrawable(R.drawable.ic_bolt), if (limit >= 100) "Battery full" else "Charged to $limit%",
+                    "You can unplug the charger", accent = DONE))
+                feel()
+            }
+            lastLevel = now
+        }
+    }
+    private var levelOn = false
+
+    private fun watchLevel(on: Boolean) {
+        if (on == levelOn) return
+        levelOn = on
+        lastLevel = -1
+        if (on) runCatching { service.registerReceiver(level, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) } else runCatching { service.unregisterReceiver(level) }
+    }
+
+    private fun battery() = service.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+    private fun percent(battery: Intent) = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) * 100 / battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+
+    /** The charger came out: where the battery is, and what this charge gave. */
+    private fun unplugged() {
+        val from = plugged.also { plugged = null }
+        if (!settings.on(Feature.CHARGING)) return
+        val now = battery()?.let(::percent)?.takeIf { it >= 0 } ?: return
+        val gained = from?.let { Charge.gained(it.first, now, SystemClock.elapsedRealtime() - it.second) }.orEmpty()
+        alert(IslandCard("charging", service.getDrawable(R.drawable.ic_bolt), "Unplugged", gained, accent = GREY_TEXT, level = now))
+    }
+
+    /** A gentle tap, when the person wants them. */
+    private fun feel() {
+        if (!settings.haptics) return
+        val vibrator = service.getSystemService(android.os.VibratorManager::class.java)?.defaultVibrator ?: return
+        runCatching { vibrator.vibrate(android.os.VibrationEffect.createPredefined(android.os.VibrationEffect.EFFECT_DOUBLE_CLICK)) }
+    }
+
+    // MARK: The flashlight
+
+    private val cameras = service.getSystemService(CameraManager::class.java)
+    /** When the flashlight went on (wall clock), 0 while off. */
+    private var torchSince = 0L
+    private var torchId: String? = null
+    private val torch = object : CameraManager.TorchCallback() {
+        override fun onTorchModeChanged(id: String, on: Boolean) {
+            if (on == (torchSince > 0) && (!on || id == torchId)) return
+            if (on) { torchId = id; torchSince = System.currentTimeMillis() } else if (id == torchId) torchSince = 0
+            update()
+        }
+    }
+
+    /** The camera with a flash, the one the flashlight is. */
+    private fun flashCamera() = torchId ?: runCatching {
+        cameras.cameraIdList.firstOrNull { cameras.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true }
+    }.getOrNull()
+
+    private fun setTorch(on: Boolean) {
+        val id = flashCamera() ?: return
+        runCatching { cameras.setTorchMode(id, on) }.onFailure {
+            alert(IslandCard("torch-busy", service.getDrawable(R.drawable.ic_island_torch), "Flashlight", "The camera is in use", accent = AMBER))
+        }
+    }
+
+    private fun torchCard(): IslandCard? = if (torchSince == 0L || !settings.on(Feature.TORCH)) null else
+        IslandCard("torch", service.getDrawable(R.drawable.ic_island_torch), "Flashlight", since = torchSince, kind = HyperIsland.Kind.TIMER,
+            persistent = true, accent = AMBER, buttons = listOf(IslandButton("Turn off", GREY) { setTorch(false) }))
+
+    // MARK: The internet
+
+    /** Said that the internet went, so its coming back is news. */
+    private var offline = false
+    private val connectivity = service.getSystemService(ConnectivityManager::class.java)
+    /** A switch from Wi-Fi to mobile data drops the network for a moment: only a gap that lasts is said. */
+    private val noInternet = Runnable {
+        if (connectivity.activeNetwork != null || !settings.on(Feature.DEVICES)) return@Runnable
+        offline = true
+        alert(IslandCard("internet", service.getDrawable(R.drawable.ic_island_wifi), "No internet", "Wi-Fi and mobile data are off or out of reach", accent = RED_TEXT))
+    }
+    private val network = object : ConnectivityManager.NetworkCallback() {
+        override fun onLost(network: Network) { main.removeCallbacks(noInternet); main.postDelayed(noInternet, 4000) }
+        override fun onAvailable(network: Network) {
+            main.removeCallbacks(noInternet)
+            if (!offline) return
+            offline = false
+            alert(IslandCard("internet", service.getDrawable(R.drawable.ic_island_wifi), "Back online", "", accent = DONE))
         }
     }
 
@@ -210,14 +366,24 @@ class Island(private val service: NotificationMirror) {
             if (!settings.on(Feature.DEVICES)) return
             val card = when (intent.action) {
                 Intent.ACTION_BATTERY_LOW -> IslandCard("battery-low", service.getDrawable(R.drawable.ic_bolt), "Battery low", "Plug in soon", accent = RED)
-                BluetoothDevice.ACTION_ACL_CONNECTED -> {
+                BluetoothDevice.ACTION_ACL_CONNECTED, BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
                     // The name needs the Bluetooth permission; without it the card says so in general words.
                     val device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
                     val name = runCatching { device?.name }.getOrNull().orEmpty()
-                    if (SystemClock.uptimeMillis() - (last[name] ?: -20_000L) < 10_000) return // every profile of one device says it
-                    last[name] = SystemClock.uptimeMillis()
-                    IslandCard("bluetooth", appIcon(service.packageName), name.ifBlank { "Bluetooth device" }, "Connected", accent = VIOLET)
+                    // Every profile of one device says it, and a flaky one says it again and again: once in 10 s per device and way.
+                    if (SystemClock.uptimeMillis() - (last["${intent.action}$name"] ?: -20_000L) < 10_000) return
+                    last["${intent.action}$name"] = SystemClock.uptimeMillis()
+                    val on = intent.action == BluetoothDevice.ACTION_ACL_CONNECTED
+                    IslandCard("bluetooth", service.getDrawable(R.drawable.ic_island_bluetooth), name.ifBlank { "Bluetooth device" }, if (on) "Connected" else "Disconnected", accent = if (on) VIOLET else GREY_TEXT)
                 }
+                android.app.NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED -> {
+                    zenAt = SystemClock.uptimeMillis()
+                    if (HyperIsland.supported()) return systemSays() // HyperOS says it in its own island already
+                    val dnd = dndOn()
+                    // One key with the ringer's: turning one on often moves the other, and it is one change to the person.
+                    IslandCard("ringer", service.getDrawable(R.drawable.ic_island_focus), if (dnd) "Do Not Disturb" else "Do Not Disturb off", if (dnd) "Notifications are silenced" else "Notifications are back", accent = if (dnd) VIOLET else DONE)
+                }
+                // Do Not Disturb silences the ringer too, either broadcast first: on HyperOS that is the one change its island says.
                 AudioManager.RINGER_MODE_CHANGED_ACTION -> when (service.getSystemService(AudioManager::class.java).ringerMode) {
                     AudioManager.RINGER_MODE_SILENT -> IslandCard("ringer", appIcon(service.packageName), "Silent", "No sound or vibration", accent = AMBER)
                     AudioManager.RINGER_MODE_VIBRATE -> IslandCard("ringer", appIcon(service.packageName), "Vibrate", "No sound", accent = AMBER)
@@ -225,18 +391,37 @@ class Island(private val service: NotificationMirror) {
                 }
                 else -> return
             }
+            // Do Not Disturb moves the ringer too, its broadcast before or after: on HyperOS, whose island says that
+            // change, the ringer's card waits for both and goes if Do Not Disturb moved.
+            if (card.key == "ringer" && intent.action == AudioManager.RINGER_MODE_CHANGED_ACTION && HyperIsland.supported()) {
+                main.postDelayed({ if (!dndOn() && SystemClock.uptimeMillis() - zenAt > 1500) alert(card) }, 800)
+                return
+            }
             alert(card)
         }
     }
 
     fun start() {
-        runCatching { service.registerReceiver(events, IntentFilter(Intent.ACTION_BATTERY_LOW).apply { addAction(BluetoothDevice.ACTION_ACL_CONNECTED); addAction(AudioManager.RINGER_MODE_CHANGED_ACTION) }) }
+        runCatching { service.registerReceiver(events, IntentFilter(Intent.ACTION_BATTERY_LOW).apply {
+            addAction(BluetoothDevice.ACTION_ACL_CONNECTED); addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
+            addAction(AudioManager.RINGER_MODE_CHANGED_ACTION); addAction(android.app.NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED)
+        }) }
+        runCatching { cameras.registerTorchCallback(torch, main) }
+        runCatching { cameras.registerAvailabilityCallback(cameraUse, main) }
+        overlay.watchBars(true)
+        // Called back on the main thread, like everything here.
+        runCatching { connectivity.registerDefaultNetworkCallback(network, main) }
         android.util.Log.i("Niro", "island: ${mode(service)} (Xiaomi island ${HyperIsland.supported()}, allowed ${HyperIsland.allowed(service)}, overlay ${Settings.canDrawOverlays(service)})")
         HyperIsland.onButton = { i -> shown?.let { if (i >= 0) it.buttons.getOrNull(i)?.run?.invoke() else it.tap?.invoke() } }
-        runCatching { service.registerReceiver(power, IntentFilter(Intent.ACTION_POWER_CONNECTED)) }
+        runCatching { service.registerReceiver(power, IntentFilter(Intent.ACTION_POWER_CONNECTED).apply { addAction(Intent.ACTION_POWER_DISCONNECTED) }) }
+        if ((battery()?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0) watchLevel(true) // started while charging
         away = locked()
         runCatching { service.registerReceiver(screen, IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT) }) }
         Quiet.apply(service, mode(service) != Mode.OFF)
+        // A system island already up (a timer started before Niro) keeps the camera too.
+        runCatching { service.activeNotifications }.getOrNull().orEmpty().filter {
+            !(it.packageName == service.packageName && it.id == HyperIsland.ID) && settings.allows(it.packageName) && it.notification.extras.containsKey("miui.focus.param")
+        }.mapTo(focus) { it.key }
         runCatching {
             sessionManager.addOnActiveSessionsChangedListener(onSessions, listener, main)
             track(sessionManager.getActiveSessions(listener))
@@ -245,6 +430,11 @@ class Island(private val service: NotificationMirror) {
 
     fun stop() {
         runCatching { service.unregisterReceiver(power) }
+        watchLevel(false)
+        runCatching { cameras.unregisterTorchCallback(torch) }
+        runCatching { cameras.unregisterAvailabilityCallback(cameraUse) }
+        overlay.watchBars(false)
+        runCatching { connectivity.unregisterNetworkCallback(network) }
         runCatching { service.unregisterReceiver(events) }
         runCatching { service.unregisterReceiver(screen) }
         runCatching { sessionManager.removeOnActiveSessionsChangedListener(onSessions) }
@@ -262,8 +452,8 @@ class Island(private val service: NotificationMirror) {
         if (sbn.packageName == service.packageName && sbn.id == HyperIsland.ID) return // our own island
         if (!settings.allows(sbn.packageName)) return
         val n = sbn.notification
-        // An app with an island of its own (a Xiaomi focus notification) is not drawn twice.
-        if (n.extras.containsKey("miui.focus.param")) return
+        // An app with an island of its own (a Xiaomi focus notification) is not drawn twice, and the closed pill steps aside for it.
+        if (n.extras.containsKey("miui.focus.param")) { if (focus.add(sbn.key)) update(); return }
         if (service.isCall(n)) return if (settings.on(Feature.CALLS)) call(sbn) else Unit
         if (live(sbn)) return
         // Ongoing (music) and group summaries aren't alerts; a secret one says it shows nothing.
@@ -276,23 +466,30 @@ class Island(private val service: NotificationMirror) {
         val locked = service.getSystemService(KeyguardManager::class.java).isKeyguardLocked
         val visibility = if (ranking.lockscreenVisibilityOverride != NO_OVERRIDE) ranking.lockscreenVisibilityOverride else n.visibility
         if (locked && visibility == Notification.VISIBILITY_SECRET) return
-        val hidden = (locked && (visibility == Notification.VISIBILITY_PRIVATE && !privateAllowed())) || settings.profile.hideContent
+        val preview = settings.preview
+        val hidden = (locked && (visibility == Notification.VISIBILITY_PRIVATE && !privateAllowed())) || settings.profile.hideContent || preview == Preview.APP
+        val senderOnly = !hidden && preview == Preview.SENDER
         val extras = n.extras
         val title = if (hidden) appName(sbn.packageName) else extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-        val text = if (hidden) "New notification" else extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+        val text = if (hidden || senderOnly) "New notification" else extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
         val shownTitle = if (hidden) title else masked(sbn.packageName, title, title, text)
         val shownText = if (hidden) text else masked(sbn.packageName, text, title, text)
         if (title.isBlank() && text.isBlank()) return
         if (seen.put(sbn.key, "$title\u0000$text") == "$title\u0000$text") return
         val picture = if (hidden) null else runCatching { n.getLargeIcon()?.loadDrawable(service) }.getOrNull()
-        val buttons = if (hidden) emptyList() else smartButtons(title, text, extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString().orEmpty())
+        val buttons = if (hidden || senderOnly) emptyList() else smartButtons(title, text, extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString().orEmpty())
         val message = n.category == Notification.CATEGORY_MESSAGE || extras.getString(Notification.EXTRA_TEMPLATE).orEmpty().contains("MessagingStyle")
         val reply = if (hidden || locked) null else service.replyTo(sbn.key, n)
-        alert(IslandCard("n:${sbn.key}", picture ?: appIcon(sbn.packageName), shownTitle.ifBlank { shownText }, if (title.isBlank()) "" else shownText, tap = { alert = null; service.open(sbn.key) }, open = n.contentIntent,
-            kind = if (message) HyperIsland.Kind.MESSAGE else HyperIsland.Kind.TEXT, buttons = buttons, reply = reply))
+        // A chat's notification is posted again with each message: the same card counts them instead of a new one each time.
+        val count = if (!message || hidden) 0 else maxOf(extras.getParcelableArray(Notification.EXTRA_MESSAGES)?.size ?: 0, n.number)
+        val named = if (count > 1 && !shownTitle.trimEnd().endsWith(")")) "$shownTitle ($count)" else shownTitle
+        alert(IslandCard("n:${sbn.key}", picture ?: appIcon(sbn.packageName), named.ifBlank { shownText }, if (title.isBlank()) "" else shownText, tap = { alert = null; service.open(sbn.key) }, open = n.contentIntent,
+            kind = if (message) HyperIsland.Kind.MESSAGE else HyperIsland.Kind.TEXT, buttons = buttons, reply = reply,
+            app = appName(sbn.packageName), time = sbn.postTime))
     }
 
     fun removed(sbn: StatusBarNotification) {
+        if (focus.remove(sbn.key)) update()
         seen.remove(sbn.key)
         stages.remove(sbn.key)
         done.remove(sbn.key)
@@ -380,7 +577,7 @@ class Island(private val service: NotificationMirror) {
         val done = stage == Delivery.Stage.DELIVERED
         val card = IslandCard("live:${sbn.key}", appIcon(sbn.packageName), stage.label, appName(sbn.packageName), open = n.contentIntent,
             kind = HyperIsland.Kind.PROGRESS, percent = (stage.fraction * 100).toInt(), finished = done, persistent = !done,
-            accent = if (done) DONE else VIOLET, fraction = stage.fraction)
+            accent = if (done) DONE else VIOLET, fraction = stage.fraction, stages = Delivery.Stage.entries.size)
         val fresh = lives.remove(sbn.key) == null
         val moved = stages.put(sbn.key, stage) != stage
         if (done) { alert(card); return true } // said once, and the order is over
@@ -465,14 +662,20 @@ class Island(private val service: NotificationMirror) {
     /** A charger plugged in: how full the battery is and how fast it fills, said for a few seconds. */
     private fun charging() {
         if (!settings.on(Feature.CHARGING)) return
-        val battery = service.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return
-        val level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) * 100 / battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+        val battery = battery() ?: return
+        val level = percent(battery)
         if (battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) == 0 || level < 0) return
         // shortcut: the current is read in microamps as most phones give it; one that does not gives a wrong or no figure, then none is shown.
         val microamps = abs(service.getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW))
         val watts = microamps / 1e6 * battery.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) / 1e3
-        alert(IslandCard("charging", service.getDrawable(R.drawable.ic_bolt), "Charging · $level%",
-            if (watts in 1.0..250.0) "%.0f W".format(watts) else ""))
+        val celsius = battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE) / 10.0
+        // "≈": worked out from the current and the voltage the battery reports, not measured at the plug.
+        // Android's own guess at the time to full, when it has one (-1 while it learns the charger).
+        val full = service.getSystemService(BatteryManager::class.java).computeChargeTimeRemaining()
+        alert(IslandCard("charging", service.getDrawable(R.drawable.ic_bolt), "Charging",
+            listOfNotNull(Charge.full(full).takeIf { it.isNotEmpty() }, "≈%.0f W".format(watts).takeIf { watts in 1.0..250.0 },
+                "%.0f °C".format(celsius).takeIf { celsius in 0.0..80.0 }).joinToString(" · "),
+            accent = DONE, fraction = level / 100f, level = level))
     }
 
     /** A computer connected to the phone: said once a minute at most. */
@@ -490,8 +693,8 @@ class Island(private val service: NotificationMirror) {
         @Suppress("DEPRECATION") val person = extras.getParcelable<android.app.Person>("android.callPerson")
         val name = (person?.name ?: extras.getCharSequence(Notification.EXTRA_TITLE))?.toString().orEmpty().ifBlank { "Unknown" }
         val can = NotificationMirror.CALL_INTENTS.filter { service.callIntent(n, it.second) != null }.map { it.first }
-        fun button(action: String, label: String, color: Int) =
-            if (action in can) IslandButton(label, color) { service.callAction(sbn.key, action) } else null
+        fun button(action: String, label: String, color: Int, icon: Int) =
+            if (action in can) IslandButton(label, color, icon) { service.callAction(sbn.key, action) } else null
         val ringing = type != 2
         val since = if (!ringing && extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)) n.`when` else 0L
         callKey = sbn.key
@@ -499,8 +702,8 @@ class Island(private val service: NotificationMirror) {
         call = IslandCard("call:$type", runCatching { person?.icon?.loadDrawable(service) }.getOrNull() ?: appIcon(sbn.packageName), name,
             if (ringing) (if (type == 3) "Screening call" else "Incoming call") else if (since > 0) "" else "On call", since = since,
             kind = if (since > 0) HyperIsland.Kind.TIMER else HyperIsland.Kind.TEXT, persistent = true, accent = DONE, ringing = ringing, open = n.contentIntent,
-            buttons = if (ringing) listOfNotNull(button("decline", "Decline", RED), button("answer", "Answer", GREEN))
-                else listOfNotNull(button("hangup", "Hang up", RED)))
+            buttons = if (ringing) listOfNotNull(button("decline", "Decline", RED, R.drawable.ic_island_call_end), button("answer", "Answer", GREEN, R.drawable.ic_island_call))
+                else listOfNotNull(button("hangup", "Hang up", RED, R.drawable.ic_island_call_end)))
         update()
     }
 
@@ -531,14 +734,18 @@ class Island(private val service: NotificationMirror) {
         val own = mode(service) == Mode.OVERLAY
         if (track != tintOf) { tintOf = track; tint = vivid(cover) }
         if (!open && !own) return IslandCard("music", cover, song, compact = true, tap = { holdOpen() }, open = player.sessionActivity)
-        fun control(label: String, res: Int, run: () -> Unit) = IslandButton(label, GREY, res) { holdOpen(); run() }
+        fun control(label: String, res: Int, run: () -> Unit) = IslandButton(label, Color.TRANSPARENT, res) { holdOpen(); run() }
         val controls = player.transportControls
-        return IslandCard(if (own) "music" else "music-open", cover, song, meta.getString(MediaMetadata.METADATA_KEY_ARTIST).orEmpty(),
-            buttons = listOf(
-                control("Previous", R.drawable.ic_island_prev) { controls.skipToPrevious() },
+        // Only what the player says it can do; one that says nothing at all gets all three, as before.
+        val actions = player.playbackState?.actions ?: 0L
+        fun can(action: Long) = actions == 0L || actions and action != 0L
+        return IslandCard(if (own) "music" else "music-open", cover, song,
+            listOf(MediaMetadata.METADATA_KEY_ARTIST, MediaMetadata.METADATA_KEY_ALBUM).mapNotNull { meta.getString(it)?.takeIf(String::isNotBlank) }.distinct().joinToString(" · "),
+            buttons = listOfNotNull(
+                control("Previous", R.drawable.ic_island_prev) { controls.skipToPrevious() }.takeIf { can(PlaybackState.ACTION_SKIP_TO_PREVIOUS) },
                 if (playing(player)) control("Pause", R.drawable.ic_island_pause) { controls.pause() }
                     else control("Play", R.drawable.ic_island_play) { controls.play() },
-                control("Next", R.drawable.ic_island_next) { controls.skipToNext() },
+                control("Next", R.drawable.ic_island_next) { controls.skipToNext() }.takeIf { can(PlaybackState.ACTION_SKIP_TO_NEXT) },
             ),
             accent = tint, player = IslandPlayer(playing(player), position(player), meta.getLong(MediaMetadata.METADATA_KEY_DURATION).coerceAtLeast(0),
                 if ((player.playbackState?.actions ?: 0) and PlaybackState.ACTION_SEEK_TO != 0L) { to -> holdOpen(); controls.seekTo(to) } else null),
@@ -581,8 +788,8 @@ class Island(private val service: NotificationMirror) {
     private fun holdOpen() { peek(); update() }
 
     private fun alert(card: IslandCard) {
-        // Nobody sees it with the screen off, and a call has the island already.
-        if (call != null || !service.getSystemService(PowerManager::class.java).isInteractive) return
+        // Nobody sees it with the screen off, and a call has the island already. In full screen it is dropped, not kept for later.
+        if (call != null || !service.getSystemService(PowerManager::class.java).isInteractive || (immersed() && !urgent(card))) return
         alert = card
         main.removeCallbacks(clearAlert)
         main.postDelayed(clearAlert, if (card.buttons.isEmpty()) ALERT_MS else BUTTONS_MS)
@@ -601,6 +808,8 @@ class Island(private val service: NotificationMirror) {
             Live.Kind.DELIVERY -> Activities.Weight.DELIVERY
         }, it.at, it.card)) }
         pomodoroCard()?.let { add(Activities.Item("pomodoro", Activities.Weight.POMODORO, 0, it)) }
+        stopwatchCard()?.let { add(Activities.Item("stopwatch", Activities.Weight.TIMER, 0, it)) }
+        torchCard()?.let { add(Activities.Item("torch", Activities.Weight.TORCH, 0, it)) }
         music()?.let { add(Activities.Item("music", Activities.Weight.MUSIC, 0, it)) }
     }, chosen)
 
@@ -620,6 +829,7 @@ class Island(private val service: NotificationMirror) {
         val done = pomo ?: return@Runnable
         val next = phase(!done.focus).also { pomo = it }
         main.postDelayed(pomoStep, next.until - next.from)
+        feel()
         alert(IslandCard("pomodoro-done", appIcon(service.packageName), if (done.focus) "Focus done" else "Break over",
             if (done.focus) "Rest for $BREAK_MIN minutes" else "Back to focus", accent = if (done.focus) DONE else AMBER))
     }
@@ -645,11 +855,141 @@ class Island(private val service: NotificationMirror) {
             persistent = true, accent = if (p.focus) AMBER else DONE, fraction = gone.coerceIn(0f, 1f), buttons = listOf(IslandButton("Stop", GREY) { pomodoro(false) }))
     }
 
+    // MARK: Stopwatch
+
+    /** Started at [start] (wall clock, moved on by each pause), stopped at [paused] (0 while it runs). Lost if the service restarts. */
+    private class Stopwatch(val start: Long, val paused: Long = 0, val laps: Int = 0, val split: Long = 0) {
+        fun elapsed(now: Long) = (if (paused > 0) paused else now) - start
+    }
+    private var stopwatch: Stopwatch? = null
+
+    private fun stopwatchCard(): IslandCard? {
+        val w = stopwatch ?: return null
+        val now = System.currentTimeMillis()
+        fun set(to: Stopwatch?) { stopwatch = to; update() }
+        val buttons = if (w.paused > 0) listOf(IslandButton("Resume", GREY) { set(Stopwatch(w.start + System.currentTimeMillis() - w.paused, 0, w.laps, w.split)) }, IslandButton("Reset", GREY) { set(null) })
+            else listOf(IslandButton("Pause", GREY) { set(Stopwatch(w.start, System.currentTimeMillis(), w.laps, w.split)) },
+                IslandButton("Lap", GREY) { set(Stopwatch(w.start, 0, w.laps + 1, System.currentTimeMillis() - w.start)) }, IslandButton("Reset", GREY) { set(null) })
+        val lap = if (w.laps > 0) "Lap ${w.laps} at ${clockText(w.split)}" else ""
+        // Paused, the closed pill shows the time it stopped at: there is no clock to run.
+        return if (w.paused > 0) IslandCard("stopwatch", service.getDrawable(R.drawable.ic_island_stopwatch), clockText(w.elapsed(now)), listOf("Stopwatch paused", lap).filter { it.isNotEmpty() }.joinToString(" · "),
+            persistent = true, accent = AMBER, buttons = buttons)
+        else IslandCard("stopwatch", service.getDrawable(R.drawable.ic_island_stopwatch), lap.ifEmpty { "Stopwatch" }, since = w.start, kind = HyperIsland.Kind.TIMER,
+            persistent = true, accent = AMBER, buttons = buttons)
+    }
+
+    private fun clockText(ms: Long): String {
+        val s = (ms / 1000).coerceAtLeast(0)
+        // As the running clock writes it, so pausing does not change how it looks.
+        return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%02d:%02d".format(s / 60, s % 60)
+    }
+
+    // MARK: Quick actions
+
+    /** What a touch on the empty pill opens: things one reaches for, each closing the panel. */
+    private fun quick() {
+        fun go(label: String, icon: Int, run: () -> Unit) = IslandButton(label, GREY, icon) { unquick(); run() }
+        fun open(intent: Intent) = runCatching { service.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+        alert(IslandCard(QUICK, appIcon(service.packageName), "Quick actions", buttons = listOfNotNull(
+            go(if (torchSince > 0) "Flashlight off" else "Flashlight", R.drawable.ic_island_torch) { setTorch(torchSince == 0L) }.takeIf { flashCamera() != null },
+            // The clock app runs it: it rings when the phone sleeps, and its notification is the island's timer card.
+            go("Timer, 5 minutes", R.drawable.ic_island_timer) {
+                if (!open(Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, 300).putExtra(AlarmClock.EXTRA_SKIP_UI, true)))
+                    alert(IslandCard("no-timer", service.getDrawable(R.drawable.ic_island_timer), "Timer", "No clock app here takes timers", accent = AMBER))
+            },
+            go(if (stopwatch == null) "Stopwatch" else "Stopwatch reset", R.drawable.ic_island_stopwatch) { stopwatch = if (stopwatch == null) Stopwatch(System.currentTimeMillis()) else null; update() },
+            go(if (pomo == null) "Focus timer" else "Stop focus", R.drawable.ic_island_focus) { pomodoro(pomo == null) },
+            go("Camera", R.drawable.ic_island_camera) { open(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) },
+            go("Internet", R.drawable.ic_island_wifi) { open(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY)) },
+            go("Bluetooth", R.drawable.ic_island_bluetooth) { open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
+        )))
+        main.removeCallbacks(clearAlert); main.postDelayed(clearAlert, QUICK_MS)
+    }
+
+    private fun unquick() {
+        if (stack.removeAll { it.key == QUICK }) { main.removeCallbacks(clearAlert); if (stack.isNotEmpty()) main.postDelayed(clearAlert, NEXT_MS); update() }
+    }
+
+    // MARK: Calibrating
+
+    /** Until when the empty pill shows anyway, so the person sees where it goes while they move it. */
+    private var previewUntil = 0L
+
+    /** While the person sets the place or the look: a symbol and the time, to hold beside the status bar's own clock and icons. */
+    private fun previewCard() = if (SystemClock.uptimeMillis() >= previewUntil || mode(service) != Mode.OVERLAY) null else
+        IslandCard("preview", service.getDrawable(R.drawable.ic_island_timer), android.text.format.DateFormat.getTimeFormat(service).format(java.util.Date()))
+
+    /** The settings' preview: a sample drawn by the real island, said to be one, never mixed with what goes on. */
+    private var sampled: Pair<IslandCard, IslandCard?>? = null
+    private var sampleUntil = 0L
+
+    /**
+     * Shows a sample of [kind] (music, charging, call, message, timer, route, delivery, download, bluetooth, multi;
+     * anything else: the empty pill) for [PREVIEW_MS], opened when [open]. Its words say "Sample": no device data.
+     */
+    /** Debug builds: the overlay's geometry guides on or off ([IslandOverlay.guides]). */
+    fun guides(on: Boolean) { overlay.guides = on }
+
+    /** [value]: the charging sample's level or the timer's seconds left (debug checks of figures that change width). */
+    fun sample(kind: String, open: Boolean, value: Int = -1) {
+        fun d(id: Int) = service.getDrawable(id)
+        fun none(label: String, icon: Int) = IslandButton(label, Color.TRANSPARENT, icon) {}
+        val now = System.currentTimeMillis()
+        val music = IslandCard("sample-music", d(R.drawable.ic_island_play), "Sample song", "Sample artist · Sample album",
+            buttons = listOf(none("Previous", R.drawable.ic_island_prev), none("Pause", R.drawable.ic_island_pause), none("Next", R.drawable.ic_island_next)),
+            player = IslandPlayer(true, 72_000, 214_000, null), accent = IslandTokens.ACCENT)
+        val timer = IslandCard("sample-timer", d(R.drawable.ic_island_timer), "Sample timer", "", until = now + 1000L * (if (value >= 0) value else 4 * 60 + 59) + 500,
+            kind = HyperIsland.Kind.TIMER, accent = IslandTokens.WARNING, buttons = listOf(IslandButton("Pause", GREY) {}, IslandButton("Cancel", GREY) {}))
+        sampled = when (kind) {
+            "music" -> music to null
+            "charging" -> IslandCard("sample-charging", d(R.drawable.ic_bolt), "Charging", "Sample · Full in 52 min · ≈18 W · 33 °C",
+                accent = IslandTokens.SUCCESS, fraction = (if (value >= 0) value else 64) / 100f, level = if (value >= 0) value else 64) to null
+            "call" -> IslandCard("call:sample", appIcon(service.packageName), "Sample caller", "Incoming call",
+                buttons = listOf(IslandButton("Decline", RED, R.drawable.ic_island_call_end) {}, IslandButton("Answer", GREEN, R.drawable.ic_island_call) {})) to null
+            "message" -> IslandCard("sample-message", appIcon(service.packageName), "Sample sender",
+                "A sample message, to see how one reads here before a real one comes.", kind = HyperIsland.Kind.MESSAGE,
+                app = "Niro", time = now - 120_000,
+                buttons = listOf(IslandButton("Reply", GREY) {}, IslandButton("Mark as read", GREY) {})) to null
+            "timer" -> timer to null
+            "route" -> IslandCard("sample-route", d(R.drawable.ic_turn_ahead), "Continue on Sample Street", "Sample", kind = HyperIsland.Kind.NAV,
+                distance = "200 m", eta = "12 min") to null
+            "delivery" -> IslandCard("sample-delivery", d(R.drawable.ic_turn_arrive), "Sample order on the way", "Sample · Arrives in 8 min",
+                kind = HyperIsland.Kind.PROGRESS, percent = 66, fraction = 0.6f, accent = IslandTokens.ACCENT, stages = Delivery.Stage.entries.size) to null
+            "download" -> IslandCard("sample-download", d(R.drawable.ic_island_wifi), "sample.zip", "Sample", kind = HyperIsland.Kind.PROGRESS,
+                percent = 42, fraction = 0.42f, accent = IslandTokens.ACCENT) to null
+            "bluetooth" -> IslandCard("sample-bluetooth", d(R.drawable.ic_island_bluetooth), "Sample earbuds", "Connected", accent = IslandTokens.INFO) to null
+            "multi" -> music to timer
+            else -> null
+        }
+        sampleUntil = SystemClock.uptimeMillis() + PREVIEW_MS
+        previewUntil = if (sampled == null) sampleUntil else 0L // nothing to show: the empty pill, with the time
+        openUntil = if (open && sampled != null) sampleUntil else 0L
+        main.removeCallbacks(refresh); main.postDelayed(refresh, PREVIEW_MS)
+        update()
+    }
+
+    private fun sampleNow() = sampled?.takeIf { SystemClock.uptimeMillis() < sampleUntil }
+
+    fun preview() {
+        previewUntil = SystemClock.uptimeMillis() + PREVIEW_MS
+        main.removeCallbacks(refresh); main.postDelayed(refresh, PREVIEW_MS)
+        // Not made again: each step of a slider would start the pill over from the camera.
+        overlay.tune = settings.calibration.safe(); overlay.look = settings.look.safe()
+        overlay.retune()
+        update()
+    }
+
     private fun update() {
+        overlay.watchBars(true) // again if "Display over other apps" came after the start (HyperOS takes it back on each update)
         if (away && IslandOnTop.instance != null && mode(service) == Mode.OVERLAY) return show(null, null)
         val items = ordered()
         val said = alert?.also { it.more = if (stack.size > 1) "+${stack.size - 1} more" else "" }
-        show(call ?: said ?: items.firstOrNull()?.card, items.getOrNull(1))
+        // Full screen and the like: only what is urgent, else nothing (no empty pill either); what goes on is kept for after.
+        if (immersed()) return show((call ?: said)?.takeIf(::urgent), null)
+        // The system's island has the camera now: Niro shows only what is opened (an alert, a ringing call, a long press).
+        if (systemIsland() && mode(service) == Mode.OVERLAY && !opened()) return show(null, null)
+        sampleNow()?.let { (first, second) -> return show(first, second?.let { Activities.Item(it.key, Activities.Weight.TIMER, 0, it) }) }
+        show(call ?: said ?: items.firstOrNull()?.card ?: previewCard(), items.getOrNull(1))
     }
 
     private fun appIcon(pkg: String): Drawable? = runCatching { service.packageManager.getApplicationIcon(pkg) }.getOrNull()
@@ -665,7 +1005,9 @@ class Island(private val service: NotificationMirror) {
         if (card == null || mode == Mode.OFF) {
             shown = null
             if (nativeUp) { nativeUp = false; HyperIsland.cancel(service) }
-            return overlay.hide(idle = card == null && mode == Mode.OVERLAY && settings.idle() && !away)
+            overlay.tune = settings.calibration.safe()
+            overlay.look = settings.look.safe()
+            return overlay.hide(idle = card == null && mode == Mode.OVERLAY && settings.idle() && !away && !systemIsland() && !immersed())
         }
         val again = card.key == shown?.key
         shown = card
@@ -681,6 +1023,9 @@ class Island(private val service: NotificationMirror) {
         if (nativeUp) { nativeUp = false; HyperIsland.cancel(service) }
         second = next?.key
         overlay.below = settings.below
+        overlay.tune = settings.calibration.safe()
+        overlay.look = settings.look.safe()
+        overlay.haptics = settings.haptics
         overlay.show(card, next?.card, opened())
         if (opened() && card.player?.playing == true) main.postDelayed(tick, 1000)
     }
