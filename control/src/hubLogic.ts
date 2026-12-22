@@ -88,7 +88,7 @@ export function parseRules(text: string | null): {rules: Rule[]; quiet: Quiet | 
 export function classifyHubError(e: any): {kind: 'unavailable' | 'permission' | 'error'; message: string} {
     const text = String(e?.message ?? e ?? '');
     if (/ServiceUnknown|NameHasNoOwner|not provided by any|no owner|Could not connect|Connection refused|NoReply|Timeout|timed out|UnknownMethod|UnknownObject|UnknownInterface/i.test(text))
-        return {kind: 'unavailable', message: 'Search is not running, so the hub cannot be reached. Turn Search on in the Search page, or log out and in.'};
+        return {kind: 'unavailable', message: 'Search is not running, so the hub cannot be reached. Turn Search on, or log out and in.'};
     if (/AccessDenied|PermissionDenied|Rejected send message/i.test(text))
         return {kind: 'permission', message: 'The session bus refused this panel access to Search.'};
     return {kind: 'error', message: text.replace(/^GDBus\.Error:[\w.]+:\s*/, '') || 'Search answered with an error.'};

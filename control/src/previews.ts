@@ -21,8 +21,8 @@ function roundRect(cr, x: number, y: number, w: number, h: number, r: number) {
 
 /** A wallpaper-ish backdrop: a diagonal gradient and a few soft shapes, so glass has something to show through. */
 function wallpaper(cr, w, h, softness = 0) {
-    set(cr, [0.17, 0.12, 0.33]); cr.paint();
-    const shapes = [[0.2, 0.3, 0.28, [0.85, 0.35, 0.25]], [0.75, 0.25, 0.22, [0.3, 0.55, 0.9]], [0.6, 0.85, 0.3, [0.9, 0.7, 0.3]]];
+    set(cr, [0.10, 0.27, 0.30]); cr.paint();
+    const shapes = [[0.2, 0.3, 0.28, [0.15, 0.48, 0.51]], [0.75, 0.25, 0.22, [0.93, 0.65, 0.36]], [0.6, 0.85, 0.3, [0.71, 0.27, 0.17]]];
     for (const [x, y, r, c] of shapes) {
         set(cr, c, 0.85 * (1 - softness * 0.6));
         cr.arc(x * w, y * h, r * Math.min(w, h) * (1 + softness * 0.4), 0, 2 * Math.PI); cr.fill();

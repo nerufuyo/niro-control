@@ -735,7 +735,7 @@ export default class NiroSearch extends Extension {
         searchItems(INDEX, q).filter(i => !i.managed).slice(0, LIMITS.Settings).forEach(i => add('Settings', {...this._setting(i), score: Math.max(20, bestScore(q, [i.title]))}));
         const menu = Object.keys(PAGE_OF).find(m => norm(m) === nq || (nq.length > 2 && norm(m).startsWith(nq)));
         if (menu) add('Settings', {title: `All ${menu.toLowerCase()} settings`, subtitle: `${INDEX.filter(i => i.menu === menu && !i.managed).length} settings`, iconName: 'emblem-system-symbolic', page: true,
-            action: 'settings.open', args: {page: PAGE_OF[menu], query: ''}, recent: false, score: 1});
+            action: 'settings.open', args: {page: `${PAGE_OF[menu]}-all`, query: ''}, recent: false, score: 1});
         // profiles
         const all = profiles();
         const wantsProfiles = /^(profiles?|mode|preset)s?\b/.test(nq);
@@ -869,7 +869,7 @@ export default class NiroSearch extends Extension {
     }
 
     _setting(item) {
-        return {title: item.title, subtitle: item.group === item.menu ? item.menu : `${item.menu}  ·  ${item.group}`, iconName: ICON[item.menu] ?? ICON.Settings, setting: item, action: 'settings.open', args: {page: PAGE_OF[item.menu], query: item.title}};
+        return {title: item.title, subtitle: item.group === item.menu || item.group === 'Most used' ? item.menu : `${item.menu}  ·  ${item.group}`, iconName: ICON[item.menu] ?? ICON.Settings, setting: item, action: 'settings.open', args: {page: PAGE_OF[item.menu], query: item.title}};
     }
 
     _act(a) {

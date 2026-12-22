@@ -44,15 +44,17 @@ export function compatPage(model, ctx) {
 }
 
 function buildCompat(model, ctx) {
-    const root = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 18, margin_top: 18, margin_bottom: 24, margin_start: 18, margin_end: 18});
+    const root = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 18, margin_top: 4, margin_bottom: 16, margin_start: 16, margin_end: 16});
     const niro = model.stores.by.niro;
     const dark = () => Adw.StyleManager.get_default().get_dark();
     const item = id => CATALOG.find(i => i.id === id);
 
-    // ---- switches that matter most
-    const top = new Adw.PreferencesGroup({title: 'Universal Appearance', description: 'Glass for the background, solid for what you read. These switches are the same ones as in Look.'});
-    for (const id of ['niro.universal-enabled', 'niro.safe-mode', 'niro.affect-gtk', 'niro.affect-thirdparty']) top.add(model.row(item(id)));
+    // ---- what is in force (its switches stand in Look, under "Where the look applies")
+    const top = new Adw.PreferencesGroup();
     const state = new Adw.ActionRow({title: 'Right now'});
+    const open = new Gtk.Button({label: 'Change in Look', valign: Gtk.Align.CENTER});
+    open.connect('clicked', () => ctx.openLook());
+    state.add_suffix(open);
     const sync = () => {
         const e = effective(Object.fromEntries(PRESET_KEYS.map(k => [k, model.read(`niro.${k}`)])), {safeMode: model.read('niro.safe-mode') === true, highContrast: false});
         state.set_subtitle(model.read('niro.universal-enabled') === false ? 'Off: nothing is restyled' : e.reasons.length ? e.reasons.join('; ') : 'As set in Look');
@@ -103,7 +105,7 @@ function buildCompat(model, ctx) {
     search.update_property([Gtk.AccessibleProperty.LABEL], ['Find an application']);
     const filter = new Gtk.DropDown({model: Gtk.StringList.new(FILTERS), valign: Gtk.Align.CENTER});
     filter.update_property([Gtk.AccessibleProperty.LABEL], ['Show applications']);
-    const bar = new Gtk.Box({spacing: 8, margin_bottom: 6}); bar.append(search); bar.append(filter);
+    const bar = new Gtk.Box({spacing: 8, margin_bottom: 12}); bar.append(search); bar.append(filter);
     const list = new Gtk.ListBox({selection_mode: Gtk.SelectionMode.NONE, css_classes: ['boxed-list']});
     list.update_property([Gtk.AccessibleProperty.LABEL], ['Applications and their appearance rules']);
     let rules = parseRules(niro?.get_string('app-rules') ?? '{}');
@@ -145,7 +147,7 @@ function buildCompat(model, ctx) {
         drop.connect('notify::selected', () => { if (busy) return; save(setRule(fresh(), wm, drop.get_selected() === 1 ? {mode: 'exclude'} : null)); show(); });
         fade.connect('notify::active', () => { if (busy) return; save(setRule(fresh(), wm, fade.get_active() ? {mode: 'fade', opacity: amount.get_value()} : null)); show(); });
         amount.connect('value-changed', () => { if (busy || !fade.get_active()) return; save(setRule(fresh(), wm, {mode: 'fade', opacity: amount.get_value()})); });
-        const reset = new Gtk.Button({icon_name: 'edit-undo-symbolic', css_classes: ['flat', 'circular'], valign: Gtk.Align.CENTER, tooltip_text: 'Restore this application to the global appearance'});
+        const reset = new Gtk.Button({icon_name: 'edit-undo-symbolic', css_classes: ['niro-round', 'niro-quiet'], valign: Gtk.Align.CENTER, tooltip_text: 'Restore this application to the global appearance'});
         reset.update_property([Gtk.AccessibleProperty.LABEL], [`Restore ${info.get_name()} to the global appearance`]);
         reset.connect('clicked', () => { save(setRule(fresh(), wm, null)); show(); });
         row.add_suffix(fadeBox); row.add_suffix(drop); row.add_suffix(reset);
@@ -165,7 +167,7 @@ function buildCompat(model, ctx) {
     const scroll = new Gtk.ScrolledWindow({child: list, min_content_height: 260, max_content_height: 420, hscrollbar_policy: Gtk.PolicyType.NEVER, propagate_natural_height: true});
     const appsBox = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL}); appsBox.append(bar); appsBox.append(scroll); appsBox.append(empty);
     apps.add(appsBox);
-    const advancedNote = new Gtk.Label({label: FADE_WARNING, wrap: true, xalign: 0, css_classes: ['caption', 'warning'], margin_top: 6});
+    const advancedNote = new Gtk.Label({label: FADE_WARNING, wrap: true, xalign: 0, css_classes: ['caption', 'warning'], margin_top: 12});
     model.advancedWidgets.push(advancedNote); advancedNote.set_visible(model.mode === 'advanced');
     appsBox.append(advancedNote);
     root.append(apps);
@@ -192,5 +194,5 @@ function buildCompat(model, ctx) {
     });
     root.append(testBtn);
 
-    return scrolled(new Adw.Clamp({child: root, maximum_size: 760, tightening_threshold: 600}));
+    return scrolled(new Adw.Clamp({child: root, maximum_size: 760, tightening_threshold: 760}));
 }

@@ -21,11 +21,11 @@ Jump to: [Install](#install) · [Screenshots](#screenshots) · [What you get](#w
 | **Window blur** | Frosted glass behind application windows, with one strength and opacity for everything. |
 | **Rounded corners** | Round corners and shadows for every window, including Chrome and Electron apps. |
 | **Tile** | A window layout manager for GNOME, off until you switch it on (`Super+Alt+G`): ten layouts (Dwindle, Master left/right, Center master, Grid, Three columns, Horizontal and Vertical split, Scrolling, Monocle), a layout for each workspace and monitor, rules per application (float, tile, send to a workspace), a quick switcher (`Super+Alt+Space`), directional focus and swap, drag a window to a cell of the layout shown as a preview, resize by pulling an edge, profiles, and the `niro-tile` command line. The panel's Tiling module has Overview, Layouts, Workspaces, Window Rules, Appearance, Shortcuts, Monitors, Profiles and Advanced. |
-| **Emoji, Emulator** | An emoji picker on `Super+.` or `Super+;` with every emoji, 179 kaomoji and about 1,100 text symbols (arrows, maths, Greek, currency, box drawing, accents…), searched by name in English or Indonesian, with its settings in the panel's Search page; keeps the Android Emulator window on top. |
+| **Emoji, Emulator** | An emoji picker on `Super+.` or `Super+;` with every emoji, 179 kaomoji and about 1,100 text symbols (arrows, maths, Greek, currency, box drawing, accents…), searched by name in English or Indonesian, with its settings in the panel under Search; keeps the Android Emulator window on top. |
 | **Profiles** | Save the whole desktop as a profile and switch with one action: four built-ins (Everyday, Deep Work, Creative, Gaming), preview before applying, backups, rollback, import and export. |
 | **Niro Devices** | Your Android phones in the island, as many at once as you pair: each one's battery, temperature, network, memory, storage, what it plays and its newest notifications, and its screen in a window you can click and type in, one window per phone. Notifications also arrive as the desktop's, named after their phone. Add your own phone with **Add my phone** (its code shows "OW") and a guest's with **Add a guest**: only your phones get the computer's clipboard, its screen, its relay and your servers' load, memory, disk and network (listed in `~/.config/niro-control/servers.json`, read over SSH every minute); a guest's phone only shows its own things here. The link is the Niro phone app's ([`android/`](android)) over your own network, TLS 1.3 with both keys pinned. Mirroring uses [scrcpy](https://github.com/Genymobile/scrcpy) (`niro-install-scrcpy` gets it where the distribution has none) and needs USB or Wireless debugging. Away from home, phones reach the computer through your own relay ([`niro-relay`](crates/niro-relay)), and `niro-phone screen on` puts the computer's screen on the phones and on other computers, any system, through the same relay. Off until you switch it on in Settings → Island. |
 | **Niro board** | An ESP32-S3 assistant with a small screen, as it was: firmware in [`firmware/niro-device`](firmware/niro-device/README.md), protocol in [`docs/device-protocol.md`](docs/device-protocol.md). A board paired before still works, through `Devices1` on D-Bus; the island has no page for it any more. |
-| **Niro Control** | The control panel: a Home dashboard, Simple and Advanced modes, a sidebar with search over all 244 settings, live previews of the look, dock and windows, a shortcut recorder that refuses clashes, per-setting reset, and a light-by-day, dark-by-night schedule and Do Not Disturb hours (Look). A reminder ending in `/daily`, `/weekdays`, `/weekly` or `/monthly` comes back by itself. |
+| **Niro Control** | The control panel: a small copy of your desk where you click the part you want to change (dock, island, look, windows, search), its four most used settings right there, search over all 244 settings, what you changed at a glance, undo, Simple and Advanced modes, a shortcut recorder that refuses clashes, per-setting reset, and a light-by-day, dark-by-night schedule and Do Not Disturb hours (Look). A reminder ending in `/daily`, `/weekdays`, `/weekly` or `/monthly` comes back by itself. |
 
 Opacity, blur, blur strength, accent and tint are set once, in **Look**, and the island, dock, search and windows follow.
 Light and dark appearance both work, and the panel adapts to narrow windows.
@@ -49,11 +49,11 @@ The island alone at the top (GNOME's top bar is taken away; maximized windows st
 
 Taken from a headless GNOME Shell with the installed package (`scripts/screenshots.sh` regenerates them).
 
-| Home and Settings Health | Profiles |
+| The first page | Profiles |
 |---|---|
-| ![Control panel Home dashboard](docs/images/panel-home.png) | ![Control panel Profiles page](docs/images/panel-profiles.png) |
+| ![Control panel, a small desk with the dock chosen](docs/images/panel-home.png) | ![Control panel Profiles page](docs/images/panel-profiles.png) |
 | **Look** | **Search: settings** |
-| ![Control panel Look page with live preview](docs/images/panel-look.png) | ![Super+Space search finding a Niro setting](docs/images/search-settings.png) |
+| ![Control panel, every setting of Look](docs/images/panel-look.png) | ![Super+Space search finding a Niro setting](docs/images/search-settings.png) |
 | **Search: calculator** | **Search: profiles** |
 | ![Super+Space search showing a calculator result](docs/images/search-calculator.png) | ![Super+Space search listing profiles](docs/images/search-profiles.png) |
 

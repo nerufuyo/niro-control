@@ -63,6 +63,8 @@ all(widget, w => w instanceof Gtk.Button && w.label === 'Add the rule')[0].emit(
 const stale = bin();
 backend.settings.set_string('window-rules', '[{"match":"y.Y","action":"float"},{"match":"x.X","action":"float"}]');
 stale.emit('clicked');
+if (!/x\.X/.test(backend.settings.get_string('window-rules')) || !/Remove the rule for x\.X/.test(asked.at(-1) ?? '')) fail('a rule was removed without asking');
+agree = true; stale.emit('clicked'); agree = false;
 if (!/y\.Y/.test(backend.settings.get_string('window-rules')) || /x\.X/.test(backend.settings.get_string('window-rules'))) fail(`removed the wrong rule: ${backend.settings.get_string('window-rules')}`);
 backend.settings.set_string('window-rules', '[]');
 

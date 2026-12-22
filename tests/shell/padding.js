@@ -5,7 +5,7 @@
 (function () {
     const {Clutter, St} = imports.gi, FREE = 20;
     // Uneven for a reason one can see: choices of which only the picked one is painted, a field with a round button in its end, a switch's knob.
-    const MEANT = ['island-segmented', 'island-voice-entry', 'niro-search-switch'];
+    const MEANT = ['island-segmented', 'niro-search-segments', 'island-voice-entry', 'niro-search-switch'];
     // Painted only when picked, or a row of its own height that is never painted: measured as if it were.
     const WHOLE = ['island-cal-day', 'niro-search-field'];
     const is = (a, classes) => classes.some(c => a.has_style_class_name?.(c));

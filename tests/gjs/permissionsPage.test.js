@@ -25,7 +25,7 @@ const texts = root => all(root, w => w instanceof Gtk.Label).map(l => l.get_labe
 const has = (root, re) => texts(root).some(t => re.test(t));
 const tick = (ms = 20) => new Promise(r => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => { r(); return GLib.SOURCE_REMOVE; }));
 const settle = async () => { for (let i = 0; i < 6; i++) await tick(10); };
-const ctx = {toast: () => {}, openLook: () => {}, go: () => {}, inhibitShortcuts: () => {}, takenShortcuts: () => [], window: null};
+const ctx = {confirm: (_t, _b, _v, go) => go(), toast: () => {}, openLook: () => {}, go: () => {}, inhibitShortcuts: () => {}, takenShortcuts: () => [], window: null};
 
 // ---- the backend against a stand-in Search on a private bus
 let proc;
@@ -149,17 +149,18 @@ const fakePerm = (init = []) => {
     page.dispose();
 }
 
-// ---- the window: Permissions in System (after Backup, before About), Connectivity in its own group, neither among the first nine
+// ---- the window: the page opens by the name it always had
 {
     const {buildWindow} = await import('../../control/build/window.js');
+    const {placeOf} = await import('../../control/build/pageMap.js');
     const app = new Adw.Application({application_id: 'org.niro.ControlPermissionsTest'});
     app.register(null);
-    const {window, shared} = buildWindow(app);
-    const row = all(window, w => w instanceof Gtk.ListBoxRow && w.get_name() === 'permissions')[0] ?? fail('Permissions is not in the sidebar');
-    const rows = all(row.get_parent(), w => w instanceof Gtk.ListBoxRow && w.get_parent() === row.get_parent()).map(r => r.get_name());
-    if (rows.indexOf('permissions') < rows.indexOf('backup') || rows.indexOf('permissions') > rows.indexOf('about')) fail(`not in System: ${rows}`);
-    if (rows.indexOf('connectivity') < rows.indexOf('about')) fail(`Connectivity is not after System: ${rows}`);
-    if (rows.indexOf('permissions') < 9 || rows.indexOf('connectivity') < 9) fail('a page moved into the first nine (Ctrl+N would shift)');
+    const {window, shared, select, where} = buildWindow(app);
+    for (const id of ['permissions', 'connectivity']) {
+        select(id);
+        const want = placeOf(id) ?? fail(`"${id}" is no page any more`);
+        if ((where().tool ?? null) !== (want.tool ?? null) || (want.part && shared.home.part() !== want.part)) fail(`"${id}" opened ${JSON.stringify(where())}`);
+    }
     if (!shared.permissions?.flow || !shared.connectivity?.flow) fail('the window lacks the pages');
     window.close();
 }

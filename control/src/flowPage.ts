@@ -5,8 +5,10 @@
 // Search's registry through the daemon, and only those Flow may run unattended are offered.
 import Adw from 'gi://Adw?version=1';
 import GLib from 'gi://GLib';
+import GObject from 'gi://GObject';
 import Gtk from 'gi://Gtk?version=4.0';
 
+import {askFirst, spinRow} from './components.js';
 import {DBusFlowBackend} from './flowBackend.js';
 import {
     argsText, COMPARISONS, CONDITION_KINDS, CONDITION_VARS, createFlow, emptyForm, lastRun, newAction, previewLines, summarizeRun, triggerDef,
@@ -47,18 +49,18 @@ export function flowPage(model, ctx, backend = new DBusFlowBackend()) {
     stack.add_named(status, 'status');
 
     // ---- Main
-    const mainBody = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 18, margin_top: 18, margin_bottom: 24, margin_start: 18, margin_end: 18});
-    const mainScroll = new Gtk.ScrolledWindow({hscrollbar_policy: Gtk.PolicyType.NEVER, vexpand: true, child: new Adw.Clamp({child: mainBody, maximum_size: 860, tightening_threshold: 600})});
+    const mainBody = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 18, margin_top: 4, margin_bottom: 16, margin_start: 16, margin_end: 16});
+    const mainScroll = new Gtk.ScrolledWindow({hscrollbar_policy: Gtk.PolicyType.NEVER, vexpand: true, child: new Adw.Clamp({child: mainBody, maximum_size: 760, tightening_threshold: 760})});
     stack.add_named(mainScroll, 'main');
 
-    const banner = new Adw.Banner({revealed: false});
+    const banner = new Adw.Banner({revealed: false}); banner.bind_property('revealed', banner, 'visible', GObject.BindingFlags.SYNC_CREATE);   // (hidden it still takes the space between two parts)
     banner.set_name('flow-banner');
     banner.connect('button-clicked', () => flow.dismissNotice());
 
     const confirming = new Set();
     let rawGroup = null;
 
-    const button = (label, fn, css = ['flat'], name = null) => {
+    const button = (label, fn, css = [], name = null) => {
         const b = new Gtk.Button({label, valign: Gtk.Align.CENTER, css_classes: css});
         if (name) b.set_name(name);
         b.connect('clicked', fn);
@@ -83,18 +85,18 @@ export function flowPage(model, ctx, backend = new DBusFlowBackend()) {
         row.add_row(textRow('Does', steps.join('  →  ') || 'Nothing'));
         if ((wf.allow ?? []).length) row.add_row(textRow('Allowed to use', wf.allow.join(', ')));
 
-        const actions = new Gtk.Box({spacing: 6, margin_top: 6, margin_bottom: 6, margin_start: 12, margin_end: 12});
-        actions.append(button('Preview', () => flow.dryRun(wf.id), ['flat'], `flow-preview:${wf.id}`));
-        actions.append(button('Run now', () => flow.runNow(wf.id), ['flat'], `flow-run:${wf.id}`));
-        if (S.running[wf.id]) actions.append(button('Cancel run', () => flow.cancel(wf.id), ['flat'], `flow-cancel:${wf.id}`));
-        actions.append(button('Edit', () => openEditor(wf), ['flat'], `flow-edit:${wf.id}`));
+        const actions = new Gtk.Box({spacing: 6, margin_top: 12, margin_bottom: 12, margin_start: 12, margin_end: 12});
+        actions.append(button('Preview', () => flow.dryRun(wf.id), [], `flow-preview:${wf.id}`));
+        actions.append(button('Run now', () => flow.runNow(wf.id), [], `flow-run:${wf.id}`));
+        if (S.running[wf.id]) actions.append(button('Cancel run', () => flow.cancel(wf.id), [], `flow-cancel:${wf.id}`));
+        actions.append(button('Edit', () => openEditor(wf), [], `flow-edit:${wf.id}`));
         if (confirming.has(wf.id)) {
             actions.append(new Gtk.Label({label: 'Delete it for good?', css_classes: ['dim-label'], hexpand: true, xalign: 1}));
-            actions.append(button('Keep', () => { confirming.delete(wf.id); render(); }, ['flat'], `flow-keep:${wf.id}`));
+            actions.append(button('Keep', () => { confirming.delete(wf.id); render(); }, [], `flow-keep:${wf.id}`));
             actions.append(button('Delete', () => { confirming.delete(wf.id); flow.remove(wf.id); }, ['destructive-action'], `flow-delete-confirm:${wf.id}`));
         } else {
             actions.append(new Gtk.Box({hexpand: true}));
-            actions.append(button('Delete…', () => { confirming.add(wf.id); render(); }, ['flat'], `flow-delete:${wf.id}`));
+            actions.append(button('Delete…', () => { confirming.add(wf.id); render(); }, [], `flow-delete:${wf.id}`));
         }
         const holder = new Adw.PreferencesRow({activatable: false, focusable: false, child: actions});
         row.add_row(holder);
@@ -158,7 +160,7 @@ export function flowPage(model, ctx, backend = new DBusFlowBackend()) {
             for (const t of S.templates) {
                 const r = new Adw.ActionRow({title: esc(t.title), subtitle: esc(triggerSentence(t.workflow.trigger))});
                 r.set_name(`flow-template:${t.id}`);
-                r.add_suffix(button('Use', async () => { const id = await flow.fromTemplate(t.id); if (id) { const wf = flow.byId(id); if (wf) { expanded.add(id); render(); } } }, ['flat'], `flow-use:${t.id}`));
+                r.add_suffix(button('Use', async () => { const id = await flow.fromTemplate(t.id); if (id) { const wf = flow.byId(id); if (wf) { expanded.add(id); render(); } } }, [], `flow-use:${t.id}`));
                 tg.add(r);
             }
             content.append(tg);
@@ -173,8 +175,8 @@ export function flowPage(model, ctx, backend = new DBusFlowBackend()) {
             S.fileProblems.forEach(p => pg.add(textRow(p.file, p.error)));
             content.append(pg);
         }
-        const hg = new Adw.PreferencesGroup({title: 'History', description: 'What ran, when, and how it ended. Arguments are masked when their name looks like a secret.'});
-        hg.add(button('Clear history', () => flow.clearHistory(), ['flat'], 'flow-clear-history'));
+        const hg = new Adw.PreferencesGroup({title: 'History', description: 'What ran, when, and how it ended is in each workflow above. Arguments are masked when their name looks like a secret.'});
+        hg.set_header_suffix(button('Clear…', () => askFirst(ctx, 'Clear the history?', 'The list of past runs is emptied. The workflows stay.', 'Clear', () => flow.clearHistory()), [], 'flow-clear-history'));
         content.append(hg);
 
         // Advanced: the workflows as the daemon stores them
@@ -204,18 +206,18 @@ export function flowPage(model, ctx, backend = new DBusFlowBackend()) {
         while ((c = editor.get_first_child())) editor.remove(c);
         const form = draft;
         const known = S.actions.filter(a => a.canRun);
-        const body = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 18, margin_top: 18, margin_bottom: 24, margin_start: 18, margin_end: 18});
-        const scroll = new Gtk.ScrolledWindow({hscrollbar_policy: Gtk.PolicyType.NEVER, vexpand: true, child: new Adw.Clamp({child: body, maximum_size: 860, tightening_threshold: 600})});
+        const body = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 18, margin_top: 4, margin_bottom: 16, margin_start: 16, margin_end: 16});
+        const scroll = new Gtk.ScrolledWindow({hscrollbar_policy: Gtk.PolicyType.NEVER, vexpand: true, child: new Adw.Clamp({child: body, maximum_size: 760, tightening_threshold: 760})});
 
-        const bar = new Gtk.Box({spacing: 8, margin_top: 10, margin_start: 18, margin_end: 18});
-        bar.append(button('Cancel', closeEditor, ['flat'], 'flow-form-cancel'));
+        const bar = new Gtk.Box({spacing: 8, margin_top: 4, margin_bottom: 14, margin_start: 16, margin_end: 16});
+        bar.append(button('Cancel', closeEditor, [], 'flow-form-cancel'));
         bar.append(new Gtk.Label({label: draftIsNew ? 'New workflow' : 'Edit workflow', hexpand: true, css_classes: ['heading']}));
         const save = button('Save', async () => { if (await flow.save(form, {isNew: draftIsNew})) closeEditor(); else showProblems(); }, ['suggested-action'], 'flow-form-save');
         save.set_sensitive(!draftLossy.length);
         bar.append(save);
         editor.append(bar); editor.append(scroll);
 
-        const eb = new Adw.Banner({revealed: false}); eb.set_name('flow-form-banner');
+        const eb = new Adw.Banner({revealed: false}); eb.bind_property('revealed', eb, 'visible', GObject.BindingFlags.SYNC_CREATE); eb.set_name('flow-form-banner');
         body.append(eb);
         if (draftLossy.length) {
             const note = new Adw.PreferencesGroup({title: 'This workflow cannot be edited here', description: `It uses ${draftLossy.join(', ')}, which this form does not show, and saving the form would change it. You can still switch it on or off, preview it, run it and delete it.`});
@@ -276,7 +278,7 @@ export function flowPage(model, ctx, backend = new DBusFlowBackend()) {
         // actions
         const ag = new Adw.PreferencesGroup({title: 'Then', description: known.length ? 'Run these in order. Only actions Flow may run on its own are listed.' : 'No action is available: Search is not answering, or offers nothing Flow may run.'});
         ag.set_name('flow-form-actions');
-        const addBtn = button('Add an action', () => { if (known.length) { form.actions.push(newAction(known[0])); buildEditor(); } }, ['flat'], 'flow-form-add-action');
+        const addBtn = button('Add an action', () => { if (known.length) { form.actions.push(newAction(known[0])); buildEditor(); } }, [], 'flow-form-add-action');
         addBtn.set_sensitive(known.length > 0 && !draftLossy.length);
         ag.set_header_suffix(addBtn);
         form.actions.forEach((a, i) => {
@@ -289,7 +291,7 @@ export function flowPage(model, ctx, backend = new DBusFlowBackend()) {
             row.add_row(pick);
             const k = choices.find(x => x.id === a.name);
             for (const p of k?.params ?? []) row.add_row(paramRow(a, p, i));
-            const rm = button('Remove', () => { form.actions.splice(i, 1); buildEditor(); }, ['flat', 'destructive-action'], `flow-form-remove:${i}`);
+            const rm = button('Remove', () => { form.actions.splice(i, 1); buildEditor(); }, ['destructive-action'], `flow-form-remove:${i}`);
             row.add_suffix(rm);
             ag.add(row);
         });
@@ -316,7 +318,7 @@ export function flowPage(model, ctx, backend = new DBusFlowBackend()) {
         const set = v => { if (v === '' || v === undefined || v === null) delete a.args[p.name]; else a.args[p.name] = v; };
         let w;
         if (p.type === 'number') {
-            w = new Adw.SpinRow({title: label, adjustment: new Gtk.Adjustment({lower: p.min ?? 0, upper: p.max ?? 1e9, step_increment: 1, value: a.args[p.name] ?? p.min ?? 0})});
+            w = spinRow({title: label, adjustment: new Gtk.Adjustment({lower: p.min ?? 0, upper: p.max ?? 1e9, step_increment: 1, value: a.args[p.name] ?? p.min ?? 0})});
             if (!p.required && a.args[p.name] === undefined) w.set_subtitle('Not set');
             w.connect('notify::value', () => set(w.get_value()));
         } else if (p.type === 'enum' && Array.isArray(p.enum)) {

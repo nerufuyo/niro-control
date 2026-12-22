@@ -20,7 +20,7 @@ import {planMoves, type SavedWindow} from './layouts.js';
 import {serviceFor, validBase, validEntity} from './homeAssistant.js';
 import {autostartOverride, batteryReport, formatRate, netTotals, parseDesktop, parseNeighbours, parseVpns} from './sysinfo.js';
 
-export const PAGES = ['look', 'island', 'dock', 'windows', 'search', 'profiles', 'about'];
+export const PAGES = ['look', 'island', 'dock', 'windows', 'search'].flatMap(part => [part, `${part}-all`]).concat('profiles', 'about');   // names of control/src/pageMap.ts
 const NIRO = () => GLib.find_program_in_path('niro-control');
 
 /** Asks the running panel (org.niro.Control) to show `page`; false when no panel runs or it did not answer. */

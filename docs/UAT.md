@@ -1,6 +1,6 @@
 # Real-session acceptance checklist
 
-Run in a normal GNOME Wayland session after logging in with the current package (`rpm -q niro-control` on Fedora or `dpkg -s niro-control` on Ubuntu shows the version; the Home page's "Log out needed" row must say No). Automated tests and the headless shell cover the logic; only this list covers a real keyboard, real windows and a real compositor. Tick each line and note anything odd.
+Run in a normal GNOME Wayland session after logging in with the current package (`rpm -q niro-control` on Fedora or `dpkg -s niro-control` on Ubuntu shows the version; the panel's first page must not say that a newer part is installed). Automated tests and the headless shell cover the logic; only this list covers a real keyboard, real windows and a real compositor. Tick each line and note anything odd.
 
 | # | Check | How | Expect |
 |---|---|---|---|
@@ -22,15 +22,15 @@ Run in a normal GNOME Wayland session after logging in with the current package 
 | 16 | Protected action | `restart` | Enter shows a confirmation; Cancel does nothing; the hint says "Enter asks to confirm" |
 | 17 | AI action | Ask the island's assistant to open a setting, then to restart | The setting opens; restart asks for confirmation; an invented action is refused |
 | 18 | Duplicate execution | Hold Enter on an app result | One launch only |
-| 19 | Settings Health | Open Home | Six rows; states match reality (stop the island service: "Background service" becomes Needs attention) |
-| 20 | Recovery | Not easy to stage by hand: run `tests/gjs/profiles.test.js` for the logic; in a session, kill `niro-control --apply-profile gaming` mid-way and reopen Home | A Recovery row offers Restore backup |
+| 19 | Settings Health | Open About | Six rows; states match reality (stop the island service: "Background service" becomes Needs attention) |
+| 20 | Recovery | Not easy to stage by hand: run `tests/gjs/profiles.test.js` for the logic; in a session, kill `niro-control --apply-profile gaming` mid-way and reopen About | A Recovery row offers Restore backup |
 | 21 | Log out notice | After installing a new package without logging out | "Log out needed" says which part, with a Log out button |
 | 22 | Light and dark | Switch the system theme | Panel and Search stay legible; focus rings visible with Tab |
 | 23 | Idle CPU | `top -p $(pgrep -xo gnome-shell)` for a minute with nothing moving | Note the CPU. Two read-only samples on the author's machine gave 17.9% and 2.7% (the first was probably transient load, not reproduced): if yours stays high, bisect with `gnome-extensions disable` one Niro extension at a time |
-| 24 | Panel glass and readability | After the login that loads the new blur extension, open the Control Panel over a bright and a detailed wallpaper; move Look > Opacity from 0 to 100 | The sidebar and content stay readable at every value; only the window's background gets more or less see-through; text and controls never fade |
-| 25 | Universal Appearance on a real GTK app | Compatibility > GTK theme integration > Install… (read the file list; a backup is made), restart Files and Settings | Backgrounds follow the glass and stay readable; Restore original brings the old look back and your gtk.css files are byte-identical to before |
-| 26 | Per-application rules | Compatibility: exclude one app; turn on "Window-level effects", set Window fade for one app | After the new login: the excluded app has no blur; only the fade app is see-through (and its text too); everything else is unfaded |
-| 27 | Presets, safe mode | Look > Universal Appearance: pick each preset; turn Safe mode on and off | Values change with the preset; safe mode makes everything solid at once; high-contrast (Settings > Accessibility) makes the panel solid |
+| 24 | Panel glass and readability | After the login that loads the new blur extension, open the Control Panel over a bright and a detailed wallpaper; move Look > Glass from 0 to 100 | Cards and text stay readable at every value; only the window's background gets more or less see-through; text and controls never fade |
+| 25 | Universal Appearance on a real GTK app | Look > Apps with their own look > GTK theme integration > Install… (read the file list; a backup is made), restart Files and Settings | Backgrounds follow the glass and stay readable; Restore original brings the old look back and your gtk.css files are byte-identical to before |
+| 26 | Per-application rules | Look > Apps with their own look: exclude one app; turn on "Window-level effects", set Window fade for one app | After the new login: the excluded app has no blur; only the fade app is see-through (and its text too); everything else is unfaded |
+| 27 | Presets, safe mode | Look > Glass details: pick each preset; Speed and safety: turn Safe mode on and off | Values change with the preset; safe mode makes everything solid at once; high-contrast (Settings > Accessibility) makes the panel solid |
 | 28 | Niro Snip | Super+Shift+S, pick an area; draw a pen line, an arrow, a numbered step, pixelate some text, crop; Save | The picker is GNOME's own; the editor opens with the shot; Save writes over the file in Pictures/Screenshots and the picture is on the clipboard |
 | 29 | Dock badges | Get a notification from an app pinned to the dock (e.g. `notify-send` from a terminal counts for the terminal) | A red count on its icon's top-left corner; it goes when the notification is dismissed |
 | 30 | Dock preview close | Hover an app with two windows, click × on one preview | That window closes; the preview updates; the other window keeps focus |

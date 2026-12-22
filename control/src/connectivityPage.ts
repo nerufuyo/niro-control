@@ -22,21 +22,21 @@ export function connectivityPage(model, ctx, backend = new DBusConnectivityBacke
     const S = flow.state;
     let disposed = false, loaded = false;
 
-    const body = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 18, margin_top: 18, margin_bottom: 24, margin_start: 18, margin_end: 18});
-    const scroller = new Gtk.ScrolledWindow({hscrollbar_policy: Gtk.PolicyType.NEVER, vexpand: true, hexpand: true, child: new Adw.Clamp({child: body, maximum_size: 860, tightening_threshold: 600})});
+    const body = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 18, margin_top: 4, margin_bottom: 16, margin_start: 16, margin_end: 16});
+    const scroller = new Gtk.ScrolledWindow({hscrollbar_policy: Gtk.PolicyType.NEVER, vexpand: true, hexpand: true, child: new Adw.Clamp({child: body, maximum_size: 760, tightening_threshold: 760})});
 
     function render() {
         if (disposed) return;
         for (let c = body.get_first_child(); c; c = body.get_first_child()) body.remove(c);
         if (S.view === 'unavailable') {
-            const b = new Adw.Banner({title: esc(S.message), button_label: 'Try again', revealed: true}); b.set_name('conn-unavailable');
+            const b = new Adw.Banner({title: esc(S.message.replace('permissions cannot be read', 'nothing can be switched here')), button_label: 'Try again', revealed: true}); b.set_name('conn-unavailable');
             b.connect('button-clicked', () => flow.refresh()); body.append(b);
         }
         const g = new Adw.PreferencesGroup({title: 'Connections', description: 'Each switch flips the connection and asks first.'}); g.set_name('conn-list'); body.append(g);
         for (const r of S.rows) {
             const sub = !r.available && S.view === 'ready' ? `Not available: ${r.reason}` : r.last ?? (S.view === 'loading' ? 'Checking…' : r.item.what);
             const row = new Adw.ActionRow({title: esc(r.item.title), subtitle: esc(sub), title_lines: 0, subtitle_lines: 0, icon_name: r.item.icon}); row.set_name(`conn-${r.item.id}`);
-            const b = new Gtk.Button({label: 'Switch…', valign: Gtk.Align.CENTER, css_classes: ['flat']}); b.set_name(`conn-toggle-${r.item.id}`);
+            const b = new Gtk.Button({label: 'Switch…', valign: Gtk.Align.CENTER}); b.set_name(`conn-toggle-${r.item.id}`);
             b.set_sensitive(r.available && S.busy === null && S.view === 'ready');
             b.update_property([Gtk.AccessibleProperty.LABEL], [`Switch ${r.item.title} on or off`]);
             b.connect('clicked', () => flow.toggle(r.item.id));

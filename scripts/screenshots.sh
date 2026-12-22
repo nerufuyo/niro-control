@@ -22,13 +22,13 @@ sleep 25
 ev "Main.overview.hide()"; sleep 2
 ev() { gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell --method org.gnome.Shell.Eval "$1" > /dev/null 2>&1; }
 shot() { ev "Main.overview.hide()"; sleep 1; gdbus call --session --dest org.gnome.Shell.Screenshot --object-path /org/gnome/Shell/Screenshot --method org.gnome.Shell.Screenshot.Screenshot false false "'"$OUT"'/$1.png" >/dev/null 2>&1; }
-for page in home profiles look island dock; do export NIRO_PAGE=$page;
-  GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR=$SCHEMAS NIRO_SCHEMA_DIR=$SCHEMAS NIRO_CONFIG_DIR=$WORK/cfg WAYLAND_DISPLAY=niro-shots GDK_BACKEND=wayland NIRO_NOBANNER=1 NIRO_SIZE=1100x770 gjs -m scripts/screenshot-panel.js > /dev/null 2>&1 & P=$!
-  sleep 5; shot panel-$page; kill $P 2>/dev/null; wait $P 2>/dev/null
+for page in home profiles look-all island dock; do export NIRO_PAGE=$page;
+  GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR=$SCHEMAS NIRO_SCHEMA_DIR=$SCHEMAS NIRO_CONFIG_DIR=$WORK/cfg WAYLAND_DISPLAY=niro-shots GDK_BACKEND=wayland NIRO_NOBANNER=1 gjs -m scripts/screenshot-panel.js > /dev/null 2>&1 & P=$!
+  sleep 5; shot panel-${page%-all}; kill $P 2>/dev/null; wait $P 2>/dev/null
 done
 O="Main.extensionManager.lookup(\"search@niro.local\").stateObj"
 for q in "dock position" "2*pi+17" "profile"; do case "$q" in dock*) n=settings;; 2*) n=calculator;; *) n=profiles;; esac
-  GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR=$SCHEMAS NIRO_SCHEMA_DIR=$SCHEMAS NIRO_CONFIG_DIR=$WORK/cfg WAYLAND_DISPLAY=niro-shots GDK_BACKEND=wayland NIRO_NOBANNER=1 NIRO_PAGE=home NIRO_SIZE=1100x770 gjs -m scripts/screenshot-panel.js > /dev/null 2>&1 & P=$!
+  GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR=$SCHEMAS NIRO_SCHEMA_DIR=$SCHEMAS NIRO_CONFIG_DIR=$WORK/cfg WAYLAND_DISPLAY=niro-shots GDK_BACKEND=wayland NIRO_NOBANNER=1 NIRO_PAGE=home gjs -m scripts/screenshot-panel.js > /dev/null 2>&1 & P=$!
   sleep 5; ev "$O._open(); $O._entry.set_text(\"$q\"); 1"; sleep 1; shot "search-$n"; ev "$O._close(); 1"; kill $P 2>/dev/null; wait $P 2>/dev/null
 done
 exit 0' > /dev/null 2>&1

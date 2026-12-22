@@ -27,7 +27,7 @@ const has = (root, re) => texts(root).some(t => re.test(t));
 const tick = (ms = 20) => new Promise(r => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => { r(); return GLib.SOURCE_REMOVE; }));
 const settle = async () => { for (let i = 0; i < 4; i++) await tick(10); };
 const toasts = [];
-const ctx = {toast: m => toasts.push(m), openLook: () => {}, go: () => {}, inhibitShortcuts: () => {}, takenShortcuts: () => [], window: null};
+const ctx = {confirm: (_t, _b, _v, go) => go(), toast: m => toasts.push(m), openLook: () => {}, go: () => {}, inhibitShortcuts: () => {}, takenShortcuts: () => [], window: null};
 const ok = message => ({ok: true, message, error: '', code: ''});
 
 function fake({hub = true, apply = false, rules = {rules: [], quiet: null}} = {}) {
@@ -200,8 +200,9 @@ if (proc) {
 // ---- Look: an accent that cannot be seen is warned about with ratio and suggestion, and asks; a weak one warns; nothing is changed silently
 {
     const model = new Model(ctx);
-    const {lookPage} = await import('../../control/build/pages.js');
-    const root = lookPage(model);
+    const {listPage} = await import('../../control/build/listPage.js');
+    const look = listPage(model, ctx), root = look.widget;
+    look.show({menu: 'Look'});
     const note = need(root, 'look-contrast-note');
     model.binding(model.item('niro.tint')).write('#1C1C1E');
     model.binding(model.item('niro.accent')).write('#30D158');
@@ -244,18 +245,18 @@ if (proc) {
     for (const [name, a, t] of TONES) if (colorAdvice(a, t)?.level === 'unreadable') fail(`the ${name} tone is unreadable on its own tint`);
 }
 
-// ---- the window: Notifications is in System, Connectivity now has its page and heading
+// ---- the window: the page opens by the name it always had
 {
     const {buildWindow} = await import('../../control/build/window.js');
+    const {placeOf} = await import('../../control/build/pageMap.js');
     const app = new Adw.Application({application_id: 'org.niro.ControlHubTest'});
     app.register(null);
-    const {window, shared} = buildWindow(app);
-    const row = all(window, w => w instanceof Gtk.ListBoxRow && w.get_name() === 'notifications')[0] ?? fail('Notifications is not in the sidebar');
-    const rows = all(row.get_parent(), w => w instanceof Gtk.ListBoxRow && w.get_parent() === row.get_parent()).map(r => r.get_name());
-    if (rows.indexOf('notifications') < rows.indexOf('search') || rows.indexOf('notifications') > rows.indexOf('compat')) fail(`Notifications is not between Intelligence and Advanced: ${rows}`);
-    if (!/Ctrl\+\d/.test(row.get_tooltip_text() ?? '') && rows.indexOf('notifications') < 9) fail('no Ctrl+N hint in the tooltip');
-    const headings = all(window, w => w instanceof Gtk.Label && w.has_css_class('caption-heading')).map(l => l.get_label());
-    if (!headings.includes('Connectivity')) fail('Connectivity has a page but no heading');
+    const {window, shared, select, where} = buildWindow(app);
+    for (const id of ['notifications']) {
+        select(id);
+        const want = placeOf(id) ?? fail(`"${id}" is no page any more`);
+        if ((where().tool ?? null) !== (want.tool ?? null) || (want.part && shared.home.part() !== want.part)) fail(`"${id}" opened ${JSON.stringify(where())}`);
+    }
     if (!shared.hub?.hub) fail('the window has no hub page');
     window.close();
 }

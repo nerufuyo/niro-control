@@ -49,10 +49,10 @@ export function backupPage(model, ctx, env = realEnv(appVersion()), files = new 
     retry.connect('clicked', () => flow.refresh());
     stack.add_named(status, 'status');
 
-    const body = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 18, margin_top: 18, margin_bottom: 24, margin_start: 18, margin_end: 18});
-    stack.add_named(new Gtk.ScrolledWindow({hscrollbar_policy: Gtk.PolicyType.NEVER, vexpand: true, child: new Adw.Clamp({child: body, maximum_size: 860, tightening_threshold: 600})}), 'main');
+    const body = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 18, margin_top: 4, margin_bottom: 16, margin_start: 16, margin_end: 16});
+    stack.add_named(new Gtk.ScrolledWindow({hscrollbar_policy: Gtk.PolicyType.NEVER, vexpand: true, child: new Adw.Clamp({child: body, maximum_size: 760, tightening_threshold: 760})}), 'main');
 
-    const button = (label, fn, css = ['flat'], name = null) => {
+    const button = (label, fn, css = [], name = null) => {
         const b = new Gtk.Button({label, valign: Gtk.Align.CENTER, css_classes: css}); if (name) b.set_name(name);
         b.connect('clicked', fn); return b;
     };
@@ -98,12 +98,12 @@ export function backupPage(model, ctx, env = realEnv(appVersion()), files = new 
         // ---- restore
         const re = group('Restore', 'Choose a backup to see what it would change. Nothing is written until you press Apply, and a failed import is put back.');
         const pick = new Adw.ActionRow({title: 'Choose a backup…', title_lines: 0}); pick.set_name('backup-choose-row');
-        const pickBtn = button('Choose…', () => doChoose(), ['flat'], 'backup-choose'); pickBtn.set_sensitive(!busy());
+        const pickBtn = button('Choose…', () => doChoose(), [], 'backup-choose'); pickBtn.set_sensitive(!busy());
         pickBtn.update_property([Gtk.AccessibleProperty.LABEL], ['Choose a Niro settings backup to restore']);
         pick.add_suffix(pickBtn); re.add(pick);
         if (S.applied && !S.plan) {
             const u = textRow('Undo the last import', `${S.applied.changes.length} setting${S.applied.changes.length === 1 ? '' : 's'} changed`, 'backup-undo-row', []);
-            const ub = button('Undo', () => flow.undo(), ['flat'], 'backup-undo'); ub.set_sensitive(!busy()); u.add_suffix(ub); re.add(u);
+            const ub = button('Undo', () => flow.undo(), [], 'backup-undo'); ub.set_sensitive(!busy()); u.add_suffix(ub); re.add(u);
         }
 
         const plan = S.plan;
@@ -116,8 +116,8 @@ export function backupPage(model, ctx, env = realEnv(appVersion()), files = new 
             if (plan.ok && !plan.changes.length) pv.add(textRow('Nothing to change', 'Every setting in the backup already has this value.', 'backup-nochange'));
             for (const c of plan.changes.slice(0, MAX_SHOWN)) pv.add(textRow(c.id, `${shortValue(c.before)}  →  ${shortValue(c.after)}`, `backup-change:${c.id}`));
             if (plan.changes.length > MAX_SHOWN) pv.add(textRow(`and ${plan.changes.length - MAX_SHOWN} more`, '', 'backup-more'));
-            const acts = new Gtk.Box({spacing: 8, halign: Gtk.Align.END, margin_top: 6});
-            const cancel = button('Cancel', () => flow.cancel(), ['flat'], 'backup-cancel'); cancel.set_sensitive(!busy());
+            const acts = new Gtk.Box({spacing: 8, halign: Gtk.Align.END, margin_top: 12});
+            const cancel = button('Cancel', () => flow.cancel(), [], 'backup-cancel'); cancel.set_sensitive(!busy());
             const apply = button('Apply', () => flow.apply(), ['suggested-action'], 'backup-apply'); apply.set_sensitive(plan.ok && plan.changes.length > 0 && !busy());
             apply.update_property([Gtk.AccessibleProperty.LABEL], ['Apply the imported settings']);
             acts.append(cancel); acts.append(apply); body.append(acts);

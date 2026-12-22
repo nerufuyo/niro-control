@@ -103,7 +103,6 @@ export function appearanceStudioPage(model, ctx, io = {}) {
     const detail = new Gtk.Label({xalign: 0, wrap: true, selectable: false, css_classes: ['dim-label']});
     const summary = new Gtk.Label({xalign: 0, wrap: true, css_classes: ['caption']});
     status.update_property([Gtk.AccessibleProperty.LABEL], ['Appearance Studio status']);
-    const showing = new Gtk.Label({xalign: 0, css_classes: ['dim-label', 'caption']});
 
     const before = new Gtk.ToggleButton({label: 'Show before', tooltip_text: 'Draw the preview with the settings as they are now, without the draft'});
     before.connect('toggled', () => studio.setShowBefore(before.get_active()));
@@ -115,13 +114,15 @@ export function appearanceStudioPage(model, ctx, io = {}) {
     cancel.connect('clicked', () => studio.cancel());
     resetAll.connect('clicked', () => studio.resetAll());
     restore.connect('clicked', () => { studio.restorePrevious(); });
-    const actions = new Gtk.Box({spacing: 8, halign: Gtk.Align.START});
-    [apply, cancel, resetAll, restore, before].forEach(b => actions.append(b));
+    // always in reach, under the page: what looks on the left, what decides on the right
+    const actions = new Gtk.Box({spacing: 8, margin_top: 12, margin_bottom: 16, margin_start: 16, margin_end: 16});
+    before.set_hexpand(true); before.set_halign(Gtk.Align.START);
+    [before, restore, resetAll, cancel, apply].forEach(b => actions.append(b));
     actions.update_property([Gtk.AccessibleProperty.LABEL], ['Appearance Studio actions']);
 
     // component picker: linked toggle buttons (Tab reaches them, Space chooses)
-    const stack = new Gtk.Stack({hexpand: true, transition_type: Gtk.StackTransitionType.CROSSFADE, transition_duration: 120});
-    const picker = new Gtk.Box({css_classes: ['linked'], halign: Gtk.Align.START});
+    const stack = new Gtk.Stack({hexpand: true, vhomogeneous: false, transition_type: Gtk.StackTransitionType.CROSSFADE, transition_duration: 120});
+    const picker = new Gtk.Box({css_classes: ['niro-segments'], halign: Gtk.Align.CENTER});
     picker.update_property([Gtk.AccessibleProperty.LABEL], ['Component to adjust']);
     let first = null;
     for (const c of COMPONENTS) {
@@ -129,7 +130,8 @@ export function appearanceStudioPage(model, ctx, io = {}) {
         for (const id of c.ids) { const r = row(id); if (r) group.add(r); }
         const children = [group];
         if (c.id === 'panel') children.push(themeGroup());
-        stack.add_named(page(...children), c.id);
+        const part = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 18}); children.forEach(w => part.append(w));
+        stack.add_named(part, c.id);
         const button = new Gtk.ToggleButton({label: c.label, tooltip_text: `Adjust the ${c.label.toLowerCase()}`});
         if (first) button.set_group(first);
         button.update_property([Gtk.AccessibleProperty.LABEL], [`Adjust ${c.label}`]);
@@ -137,7 +139,6 @@ export function appearanceStudioPage(model, ctx, io = {}) {
             if (!button.get_active()) return;
             stack.set_visible_child_name(c.id);
             previewStack.set_visible_child_name(c.preview);
-            showing.set_label(`Preview: ${c.label}`);
         });
         first ??= button;
         picker.append(button);
@@ -242,7 +243,8 @@ export function appearanceStudioPage(model, ctx, io = {}) {
     motion.add(presetRow); motion.add(reducedRow);
     for (const id of MOTION_KEYS) { const r = row(id); if (r) motion.add(r); }
     controlListeners.add(syncPreset); studio.subscribe(syncPreset); syncPreset();
-    const consumers = settingsSection('Who uses motion today', 'Checked in the sources of each part.');
+    const consumers = settingsSection('What the motion presets drive', 'By the settings of each part.');
+    model.advancedWidgets.push(consumers); consumers.set_visible(model.mode === 'advanced');
     for (const c of MOTION_CONSUMERS) {
         const r = new Adw.ActionRow({title: c.component, subtitle: GLib.markup_escape_text(c.how, -1), subtitle_lines: 0});
         r.add_suffix(new Gtk.Label({label: c.consumes ? 'Uses presets' : 'Not driven', css_classes: [c.consumes ? 'success' : 'dim-label']}));
@@ -257,14 +259,11 @@ export function appearanceStudioPage(model, ctx, io = {}) {
         if (typeof v === 'boolean') return v ? 'on' : 'off';
         return `${typeof v === 'number' && item?.digits ? v.toFixed(item.digits) : v}${item?.unit && typeof v === 'number' ? ' ' + item.unit : ''}`;
     };
-    const root = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 12, margin_top: 14, margin_start: 18, margin_end: 18, margin_bottom: 10});
-    const top = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 8});
-    top.append(status); top.append(detail); top.append(previewStack); top.append(showing); top.append(picker); top.append(summary); top.append(actions);
-    root.append(top);
-    const body = page(stack, motion, consumers);
-    const scroller = new Gtk.ScrolledWindow({child: body, vexpand: true, hscrollbar_policy: Gtk.PolicyType.NEVER});
+    const top = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 12}), said = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 6});
+    [status, detail, summary].forEach(w => said.append(w));
+    [picker, previewStack, said].forEach(w => top.append(w));
     const content = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL});
-    content.append(root); content.append(scroller);
+    content.append(page(top, stack, motion, consumers)); content.append(new Adw.Clamp({child: actions, maximum_size: 760, tightening_threshold: 760}));
     const loading = new Adw.StatusPage({icon_name: 'content-loading-symbolic', title: 'Loading', vexpand: true});
     const unavailable = new Adw.StatusPage({icon_name: 'dialog-warning-symbolic', title: 'Appearance Studio is unavailable', vexpand: true});
     const widget = new Gtk.Stack({hexpand: true, vexpand: true});

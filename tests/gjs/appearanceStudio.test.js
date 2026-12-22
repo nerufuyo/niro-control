@@ -33,7 +33,7 @@ const instrument = model => {
 };
 const settingOf = (model, id) => model.binding(model.item(id));
 const rowOf = (widget, id) => all(widget, w => w instanceof Adw.ActionRow && w.get_name() === `studio:${id}`)[0];
-const sliderIn = row => all(row, w => w instanceof Gtk.Scale)[0] ?? fail('no scale in the row');
+const sliderIn = row => all(row, w => w instanceof Gtk.Scale || w instanceof Gtk.SpinButton)[0] ?? fail('no scale or stepper in the row');
 const spinIn = row => all(row, w => w instanceof Gtk.SpinButton)[0] ?? fail('no spin in the row');
 
 // ---- ready: the page reads the real values, writes nothing
