@@ -135,6 +135,9 @@ class BridgeTest {
             "Driver telah tiba" to Delivery.Stage.ARRIVED, "Pesanan telah diterima" to Delivery.Stage.DELIVERED, "Order delivered" to Delivery.Stage.DELIVERED,
         ).forEach { (words, stage) -> assertEquals(words, stage, Delivery.stage(words)) }
         assertTrue(Delivery.stage("Driver telah tiba di restoran") != Delivery.Stage.ARRIVED)
+        assertEquals("B 1234 XYZ", Delivery.plate("Driver B1234XYZ sedang menuju lokasimu"))
+        assertEquals(null, Delivery.plate("Pesanan 12345 sedang diantar"))
+        assertEquals("8 min", Delivery.eta("Tiba dalam 8 menit"))
         assertNull(Delivery.stage("Dapatkan diskon 50% hari ini"))
         assertTrue(Delivery.Stage.DELIVERED.fraction == 1f && Delivery.Stage.FINDING.fraction < Delivery.Stage.PREPARING.fraction)
     }
@@ -146,5 +149,50 @@ class BridgeTest {
 
     @Test fun anOrderRanksBetweenATimerAndMusic() {
         assertTrue(Activities.Weight.TIMER.value > Activities.Weight.DELIVERY.value && Activities.Weight.DELIVERY.value > Activities.Weight.MUSIC.value)
+    }
+
+    @Test fun rainIsSaidOnlyWhenLikelyAndNotFalling() {
+        assertEquals(70, Rain.soon(listOf(20, 70), code = 3)) // overcast, rain likely next hour
+        assertEquals(-1, Rain.soon(listOf(20, 40), code = 3))
+        assertEquals(-1, Rain.soon(listOf(90, 90), code = 63)) // it rains already
+        assertEquals(51.51, Rain.round(51.5074), 0.0)
+    }
+
+    @Test fun aChargeSaysWhatItGave() {
+        assertEquals("+35% in 48 min", Charge.gained(47, 82, 48 * 60_000L))
+        assertEquals("+60% in 1 h 5 min", Charge.gained(20, 80, 65 * 60_000L))
+        assertEquals("+1% in 1 min", Charge.gained(50, 51, 20_000L)) // never "0 min"
+        assertEquals("", Charge.full(-1)) // Android has no estimate yet
+        assertEquals("Full in 52 min", Charge.full(52 * 60_000L))
+        assertEquals("Full in 1 h 23 min", Charge.full(83 * 60_000L))
+        assertEquals("", Charge.gained(80, 80, 60_000L))
+        assertEquals("", Charge.gained(80, 79, 60_000L))
+    }
+
+    @Test fun theChargeReminderSpeaksOnceFromBelow() {
+        assertTrue(Charge.reached(80, 79, 80))
+        assertTrue(!Charge.reached(80, 80, 81)) // already said
+        assertTrue(!Charge.reached(80, -1, 85)) // plugged in above it: nothing to say
+        assertTrue(!Charge.reached(0, 50, 100)) // off
+        assertTrue(Charge.reached(100, 99, 100))
+    }
+
+    @Test fun aBrokenCalibrationStaysOnScreen() {
+        val c = Calibration(x = 999, y = -999, camera = -5, height = 3, side = 500).safe()
+        assertEquals(Calibration(x = Calibration.X.last, y = Calibration.Y.first, camera = 0, height = Calibration.HEIGHTS.first, side = Calibration.SIDES.last), c)
+        assertEquals(Calibration(), Calibration().safe())
+    }
+
+    @Test fun aBrokenLookKeepsTheStatusBarsScale() {
+        val l = Look(text = 0, weight = 450, icon = 999, picture = -1, textY = 99, iconY = -99, pad = 0, bars = 999, clear = 99).safe()
+        assertEquals(Look.TEXTS.first, l.text)
+        assertEquals(Look.WEIGHT, l.weight) // not one of the four weights: the recommended one
+        assertEquals(Look.ICONS.last, l.icon)
+        assertEquals(Look.ICONS.first, l.picture)
+        assertEquals(Look.OFFSETS.last, l.textY)
+        assertEquals(Look.OFFSETS.first, l.iconY)
+        assertEquals(Look.PADS.first, l.pad)
+        assertEquals(Look.CLEARS.last, l.clear)
+        assertEquals(Look(), Look().safe())
     }
 }

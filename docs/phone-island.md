@@ -1,0 +1,208 @@
+# Phone island
+
+The Niro phone app ([`android/`](../android)) draws a Dynamic Island round the front camera: what is going
+on (a call, a song, a route, a timer, a download, an order) and what just happened (a message, a charger, a
+device). Nothing it shows leaves the phone.
+
+Two engines draw it:
+
+- **Niro's overlay** (`IslandOverlay.kt`): a window of its own, a black pill round the camera that opens into a
+  card below the status bar. Gestures, quick reply, seek bar, second activity, quick actions, calibration. With
+  the optional accessibility layer (`IslandOnTop.kt`) the pill sits above the status bar and takes taps.
+- **HyperOS's own island** (`HyperIsland.kt`): on Xiaomi phones, Niro posts a focus notification and the system
+  draws it. No gestures, replies or second activity. Chosen in Island settings ("Use the phone's own island").
+
+Where the code lives, under `android/app/src/main/java/dev/niro/phone/`:
+
+| File | What |
+|---|---|
+| `Island.kt` | What to show and when: notifications, media sessions, calls, system broadcasts, the order of activities. |
+| `IslandOverlay.kt` | Niro's window: shape, spring, gestures, compact and opened layouts. |
+| `HyperIsland.kt` | The HyperOS focus notification. |
+| `IslandSources.kt` | What the phone itself says, each off until turned on: network speed, volume, screenshots, the next meeting. |
+| `IslandWellness.kt` | Prayer times, water and stand-up reminders, Health Connect steps: when each is due, and its cards. |
+| `bridge/*.kt` | Pure logic with JVM tests: settings, calibration, look, activity order, live notification kinds, delivery stages, masking, charge sums, speed, meeting links and the next event (`Sources.kt`), prayer times and reminder hours, rain (`Rain.kt`). |
+| `IslandSettingsActivity.kt` | The settings screen and its "Try it" samples. |
+
+## Capability matrix
+
+Classes, as in the master prompt (§36): **1** public Android API, **2** notification or media integration,
+**3** depends on the source app, **4** OEM-specific, **5** needs an extra permission, **6** unavailable to
+ordinary apps.
+
+Status: **Seen** = done and seen on a POCO X8 Pro (HyperOS 3). **Built** = done, built and JVM-tested, not seen
+on a phone. **Not done**. **Not possible** (class 6). **In progress**.
+
+| Feature | Class | Status |
+|---|---|---|
+| Cutout detection, pill round the camera | 1 | Seen |
+| Manual calibration (left/right, up/down, camera room, height, end width), live on the real pill | 1 | Seen |
+| Idle, compact, expanded, second activity, transient, hidden (screen off, locked) | 1 | Seen |
+| Hidden while an app hides the status bar (video, game, photo, reader), restored after with what still goes on | 1 | Seen (a photo full screen, 5 quick in-and-outs: one window, no crash) |
+| Full screen setting: calls and alarms only (default), nothing, everything, a dot only | 1 | Built; the default seen on the phone; all four seen in the emulator (Camera app full screen) |
+| Hidden while any app uses a camera (camera app, scanner, video call) | 1 | Seen with the camera app; the flashlight does not count |
+| Hidden whenever the screen is sideways (on by default: sideways the camera is at a side) | 1 | Seen in the emulator (pill stayed top middle before) |
+| Per-app full screen rules (same as all apps, everything, calls and alarms only, nothing, a dot only). The app in front is asked once, when the 1 px window says full screen began: the last activity `UsageStatsManager.queryEvents` saw resumed and not paused (last hour). Needs Usage access; without it every app follows the rule for all apps | 1, 5 | Seen in the emulator: the Camera app's own rule (dot, everything) over the global one; with Usage access taken away its rule is ignored |
+| Minimal indicator ("A dot only"): a 6 dp dot beside the camera in the colour of what matters most going on, nothing when nothing goes on; ringing calls, low battery and a focus timer's end still show in full. The dot's window takes no touch (the system then draws it at 80 %) | 1 | Seen in the emulator: focus timer (amber), route sample (blue), gone when the route ended, a ringing call took the full card and the dot came back after |
+| Games: an app with `ApplicationInfo.category` `CATEGORY_GAME` and no rule of its own gets calls and alarms only. Time in front and full screen with the screen on is measured; when a session of 10 minutes or more ends (15 s out of full screen, or another game), a card says "Played N min" | 1, 5 | Built, JVM-tested; not seen: no game on the emulator or the phone checked |
+| Picture-in-picture and split screen of other apps as their own states | 6 | Not possible: no public signal. Usage events say only which activities resumed; a window's mode is told to its own app, and otherwise only to an accessibility service that reads windows, which Niro does not ask for |
+| Screen recording or sharing by other apps | 6 | Not possible |
+| Spring motion, interruptible, still when system animations are off | 1 | Seen |
+| Gestures: tap, long press, double tap, swipes, outside tap | 1 | Seen |
+| Haptics (long press, swipe, focus timer end, charge reminder), switch to turn off | 1 | Built |
+| Music: cover, artist and album, seek, previous/play/next, cover colour, bars | 2 | Seen (controls shown only if the session says it can) |
+| Messages: preview, quick reply (RemoteInput), smart buttons | 2, 3 | Seen |
+| Message count on one card for a chat's re-posts | 2, 3 | Built |
+| Notification content: everything, sender only, app only (global) | 2 | Built |
+| Per-app preview modes: touch and hold an app in Island settings > Apps (everything, who it is from, only the app, or as for all apps) | 1 | Built; not yet seen on a phone |
+| Codes masked, banks off until turned on, sums masked | 2 | Seen (codes); bank apps not seen |
+| Calls: answer, decline, hang up from the call notification | 2, 3 | Built (no real call seen) |
+| Navigation: next turn, distance, ETA, arrows (English, Indonesian) | 2, 3 | Seen with the sample; real Maps not seen |
+| Delivery stages (Gojek, Grab, Shopee, Tokopedia, Lazada), promos off | 2, 3 | Seen with the sample |
+| Delivery plate, picture and minutes to arrival, when the app's words and picture carry them | 3 | Built and unit-tested (plate, minutes); not yet seen with a real order. The driver's name is not read: apps word it too many ways |
+| Downloads and progress, completion tick | 2, 3 | Seen with the sample |
+| Network speed (off by default): download or upload over about 200 KB/s for 4 s, from the phone's byte counters every 2 s while the screen is on, gone 6 s after it slows; the pill says "↓ 1.2 MB/s", or "↓1.2M" or "1.2M" where that does not fit | 1 | Seen in the emulator with a test download (1.5 and 12.4 MB/s, sampling stops with the screen off); the short forms beside a centred camera not seen |
+| Timers and stopwatches of other apps | 2, 3 | Seen with the sample |
+| Quick Timer (5 min) through the clock app | 1, 3 | Seen; Xiaomi's clock opens its own screen despite SKIP_UI |
+| Stopwatch: pause, resume, lap, reset | 1 | Seen |
+| Focus timer (25/5) | 1 | Seen on the phone in an earlier session |
+| Flashlight card with time on and Turn off | 1 | Seen |
+| Quick actions on the empty pill: flashlight, timer, stopwatch, focus, camera, internet panel, Bluetooth | 1 | Seen |
+| Charging: level, ≈ watts, temperature, progress round the edge | 1 | Seen (simulated with `dumpsys battery`) |
+| Unplugged: level and what the charge gave | 1 | Seen (simulated) |
+| Charge reminder at 80–100% | 1 | Built |
+| Stopping the charge | 6 | Not possible |
+| Low battery | 1 | Seen in an earlier session |
+| Bluetooth connected and disconnected, flaps grouped | 1, 5 | Built (connect seen earlier) |
+| Earbud left, right and case battery | 6 | Not possible: no public API |
+| Ringer: silent, vibrate, ring | 1 | Seen in an earlier session |
+| Do Not Disturb on and off | 1 | Seen; now off on HyperOS, whose island says it already |
+| No internet, back online | 1 | Seen |
+| Stepping aside for HyperOS's own islands (clock timer and other focus notifications) | 4 | Seen |
+| Profiles: default, work, gaming, driving, sleep, privacy, battery saver | 1 | Seen in an earlier session |
+| Game latency (ping) of other apps | 6 | Not possible: no public API gives another app's network latency |
+| FPS, GPU load and CPU or GPU temperatures of other apps | 6 | Not possible: only private or system APIs give them, and Niro shows no figure it did not measure |
+| Screen recording state of other apps | 6 | Not possible |
+| Volume (off by default): media or ring volume as it changes, with a thin line; read from the audio service when the system settings change, no hidden broadcasts. The phone's own panel shows too | 1 | Seen in the emulator (volume keys) |
+| Screenshots (off by default, asks for photo access when turned on): a new picture in a Screenshots folder, its thumbnail, Share and Open | 1, 5 | Seen in the emulator: Share opened the chooser with the picture, Open opened the gallery |
+| Calendar, meetings | 1, 5 | Calendar and meetings (off by default, asks for calendar access when turned on): the next event within 10 minutes (not all day, declined or cancelled), its start, a countdown, Join for a Meet, Zoom or Teams link; checked at the next event's time, on calendar changes and when the screen comes on, never polled. Seen in the emulator with a local test calendar. |
+| Prayer times, worked out on the phone (sun position; Kemenag: Fajr 20°, Isha 18°, Asr factor 1, ihtiyat; or MWL, Umm al-Qura): a countdown 10 minutes before each, a card at its time. Place from the coarse last known location (asked when turned on) or typed; kept on the phone only. Off by default | 1, 5 | Built; seen in the emulator: location asked and read, today's times for the emulator's test place equal Kemenag's table (Maghrib 1 minute later), countdown and the card at Fajr with the clock moved. JVM test against Kemenag's published times |
+| Weather: "Rain soon" from Open-Meteo, off by default; when on, the place to about 1 km is sent when the screen comes on, at most every 30 minutes | 1 | Built; the request was checked against Open-Meteo with a public place; not yet seen on a phone |
+| Drink water and stand up reminders: every 1 or 2 hours on the hour within waking hours (08:00 to 22:00 by default), Done and Later (15 min). Skipped, not kept, while the screen is off, in a call or in full screen. Off by default; off in the Gaming, Driving and Sleep profiles | 1 | Built; seen in the emulator with the clock moved: both at once, Done, Later, skipped with the screen off. Later's 15 minutes not waited for |
+| Health Connect steps (Android 14 and up, the system's API, no library): today's steps toward a goal (8,000 by default) in the quick panel, a card once the goal is reached; read at most every 15 minutes while the screen is on. Hidden where Health Connect is not in the system | 5 | Built; seen in the emulator: permission screen, its privacy link, refusal (the row then says "Not allowed" and opens Health Connect, where App permissions allow it), "0 of 8,000 steps" read with no Niro screen open (the emulator has no steps). The goal card only as a sample. Health Connect reads only for apps in the foreground; the island's service passed on the emulator, a phone may refuse it (the last figure then stays) |
+| Workouts | 5 | Not done: Health Connect gives finished exercise sessions, not a workout going on, so there is no live card to make (none is faked) |
+| Neru pet (§23) | — | Left out, by the user's decision |
+| Status bar matching (§37): system font at the clock's size and weight, icons at status icon size, offsets, sliders with a live sample beside the clock | 1 | Seen: figures as tall as the clock's (33 px, rows 70 to 102 like the clock's), same stroke (5 px) |
+| Closed pill geometry: centred on the camera, two side zones as wide as the wider's content, the camera's room between, figures centred by their outline, symbols normalized to what shows of them, figures in tabular widths | 1 | Seen, measured from screenshots: pill centre on the camera's (634 px), side zones and paddings equal to the pixel, pill 33 to 142 px like HyperOS's own island, symbols and figures centred within 1 px of the pill's middle, 1 % to 100 % and 00:01 to 59:59 without the pill moving |
+| Geometry guides (debug builds): `adb shell am broadcast -a dev.niro.phone.dev.SAMPLE --ez guides true` | 1 | Seen |
+| Open cards by kind: one large figure at the right (battery level, download share, route distance, a timer's or a call's time), a thin line for progress (the closed pill keeps the ring), order stages as points, round answer and decline buttons, a notification's app and time | 1 | Seen with samples: timer, call, route, download, charging, order; real calls and routes not yet |
+| A second activity under an open card, a tap brings it to the front | 1 | Built; to be seen with the two-at-once sample |
+| Icon stroke width at run time | 6 | Not possible: a vector drawable's stroke cannot be changed through a public API |
+| Taps on the pill inside the status bar without the accessibility layer | 6 | Not possible: the status bar takes them |
+| Settings screen | 1 | Seen |
+| Compose, Hilt, Room, DataStore | — | Not used: the app keeps plain Views and no dependencies, by decision |
+
+## Permissions
+
+| Permission or access | What for | Without it |
+|---|---|---|
+| Notification access (`NotificationMirror`) | Notifications and media sessions, the island's whole input | No island at all |
+| Display over other apps (`SYSTEM_ALERT_WINDOW`) | Niro's overlay window, and a 1 px see-through window that tells when an app hides the status bar. That window is there only while a full-screen rule other than "Everything" is set: while any such app window is there, Android posts "displaying over other apps" again at each unlock and deletes its channel when the screen locks, so it cannot be turned off for good | Only HyperOS's own island, on Xiaomi phones; elsewhere none. The island cannot tell full screen |
+| Accessibility service `IslandOnTop` (optional) | A window layer above the status bar: the pill hides only the icons it covers and takes taps. Asks for no events and no screen content | The pill sits in the status bar and cannot be tapped (opened cards can), or under it with "Below the status bar" |
+| `BLUETOOTH_CONNECT` | A Bluetooth device's name | The card says "Bluetooth device" |
+| `SET_ALARM` (install time) | The quick Timer, through the clock app | — |
+| `VIBRATE` (install time) | Taps at a focus timer's end and the charge reminder | — |
+| `ACCESS_NETWORK_STATE` (install time) | No internet and back online | — |
+| `ACCESS_COARSE_LOCATION` (asked when "Rain soon" is turned on) | The place, rounded to about 1 km, sent to Open-Meteo for the next hours' rain | No rain card |
+| Usage access (`PACKAGE_USAGE_STATS`, optional, given in the system's settings; Island settings > Apps in full screen asks) | Which app went full screen, asked at that moment only, for its own rule and a game's time. Nothing of it is logged or kept but the one package name, until full screen ends | Every app follows the rule for all apps; no game sessions |
+| `WRITE_SECURE_SETTINGS` (optional, once over adb) | Hide the phone's own banner while the island shows it (`Quiet.kt`) | The banner shows as well |
+| `READ_MEDIA_IMAGES` (`READ_EXTERNAL_STORAGE` on Android 11 and 12), asked when Screenshots is turned on | A new screenshot's thumbnail, Share and Open. The computer's photo setting grants and revokes the same permission | No screenshot card |
+| `READ_CALENDAR`, asked when Calendar and meetings is turned on | The next event's title, start and meeting link, read on the phone | No meeting card |
+| `ACCESS_COARSE_LOCATION` (asked when prayer times are turned on) | The place prayer times are worked out for: the last known one if under a day old, else one found then, kept to two decimals (about a kilometre) | The place is typed by hand |
+| `health.READ_STEPS` (Health Connect's screen, when steps are turned on) | Today's total of steps | The row says "Not allowed"; nothing is read |
+
+The flashlight needs no camera permission. Nothing asks for the microphone or root, or for location before prayer times are
+turned on. The place and the steps stay on the phone: never sent, never logged. Health Connect's "privacy policy" link opens
+Island settings with a line on what Niro does with the steps.
+
+## Build and install
+
+```sh
+cd android
+cp ../../niro-control/android/local.properties .   # once, in a new worktree
+JAVA_HOME=$HOME/.jdks/temurin-21 ./gradlew testDebugUnitTest assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+The phones run the debug build (`dev.niro.phone.dev`), so `install -r` keeps their data. When another build
+with a higher versionCode is on the phone, add `-d`.
+
+HyperOS sets "Display over other apps" back to ignore a few seconds after each adb install. Wait, then:
+
+```sh
+adb shell appops set dev.niro.phone.dev SYSTEM_ALERT_WINDOW allow
+```
+
+Debug builds draw a sample, labelled "Sample", for `adb shell am broadcast -a dev.niro.phone.dev.SAMPLE --es kind <kind>
+--ez open true` (music, charging, call, message, timer, route, delivery, download, bluetooth, multi, prayer, water, stand,
+steps).
+
+## Known limits on HyperOS
+
+- Android gives touches in the status bar to the bar: the closed pill there takes taps only with the
+  accessibility layer on. With it the pill also stays over the notification shade.
+- The accessibility layer's window is never told whether the status bar shows. A second, empty overlay window
+  (1 px, alpha 0, never touchable) is, so full screen needs "Display over other apps" whichever layer draws.
+  Changes settle for 150 ms, so a swipe that shows the bars for a moment or a video's controls do not flicker it.
+- A window with `FLAG_NOT_TOUCHABLE` is drawn at 80% opacity, so the overlay always takes touches in its own
+  frame and only changes size before and after a move.
+- HyperOS stops apps it thinks idle. Turn on Autostart, set Battery saver to No restrictions and lock Niro in
+  Recents (Island settings > If the island stops). The menus differ between HyperOS versions.
+- HyperOS draws its own islands for some things: the clock's timer, Do Not Disturb, charging. Niro steps aside
+  for focus notifications (the closed pill hides while one is up) and skips Do Not Disturb there. Its charging
+  card (off by default) still shows next to the system's.
+- Xiaomi's clock app opens its own screen for a timer started from the island.
+- Android tells an app neither the status bar's font nor its icon sizes. The status bar matching defaults were
+  measured on a POCO X8 Pro (520 dpi): clock figures 33 px tall with 5 px strokes (the system font, medium, 14 sp);
+  status icons 40 to 47 px tall (Niro's symbols 17 dp). Its cutout is reported as tall as the whole bar (0 to
+  156 px), so it says only where the camera is across; the pill is centred 2.75 dp below the bar's middle on
+  HyperOS, where its clock and its own island are centred (measured). With
+  airplane mode on, HyperOS moves everything in its bar 4 px up, so the figures are then 2 dp lower than the
+  clock; an app cannot see that. Other phones may need the sliders.
+- Not yet seen on a phone: real calls, real Maps, the lock screen, landscape, TalkBack, bank apps, real
+  delivery-app notifications, a video or a game full screen (only a photo was), the pill's geometry after a
+  rotation on the phone (landscape hides it; seen in the emulator only).
+- The app in front is asked only when full screen begins. An app that took the front while the bars stayed hidden
+  keeps the first app's rule until full screen ends; an app resumed over an hour before it went full screen is not
+  found and follows the rule for all apps.
+- A game's session is measured only while it is full screen in front with the screen on; time in its menus with
+  the status bar showing is not counted.
+- Words in the closed pill wider than 42 dp ("Connected", a long name) are left out, not cut short, so the pill
+  stays clear of the status bar's icons; clocks always fit.
+
+## Tests
+
+`android/app/src/test/java/dev/niro/phone/bridge/BridgeTest.kt` (24) and `WellnessTest.kt` (5), JVM tests run by
+`testDebugUnitTest`:
+
+- Smart actions: codes next to their keyword, a zip code is not a code, nothing read while off, links and
+  phone numbers.
+- Live notifications: a discount is not progress, kinds told apart, progress from the bar then the text, a
+  route's distance and instruction, the turn arrow from English and Indonesian words.
+- Masking: codes however spaced, a bank's sums and accounts, banks known and chats not.
+- Activities: order by weight and newest, a swiped-to one leads but never over a call, swiping goes round.
+- Profiles: none silences calls, each quiets what it says.
+- Delivery: a stage from the words, offers told from orders, an order ranks between a timer and music.
+- Charging: what a charge gave, the reminder says it once from below.
+- Prayer times (`WellnessTest.kt`): Makassar on 21 June and 21 December 2024 within 2 minutes of Kemenag's published times
+  (they match to the minute), Umm al-Qura's Isha, after Isha comes tomorrow's Fajr, no Fajr where the sun never sinks that far.
+- Reminders: on the hour grid from the waking hour, none outside the waking hours.
+- Calibration: a broken stored value stays on screen.
+- Status bar look: a broken stored value keeps the bar's scale.
+
+`android/app/src/test/java/dev/niro/phone/bridge/FullscreenTest.kt`, 6 JVM tests: an app's own full-screen rule
+wins, then a game's default, then the global one; the app in front from resumed and paused events; a game session
+counts only its measured stretches, a short one is not said, another game ends the first, starting again changes
+nothing.
+
+Scenarios run on the phone are recorded in the pull request, not here.
