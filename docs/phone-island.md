@@ -133,8 +133,8 @@ Island settings with a line on what Niro does with the steps.
 
 ```sh
 cd android
-cp ../../niro-control/android/local.properties .   # once, in a new worktree
-JAVA_HOME=$HOME/.jdks/temurin-21 ./gradlew testDebugUnitTest assembleDebug
+echo "sdk.dir=$HOME/Android/Sdk" > local.properties   # once, in a new clone
+./gradlew testDebugUnitTest assembleDebug           # JDK 17 to 24 (JAVA_HOME)
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 

@@ -371,6 +371,7 @@ async fn a_replayed_event_does_not_run_again_after_a_restart() {
     let again = rig_at(rig.paths.clone(), Arc::new(Fake::default()), rig.wall.clone(), true, cfg());
     again.flow.feed(Input::Focus { app: "code".into(), id: "focus-code-100".into() });
     assert_eq!(again.flow.running(), 0);
+    again.flow.feed(Input::Focus { app: "firefox".into(), id: "focus-firefox-150".into() });
     again.flow.feed(Input::Focus { app: "code".into(), id: "focus-code-200".into() });
     assert_eq!(again.flow.running(), 1, "a new event still runs");
     tokio::time::sleep(Duration::from_secs(1)).await;
@@ -635,6 +636,11 @@ async fn usage_reports_still_fire_when_no_live_focus_ever_came() {
     assert!(rig.flow.save_json(&coding("coding", &["settings"])).await.0);
     rig.flow.feed(Input::Focus { app: "code".into(), id: "focus-code-1".into() });
     assert_eq!(rig.flow.running(), 1);
+    // A minute on, still in the same app: the report's next stretch has a new start, not a new focus.
+    tokio::time::sleep(Duration::from_secs(60)).await;
+    rig.flow.feed(Input::Focus { app: "code".into(), id: "focus-code-2".into() });
+    assert_eq!(rig.flow.running(), 0);
+    assert_eq!(history(&rig).len(), 1);
 }
 
 #[tokio::test(start_paused = true)]

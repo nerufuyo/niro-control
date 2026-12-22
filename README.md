@@ -120,9 +120,9 @@ sudo curl -o /etc/yum.repos.d/niro-control.repo https://nerufuyo.github.io/niro-
 sudo dnf install niro-control        # later: sudo dnf upgrade niro-control
 ```
 
-To have Fedora install new versions by itself, turn on **Install updates automatically** in Settings → Island → About (off until you do; it asks for your administrator password once). That switches on a systemd timer, `niro-control-update.timer`, which once a day runs `dnf upgrade niro-control` and nothing else; turn it off the same way, or `sudo systemctl disable --now niro-control-update.timer`. It needs the repository above. Because the repository is unsigned (next paragraph), turn this on only if you trust the project's GitHub account.
+To have Fedora install new versions by itself, turn on **Install updates automatically** in Settings → Island → About (off until you do; it asks for your administrator password once). That switches on a systemd timer, `niro-control-update.timer`, which once a day runs `dnf upgrade niro-control` and nothing else; turn it off the same way, or `sudo systemctl disable --now niro-control-update.timer`. It needs the repository above.
 
-The repository is **not signed yet** (the release scripts can sign it as soon as the maintainer makes a key, and the repo file then turns `gpgcheck` on): its packages are as trustworthy as the GitHub account that publishes them, the same as a package downloaded from the [releases](https://github.com/nerufuyo/niro-control/releases). Log out and back in after an update: GNOME Shell loads a new version of an extension only at login. On Ubuntu/Debian, download the `.deb` from the releases and open it.
+The packages and the repository are **signed** by the maintainer, and `dnf` refuses any that are not. If you added the repository while it was still unsigned (`grep gpgcheck /etc/yum.repos.d/niro-control.repo` says `gpgcheck=0`), run the `curl` line above once more: nothing checks your updates until you do. Log out and back in after an update: GNOME Shell loads a new version of an extension only at login. On Ubuntu/Debian, download the `.deb` from the releases and open it.
 
 ## Repository layout
 
@@ -147,7 +147,7 @@ docs/           maintenance notes, the island's guide and D-Bus API, the list of
 
 | | |
 |---|---|
-| `make test` | build the TypeScript; run the node tests, the GJS tests (every setting binds, writes and resets), and the Rust tests |
+| `make test` | build the TypeScript; run the node tests, the GJS tests (every setting binds, writes and resets), the Rust tests and, with an Android SDK, the phone app's tests and lint |
 | `make test-shell` | a headless GNOME Shell against this checkout, no installed package needed: extensions load, search, appearance, blur rules, tiling, and the island's Controls and Power pages (with a stand-in `nmcli` and a battery the test sets) |
 | `make test-dbus` | every D-Bus call the island makes against the real `island-daemon` |
 | `make rpm` / `make deb` | build `out/niro-control-<version>-<commits>.<dist>.<arch>.rpm` / `out/niro-control_<version>+git<commits>_amd64.deb` |

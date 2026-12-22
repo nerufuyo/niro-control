@@ -19,6 +19,17 @@ const TIMEOUT: Duration = Duration::from_secs(1);
 const ANSWER: Duration = Duration::from_secs(9 * 60 + 40);
 /// The longest command or path the island asks about (it shows it whole, over a few lines).
 const MAX_SHOWN: usize = 160;
+/// Fields of a tool's input that change nothing about what is allowed.
+const HARMLESS: [&str; 8] = [
+    "description",
+    "timeout",
+    "timeout_ms",
+    "run_in_background",
+    "replace_all",
+    "offset",
+    "limit",
+    "pages",
+];
 /// Claude Code's payload is small; more than this is not read.
 const MAX_INPUT: u64 = 1024 * 1024;
 /// How often a waiting permission looks whether it was answered in the AI's own terminal instead.
@@ -80,9 +91,8 @@ fn request(ai: &str, payload: &Value) -> Option<Request> {
     let text = |key: &str| payload[key].as_str().unwrap_or_default();
     let input = &payload["tool_input"];
     let line = ["command", "file_path", "path", "url", "pattern", "query"]
-        .iter()
-        .find_map(|key| input[key].as_str())
-        .map(str::to_owned)
+        .into_iter()
+        .find_map(|key| Some(whole(input, key, input[key].as_str()?)))
         .unwrap_or_else(|| readable(input));
     // Only what the island can show whole: more lines, hidden characters or more than fits, and the AI
     // asks in its terminal, where all of it shows.
@@ -107,6 +117,28 @@ fn request(ai: &str, payload: &Value) -> Option<Request> {
         always: matches!(ai, "claude" | "grok") && !rule_suggestions(payload).is_empty(),
         ..Request::default()
     })
+}
+
+/// A tool's input by its command, path or link (`shown`, the field `key`), with whatever else it asks for after it
+/// (`method: DELETE`): what is allowed is never more than what is shown.
+fn whole(input: &Value, key: &str, shown: &str) -> String {
+    let mut rest = input.as_object().cloned().unwrap_or_default();
+    rest.retain(|field, value| field != key && !value.is_null() && !HARMLESS.contains(&field.as_str()));
+    // A file's new text is too long to show: that there is some, and how much.
+    if key == "file_path" {
+        for (field, value) in &mut rest {
+            if matches!(field.as_str(), "content" | "old_string" | "new_string")
+                && let Some(text) = value.as_str()
+            {
+                *value = format!("{} characters", text.chars().count()).into();
+            }
+        }
+    }
+    if rest.is_empty() {
+        shown.to_owned()
+    } else {
+        format!("{shown} ({})", readable(&Value::Object(rest)))
+    }
 }
 
 /// A tool's input with no command, path or link (an MCP tool's), as `key: value` pairs, all of them, so the
@@ -725,6 +757,28 @@ mod tests {
         let mut spaced = claude.clone();
         spaced["tool_input"]["command"] = json!("grep \"a  b\" f");
         assert_eq!(request("claude", &spaced).unwrap().input, "grep \"a  b\" f");
+    }
+
+    #[test]
+    fn a_permission_shows_everything_it_asks_for() {
+        let asked = |tool: &str, input: Value| {
+            request("claude", &json!({"hook_event_name": "PermissionRequest", "cwd": "/w", "tool_name": tool, "tool_input": input}))
+                .map(|request| request.input)
+        };
+        assert_eq!(
+            asked("mcp__api__call", json!({"url": "https://api.example/items/7", "method": "DELETE"})).unwrap(),
+            "https://api.example/items/7 (method: DELETE)"
+        );
+        assert_eq!(
+            asked("Bash", json!({"command": "make", "description": "Build", "timeout": 1000, "dangerouslyDisableSandbox": true})).unwrap(),
+            "make (dangerouslyDisableSandbox: true)"
+        );
+        assert_eq!(
+            asked("Write", json!({"file_path": "/home/a/.bashrc", "content": "x\n".repeat(500)})).unwrap(),
+            "/home/a/.bashrc (content: 1000 characters)"
+        );
+        // More than the island can show whole: asked in the terminal.
+        assert!(asked("mcp__mail__send", json!({"path": "/send", "body": "x".repeat(MAX_SHOWN)})).is_none());
     }
 
     #[test]

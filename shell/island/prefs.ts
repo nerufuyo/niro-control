@@ -1767,14 +1767,26 @@ function logOut() {
 /** The daily update the rpm ships (a systemd timer, off until switched on here): turned on and off through pkexec, which asks the user to
  * authenticate (polkit action org.niro.control.auto-update). Only on a package that has the helper, and with the repository added. */
 const AUTO_SWITCH = '/usr/libexec/niro-control/auto-update-switch';
-const AUTO_REPO = '/etc/yum.repos.d/niro-control.repo';
-const AUTO_NOTE = 'Once a day, as an administrator task, from the Niro Control package repository. That repository is not signed: turn this on only if you trust the project\u2019s GitHub account. A new version loads at your next login.';
+const AUTO_NOTE = 'Once a day, as an administrator task, from the Niro Control package repository; only packages signed by the project are installed. A new version loads at your next login.';
+const AUTO_UNSIGNED = 'Your copy of the repository file is from before the packages were signed, so nothing checks them. Fetch it again: sudo curl -o /etc/yum.repos.d/niro-control.repo https://nerufuyo.github.io/niro-control/niro-control.repo';
+
+/** The repository file is there (null when not), and has dnf check the packages' signatures (false: added before they were signed). */
+function repoSigned() {
+    try {
+        const [, bytes] = GLib.file_get_contents(REPO_FILE);
+        return /^\s*gpgcheck\s*=\s*1\s*$/m.test(new TextDecoder().decode(bytes));
+    } catch {
+        return null;
+    }
+}
 
 function autoUpdateRow() {
     if (!GLib.file_test(AUTO_SWITCH, GLib.FileTest.EXISTS))
         return null;
-    const row = new Adw.SwitchRow({title: 'Install updates automatically', subtitle: AUTO_NOTE, use_markup: false});
-    const repo = GLib.file_test(AUTO_REPO, GLib.FileTest.EXISTS);
+    const signed = repoSigned();
+    const repo = signed !== null;
+    const note = signed === false ? AUTO_UNSIGNED : AUTO_NOTE;
+    const row = new Adw.SwitchRow({title: 'Install updates automatically', subtitle: note, use_markup: false});
     /** Runs `argv`; whether it exited well. Never throws. */
     const run = argv => new Promise(resolve => {
         try {
@@ -1810,7 +1822,7 @@ function autoUpdateRow() {
         const done = await run(['pkexec', AUTO_SWITCH, row.active ? 'on' : 'off']);
         await sync();
         row.sensitive = repo;
-        row.subtitle = done ? AUTO_NOTE : 'It was not changed (cancelled, or not allowed)';
+        row.subtitle = done ? note : 'It was not changed (cancelled, or not allowed)';
     });
     sync();
     return row;
@@ -1828,9 +1840,8 @@ function updateRows(settings, window, version, dir) {
     const how = button('How', ['flat']);
     how.connect('clicked', () => new Gtk.UriLauncher({uri: UPDATE_HELP}).launch(window, null, null));
     const rpm = GLib.file_test('/etc/fedora-release', GLib.FileTest.EXISTS) || GLib.file_test('/etc/redhat-release', GLib.FileTest.EXISTS);
-    const repoAdded = () => GLib.file_test(REPO_FILE, GLib.FileTest.EXISTS);
-    // Without the repository dnf has nothing to update from: the command to copy adds it first.
-    const command = () => (repoAdded() ? UPDATE_COMMAND : `sudo curl -o ${REPO_FILE} ${REPO_URL} && sudo dnf install niro-control`);
+    // Without the repository (or with its file from before the packages were signed) the command to copy fetches it first.
+    const command = () => (repoSigned() ? UPDATE_COMMAND : `sudo curl -o ${REPO_FILE} ${REPO_URL} && sudo dnf install niro-control`);
     const copy = button('Copy command', []);
     copy.connect('clicked', () => {
         window.get_display().get_clipboard().set(command());
@@ -1919,7 +1930,7 @@ function updateRows(settings, window, version, dir) {
             show('software-update-available-symbolic', ['dim-label'], 'Not checking for new versions',
                 'Turn it on below to hear when one is out');
         } else if (newer) {
-            const canUpdate = rpm && repoAdded() && GLib.file_test(UPDATE_SCRIPT, GLib.FileTest.EXISTS);
+            const canUpdate = rpm && repoSigned() && GLib.file_test(UPDATE_SCRIPT, GLib.FileTest.EXISTS);
             show('software-update-available-symbolic', ['accent'], `Island ${checked.latest} is out`, canUpdate
                 ? 'Update now, then log out and back in'
                 : rpm ? 'Add the package repository and update (copy the command), or download it, then log out and back in'

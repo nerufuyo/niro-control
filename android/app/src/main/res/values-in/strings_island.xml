@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The Dynamic Island settings screen. -->
 <resources>
+    <string name="island_on_top">Niro: island di atas bilah status</string>
+    <string name="island_on_top_about">Menggambar Dynamic Island di atas bilah status, sehingga ikon yang tertutup tidak terlihat dan pil menerima ketukan Anda. Tidak dipakai untuk hal lain: Niro tidak meminta Android menunjukkan isi layar, apa yang Anda ketik, atau apa yang Anda lakukan di aplikasi lain.</string>
     <string name="set_title">Dynamic Island</string>
     <string name="set_back">Kembali</string>
     <string name="set_sec_preview">Pratinjau</string>

@@ -47,6 +47,13 @@ test('release.sh stops before the GitHub release when the key cannot sign', () =
     assert.doesNotMatch(r.calls, /release create|^make/m);
 });
 
+test('release.sh stops before the GitHub release when the phone app\'s key is not there', () => {
+    const r = run('release.sh', [], {NIRO_GPG_KEY: 'someone', NIRO_KEYSTORE: '/nowhere/niro-phone.jks'}, {gpg: ''});
+    assert.equal(r.status, 1, r.stderr);
+    assert.match(r.stdout, /NIRO_KEYSTORE: no such file/);
+    assert.doesNotMatch(r.calls, /release create|^make/m);
+});
+
 test('publish-rpm-repo.sh keeps the three newest versions, whatever the files\' times', () => {
     // A site where the old packages are the newest files: what `ls -t` would keep.
     const git = `case "$1" in

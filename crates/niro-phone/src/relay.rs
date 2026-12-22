@@ -11,6 +11,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
+use hmac::{Hmac, Mac};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -87,12 +88,26 @@ pub fn room(phone_key_hex: &str) -> String {
     hex(&Sha256::digest(format!("niro-relay-room:{phone_key_hex}").as_bytes()))[..32].to_owned()
 }
 
+/// What shows the relay that this side has the token, without sending it: its first line and the relay's random characters,
+/// keyed with the token (niro-relay checks the same).
+fn proof(token: &str, line: &str, nonce: &str) -> String {
+    let mut mac = Hmac::<Sha256>::new_from_slice(token.as_bytes()).expect("any key length");
+    mac.update(format!("{line} {nonce}").as_bytes());
+    hex(&mac.finalize().into_bytes())
+}
+
 /// A connection the phone waits at the other end of, ready for TLS; an error when it isn't waiting.
 pub async fn dial(relay: &Relay, room: &str) -> Result<TcpStream> {
     let wait = Duration::from_secs(5);
     let mut tcp = tokio::time::timeout(wait, TcpStream::connect(&relay.address)).await.context("the relay doesn't answer")??;
     tcp.set_nodelay(true)?;
-    tcp.write_all(format!("niro-relay 1 dial {room} {}\n", relay.token).as_bytes()).await?;
+    let line = format!("niro-relay 2 dial {room}");
+    tcp.write_all(format!("{line}\n").as_bytes()).await?;
+    let nonce = tokio::time::timeout(wait, read_line(&mut tcp)).await.context("the relay said nothing")??;
+    if nonce.is_empty() {
+        bail!("the relay closed the connection: it needs the niro-relay of this version");
+    }
+    tcp.write_all(format!("{}\n", proof(&relay.token, &line, &nonce)).as_bytes()).await?;
     match tokio::time::timeout(wait, read_line(&mut tcp)).await.context("the relay said nothing")??.as_str() {
         "ok" => Ok(tcp),
         "none" => bail!("the phone isn't waiting at the relay"),
@@ -104,7 +119,7 @@ pub async fn dial(relay: &Relay, room: &str) -> Result<TcpStream> {
 async fn read_line(tcp: &mut TcpStream) -> Result<String> {
     let mut line = Vec::new();
     let mut byte = [0u8; 1];
-    while line.len() < 16 && tcp.read(&mut byte).await? == 1 && byte[0] != b'\n' {
+    while line.len() < 64 && tcp.read(&mut byte).await? == 1 && byte[0] != b'\n' {
         line.push(byte[0]);
     }
     Ok(String::from_utf8_lossy(&line).into_owned())
@@ -136,7 +151,16 @@ mod tests {
         assert_eq!(Screen::room(&[0xab; 32]).len(), 32);
     }
 
-    /// A stand-in relay: "ok" then bytes, "none", or closed.
+    /// niro-relay and the phone app make the same.
+    #[test]
+    fn a_proof_is_the_relays() {
+        assert_eq!(
+            proof("test-token-0123456789", "niro-relay 2 dial 0123456789abcdef0123456789abcdef", "00112233445566778899aabbccddeeff"),
+            "20fc1746fa401cb83c25e280f77896c28eef6fb0b6d0469ab3b2c134d788f4a2"
+        );
+    }
+
+    /// A stand-in relay: its question, then "ok" and bytes, "none", or closed.
     #[tokio::test]
     async fn dials_through_the_answer() {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -144,8 +168,10 @@ mod tests {
         tokio::spawn(async move {
             for answer in [&b"ok\nTLS"[..], b"none\n", b""] {
                 let (mut tcp, _) = listener.accept().await.unwrap();
-                let mut first = [0u8; 128];
-                let _ = tcp.read(&mut first).await.unwrap();
+                let line = read_line(&mut tcp).await.unwrap();
+                assert!(!line.contains("abcdefghij-_0123"), "the token is not sent");
+                tcp.write_all(b"00112233445566778899aabbccddeeff\n").await.unwrap();
+                assert_eq!(read_line(&mut tcp).await.unwrap(), proof("abcdefghij-_0123", &line, "00112233445566778899aabbccddeeff"));
                 tcp.write_all(answer).await.unwrap();
             }
         });

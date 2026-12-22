@@ -86,14 +86,17 @@ export function batteryFacts(battery) {
 
 // ---- Wi-Fi
 
+/** The fields of a line of `nmcli -t` or `-g`, which writes a ':' or a '\' inside one as '\:' and '\\'. */
+export function nmcliFields(line) {
+    return line.split(/(?<!\\):/).map(field => field.replace(/\\([:\\])/g, '$1'));
+}
+
 /** Networks from `nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY device wifi list`: one per name, the connected one or the strongest,
  * connected first and then by signal. Names without a name (hidden networks) are left out. */
 export function parseWifiList(text) {
     const seen = new Map();
     for (const line of (text ?? '').split('\n')) {
-        // nmcli escapes ':' inside a field as '\:'.
-        const fields = line.split(/(?<!\\):/).map(field => field.replace(/\\:/g, ':'));
-        const [inUse, ssid, signal, security] = fields;
+        const [inUse, ssid, signal, security] = nmcliFields(line);
         if (!ssid)
             continue;
         const entry = {ssid, signal: Number(signal) || 0, secure: Boolean(security && security !== '--'), active: inUse === '*'};

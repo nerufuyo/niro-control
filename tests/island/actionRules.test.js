@@ -49,7 +49,7 @@ const LOG = `${HOME}/.cache/island/runs/run-1-0.log`;
 // The systemd-run argv island-daemon sends to run `command`, as the user or as root.
 function spawn(command, {user = false, path = null, who = ['1000', '1000', LOG]} = {}) {
     return [
-        'systemd-run', ...user ? ['--user'] : [], '--unit=island-run-1-0', '--collect', '--quiet',
+        'systemd-run', ...user ? ['--user'] : [], '--unit=island-run-1-0', '--collect', '--quiet', '--expand-environment=no',
         ...user ? [`--property=StandardOutput=append:${LOG}`, `--property=StandardError=append:${LOG}`] : [],
         '--property=RuntimeMaxSec=1800', '--setenv=DEBIAN_FRONTEND=noninteractive', '--setenv=LANG=C.UTF-8',
         `--setenv=PATH=${path ?? (user ? `${HOME}/.local/bin:${HOME}/.npm-global/bin:${SYSTEM_PATH}` : SYSTEM_PATH)}`,
@@ -80,6 +80,8 @@ test('only the command shown runs', () => {
     env.splice(1, 0, '--setenv=LD_PRELOAD=/tmp/evil.so');
     assert.ok(!runnable({command: 'ls', spawn: env}, USER));
     assert.ok(!runnable({command: 'ls', spawn: ['bash', '-c', 'ls']}, USER));
+    // systemd would fill in the ${…} itself, so another command runs than the one shown.
+    assert.ok(!runnable({command: 'ls', spawn: spawn('ls', {user: true}).filter(option => option !== '--expand-environment=no')}, USER));
 
     assert.ok(stoppable(['systemctl', '--user', 'stop', 'island-run-1-0']));
     assert.ok(stoppable(['systemctl', 'stop', 'island-run-1-0']));

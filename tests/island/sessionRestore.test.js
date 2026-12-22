@@ -130,4 +130,12 @@ test('the session is written when the windows change, not again for the same one
     place = {x: 10, y: 0, width: 800, height: 600}; // one is moved
     restore.save();
     assert.equal(writes, 2);
+
+    // At a logout the windows close one after another: each starts the wait again, so what is left half way is never saved.
+    timers.clear();
+    restore._scheduleSave();
+    const [first] = timers.keys();
+    restore._scheduleSave();
+    assert.equal(timers.size, 1);
+    assert.ok(!timers.has(first));
 });

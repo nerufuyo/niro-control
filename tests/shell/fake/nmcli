@@ -23,8 +23,8 @@ elif "NAME,UUID,TYPE" in a:
     print("Wired:u-wired:802-3-ethernet")
 elif a[:1] == ["-g"] and "uuid" in a:
     print(meta[a[a.index("uuid") + 1][2:]]["ssid"])
-elif a[:3] == ["connection", "modify", "id"]:
-    m = meta[a[3]]
+elif a[:3] == ["connection", "modify", "uuid"]:
+    m = meta[a[3][2:]]
     if "wifi-sec.psk" in a: m["agent"] = False; m["psk"] = a[a.index("wifi-sec.psk") + 1]
     if "connection.autoconnect" in a: m["auto"] = a[a.index("connection.autoconnect") + 1] == "yes"
     save()
@@ -37,13 +37,13 @@ elif "wifi" in a and "connect" in a:
     if sec and sec[0] != "--" and pw != "correct":
         sys.stderr.write("Error: Connection activation failed: (7) Secrets were required, but not provided.\n"); st["saved"].append(ssid); save(); sys.exit(4)
     st["saved"] = sorted(set(st["saved"] + [ssid])); meta.setdefault(ssid, {"ssid": ssid, "agent": False, "auto": False}); st["active"] = ssid; save()
-elif a[:2] == ["connection", "up"]:
-    m = meta[a[3]]
+elif a[:3] == ["connection", "up", "uuid"]:
+    m = meta[a[3][2:]]
     if m["agent"] or ("psk" in m and m["psk"] != "correct"):
         sys.stderr.write("Error: Connection activation failed: (7) Secrets were required, but not provided.\n"); save(); sys.exit(4)
     st["active"] = m["ssid"]; save()
-elif a[:2] == ["connection", "delete"]:
-    st["saved"] = [x for x in st["saved"] if x != a[3]]; save()
+elif a[:3] == ["connection", "delete", "uuid"]:
+    st["saved"] = [x for x in st["saved"] if x != a[3][2:]]; save()
 elif a[:2] == ["device", "disconnect"]:
     st["active"] = ""; save()
 else:

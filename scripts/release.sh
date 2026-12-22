@@ -1,6 +1,7 @@
 #!/bin/bash
 # Publishes a release of the version in VERSION: builds the RPM, makes the GitHub release v<VERSION> with it attached (this is what the
 # island's "a newer version is out" looks for), and puts the RPM in the dnf repository.
+# With the phone app's key (NIRO_KEYSTORE, NIRO_KEYSTORE_PASS; docs/MAINTAINING.md) the signed Niro-phone.apk is attached too.
 # usage: NOTES="what changed" scripts/release.sh      (from an up-to-date main; raise VERSION first: scripts/set-version.sh X.Y.Z)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -19,8 +20,19 @@ if [ -n "${NIRO_GPG_KEY:-}" ]; then
     command -v rpmsign >/dev/null || { echo "NIRO_GPG_KEY is set but rpmsign is not installed (dnf install rpm-sign)"; exit 1; }
     echo test | gpg --local-user "$NIRO_GPG_KEY" --detach-sign >/dev/null || { echo "cannot sign with $NIRO_GPG_KEY"; exit 1; }
 fi
-make test      # npm test and the Rust tests
+if [ -n "${NIRO_KEYSTORE:-}" ]; then
+    [ -f "$NIRO_KEYSTORE" ] || { echo "NIRO_KEYSTORE: no such file: $NIRO_KEYSTORE"; exit 1; }
+    [ -d "${ANDROID_HOME:-$HOME/Android/Sdk}" ] || { echo "NIRO_KEYSTORE is set but there is no Android SDK (ANDROID_HOME)"; exit 1; }
+fi
+make test      # npm test, the Rust tests, and the phone app's tests and lint
 make rpm
 RPM=$(ls -t out/niro-control-"$VER"-*.rpm | head -1)
-gh release create "$TAG" "$RPM" --target main --title "Niro Control $VER" --notes "${NOTES:-Niro Control $VER}"
+FILES=("$RPM")
+if [ -n "${NIRO_KEYSTORE:-}" ]; then
+    make apk
+    FILES+=(out/Niro-phone.apk)
+else
+    echo "NIRO_KEYSTORE is not set: this release has no phone app"
+fi
+gh release create "$TAG" "${FILES[@]}" --target main --title "Niro Control $VER" --notes "${NOTES:-Niro Control $VER}"
 scripts/publish-rpm-repo.sh "$RPM"

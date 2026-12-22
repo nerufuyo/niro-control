@@ -13,6 +13,7 @@ import android.os.Build
  * The watch the user picked among the phone's paired Bluetooth devices: Android can't tell reliably
  * which one is a watch. It stays connected to the phone; only its name, link and battery go on.
  */
+@android.annotation.SuppressLint("MissingPermission") // each call is in runCatching: without the permission there is no watch
 object Watch {
     data class State(val name: String, val connected: Boolean, val battery: Int?)
 

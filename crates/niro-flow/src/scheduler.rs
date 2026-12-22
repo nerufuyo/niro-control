@@ -6,7 +6,7 @@
 //! replay after a restart cannot start something the first pass declined.
 
 use crate::triggers::{Event, EventKind, matching};
-use crate::{Ledger, Workflow};
+use crate::{Ledger, Trigger, Workflow, parse_hhmm};
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -99,8 +99,12 @@ impl Scheduler {
 
     fn dedup_key(wf: &Workflow, event: &Event) -> String {
         match &event.kind {
-            // A schedule runs once per calendar day however many ticks or replays there are.
-            EventKind::Tick { day, .. } => format!("{}|day-{day}", wf.id),
+            // A schedule runs once per calendar day however many ticks or replays there are. One later in the day than the tick
+            // is yesterday's, caught up after a night asleep: today's is still to come.
+            EventKind::Tick { day, minutes_of_day, .. } => {
+                let late = matches!(&wf.trigger, Trigger::Schedule { at } if parse_hhmm(at).is_some_and(|at| at > *minutes_of_day));
+                format!("{}|day-{}", wf.id, if late { day.wrapping_sub(1) } else { *day })
+            }
             _ => format!("{}|{}", wf.id, event.id),
         }
     }
@@ -348,5 +352,24 @@ mod tests {
         let mut again = Scheduler::with_ledger(cfg(), Ledger::from_json(&s.ledger_json()));
         assert!(again.on_event(std::slice::from_ref(&w), &tick("t3", 7), 200).is_empty());
         assert_eq!(again.on_event(&[w], &tick("t4", 8), 300).len(), 1);
+    }
+
+    #[test]
+    fn a_schedule_caught_up_in_the_morning_still_runs_that_evening() {
+        let w: Workflow = serde_json::from_value(json!({"version":1,"id":"s","trigger":{"type":"schedule","at":"22:00"},
+            "steps":[{"kind":"action","id":"a","name":"notify","args":{},"next":null}]}))
+        .unwrap();
+        let mut s = Scheduler::new(SchedulerConfig { cooldown_ms: 0, ..cfg() });
+        // Asleep from 21:30 on day 7 to 07:00 on day 8.
+        let mut run = |id: &str, minutes_of_day, previous, day| {
+            let jobs = s.on_event(std::slice::from_ref(&w), &Event::new(id, EventKind::Tick { minutes_of_day, previous: Some(previous), day }), 0);
+            jobs.iter().for_each(|j| {
+                s.finish(j.id);
+            });
+            jobs.len()
+        };
+        assert_eq!(run("morning", 7 * 60, 21 * 60 + 30, 8), 1);
+        assert_eq!(run("evening", 22 * 60, 22 * 60 - 1, 8), 1);
+        assert_eq!(run("evening again", 22 * 60, 22 * 60 - 1, 8), 0);
     }
 }

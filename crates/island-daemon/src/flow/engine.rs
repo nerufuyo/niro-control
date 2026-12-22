@@ -591,12 +591,12 @@ impl<E: Executor> Flow<E> {
             let event = match input {
                 Input::Focus { app, id } => {
                     let live = st.live_focus_at.is_some_and(|at| wall - at < LIVE_FOCUS_WINDOW_MS);
-                    if live {
-                        // The live source already fired for this focus.
-                        st.ctx.insert("app".into(), json!(app));
+                    let same = st.ctx.get("app").and_then(Value::as_str).is_some_and(|cur| cur.eq_ignore_ascii_case(&app));
+                    st.ctx.insert("app".into(), json!(app));
+                    // The live source already fired for this focus, or it is the next report of one long stretch in the same app.
+                    if live || same {
                         return;
                     }
-                    st.ctx.insert("app".into(), json!(app));
                     extra.insert("app".into(), json!(app));
                     Event::new(id, EventKind::AppFocused { app })
                 }

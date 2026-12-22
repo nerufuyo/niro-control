@@ -127,11 +127,12 @@ export function parseBackup(text: string, env: Pick<BackupEnv, 'hash'>): ParsedB
 export interface Change {id: string; source: string; key: string; before: string; after: string}
 export interface Plan {
     ok: boolean;
-    /** Why the import is refused (unknown key, wrong type, a secret, a locked key). Empty when ok. */
+    /** Why the import is refused (wrong type, a bad value, a secret, a locked key). Empty when ok. */
     problems: string[];
     changes: Change[];
     unchanged: number;
-    /** Sources in the backup whose extension is not installed here: skipped, not an error. */
+    /** What the backup has and this system does not: sources whose extension is not installed, and settings an older or newer version
+     * has (`dock.old-key`). Left out, not an error: else one setting removed since makes every older backup useless. */
     skipped: string[];
     file?: string;
 }
@@ -147,7 +148,7 @@ export function planImport(entries: NonNullable<ParsedBackup['entries']>, env: P
         for (const [key, entry] of Object.entries(values)) {
             const id = `${source}.${key}`;
             if (isSecretKey(key) || looksSecretValue(entry.value)) { problems.push(`${id}: looks like a secret; secrets are never imported`); continue; }
-            if (!(key in types)) { problems.push(`${id}: no such setting here`); continue; }
+            if (!(key in types)) { skipped.push(id); continue; }
             if (types[key] !== entry.type) { problems.push(`${id}: wrong type (the backup says ${entry.type}, this system has ${types[key]})`); continue; }
             let after: string;
             try { after = env.settings.canon(source, key, entry.value); } catch (e) { problems.push(`${id}: not a valid value (${msg(e).slice(0, 80)})`); continue; }

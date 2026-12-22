@@ -1,6 +1,9 @@
 // Finding what to hide in a screenshot from tesseract's TSV output: e-mail addresses, phone and card numbers, long keys and tokens.
 // Pure (text in, boxes out) so tests can run it; niro-snip.ts runs tesseract and turns the boxes into pixelate marks.
 
+// @ts-ignore: shell/shared is copied next to the build by `npm run build`
+import {sensitiveKind} from './shared/clipboardTools.js';
+
 export interface OcrWord {text: string; left: number; top: number; width: number; height: number; line: string}
 
 /** The words of `tesseract <image> stdout tsv`: level 5 rows, with their position and the line they are on. */
@@ -21,6 +24,8 @@ const digits = (s: string) => (s.match(/\d/g) ?? []).length;
 const EMAIL = /[^\s@]+@[^\s@]+\.[a-z]{2,}/i;
 const WORD_SECRET = /^(?=.*\d)(?=.*[a-z])[A-Za-z0-9_\-+/=]{24,}$/;      // an API key or token: long, letters and digits mixed
 const PHONE = /^\+?[\d().\- ]{8,}$/;
+/** A piece of a longer number: "4242", "(555)", "123-4567", "+44" (OCR often reads the + as t), an IBAN's "DE89". */
+const NUMBER_PART = /^[+t]?[\d().-]*\d[\d().-]*$|^[A-Z]{2}\d{2}$/;
 
 export type Box = [number, number, number, number];
 
@@ -29,20 +34,17 @@ export function sensitiveBoxes(words: OcrWord[], pad = 3): Box[] {
     const hit = new Set<number>();
     words.forEach((w, i) => {
         const t = w.text.replace(/^[<("'\[]+|[>)"'\],.;:]+$/g, '');
-        if (EMAIL.test(t) || WORD_SECRET.test(t) || (PHONE.test(t) && digits(t) >= 8) || digits(t) >= 9) hit.add(i);
+        if (EMAIL.test(t) || WORD_SECRET.test(t) || sensitiveKind(t) || (PHONE.test(t) && digits(t) >= 8) || digits(t) >= 9) hit.add(i);
     });
-    // a card number or a phone number split by spaces ("4242 4242 4242 4242", "0812 3456 7890"): runs of digit groups on one line
+    // a card, bank account or phone number split by spaces ("3782 822463 10005", "+1 (555) 123-4567"): digit groups a space apart on
+    // one line (wider apart they are a table's columns)
+    const follows = (a: OcrWord, b: OcrWord) => b.line === a.line && b.left - a.left - a.width <= 1.5 * a.height && NUMBER_PART.test(b.text);
     for (let i = 0; i < words.length; i++) {
-        if (!/^\d{3,5}$/.test(words[i].text)) continue;
+        if (!NUMBER_PART.test(words[i].text)) continue;
         let j = i;
-        while (j + 1 < words.length && words[j + 1].line === words[i].line && /^\d{3,5}$/.test(words[j + 1].text)) j++;
-        if (j > i && words.slice(i, j + 1).reduce((n, w) => n + w.text.length, 0) >= 10) for (let k = i; k <= j; k++) hit.add(k);
+        while (j + 1 < words.length && follows(words[j], words[j + 1])) j++;
+        if (j > i && words.slice(i, j + 1).reduce((n, w) => n + digits(w.text), 0) >= 10) for (let k = i; k <= j; k++) hit.add(k);
         i = j;
-    }
-    // a phone number's country code is its own word ("+62 812-3456-7890"; OCR often reads the + as t): it goes with the number
-    for (const i of [...hit]) {
-        const prev = words[i - 1];
-        if (i > 0 && prev.line === words[i].line && /^[+t]?\(?\d{1,4}\)?$/.test(prev.text) && PHONE.test(words[i].text)) hit.add(i - 1);
     }
     return [...hit].sort((a, b) => a - b).map(i => {
         const w = words[i];

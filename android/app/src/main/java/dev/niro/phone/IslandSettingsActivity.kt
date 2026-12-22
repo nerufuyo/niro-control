@@ -117,6 +117,8 @@ class IslandSettingsActivity : NiroScreen() {
         render()
     }
 
+    /** Up to Android 12; later ones call what [onCreate] registers. */
+    @android.annotation.SuppressLint("GestureBackNavigation")
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() = back()
 
@@ -557,7 +559,7 @@ class IslandSettingsActivity : NiroScreen() {
         c.addView(note(s(R.string.set_stops_note)))
         c.addView(group(null,
             nav(null, s(R.string.set_app_info)) { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) },
-            nav(null, s(R.string.set_guide)) { Guides.all.firstOrNull { it.id == "background" }?.let { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it.url))) } },
+            nav(null, s(R.string.set_guide)) { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://ramiejleh.github.io/Nearside/guides/#background"))) },
         ))
     }
 

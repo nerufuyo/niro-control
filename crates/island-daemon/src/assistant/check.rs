@@ -115,21 +115,6 @@ const ALLOWED: &[(&str, &[&str], Rest)] = &[
     ("node", &["-v", "--version"], Rest::None),
     ("python3", &["--version", "-V"], Rest::None),
     (
-        "systemctl",
-        &[
-            "status",
-            "is-active",
-            "is-enabled",
-            "list-units",
-            "list-unit-files",
-            "list-timers",
-            "is-failed",
-            "show",
-            "--failed",
-        ],
-        Rest::Names(&["--user", "--no-pager", "--type", "--state", "--all"]),
-    ),
-    (
         "df",
         &["", "-h", "-H", "-T", "-hT", "-l"],
         Rest::Options(&["-h", "-T", "-l", "--total"]),
@@ -301,9 +286,22 @@ const JOURNAL: &[&str] = &[
     "--no-hostname",
 ];
 
+/// What systemctl may be told besides unit names.
+const SYSTEMCTL: &[&str] = &["--user", "--no-pager", "--type", "--state", "--all"];
+
 /// Commands of several words: the program, the words it starts with, and what may follow. The longest start
 /// counts, so `nmcli radio wifi off` is `radio wifi` and a word more, which `Rest::None` refuses.
 const SHAPES: &[(&str, &str, Rest)] = &[
+    ("systemctl", "status", Rest::Names(SYSTEMCTL)),
+    ("systemctl", "is-active", Rest::Names(SYSTEMCTL)),
+    ("systemctl", "is-enabled", Rest::Names(SYSTEMCTL)),
+    ("systemctl", "is-failed", Rest::Names(SYSTEMCTL)),
+    ("systemctl", "list-units", Rest::Names(SYSTEMCTL)),
+    ("systemctl", "list-unit-files", Rest::Names(SYSTEMCTL)),
+    ("systemctl", "list-timers", Rest::Names(SYSTEMCTL)),
+    ("systemctl", "show", Rest::Names(SYSTEMCTL)),
+    // No verb in it, so a word after it would be one: `systemctl --failed stop x` stops x.
+    ("systemctl", "--failed", Rest::Options(SYSTEMCTL)),
     ("nmcli", "", Rest::None),
     ("nmcli", "general", Rest::None),
     ("nmcli", "general status", Rest::None),
@@ -584,6 +582,10 @@ pub fn parse(command: &str) -> Result<Vec<String>, String> {
     if program == "cat" {
         return cat(&words);
     }
+    // Every process's environment: where API keys are kept.
+    if program == "ps" && args.iter().any(|arg| arg.contains("environ")) {
+        return Err("ps may not show environments".into());
+    }
     let shapes: Vec<_> = SHAPES.iter().filter(|(name, ..)| name == program).collect();
     if !shapes.is_empty() {
         let shown = || {
@@ -814,7 +816,7 @@ pub async fn run(command: &str) -> String {
     }
     // No shell to expand `~` (du ~/Videos).
     let home = dirs::home_dir().unwrap_or_default();
-    let args: Vec<String> = words[1..]
+    let mut args: Vec<String> = words[1..]
         .iter()
         .map(|word| match word.strip_prefix('~') {
             Some(rest) if rest.is_empty() || rest.starts_with('/') => {
@@ -823,6 +825,10 @@ pub async fn run(command: &str) -> String {
             _ => word.clone(),
         })
         .collect();
+    // Program names, not their arguments: those can hold a password.
+    if words[0] == "ps" {
+        args.push("c".into());
+    }
     match output(&program, &args).await {
         Ok((code, text)) => format!("check `{command}` (exit {code}):\n{text}"),
         Err(why) => format!("check `{command}` failed: {why}"),
@@ -971,6 +977,8 @@ mod tests {
             "du -sh ~/Downloads",
             "du -h --max-depth=1 ~",
             "systemctl --failed",
+            "systemctl --failed --user --no-pager",
+            "systemctl status island-daemon --user",
             "systemctl list-unit-files --state=enabled",
             "systemd-analyze blame --no-pager",
             "gsettings get org.gnome.desktop.interface color-scheme",
@@ -1003,6 +1011,11 @@ mod tests {
             "snap find x && reboot",
             "npm install -g x",
             "systemctl stop gdm",
+            // systemctl takes its verb from anywhere on the line.
+            "systemctl --failed stop NetworkManager",
+            "systemctl --failed --user stop island-daemon",
+            "systemctl --failed poweroff",
+            "systemctl --failed --user show-environment",
             "echo $HOME",
             "dnf info x --setopt=y",
             // Read another file, run a program, write a file, act on a word, reach another host.
@@ -1059,6 +1072,8 @@ mod tests {
             "cat ~/.bashrc",
             "du -sh ~/../root",
             "ps aux; reboot",
+            "ps -eo pid,environ",
+            "ps axo pid,environ",
             "ping 1.1.1.1",
             "ping -c 3 1.1.1.1 -i 0.001",
             "systemctl restart NetworkManager",
@@ -1095,6 +1110,17 @@ mod tests {
         assert!(kept.ends_with(b"line 199999\n"));
         // A short one is kept whole.
         assert_eq!(read_end(&mut &b"all of it\n"[..]).await.unwrap(), b"all of it\n");
+    }
+
+    #[tokio::test]
+    async fn ps_names_programs_without_their_arguments() {
+        let mut child = std::process::Command::new("sleep").arg("4711").spawn().unwrap();
+        for command in ["ps aux", "ps -ef", "ps -eo pid,args"] {
+            let told = run(command).await;
+            assert!(told.contains("(exit 0)") && !told.contains("4711"), "{command}: {told}");
+        }
+        child.kill().unwrap();
+        child.wait().unwrap();
     }
 
     #[tokio::test]

@@ -141,15 +141,16 @@ const shown = p => p.stack.get_visible_child_name();
     if (!has(m.root, /No such file/)) fail('no missing-file text');
     m.page.dispose();
 }
-// ---- a backup with an unknown key is refused: problem rows, Apply disabled
-{
+// ---- an unknown key is left out and named; a wrong type is refused: problem rows, Apply disabled
+for (const [content, refused] of [[{nope: {type: 'b', value: 'true'}}, false], [{opacity: {type: 's', value: "'x'"}}, true]]) {
     const a = fakeEnv(initial()), doc = JSON.parse(exportSettings(a.env).text);
-    doc.files[0].content = JSON.stringify({nope: {type: 'b', value: 'true'}}); doc.files[0].hash = sha256(doc.files[0].content);
+    doc.files[0].content = JSON.stringify(content); doc.files[0].hash = sha256(doc.files[0].content);
     const e = fakeEnv(initial()), files = fakeFiles({'/b.json': JSON.stringify(doc)});
     const {page, root} = await make(e, files, dialogs(null, '/b.json'));
     need(root, 'backup-choose').emit('clicked'); await settle();
-    need(root, 'backup-problem');
-    if (need(root, 'backup-apply').get_sensitive()) fail('Apply usable on a refused plan');
+    if (!!named(root, 'backup-problem') !== refused) fail(`problem rows for ${JSON.stringify(content)}`);
+    if (refused && need(root, 'backup-apply').get_sensitive()) fail('Apply usable on a refused plan');
+    if (!refused && !has(root, /left out: .*nope/)) fail('the unknown setting is not named');
     page.dispose();
 }
 

@@ -115,10 +115,9 @@ object DirectRelay {
         var heard = false
         try {
             s.connect(InetSocketAddress(address.substringBeforeLast(':'), address.substringAfterLast(':').toInt()), 10_000)
-            s.soTimeout = SILENT_MS
             s.tcpNoDelay = true
-            s.getOutputStream().apply { write("niro-relay 1 listen ${room()} $token\n".toByteArray()); flush() }
-            val input = s.getInputStream()
+            val input = greet(s, "niro-relay 2 listen ${room()}", token) ?: return false
+            s.soTimeout = SILENT_MS
             while (true) {
                 when (readLine(input)) {
                     "p" -> heard = true
@@ -152,10 +151,8 @@ object DirectRelay {
             val s = Socket()
             try {
                 s.connect(InetSocketAddress(address.substringBeforeLast(':'), address.substringAfterLast(':').toInt()), 10_000)
-                s.soTimeout = 10_000
                 s.tcpNoDelay = true
-                s.getOutputStream().apply { write("niro-relay 1 dial $room $token\n".toByteArray()); flush() }
-                when (readLine(s.getInputStream())) {
+                when (greet(s, "niro-relay 2 dial $room", token)?.let(::readLine)) {
                     "ok" -> { s.soTimeout = 0; return s }
                     "none" -> { s.close(); Thread.sleep(500) }
                     else -> { s.close(); return null }
@@ -169,10 +166,28 @@ object DirectRelay {
         return null
     }
 
+    /**
+     * Says [line] and shows the relay that this phone has the token, without sending it. Null when the relay closes:
+     * one older than this app (it takes only the token itself, which anyone on the way could read).
+     */
+    internal fun greet(s: Socket, line: String, token: String): InputStream? {
+        s.soTimeout = 10_000
+        val out = s.getOutputStream()
+        out.write("$line\n".toByteArray()); out.flush()
+        val input = s.getInputStream()
+        val nonce = readLine(input) ?: return null.also { Log.i(TAG, "direct: relay: closed at once (an older niro-relay?)") }
+        out.write("${proof(token, line, nonce)}\n".toByteArray()); out.flush()
+        return input
+    }
+
+    /** As niro-relay's `proof`: its first line and the relay's random characters, keyed with the token. */
+    internal fun proof(token: String, line: String, nonce: String): String =
+        DirectKeys.hmacHex(token.toByteArray().joinToString("") { "%02x".format(it) }, "$line $nonce")
+
     /** A byte at a time: what follows "go" is the computer's TLS, not ours to read. */
     private fun readLine(input: InputStream): String? {
         val line = StringBuilder()
-        while (line.length < 16) {
+        while (line.length < 64) {
             val b = input.read()
             if (b < 0) return null
             if (b == '\n'.code) return line.toString()

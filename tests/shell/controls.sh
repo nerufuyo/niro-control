@@ -46,7 +46,7 @@ echo "CONNECTED $(ev "$C pg._wifi.networks[0].ssid + \" \" + pg._wifi.networks[0
 ev "$C pg._wifi.leave(); 1" >/dev/null; sleep 3
 echo "DISCONNECTED \"$(state "d[\"active\"]")\""
 ev "$C pg._join(pg._wifi.networks.find(n => n.ssid === \"Home\")); 1" >/dev/null; sleep 3
-echo "SAVEDJOIN $(state "d[\"active\"]") $(state "[l for l in d[\"log\"] if \"connection up id Home\" in l] != []")"
+echo "SAVEDJOIN $(state "d[\"active\"]") $(state "[l for l in d[\"log\"] if \"connection up uuid u-Home\" in l] != []")"
 echo "AUTOJOINED $(state "d[\"meta\"][\"Cafe Latte\"][\"auto\"]")"
 # A password bar takes the keyboard: it is not raised in an island that closed while the network was being tried.
 ev "$C c.collapse(); 1" >/dev/null; sleep 1.5
@@ -72,13 +72,13 @@ FAILS=0
 check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected [$3], got [$2]"; FAILS=$((FAILS+1)); fi; }
 got() { grep -E "^$1 " "$WORK/out.txt" | head -1 | cut -d" " -f2-; }
 check "both pages exist" "$(got PAGES)" "controls power"
-check "the quick tiles: Wi-Fi, Bluetooth, Airplane, Do Not Disturb, Night Light, Dark style, Game Mode" "$(got TILES)" "wifi,bluetooth,airplane,dnd,night,dark,game"
+check "the quick tiles: Wi-Fi, Bluetooth, Airplane, Record, Do Not Disturb, Night Light, Dark style, Game Mode" "$(got TILES)" "wifi,bluetooth,airplane,record,dnd,night,dark,game"
 check "the sliders are the thick ones" "$(got SLIDERS)" "true,true,true"
 check "Wi-Fi lists the networks, the joined one first" "$(got WIFI)" "Home*,Kantor-5G,Cafe Latte,Guest,Tetangga,Warung"
 check "one row per network" "$(got WIFIROWS)" "6"
 check "the page listens to Wi-Fi through the signals (connect and disconnect are the EventEmitter's)" "$(got SIGNALS)" "number 1"
 check "starting and ending the listening never touches the network" "$(got NOLEAVE)" "True"
-check "a saved connection is known by the network it is for, not by its name" "$(got KNOWNMAP)" 'Home=Home,Kantor-5G=Kantor Wifi'
+check "a saved connection is known by the network it is for, not by its name" "$(got KNOWNMAP)" 'Home=u-Home,Kantor-5G=u-Kantor Wifi'
 check "a new secured network asks its password" "$(got ASKED)" "true Password for Cafe Latte"
 check "a wrong password is said so, and the bar stays" "$(got WRONG)" "true Wrong password true"
 check "the failed network is not kept" "$(got NOTSAVED)" "False"
@@ -94,6 +94,6 @@ check "Forget removes a saved network" "$(got FORGOT)" "False"
 check "no battery, no battery card" "$(got NOBATTERY)" "false"
 check "charging: level, state, time to full, health and power" "$(got CHARGING)" "true|78%|Charging|1 h 20 min until full|Health 91% · 23.4 W"
 check "low on battery: red level and time left" "$(got LOW)" "14%|On battery|45 min left|island-power-percent island-power-low|island-level-fill island-level-low"
-check "both pages keep their own height" "$(got HEIGHTS)" "214,196,214,196"
+check "both pages have the one page height" "$(got HEIGHTS)" "176,176,176,176"
 check "no JS errors in the shell" "$(grep -c 'JS ERROR' "$LOG")" "0"
 echo; [ $FAILS -eq 0 ] && echo "controls checks: all passed" || { echo "controls checks: $FAILS failed"; cat "$WORK/out.txt" | head -30; exit 1; }

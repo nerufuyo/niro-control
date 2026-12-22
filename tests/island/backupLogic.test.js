@@ -126,7 +126,7 @@ test('parse refuses: empty, too big, not JSON, wrong format, newer versions, dam
     assert.match(parseBackup(tampered(d => { d.files[0].content = '{"a":{"type":"b","value":1}}'; rehash(d.files[0]); }), h).error, /not a setting entry/);
 });
 
-test('plan refuses unknown keys, wrong types, bad values, secrets and locked keys, and lists every problem', () => {
+test('plan leaves out unknown keys and refuses wrong types, bad values, secrets and locked keys, and lists every problem', () => {
     const b = fake(initial());
     const entry = (type, value) => ({type, value});
     const plan = planImport({
@@ -136,17 +136,23 @@ test('plan refuses unknown keys, wrong types, bad values, secrets and locked key
     }, b);
     assert.equal(plan.ok, false);
     const text = plan.problems.join('\n');
-    assert.match(text, /niro\.nope: no such setting/);
     assert.match(text, /niro\.accent: wrong type/);
     assert.match(text, /niro\.opacity: not a valid value/);
     assert.match(text, /niro\.ai-api-key: looks like a secret/);
     assert.match(text, /niro\.hub-on: not a valid value/);
     assert.match(text, /niro\.locked: is locked/);
-    assert.deepEqual(plan.skipped, ['corners']);
+    assert.deepEqual(plan.skipped, ['niro.nope', 'corners']);
     assert.deepEqual(plan.changes.map(c => c.id), ['niro.tags', 'dock.hint'].filter(id => plan.changes.some(c => c.id === id)));
     const r = applyPlan(plan, b);
     assert.equal(r.ok, false);
     assert.equal(b.writes.length, 0, 'a refused plan writes nothing');
+});
+
+test('a backup with a setting that was removed since is still imported', () => {
+    const b = fake(initial());
+    const plan = planImport({dock: {'dock-blur-sigma': {type: 'i', value: '30'}, 'icon-size': {type: 'i', value: '64'}}}, b);
+    assert.deepEqual([plan.ok, plan.skipped, plan.changes.map(c => c.id)], [true, ['dock.dock-blur-sigma'], ['dock.icon-size']]);
+    assert.equal(applyPlan(plan, b).ok, true);
 });
 
 test('a write that fails puts the earlier writes back (rollback)', () => {
@@ -251,7 +257,7 @@ test('controller: preview -> cancel, preview -> apply (applying, success), refus
     assert.deepEqual(r.store, start);
 
     // a refused plan cannot be applied
-    const bad = JSON.parse(text); bad.files[0].content = JSON.stringify({nope: {type: 'b', value: 'true'}}); rehash(bad.files[0]);
+    const bad = JSON.parse(text); bad.files[0].content = JSON.stringify({opacity: {type: 's', value: "'x'"}}); rehash(bad.files[0]);
     const c3 = createBackupFlow(fake(start), files(JSON.stringify(bad))); await c3.refresh(); await c3.loadFile('/b.json');
     assert.equal(c3.state.plan.ok, false);
     await c3.apply();
