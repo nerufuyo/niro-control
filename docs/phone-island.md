@@ -107,7 +107,7 @@ on a phone. **Not done**. **Not possible** (class 6). **In progress**.
 | Permission or access | What for | Without it |
 |---|---|---|
 | Notification access (`NotificationMirror`) | Notifications and media sessions, the island's whole input | No island at all |
-| Display over other apps (`SYSTEM_ALERT_WINDOW`) | Niro's overlay window, and a 1 px see-through window that tells when an app hides the status bar | Only HyperOS's own island, on Xiaomi phones; elsewhere none. The island cannot tell full screen |
+| Display over other apps (`SYSTEM_ALERT_WINDOW`) | Niro's overlay window, and a 1 px see-through window that tells when an app hides the status bar. That window is there only while a full-screen rule other than "Everything" is set: while any such app window is there, Android posts "displaying over other apps" again at each unlock and deletes its channel when the screen locks, so it cannot be turned off for good | Only HyperOS's own island, on Xiaomi phones; elsewhere none. The island cannot tell full screen |
 | Accessibility service `IslandOnTop` (optional) | A window layer above the status bar: the pill hides only the icons it covers and takes taps. Asks for no events and no screen content | The pill sits in the status bar and cannot be tapped (opened cards can), or under it with "Below the status bar" |
 | `BLUETOOTH_CONNECT` | A Bluetooth device's name | The card says "Bluetooth device" |
 | `SET_ALARM` (install time) | The quick Timer, through the clock app | — |

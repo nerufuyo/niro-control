@@ -126,6 +126,7 @@
     <string name="fs_hide">Tidak ada</string>
     <string name="fs_show">Semuanya</string>
     <string name="fs_dot">Hanya titik</string>
+    <string name="fs_show_sub">Layar penuh tidak dipantau: dengan island di atas status bar, Android berhenti memasang \"ditampilkan di atas aplikasi lain\" setiap kali HP dibuka.</string>
     <string name="fs_dot_sub">Titik kecil di samping kamera dengan warna aktivitas yang sedang berjalan. Panggilan dan alarm tetap tampil penuh.</string>
     <string name="fs_same">Sama seperti semua aplikasi</string>
     <string name="fs_game">Game: hanya panggilan dan alarm</string>

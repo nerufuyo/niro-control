@@ -390,7 +390,7 @@ class IslandSettingsActivity : NiroScreen() {
             val game = app.category == android.content.pm.ApplicationInfo.CATEGORY_GAME
             return nav(null, name, own?.let(::name) ?: s(if (game) R.string.fs_game else R.string.fs_same), picture = packageManager.getApplicationIcon(app)) {
                 sheet(name, null, listOf<IslandSettings.Fullscreen?>(null) + IslandSettings.Fullscreen.entries, own,
-                    { it?.let(::name) ?: s(if (game) R.string.fs_game else R.string.fs_same) }, { it?.let(::about) }) {
+                    { it?.let(::name) ?: s(if (game) R.string.fs_game else R.string.fs_same) }, { it?.takeIf { f -> f == IslandSettings.Fullscreen.DOT }?.let(::about) }) {
                     settings.setFullscreenOf(app.packageName, it); NotificationMirror.instance?.redrawIsland()
                 }
             }
@@ -853,7 +853,11 @@ class IslandSettingsActivity : NiroScreen() {
         IslandSettings.Fullscreen.URGENT -> R.string.fs_urgent; IslandSettings.Fullscreen.HIDE -> R.string.fs_hide
         IslandSettings.Fullscreen.SHOW -> R.string.fs_show; IslandSettings.Fullscreen.DOT -> R.string.fs_dot
     })
-    private fun about(f: IslandSettings.Fullscreen) = if (f == IslandSettings.Fullscreen.DOT) s(R.string.fs_dot_sub) else null
+    private fun about(f: IslandSettings.Fullscreen) = when (f) {
+        IslandSettings.Fullscreen.DOT -> s(R.string.fs_dot_sub)
+        IslandSettings.Fullscreen.SHOW -> s(R.string.fs_show_sub)
+        else -> null
+    }
 
     private fun title(p: Profile) = s(when (p) {
         Profile.DEFAULT -> R.string.prof_default; Profile.WORK -> R.string.prof_work; Profile.GAMING -> R.string.prof_gaming

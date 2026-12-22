@@ -221,6 +221,12 @@ class Island(private val service: NotificationMirror) {
     private var front: String? = null
     private var frontGame = false
 
+    /**
+     * Full screen is watched only while a rule acts on it: its 1 px window is an app overlay, and Android posts
+     * "displaying over other apps" again at each unlock while one is there (deleting the channel, so it can't be turned off).
+     */
+    private fun watching() = settings.fullscreen != Fullscreen.SHOW || settings.fullscreenApps().any { settings.fullscreenOf(it) != Fullscreen.SHOW }
+
     /** The full-screen rule now: the app's own, else a game's, else the one for all apps. */
     private fun rule() = if (!full) settings.fullscreen else FullscreenApps.rule(settings.fullscreen, front?.let(settings::fullscreenOf), frontGame)
 
@@ -496,7 +502,6 @@ class Island(private val service: NotificationMirror) {
         }) }
         runCatching { cameras.registerTorchCallback(torch, main) }
         runCatching { cameras.registerAvailabilityCallback(cameraUse, main) }
-        overlay.watchBars(true)
         // Called back on the main thread, like everything here.
         runCatching { connectivity.registerDefaultNetworkCallback(network, main) }
         android.util.Log.i("Niro", "island: ${mode(service)} (Xiaomi island ${HyperIsland.supported()}, allowed ${HyperIsland.allowed(service)}, overlay ${Settings.canDrawOverlays(service)})")
@@ -1087,7 +1092,9 @@ class Island(private val service: NotificationMirror) {
     }
 
     private fun update() {
-        overlay.watchBars(true) // again if "Display over other apps" came after the start (HyperOS takes it back on each update)
+        // Again if "Display over other apps" came after the start (HyperOS takes it back on each update), or a rule changed.
+        if (!watching()) full = false
+        overlay.watchBars(watching())
         if (away && IslandOnTop.instance != null && mode(service) == Mode.OVERLAY) return show(null, null)
         val items = ordered()
         val said = alert?.also { it.more = if (stack.size > 1) "+${stack.size - 1} more" else "" }

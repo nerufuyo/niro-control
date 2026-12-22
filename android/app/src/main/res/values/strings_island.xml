@@ -127,6 +127,7 @@
     <string name="fs_hide">Nothing</string>
     <string name="fs_show">Everything</string>
     <string name="fs_dot">A dot only</string>
+    <string name="fs_show_sub">Full screen is not watched: with the island above the status bar, Android stops posting \"displaying over other apps\" at each unlock.</string>
     <string name="fs_dot_sub">A small dot beside the camera in the colour of what is going on. Calls and alarms still show in full.</string>
     <string name="fs_same">Same as all apps</string>
     <string name="fs_game">Game: calls and alarms only</string>
