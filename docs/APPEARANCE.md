@@ -23,13 +23,13 @@ Adapters (each separate, each with its own off switch):
 
 - **No whole-window fade by default.** Before, every application window was faded to 80% (applications opacity 204), text included. The first run now saves that value once (`legacy-window-opacity`), sets windows back to 255, and offers **Old whole-window fade for every application** (Advanced) as the way back. Per-application Window fade is Advanced-only, with its warning, and needs "Window-level effects for other applications".
 - **Scheme follows what the application follows.** GTK 4 / libadwaita apps follow GNOME's colour scheme; GTK 3 apps follow their theme (guessed from its name, so the GTK 3 stylesheet also sets the text colour on the surfaces it paints). Niro's own light/dark choice is for its panel only. The shell extension listens to GNOME's `color-scheme`, `gtk-theme` and `high-contrast` (signals, no polling) and rewrites the generated stylesheets atomically, only when their content would change. Applications need a restart to pick it up (GTK does not reload user CSS in a running app): the Compatibility page says so.
-- **Shell surfaces** (Look > Universal Appearance > Blur the top bar, Overview, menus, notifications and quick settings): switches the blur extension's panel, Overview and popup blur on in step with the look (off in safe mode, performance mode and high contrast) and puts your previous values back when switched off. Off by default: it changes blur settings you may have chosen yourself.
+- **Shell surfaces** (Look > Where the look applies > Blur the top bar, Overview, menus, notifications and quick settings): switches the blur extension's panel, Overview and popup blur on in step with the look (off in safe mode, performance mode and high contrast) and puts your previous values back when switched off. Off by default: it changes blur settings you may have chosen yourself.
 - **Profiles carry the per-application rules** (`niro.app-rules`, a registered setting): saved, applied, undone, validated on import (an invalid rule is an import error), shown as "N rules" in the preview, and a profile that would remove one of your exclusions says so before it is applied. Profile format version 1 is unchanged.
-- **Compatibility manager**: per application the id (window class, never the title), family, status, when a change reaches it (live, restart, login), what can be set, filters, undo per application.
+- **Compatibility manager** (Look > Apps with their own look): per application the id (window class, never the title), family, status, when a change reaches it (live, restart, login), what can be set, filters, undo per application.
 
 ## 2.1: GNOME Shell surfaces
 
-`control/src/shellTheme.ts` (pure, tested) generates one narrow stylesheet, loaded by `NiroSync` when **Look > Universal Appearance > Style the top bar, menus, notifications, Quick Settings and Overview** is on (off by default: it overrides parts of your shell theme). It touches only these selectors: `#panel`, `.popup-menu-content`, `.candidate-popup-content`, `.quick-settings`, `.datemenu-popover`, `.notification-banner`, `.message-list .message`, `.search-entry`, `.app-folder-dialog`, `.switcher-list`, `.workspace-thumbnails .workspace-thumbnail`, and the accent on `.quick-toggle:checked`, `.popup-menu-item:focus/:active` and `.slider`. Backgrounds, borders, shadows and corner radii only: no text colour, no opacity, no transition.
+`control/src/shellTheme.ts` (pure, tested) generates one narrow stylesheet, loaded by `NiroSync` when **Look > Where the look applies > Style the top bar, menus, notifications, Quick Settings and Overview** is on (off by default: it overrides parts of your shell theme). It touches only these selectors: `#panel`, `.popup-menu-content`, `.candidate-popup-content`, `.quick-settings`, `.datemenu-popover`, `.notification-banner`, `.message-list .message`, `.search-entry`, `.app-folder-dialog`, `.switcher-list`, `.workspace-thumbnails .workspace-thumbnail`, and the accent on `.quick-toggle:checked`, `.popup-menu-item:focus/:active` and `.slider`. Backgrounds, borders, shadows and corner radii only: no text colour, no opacity, no transition.
 
 - **Light or dark follows the shell theme, measured.** The extension reads the text colour the shell theme actually draws on each group of surfaces (top bar clock, date menu, Quick Settings, Overview search) and picks a dark or light surface to match, so a theme's text is never put on a background it was not made for (the first attempt, always dark, made a light shell's notification unreadable: that is why). The top bar keeps a dark bar when its own text is light.
 - **Solid when it must be**: surfaces are fully opaque in safe mode and the Solid preset; with GNOME high contrast the stylesheet is unloaded and GNOME's own look is left alone; reduced motion needs nothing because the stylesheet has no motion.
@@ -51,10 +51,10 @@ Balanced glass (default: frosted), Crystal glass (clearer), Solid, Performance; 
 
 ## Reverting
 
-- Global switch: Look > Universal Appearance > Enable system-wide appearance.
-- Safe mode: solid surfaces, no compositor effects, whatever else is set.
-- GTK integration: Compatibility > Restore original (backups of your gtk.css files stay in `~/.config/niro-control/appearance-backups`).
-- Per application: Compatibility > Exclude, or the undo button on its row.
+- Global switch: Look > Where the look applies > Enable system-wide appearance.
+- Look > Speed and safety > Safe mode: solid surfaces, no compositor effects, whatever else is set.
+- GTK integration: Look > Apps with their own look > Restore original (backups of your gtk.css files stay in `~/.config/niro-control/appearance-backups`).
+- Per application: Look > Apps with their own look > Exclude, or the undo button on its row.
 - Nothing is ever written into another application's files.
 
 ## Status labels

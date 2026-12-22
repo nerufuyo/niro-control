@@ -27,8 +27,7 @@ if (code !== null) {
         const request = parseOpen(value.get_string()[0], PAGE_IDS);
         if (!request) return;
         const panel = show();
-        panel.select(request.page);
-        panel.search.set_text(request.query);
+        panel.select(request.page, request.query);
         panel.window.present();
     });
     app.add_action(open);

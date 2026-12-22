@@ -1,5 +1,5 @@
 // The Niro Flow page against a FAKE daemon (no D-Bus, no real settings): every state it can be in, the editor, previews, runs, deletion with
-// confirmation, the "applying" state, and the grouped sidebar of the window. Nothing here is shown on a screen anyone looks at: it checks
+// confirmation, the "applying" state, and the names the window opens it by. Nothing here is shown on a screen anyone looks at: it checks
 // widgets by name and text, not how they look.
 import Adw from 'gi://Adw?version=1';
 import GLib from 'gi://GLib';
@@ -55,7 +55,7 @@ const settle = async () => { for (let i = 0; i < 4; i++) await tick(10); };
 const click = (root, name) => { need(root, name).emit('clicked'); };
 const shown = page => page.stack.get_visible_child_name();
 const toasts = [];
-const ctx = {toast: m => toasts.push(m), openLook: () => {}, go: () => {}, inhibitShortcuts: () => {}, takenShortcuts: () => [], window: null};
+const ctx = {confirm: (_t, _b, _v, go) => go(), toast: m => toasts.push(m), openLook: () => {}, go: () => {}, inhibitShortcuts: () => {}, takenShortcuts: () => [], window: null};
 const make = async (b, load = true) => { const model = new Model(ctx); const page = flowPage(model, ctx, b); if (load) { await page.ensure(); await settle(); } return {page, model, root: page.widget}; };
 
 // ---- loading: the first thing seen, before the daemon answered
@@ -245,22 +245,18 @@ for (const [error, title, rx] of [
     page.dispose();
 }
 
-// ---- the window: grouped sidebar, no page lost, Flow under Automation
+// ---- the window: no page of before is lost
 {
-    const {buildWindow, GROUPS} = await import('../../control/build/window.js');
+    const {buildWindow} = await import('../../control/build/window.js');
+    const {placeOf} = await import('../../control/build/pageMap.js');
     const app = new Adw.Application({application_id: 'org.niro.ControlFlowTest'});
     app.register(null);
-    const {window, shared} = buildWindow(app);
-    const sidebar = all(window, w => w instanceof Gtk.ListBoxRow && w.get_name() === 'flow')[0]?.get_parent() ?? fail('no sidebar');
-    const rows = all(sidebar, w => w instanceof Gtk.ListBoxRow && w.get_parent() === sidebar).map(r => r.get_name());
-    for (const id of ['home', 'look', 'studio', 'island', 'dock', 'windows', 'search', 'tiling', 'compat', 'profiles', 'about', 'flow', 'notifications', 'backup'])
-        if (!rows.includes(id)) fail(`the sidebar lost "${id}"`);
-    if (rows.length !== 16) fail(`expected 16 pages, found ${rows.length}`);
-    const groupOf = {home: 'Home', look: 'Appearance', studio: 'Appearance', island: 'Desktop', dock: 'Desktop', windows: 'Desktop', tiling: 'Desktop', flow: 'Automation', profiles: 'Automation', search: 'Intelligence', about: 'System', notifications: 'System', backup: 'System', permissions: 'System', connectivity: 'Connectivity', compat: 'Advanced'};
-    const order = rows.map(r => GROUPS.indexOf(groupOf[r]));
-    if (order.some((g, i) => i && g < order[i - 1])) fail(`the pages are not in group order: ${rows}`);
-    const headers = all(window, w => w instanceof Gtk.Label && w.has_css_class('caption-heading')).map(l => l.get_label());
-    if (JSON.stringify(headers) !== JSON.stringify(['Appearance', 'Desktop', 'Automation', 'Intelligence', 'System', 'Connectivity', 'Advanced'])) fail(`group headings: ${headers}`);
+    const {window, shared, select, where} = buildWindow(app);
+    for (const id of ['home', 'look', 'studio', 'island', 'dock', 'windows', 'search', 'tiling', 'compat', 'profiles', 'about', 'flow', 'notifications', 'backup', 'permissions', 'connectivity']) {
+        select(id);
+        const want = placeOf(id) ?? fail(`"${id}" is no page any more`);
+        if ((where().tool ?? null) !== (want.tool ?? null) || (want.part && shared.home.part() !== want.part)) fail(`"${id}" opened ${JSON.stringify(where())}`);
+    }
     if (!shared.flow?.flow) fail('the window has no Flow page');
     window.close();
 }

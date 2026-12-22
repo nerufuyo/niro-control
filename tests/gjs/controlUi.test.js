@@ -1,11 +1,13 @@
 // The control panel against real schemas (a throw-away settings backend): every setting binds, writes, reads back and resets;
 // and, with a display, the window builds a row for every setting, none of them with a raw HTML entity.
 import Adw from 'gi://Adw?version=1';
+import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk?version=4.0';
 import Pango from 'gi://Pango';
 
 import {CATALOG} from '../../control/build/catalog.js';
 import {searchItems} from '../../control/build/logic.js';
+import {PARTS} from '../../control/build/pageMap.js';
 import {bindingFor, Stores} from '../../control/build/store.js';
 
 const fail = msg => { throw new Error(msg); };
@@ -46,7 +48,7 @@ for (const item of CATALOG) {
     });
     bound++;
 }
-if (bound !== 243) fail(`bound ${bound} items, expected 243`);
+if (bound !== CATALOG.length) fail(`bound ${bound} items of ${CATALOG.length}`);
 
 // dictionary fields keep their siblings: changing the radius leaves the rest of the setting as it was
 const radius = bindingFor(CATALOG.find(i => i.id === 'corners.global-rounded-corner-settings.borderRadius'), stores);
@@ -63,10 +65,10 @@ if (!display) {
 } else {
     Adw.init();
     const {buildWindow} = await import('../../control/build/window.js');
-    const {resultsPage} = await import('../../control/build/pages.js');
     const app = new Adw.Application({application_id: 'org.niro.ControlTest'});
     app.register(null);
-    const {window, model} = buildWindow(app);
+    const {window, model, search, shared, select, where, ensureAll} = buildWindow(app);
+    ensureAll();
     const names = new Set(); let labels = 0;
     const walk = w => {
         if (w.get_name && CATALOG.some(i => i.id === w.get_name())) names.add(w.get_name());
@@ -86,18 +88,39 @@ if (!display) {
         const found = searchItems(CATALOG, item.title);
         if (!found.some(f => f.id === item.id)) fail(`searching "${item.title}" does not find ${item.id}`);
     }
-    const page = resultsPage(model, searchItems(CATALOG, 'blur'), 'blur');
-    if (!page) fail('no results page');
-    // a result row is built once and moved to the next results: one per query stayed alive for good (its settings signals hold it)
-    resultsPage(model, searchItems(CATALOG, 'blu'), 'blu');
-    const rowsNow = () => [...model.rows.values()].reduce((n, r) => n + r.length, 0), rowsBefore = rowsNow();
-    resultsPage(model, searchItems(CATALOG, 'blur'), 'blur');
-    const last = resultsPage(model, searchItems(CATALOG, 'blu'), 'blu');
+    // a search shows every hit and nothing else, and builds no row again (one per query stayed alive for good: its settings signals hold it)
+    const list = shared.list.widget, rowsNow = () => [...model.rows.values()].reduce((n, r) => n + r.length, 0), rowsBefore = rowsNow();
+    const rowsShown = () => {
+        const out = [], seen = w => { if (!w.get_visible()) return; if (CATALOG.some(i => i.id === w.get_name())) out.push(w.get_name()); for (let c = w.get_first_child(); c; c = c.get_next_sibling()) seen(c); };
+        seen(list);
+        return out.sort();
+    };
+    const same = (got, want, what) => { if (JSON.stringify(got) !== JSON.stringify(want.map(i => i.id).sort())) fail(`${what}: ${got}`); };
+    for (const q of ['blur', 'blu', 'blur']) {
+        search.set_text(q); search.emit('search-changed');   // (GTK waits a moment for the next letter)
+        if (!where().list) fail('typing on the first page did not open the list');
+        same(rowsShown(), searchItems(CATALOG, q), `searching ${q}`);
+    }
     if (rowsNow() !== rowsBefore) fail(`searching built the rows again (${rowsBefore} -> ${rowsNow()})`);
-    const shown = new Set(), seen = w => { if (w.get_name) shown.add(w.get_name()); for (let c = w.get_first_child(); c; c = c.get_next_sibling()) seen(c); };
-    seen(last);
-    const lacking = searchItems(CATALOG, 'blu').filter(i => !shown.has(i.id)).map(i => i.id);
-    if (lacking.length) fail(`the latest results lack a row for: ${lacking.join(', ')}`);
+    search.set_text(''); search.emit('search-changed');
+    if (where().list) fail('an emptied search did not go back to the first page');
+    // every page of before opens, and a part's list holds all of its settings
+    for (const [id, page] of [['tiling', 'tiling'], ['about', 'about'], ['notifications', 'notifications'], ['compat', 'compat'], ['studio', 'studio']]) { select(id); if (where().tool !== page) fail(`${id} opened ${JSON.stringify(where())}`); }
+    for (const {id, menu} of PARTS) {
+        select(id); if (where().list || where().tool || shared.home.part() !== menu) fail(`${id} did not choose its part`);
+        select(`${id}-all`); same(rowsShown(), CATALOG.filter(i => i.menu === menu), `all of ${menu}`);
+    }
+    // a link from Search: the page and the title of a setting. Another part's setting is found all the same
+    select('dock', 'Icon size'); if (where().menu !== 'Dock' || !rowsShown().includes('dock.icon-size')) fail(`the link to Icon size shows ${rowsShown()}`);
+    select('dock', 'Emoji per row'); if (where().menu || !rowsShown().includes('emoji.nbcols')) fail(`the link to an emoji setting shows ${rowsShown()}`);
+    // Undo: a change in the window is taken back
+    const size = model.binding(model.item('dock.icon-size')); size.write(64);
+    // "Changed" leaves only that one, and "All" brings the rest back
+    const press = text => { const find = w => { if (w instanceof Gtk.ToggleButton && w.label === text) return w; for (let c = w.get_first_child(); c; c = c.get_next_sibling()) { const got = find(c); if (got) return got; } return null; }; find(window).emit('clicked'); };
+    select('dock-all'); press('Changed'); same(rowsShown(), [{id: 'dock.icon-size'}], 'only the changed ones');
+    press('All'); same(rowsShown(), CATALOG.filter(i => i.menu === 'Dock'), 'all of them again');
+    model.history.undo();
+    if (!size.isDefault()) fail('Undo did not put the icon size back');
     // a shortcut another setting uses is refused, and a setting's own shortcut is not a conflict with itself
     const {findConflict} = await import('../../control/build/logic.js');
     const music = model.binding(CATALOG.find(i => i.id === 'island.shortcut-music'));
@@ -143,6 +166,7 @@ if (display) {
     const app = new Adw.Application({application_id: 'org.niro.ControlModeTest'});
     app.register(null);
     const {window, model, ensureAll} = buildWindow(app);
+    ensureAll();
     const engine = new ProfileEngine(model.stores);
     const rowsNow = () => {
         const names = new Set(); const hidden = [];
@@ -159,13 +183,12 @@ if (display) {
     model.setMode('advanced', false);
     const advanced = rowsNow();
     model.setMode('simple', false);
-    if (simple.names.size !== 243 || advanced.names.size !== 243) fail(`rows: simple ${simple.names.size}, advanced ${advanced.names.size}`);
+    if (simple.names.size !== CATALOG.length || advanced.names.size !== CATALOG.length) fail(`rows: simple ${simple.names.size}, advanced ${advanced.names.size}`);
     if (JSON.stringify(engine.capture()) !== values) fail('switching mode changed a value');
-    if (model.advancedWidgets.length < 5) fail('the Advanced groups were not found');
-    // in Simple mode the advanced groups are hidden and a hint says how many are; in Advanced the reverse
+    if (model.advancedWidgets.length < 3) fail('what only Advanced shows was not found');
+    // what only Advanced shows (hex fields, raw data) is hidden in Simple; a setting never is
     model.setMode('simple', false);
     if (model.advancedWidgets.some(w => w.get_visible())) fail('an Advanced group is shown in Simple mode');
-    if (model.simpleHints.some(w => !w.get_visible())) fail('a hint is missing in Simple mode');
     model.setMode('advanced', false);
     if (model.advancedWidgets.some(w => !w.get_visible())) fail('an Advanced group is hidden in Advanced mode');
     model.setMode('simple', false);
@@ -178,7 +201,7 @@ if (display) {
     const audit = w => {
         const name = w.constructor.name;
         // only the buttons this project makes: GTK's own parts (spin arrows, back button, window controls) label themselves
-        const ours = !(w.get_parent() instanceof Gtk.SpinButton) && w.get_parent()?.constructor.name !== 'unknown_AdwBackButton';
+        const ours = !(w.get_parent() instanceof Gtk.SpinButton) && w.get_parent()?.constructor.name !== 'unknown_AdwBackButton' && !(w.get_parent() instanceof Gtk.WindowControls);
         if ((w instanceof Gtk.Button || w instanceof Gtk.MenuButton) && w.get_icon_name?.() && ours && !w.get_tooltip_text()) unlabeled.push(`${name}:${w.get_icon_name()}`);
         if ((w instanceof Gtk.Switch || w instanceof Gtk.Entry || w instanceof Gtk.SearchEntry || w instanceof Gtk.Scale) && !w.get_focusable() && !w.get_can_focus()) unfocusable.push(name);
         for (let c = w.get_first_child(); c; c = c.get_next_sibling()) audit(c);
@@ -186,7 +209,6 @@ if (display) {
     audit(window);
     if (unlabeled.length) fail(`icon-only buttons without a tooltip: ${[...new Set(unlabeled)].join(', ')}`);
     if (unfocusable.length) fail(`controls the keyboard cannot reach: ${unfocusable.join(', ')}`);
-    ensureAll();   // the Compatibility page is built when first shown
     // Compatibility: Window fade (with its warning) exists per application, but only in Advanced mode
     const fadeBoxes = model.advancedWidgets.filter(w => { let found = false; const walk = x => { if (x instanceof Gtk.Switch && /Window fade lowers the opacity/.test(x.get_tooltip_text() ?? '')) found = true; for (let c = x.get_first_child?.(); c; c = c.get_next_sibling()) walk(c); }; walk(w); return found; });
     if (!fadeBoxes.length) fail('no Window fade control with its warning was found in Compatibility');
@@ -201,17 +223,46 @@ if (display) {
     print('controlUi: modes and home ok');
 }
 
-// The narrowest window holds every page, and side by side the sidebar and the pages fit before the window collapses
-// (the 820 px of the breakpoint in window.ts)
+// The narrowest window holds every page, so nothing is cut off at the side
 if (display) {
     const {buildWindow} = await import('../../control/build/window.js');
+    const {PAGE_IDS} = await import('../../control/build/pageMap.js');
     const app = new Adw.Application({application_id: 'org.niro.ControlWidthTest'});
     app.register(null);
-    const {window} = buildWindow(app);
-    const split = window.get_content(), need = () => split.measure(Gtk.Orientation.HORIZONTAL, -1)[0];
-    split.set_collapsed(true);
-    if (need() > window.get_size_request()[0]) fail(`the pages need ${need()} px, the window can be ${window.get_size_request()[0]} px narrow`);
-    split.set_collapsed(false);
-    if (need() > 820) fail(`side by side the panel needs ${need()} px, more than the 820 px where it collapses`);
+    const {window, select} = buildWindow(app);
+    for (const id of PAGE_IDS) {
+        select(id);
+        const need = window.get_content().measure(Gtk.Orientation.HORIZONTAL, -1)[0];
+        if (need > window.get_size_request()[0]) fail(`"${id}" needs ${need} px, the window can be ${window.get_size_request()[0]} px narrow`);
+    }
     print('controlUi: narrow widths ok');
+
+    // As much room at the left as at the right, and above as below: measured where the widgets stand, on every page
+    window.present();
+    const content = window.get_content();
+    const settle = (ms = 150) => { const loop = new GLib.MainLoop(null, false); GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => { loop.quit(); return false; }); loop.run(); };
+    for (let i = 0; i < 40 && !content.get_width(); i++) settle();
+    const all = (w, test, out = []) => { if (!w.get_mapped() || !w.get_width()) return out; if (test(w)) out.push(w); for (let c = w.get_first_child(); c; c = c.get_next_sibling()) all(c, test, out); return out; };
+    const box = w => { const [, r] = w.compute_bounds(content); return {l: r.get_x(), r: content.get_width() - r.get_x() - r.get_width(), t: r.get_y(), b: r.get_y() + r.get_height()}; };
+    const card = w => !w.get_ancestor(Gtk.ListBoxRow) && (w.has_css_class('boxed-list') || w.has_css_class('niro-card') || (w instanceof Gtk.ListBox && w.get_ancestor(Adw.PreferencesGroup)));
+    let lines = 0, texts = 0;
+    for (const id of PAGE_IDS) {
+        select(id); settle();
+        const header = all(all(content, w => w instanceof Adw.HeaderBar)[0], w => w instanceof Gtk.Button).map(box);
+        if (Math.min(...header.map(b => b.l)) !== 16 || Math.min(...header.map(b => b.r)) !== 16) fail(`the header of "${id}" is not 16 px from both sides`);
+        const at = new Map();   // the cards that stand beside each other count as one line
+        for (const b of all(content, w => card(w) && !card(w.get_parent())).map(box)) at.set(Math.round(b.t), [...(at.get(Math.round(b.t)) ?? []), b]);
+        for (const [y, bs] of at) {
+            const l = Math.min(...bs.map(b => b.l)), r = Math.min(...bs.map(b => b.r));
+            if (Math.abs(l - r) > 0.5) fail(`"${id}": the cards at ${y} have ${l} px at the left and ${r} at the right`);
+            lines++;
+        }
+        for (const row of all(content, w => w instanceof Adw.ActionRow && !(w instanceof Adw.ExpanderRow))) {
+            const title = all(row, w => w instanceof Gtk.Box && w.has_css_class('title'))[0], o = box(row), i = title && box(title);
+            if (i && Math.abs(i.t - o.t - (o.b - i.b)) > 1) fail(`"${id}": ${row.title} has ${i.t - o.t} px above its text and ${o.b - i.b} below`);
+            texts++;
+        }
+    }
+    if (lines < 60 || texts < 200) fail(`only ${lines} lines of cards and ${texts} rows were measured`);
+    print(`controlUi: even margins ok (${lines} lines of cards, ${texts} rows)`);
 }

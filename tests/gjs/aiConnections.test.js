@@ -20,7 +20,7 @@ const {Stores} = await import('../../control/build/store.js');
 const stores = new Stores();
 const island = stores.by.island ?? fail('no island schema (NIRO_SCHEMA_DIR)');
 const toasts = [];
-const group = aiConnectionsGroup({stores}, {toast: m => toasts.push(m)});
+const group = aiConnectionsGroup({stores}, {toast: m => toasts.push(m), confirm: (_t, _b, _v, go) => go()});
 
 const all = (w, test, out = []) => { if (test(w)) out.push(w); for (let c = w.get_first_child(); c; c = c.get_next_sibling()) all(c, test, out); return out; };
 const entry = all(group, w => w instanceof Adw.PasswordEntryRow)[0] ?? fail('no key field');
@@ -54,7 +54,7 @@ for (const k of island.settings_schema.list_keys())
 if (!all(group, w => w instanceof Adw.ActionRow && /ends in …cdef/.test(w.subtitle ?? '')).length) fail('the page does not say a key is saved');
 
 // forgotten
-all(group, w => w instanceof Gtk.Button && w.label === 'Forget the key')[0].emit('clicked');
+all(group, w => w instanceof Gtk.Button && w.label === 'Forget the key…')[0].emit('clicked');
 if (GLib.file_test(deepseekKeyFile(), GLib.FileTest.EXISTS)) fail('the key file is still there');
 if (keyStatus().saved) fail('the key is still reported');
 removeKey();   // forgetting again is not an error

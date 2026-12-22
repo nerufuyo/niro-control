@@ -2,11 +2,15 @@
 export type Kind = 'switch' | 'slider' | 'stepper' | 'select' | 'text' | 'textarea' | 'shortcut' | 'shortcuts' | 'list' | 'color' | 'dict';
 export type Source = 'niro' | 'island' | 'dock' | 'blur' | 'corners' | 'tile' | 'emoji';
 
+export type Menu = 'Look' | 'Island' | 'Dock' | 'Windows' | 'Search';
+
 export interface Item {
     id: string;
-    menu: 'Look' | 'Island' | 'Dock' | 'Windows' | 'Search';
+    menu: Menu;
     group: string;
     title: string;
+    label?: string;          // the four used most: the short name they have in the panel
+    was?: string;             // the title it had before: still found by it
     help: string;
     detail: string;
     kind: Kind;

@@ -1,6 +1,7 @@
 // @ts-nocheck: GTK / libadwaita are untyped here
-// The window of Niro Control: the one control panel for the look of the desktop (Island, Dock, Windows, Search).
-// Runs under `gjs -m`. A sidebar of modules with a search over every setting; each module builds itself from the catalog.
+// The window of Niro Control: the one control panel for the look of the desktop. Runs under `gjs -m`.
+// Three kinds of page in one stack: the first page (the desktop in small), the list of settings, and the tools (a page of their own each).
+// The header keeps the search and Undo in reach of all of them.
 import Adw from 'gi://Adw?version=1';
 import Gdk from 'gi://Gdk?version=4.0';
 import Gio from 'gi://Gio';
@@ -9,51 +10,29 @@ import Gtk from 'gi://Gtk?version=4.0';
 
 import {CATALOG} from './catalog.js';
 import {settingsSearch} from './components.js';
+import {listPage} from './listPage.js';
 import {searchItems} from './logic.js';
-import {aboutPage, dockPage, islandPage, lookPage, Model, resultsPage, searchPage, windowsPage} from './pages.js';
+import {PAGE_IDS, PARTS, placeOf, TOOLS} from './pageMap.js';
+import {Model, page} from './pages.js';
 import {detectPreset, effective, PRESET_KEYS, PRESETS} from './appearance.js';
 import {stylesheet} from './appearanceTokens.js';
+import {aiConnectionsGroup} from './aiConnections.js';
 import {appearanceStudioPage} from './appearanceStudio.js';
 import {backupPage} from './backupPage.js';
 import {compatPage} from './compatPage.js';
 import {connectivityPage} from './connectivityPage.js';
 import {permissionsPage} from './permissionsPage.js';
 import {flowPage} from './flowPage.js';
-import {homePage} from './homePage.js';
+import {aboutPage, homeData, homePage, worst} from './homePage.js';
 import {hubPage} from './hubPage.js';
 import {profilesPage} from './profilesPage.js';
 import {tilingPage} from './tilingPage.js';
 import {EXTENSION_DIRS} from './store.js';
 
-// Pages by group, in the order the sidebar shows them. Every page is in exactly one group; a group with no page is not shown.
-// (Connectivity has a small page: Wi-Fi, Bluetooth and VPN switches through Search; it does not configure radios or devices.
-// Intelligence holds Search, which has the assistant's connections.)
-export const GROUPS = ['Home', 'Appearance', 'Desktop', 'Automation', 'Intelligence', 'System', 'Connectivity', 'Advanced'];
-const MODULES = [
-    ['home', 'Home', 'go-home-symbolic', (model, shared) => shared.home.widget, 'Home'],
-    ['look', 'Look', 'preferences-desktop-appearance-symbolic', lookPage, 'Appearance'],
-    ['studio', 'Appearance Studio', 'applications-graphics-symbolic', (model, shared) => shared.studio.widget, 'Appearance'],
-    ['island', 'Island', 'view-pin-symbolic', islandPage, 'Desktop'],
-    ['dock', 'Dock', 'view-app-grid-symbolic', dockPage, 'Desktop'],
-    ['windows', 'Windows', 'window-new-symbolic', windowsPage, 'Desktop'],
-    ['tiling', 'Tiling', 'view-grid-symbolic', (model) => tilingPage(model, model.ctx), 'Desktop'],
-    ['flow', 'Niro Flow', 'media-playlist-consecutive-symbolic', (model, shared) => shared.flow.widget, 'Automation'],
-    ['profiles', 'Profiles', 'user-bookmarks-symbolic', (model, shared) => shared.profiles.widget, 'Automation'],
-    ['search', 'Search', 'system-search-symbolic', searchPage, 'Intelligence'],
-    ['notifications', 'Notifications', 'preferences-system-notifications-symbolic', (model, shared) => shared.hub.widget, 'System'],
-    ['backup', 'Backup & Restore', 'document-save-symbolic', (model, shared) => shared.backup.widget, 'System'],
-    ['permissions', 'Permissions', 'security-medium-symbolic', (model, shared) => shared.permissions.widget, 'System'],
-    ['connectivity', 'Connectivity', 'network-wireless-symbolic', (model, shared) => shared.connectivity.widget, 'Connectivity'],
-    ['about', 'About', 'help-about-symbolic', aboutPage, 'System'],
-    ['compat', 'Compatibility', 'preferences-system-symbolic', (model, shared) => shared.compat.widget, 'Advanced'],
-].sort((a, b) => GROUPS.indexOf(a[4]) - GROUPS.indexOf(b[4]));
-/** The ids of the panel's pages, as `open-page` and NIRO_PAGE name them. */
-export const PAGE_IDS: string[] = MODULES.map(m => m[0] as string);
+export {PAGE_IDS};
 
-
-
-export /** The parts of the shell that were updated on disk after the shell started: they run their old code until the next login. */
-function staleParts(): string[] {
+/** The parts of the shell that were updated on disk after the shell started: they run their old code until the next login. */
+export function staleParts(): string[] {
     try {
         const pid = new TextDecoder().decode(GLib.spawn_command_line_sync('pidof -s gnome-shell')[1]).trim();
         const started = Gio.File.new_for_path(`/proc/${pid}`).query_info('time::modified', 0, null).get_modification_date_time().to_unix();
@@ -83,16 +62,16 @@ export function buildWindow(app) {
         const scheme = read('color-scheme') === 'dark' ? 'dark' : read('color-scheme') === 'light' ? 'light' : (manager.get_dark() ? 'dark' : 'light');
         const on = read('universal-enabled') !== false && read('affect-gtk') !== false;
         // switched off, the panel keeps its own readable defaults instead of the shared glass
-        provider.load_from_string(stylesheet(scheme, on ? e.glass : 100, read('tint'), on ? {sidebar: e.sidebar, content: e.content, elevated: e.elevated} : {sidebar: 100, content: 100, elevated: 100}));
+        provider.load_from_string(stylesheet(scheme, on ? e.glass : 100, read('tint'), on ? {sidebar: e.sidebar, content: e.content, elevated: e.elevated} : {sidebar: 100, content: 100, elevated: 100}, read('accent'), Gtk.check_version(4, 16, 0) === null));
     };
     restyle();
     // above USER (800): a user-wide ~/.config/gtk-4.0/gtk.css theme must not repaint the panel's layers (it set opaque backgrounds and a fixed text colour)
     Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_USER + 50);
 
     const overlay = new Adw.ToastOverlay();
-    const window = new Adw.ApplicationWindow({application: app, title: 'Niro Control', default_width: 920, default_height: 600, css_classes: ['niro-window']});
-    // collapsed, the widest pages (Home's overview, the Look studio's buttons) need 603 px: a narrower window cuts them off on the right
-    window.set_size_request(610, 420);
+    const window = new Adw.ApplicationWindow({application: app, title: 'Niro Control', default_width: 620, default_height: 518, css_classes: ['niro-window']});
+    // the widest pages (the Look studio's buttons) need 603 px: a narrower window cuts them off on the right
+    window.set_size_request(610, 438);
     const size = (GLib.getenv('NIRO_SIZE') ?? '').match(/^(\d+)x(\d+)$/); // to look at the panel at another size
     if (size) window.set_default_size(Number(size[1]), Number(size[2]));
 
@@ -104,8 +83,12 @@ export function buildWindow(app) {
             if (retry) { t.set_button_label(label); t.connect('button-clicked', retry); }
             overlay.add_toast(t);
         },
-        openLook: () => select('look'),
+        openLook: () => openList('Look'),
         go: id => select(id),
+        list: (menu, query = '', changed = false) => openList(menu, query, changed),
+        together: (title, act) => model.history.together(title, act),
+        /** A change made around the model (a profile, a backup), with the way to take it back. */
+        undoable: (title, undo) => { const entry = model.history.add(title, undo); return () => takeBack(entry); },
         focusSearch: () => search.grab_focus(),
         logout: () => { try { Gio.Subprocess.new(['gnome-session-quit', '--logout'], Gio.SubprocessFlags.NONE); } catch (e) { ctx.toast(`Couldn't log out: ${e.message}`); } },
         takenShortcuts: except => model.takenShortcuts(except),
@@ -118,154 +101,160 @@ export function buildWindow(app) {
     };
     model = new Model(ctx);
     const watch = (id, fn) => { const b = model.binding(CATALOG.find(i => i.id === id)); if (b && !Array.isArray(b)) b.subscribe(fn); };
-    for (const id of ['tint', 'universal-enabled', 'affect-gtk', 'safe-mode', 'color-scheme', ...PRESET_KEYS]) watch(`niro.${id}`, restyle);
+    for (const id of ['accent', 'tint', 'universal-enabled', 'affect-gtk', 'safe-mode', 'color-scheme', ...PRESET_KEYS]) watch(`niro.${id}`, restyle);
     // choosing a preset writes its values; changing a value by hand makes the preset "custom"
     let applying = false;
     watch('niro.preset', () => {
         const name = read('preset');
         if (applying || !PRESETS[name] || detectPreset(values()) === name) return;
         applying = true;
-        try { for (const k of PRESET_KEYS) model.binding(CATALOG.find(i => i.id === `niro.${k}`)).write(PRESETS[name][k]); } finally { applying = false; }
+        try { model.history.quietly(() => { for (const k of PRESET_KEYS) model.binding(model.item(`niro.${k}`)).write(PRESETS[name][k]); }); } finally { applying = false; }
         restyle();
     });
-    const syncPreset = () => { if (applying) return; const name = detectPreset(values()); if (read('preset') !== name) { applying = true; try { model.binding(CATALOG.find(i => i.id === 'niro.preset')).write(name); } finally { applying = false; } } };
+    const syncPreset = () => {
+        const name = detectPreset(values());
+        if (applying || read('preset') === name) return;
+        applying = true;
+        try { model.history.quietly(() => model.binding(model.item('niro.preset')).write(name)); } finally { applying = false; }
+    };
     for (const k of PRESET_KEYS) watch(`niro.${k}`, syncPreset);
     a11y.connect('changed::high-contrast', restyle); manager.connect('notify::high-contrast', restyle);
     manager.connect('notify::dark', restyle);
     restyle();
     const stale = GLib.getenv('NIRO_NOBANNER') ? [] : staleParts();
     ctx.stale = stale;
+    const motion = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+    ctx.motion = () => motion.get_boolean('enable-animations');
     const shared = {};
     shared.profiles = profilesPage(model.engine, ctx);
-    shared.home = homePage(model, ctx, shared.profiles, stale);
+    shared.home = homePage(model, ctx);
+    shared.list = listPage(model, ctx);
+    shared.about = aboutPage(model, ctx, shared.profiles);
     shared.compat = compatPage(model, ctx);
     shared.studio = appearanceStudioPage(model, ctx);
     shared.flow = flowPage(model, ctx);
-    shared.hub = hubPage(model, ctx);
+    shared.notifications = hubPage(model, ctx);
+    shared.hub = shared.notifications;
     shared.backup = backupPage(model, ctx);
     shared.permissions = permissionsPage(model, ctx);
     shared.connectivity = connectivityPage(model, ctx);
-    window.connect('close-request', () => { shared.studio.dispose(); shared.flow.dispose(); shared.hub.dispose(); shared.backup.dispose(); shared.permissions.dispose(); shared.connectivity.dispose(); return false; });
+    shared.ai = {widget: page(aiConnectionsGroup(model, ctx))};
+    shared.tiling = {widget: tilingPage(model, ctx)};
+    window.connect('close-request', () => { for (const k of ['studio', 'flow', 'hub', 'backup', 'permissions', 'connectivity']) shared[k].dispose(); return false; });
 
-    const content = new Gtk.Stack({hexpand: true, vexpand: true, transition_type: Gtk.StackTransitionType.CROSSFADE, transition_duration: 120});
+    const content = new Gtk.Stack({hexpand: true, vexpand: true, hhomogeneous: false, vhomogeneous: false, transition_type: Gtk.StackTransitionType.CROSSFADE});
     // reduced motion: GNOME's animations switch also stops the panel's crossfade
-    const motion = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
-    const syncMotion = () => content.set_transition_duration(motion.get_boolean('enable-animations') ? 120 : 0);
+    const syncMotion = () => content.set_transition_duration(ctx.motion() ? 140 : 0);
     syncMotion(); motion.connect('changed::enable-animations', syncMotion);
-    const titles = new Map();
-    for (const [id, title, , make] of MODULES) {
-        content.add_named(make(model, shared), id);
-        titles.set(id, title);
-    }
+    content.add_named(shared.home.widget, 'home');
+    content.add_named(shared.list.widget, 'list');
+    for (const t of TOOLS) content.add_named(shared[t.id].widget, t.id);
 
-    // sidebar: the search, then the modules
-    const list = new Gtk.ListBox({css_classes: ['navigation-sidebar'], selection_mode: Gtk.SelectionMode.SINGLE, vexpand: true});
-    list.update_property([Gtk.AccessibleProperty.LABEL], ['Settings modules']);
-    for (const [i, [id, title, icon]] of MODULES.entries()) {
-        const box = new Gtk.Box({spacing: 10, margin_top: 8, margin_bottom: 8, margin_start: 8, margin_end: 8});
-        box.append(new Gtk.Image({icon_name: icon})); box.append(new Gtk.Label({label: title, xalign: 0}));
-        const row = new Gtk.ListBoxRow({child: box, tooltip_text: i < 9 ? `${title} (Ctrl+${i + 1})` : title}); row.set_name(id);
-        list.append(row);
-    }
-    // a group's name above its first page (the list is already in group order)
-    const groupOf = new Map(MODULES.map(m => [m[0], m[4]]));
-    list.set_header_func((row, before) => {
-        const group = groupOf.get(row.get_name());
-        if (before && groupOf.get(before.get_name()) === group) { row.set_header(null); return; }
-        if (group === 'Home') { row.set_header(null); return; }
-        const label = new Gtk.Label({label: group, xalign: 0, css_classes: ['caption-heading', 'dim-label'], margin_top: before ? 10 : 4, margin_bottom: 2, margin_start: 10});
-        label.set_accessible_role?.(Gtk.AccessibleRole.PRESENTATION);
-        row.set_header(label);
-    });
-    let current = 'home';
-    const contentTitle = new Adw.WindowTitle({title: 'Home'});
-    const select = (id) => { current = id; list.select_row(list.get_row_at_index(MODULES.findIndex(m => m[0] === id))); };
-    list.connect('row-selected', (_l, row) => {
-        if (!row) return;
-        current = row.get_name();
-        search.set_text('');
-        content.set_visible_child_name(current);
-        contentTitle.set_title(titles.get(current));
-        banner.set_revealed(stale.length > 0 && current !== 'home');   // Home lists it already
-        split.set_show_content(true);
-    });
+    // ---- the line under the header: back, the name of the page, how many settings, and All or only the changed ones
+    const back = new Gtk.Button({icon_name: 'go-previous-symbolic', css_classes: ['niro-round'], valign: Gtk.Align.CENTER, tooltip_text: 'Back (Esc)'});
+    const title = new Gtk.Label({css_classes: ['niro-title'], accessible_role: Gtk.AccessibleRole.HEADING}), count = new Gtk.Label({css_classes: ['dim-label'], xalign: 0, hexpand: true, ellipsize: 3, valign: Gtk.Align.CENTER});
+    const which = new Gtk.Box({css_classes: ['niro-segments'], valign: Gtk.Align.CENTER, accessible_role: Gtk.AccessibleRole.RADIO_GROUP});
+    which.update_property([Gtk.AccessibleProperty.LABEL], ['Which settings']);
+    const every = new Gtk.ToggleButton({label: 'All', active: true}), onlyChanged = new Gtk.ToggleButton({label: 'Changed', group: every, tooltip_text: 'Only what is not as it came'});
+    which.append(every); which.append(onlyChanged);
+    const line = new Gtk.Box({spacing: 10, margin_start: 16, margin_end: 16, margin_top: 12, margin_bottom: 8, height_request: 28});
+    [back, title, count, which].forEach(w => line.append(w));
+    const lineClamp = new Adw.Clamp({child: line, maximum_size: 760, tightening_threshold: 760});
 
-    let results = null;
-    const find = (query) => {
-        if (!query.trim()) { content.set_visible_child_name(current); contentTitle.set_title(titles.get(current)); return; }
-        if (results) content.remove(results);
-        results = resultsPage(model, searchItems(CATALOG, query), query.trim());
-        content.add_named(results, 'results');
-        content.set_visible_child_name('results');
-        contentTitle.set_title('Search results');
-        split.set_show_content(true);
+    // ---- where the panel is: {tool} | {list, menu} | the first page. `query` and `changed` only narrow the list.
+    let at = {}, before = {}, silent = false;
+    const setQuery = text => { silent = true; search.set_text(text); silent = false; };
+    const render = () => {
+        const name = at.tool ?? (at.list ? 'list' : 'home');
+        content.set_visible_child_name(name);
+        lineClamp.set_visible(name !== 'home');
+        which.set_visible(name === 'list');
+        if (name === 'home') return;
+        const tool = TOOLS.find(t => t.id === at.tool);
+        title.set_label(tool?.title ?? at.menu ?? 'All settings');
+        count.set_label(tool ? tool.sub : shared.list.show({menu: at.menu ?? null, query: search.get_text(), changed: onlyChanged.get_active()}));
     };
-    const search = settingsSearch(find, () => { content.set_visible_child_name(current); contentTitle.set_title(titles.get(current)); });
+    const openList = (menu, query = '', changed = false) => {
+        at = {list: true, menu}; before = {};
+        setQuery(query); (changed ? onlyChanged : every).set_active(true);
+        render();
+        back.grab_focus();
+    };
+    onlyChanged.connect('toggled', () => { if (at.list) render(); });   // (not All's: GTK lets go of All before Changed is on)
+    /** Opens a page by any name it ever had, with a search typed in: over that part when it has an answer, else over everything. */
+    const select = (id, query = '') => {
+        const place = placeOf(id) ?? {};
+        if (place.list || query) { openList(!query || searchItems(CATALOG, query).some(i => i.menu === place.part) ? place.part ?? null : null, query); return; }
+        before = place.tool && at.list ? at : {};
+        at = place.tool ? {tool: place.tool} : {};
+        setQuery('');
+        if (place.part) shared.home.choose(place.part);
+        render();
+        place.tool ? back.grab_focus() : shared.home.focus();
+    };
+    const goBack = () => {
+        if (search.get_text() && at.list && !at.searching) setQuery('');
+        else { const from = before; before = {}; const part = at.menu ?? TOOLS.find(t => t.id === at.tool)?.menu; at = from; setQuery(''); if (!at.list && part) shared.home.choose(part); }
+        render();
+        if (!at.list && !at.tool) shared.home.focus();
+    };
+    back.connect('clicked', goBack);
+    // typed on the first page or a tool, the search is over everything; in a part it is over that part, with the others close by
+    const find = query => {
+        if (silent) return;
+        if (query.trim() && !at.list) { before = at; at = {list: true, menu: null, searching: true}; every.set_active(true); }
+        else if (!query.trim() && at.searching) { at = before; before = {}; }
+        render();
+    };
+    const search = settingsSearch(find, CATALOG.length);
+    search.connect('stop-search', () => { if (search.get_text() || at.list || at.tool) goBack(); });
+    search.connect('activate', () => { if (at.list) shared.list.focusFirst(); });
+    search.set_key_capture_widget(window);   // typing anywhere searches
 
-    // the window buttons (close, minimise, maximise) sit at the left, on the sidebar's header, whatever the system layout says
-    const LEFT = 'close,minimize,maximize:';
-    const sideTop = new Adw.HeaderBar({show_title: false, css_classes: ['flat'], decoration_layout: LEFT});
-    const sideBody = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL});
-    const searchBox = new Gtk.Box({margin_start: 10, margin_end: 10, margin_bottom: 8}); searchBox.append(search);
-    // the module list scrolls on its own: with many modules it is taller than a small window, and the search stays pinned above it
-    const listScroll = new Gtk.ScrolledWindow({child: list, vexpand: true, hscrollbar_policy: Gtk.PolicyType.NEVER, vscrollbar_policy: Gtk.PolicyType.AUTOMATIC});
-    sideBody.append(searchBox); sideBody.append(listScroll);
-    const sideView = new Adw.ToolbarView({content: sideBody}); sideView.add_top_bar(sideTop);
-    sideView.add_css_class('niro-sidebar');
+    // ---- Undo: the last change made in this window
+    const undo = new Gtk.Button({icon_name: 'edit-undo-symbolic', css_classes: ['niro-round'], valign: Gtk.Align.CENTER});
+    const syncUndo = () => { const last = model.history.entries.at(-1); undo.set_sensitive(Boolean(last)); undo.set_tooltip_text(last ? `Undo: ${last.title} (Ctrl+Z)` : 'Nothing to undo'); };
+    const takeBack = entry => { try { const what = model.history.undo(entry); if (what) ctx.toast(`Put back: ${what}`); } catch (e) { ctx.toast(`Couldn't undo: ${e.message}`); } };
+    undo.update_property([Gtk.AccessibleProperty.LABEL], ['Undo the last change']);
+    undo.connect('clicked', () => takeBack());
+    model.history.onChange = syncUndo; syncUndo();
 
-    const pageBox = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL});
-    const contentHeader = new Adw.HeaderBar({title_widget: contentTitle, decoration_layout: ':'});
-    const contentView = new Adw.ToolbarView({content: pageBox, css_classes: ['niro-content']}); contentView.add_top_bar(contentHeader);
-    // Simple shows the common settings; Advanced shows all of them. Only what is shown changes, never a value.
-    const modeBox = new Gtk.Box({css_classes: ['linked'], valign: Gtk.Align.CENTER});
-    const simple = new Gtk.ToggleButton({label: 'Simple', tooltip_text: 'Common settings'});
-    const advanced = new Gtk.ToggleButton({label: 'Advanced', group: simple, tooltip_text: 'Every setting, raw keys and diagnostics'});
-    modeBox.append(simple); modeBox.append(advanced);
-    modeBox.update_property([Gtk.AccessibleProperty.LABEL], ['Settings detail: Simple or Advanced']);
-    (model.mode === 'advanced' ? advanced : simple).set_active(true);
-    advanced.connect('toggled', () => model.setMode(advanced.get_active() ? 'advanced' : 'simple'));
-    contentHeader.pack_end(modeBox);
-    model.setMode(model.mode, false);
-    model.onModeChanged = m => (m === 'advanced' ? advanced : simple).get_active() || (m === 'advanced' ? advanced : simple).set_active(true);
-    const banner = new Adw.Banner({title: `A newer ${stale.join(', ')} is installed. Log out and in to load it.`, button_label: 'Log out', revealed: stale.length > 0});
-    banner.connect('button-clicked', () => { try { Gio.Subprocess.new(['gnome-session-quit', '--logout'], Gio.SubprocessFlags.NONE); } catch (e) { ctx.toast(`Couldn't log out: ${e.message}`); } });
-    pageBox.append(banner); pageBox.append(content); // in the page, not a top bar: a banner that wraps would cover the first rows
-    overlay.set_child(contentView);
-    const split = new Adw.NavigationSplitView({sidebar: Adw.NavigationPage.new(sideView, 'Niro Control'), content: Adw.NavigationPage.new(overlay, 'Settings'),
-        min_sidebar_width: 210, max_sidebar_width: 250, sidebar_width_fraction: 0.24});
-    window.set_content(split);
-    // side by side, the sidebar (210) and the widest page (603) need 813 px: below that the page is shown alone
-    const bp = Adw.Breakpoint.new(Adw.BreakpointCondition.parse('max-width: 820sp'));
-    bp.add_setter(split, 'collapsed', true);
-    bp.add_setter(contentHeader, 'decoration-layout', LEFT); // narrow: the sidebar is hidden, the buttons move to the page's header
-    bp.connect('apply', () => split.set_show_content(true)); // narrow: start on the page, the back arrow shows the modules
-    // narrow: the sections list of Island and Dock becomes a menu above the page (watched by hand: breakpoints are one at a time)
-    // (looked at when the page is given a new size: a tick callback kept the frame clock running, 60 times a second, for as long as the window was open)
-    let narrow = null, looking = false;
-    const lookAtWidth = () => {
-        looking = false;
-        const now = window.get_width() > 0 && window.get_width() <= 660;
-        if (now !== narrow) { narrow = now; model.narrow.forEach(([widget, prop, value]) => widget.set_property(prop, now ? value : !value)); }
+    // the window buttons (close, minimise, maximise) sit at the left, whatever the system layout says
+    const header = new Adw.HeaderBar({title_widget: search, decoration_layout: 'close,minimize,maximize:', centering_policy: Adw.CenteringPolicy.STRICT});
+    header.pack_end(undo);
+    const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL});
+    const banner = new Adw.Banner({revealed: false, css_classes: ['niro-banner']});
+    let onBanner = () => {};
+    banner.connect('button-clicked', () => onBanner());
+    [banner, lineClamp, content].forEach(w => box.append(w));   // in the page, not a top bar: a banner that wraps would cover the first rows
+    const view = new Adw.ToolbarView({content: box, css_classes: ['niro-content']}); view.add_top_bar(header);
+    overlay.set_child(view);
+    window.set_content(overlay);
+    // what needs attention is asked over D-Bus: after the window is there
+    if (!GLib.getenv('NIRO_NOBANNER')) GLib.idle_add(GLib.PRIORITY_LOW, () => {
+        const bad = worst(homeData(model, stale).health);
+        if (!bad) return GLib.SOURCE_REMOVE;
+        banner.set_title(GLib.markup_escape_text(bad.text, -1)); banner.set_button_label(bad.action.label);
+        onBanner = () => { banner.set_revealed(false); if (bad.action.kind === 'recover') shared.profiles.recover(); else if (bad.action.kind === 'logout') ctx.logout(); else select(bad.action.page); };
+        banner.set_revealed(true);
         return GLib.SOURCE_REMOVE;
-    };
-    const sizeWatch = new Gtk.DrawingArea({can_target: false});   // (empty: it only hears when the page is allocated)
-    sizeWatch.connect('resize', () => { if (!looking) { looking = true; GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, lookAtWidth); } });
-    pageBox.prepend(sizeWatch);
-    window.add_breakpoint(bp);
+    });
 
-    // keyboard: Ctrl+F searches, Ctrl+1…9 switch to the first nine modules in sidebar order (the tooltip of a row says its number), Esc leaves the search
+    // keyboard: Ctrl+F searches, Ctrl+1…5 choose a part, Ctrl+Z takes the last change back, Esc goes back
     const keys = new Gtk.ShortcutController({scope: Gtk.ShortcutScope.GLOBAL});
-    keys.add_shortcut(new Gtk.Shortcut({trigger: Gtk.ShortcutTrigger.parse_string('<Control>f'), action: Gtk.CallbackAction.new(() => { search.grab_focus(); return true; })}));
-    MODULES.slice(0, 9).forEach(([id], i) => keys.add_shortcut(new Gtk.Shortcut({trigger: Gtk.ShortcutTrigger.parse_string(`<Control>${i + 1}`),
-        action: Gtk.CallbackAction.new(() => { select(id); return true; })})));
+    const key = (trigger, act) => keys.add_shortcut(new Gtk.Shortcut({trigger: Gtk.ShortcutTrigger.parse_string(trigger), action: Gtk.CallbackAction.new(act)}));
+    key('<Control>f', () => { search.grab_focus(); return true; });
+    PARTS.forEach((p, i) => key(`<Control>${i + 1}`, () => { select(p.id); shared.home.focus(); return true; }));
     window.add_controller(keys);
+    const quiet = new Gtk.ShortcutController();   // (not global: a text field keeps its own Ctrl+Z, and a dialog or a recorder its Esc)
+    quiet.add_shortcut(new Gtk.Shortcut({trigger: Gtk.ShortcutTrigger.parse_string('<Control>z'), action: Gtk.CallbackAction.new(() => { takeBack(); return true; })}));
+    quiet.add_shortcut(new Gtk.Shortcut({trigger: Gtk.ShortcutTrigger.parse_string('Escape'), action: Gtk.CallbackAction.new(() => { if (!at.list && !at.tool) return false; goBack(); return true; })}));
+    window.add_controller(quiet);
+    model.setMode(model.mode, false);
+    render();
 
     const scheme = GLib.getenv('NIRO_SCHEME'); // light / dark: to look at the other appearance
     if (scheme) Adw.StyleManager.get_default().set_color_scheme(scheme === 'light' ? Adw.ColorScheme.FORCE_LIGHT : Adw.ColorScheme.FORCE_DARK);
-    const first = GLib.getenv('NIRO_PAGE');
-    select(MODULES.some(m => m[0] === first) ? first : 'home');
-    const query = GLib.getenv('NIRO_SEARCH');
-    if (query) search.set_text(query);
-    return {window, model, search, select, shared, ensureAll: () => shared.compat.ensure()};
+    select(GLib.getenv('NIRO_PAGE') ?? 'home', GLib.getenv('NIRO_SEARCH') ?? '');
+    return {window, model, search, select, shared, undo, where: () => at, ensureAll: () => { shared.list.ensureAll(); shared.compat.ensure(); }};
 }
-

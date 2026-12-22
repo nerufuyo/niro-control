@@ -7,6 +7,8 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk?version=4.0';
 
+import {askFirst} from './components.js';
+
 export const deepseekKeyFile = () => GLib.build_filenamev([GLib.get_user_config_dir(), 'niro', 'deepseek-api-key']);
 
 const exists = path => GLib.file_test(path, GLib.FileTest.EXISTS);
@@ -125,7 +127,7 @@ export function aiConnectionsGroup(model, ctx) {
     // Each AI that is not signed in gets a button that opens a terminal on its sign-in; once signed in the button goes.
     const signIn = {};
     for (const kind of Object.keys(rows)) {
-        const button = new Gtk.Button({label: 'Sign in', valign: Gtk.Align.CENTER, css_classes: ['suggested-action']});
+        const button = new Gtk.Button({label: 'Sign in', valign: Gtk.Align.CENTER});
         button.update_property([Gtk.AccessibleProperty.LABEL], [`Sign in to ${rows[kind].title} in a terminal`]);
         button.connect('clicked', () => openSignIn(kind, ctx));
         rows[kind].add_suffix(button);
@@ -138,7 +140,7 @@ export function aiConnectionsGroup(model, ctx) {
     const entry = new Adw.PasswordEntryRow({title: 'DeepSeek API key'});
     entry.set_show_apply_button(true);
     entry.update_property([Gtk.AccessibleProperty.DESCRIPTION], ['Paste a key from platform.deepseek.com and press the check mark. It is kept in a private file.']);
-    const forget = new Gtk.Button({label: 'Forget the key', valign: Gtk.Align.CENTER, css_classes: ['flat', 'destructive-action']});
+    const forget = new Gtk.Button({label: 'Forget the key…', valign: Gtk.Align.CENTER, css_classes: ['destructive-action']});
     const forgetRow = new Adw.ActionRow({title: 'Saved key', subtitle: ''});
     forgetRow.add_suffix(forget);
     group.add(entry);
@@ -176,10 +178,10 @@ export function aiConnectionsGroup(model, ctx) {
         }
         sync();
     });
-    forget.connect('clicked', () => {
+    forget.connect('clicked', () => askFirst(ctx, 'Forget the DeepSeek key?', 'Its file is removed. To use DeepSeek again you paste the key again.', 'Forget', () => {
         try { removeKey(); ctx.toast('DeepSeek API key removed'); refreshDaemon(); } catch (e) { ctx.toast(`Could not remove the key: ${e.message}`); }
         sync();
-    });
+    }));
     sync();
     group.refresh = sync;
     ctx.window?.connect('notify::is-active', sync);   // back from the terminal where a sign-in was made

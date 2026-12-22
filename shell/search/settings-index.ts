@@ -3,49 +3,53 @@ import type {Item} from './types.js';
 
 export const INDEX = [
  {
+  "id": "niro.accent",
+  "menu": "Look",
+  "group": "Most used",
+  "title": "Accent colour",
+  "help": "The colour of what is on or chosen, in every part of Niro.",
+  "key": "accent",
+  "kind": "color",
+  "managed": false,
+  "label": "Colour"
+ },
+ {
   "id": "niro.opacity",
   "menu": "Look",
-  "group": "Glass",
+  "group": "Most used",
   "title": "Opacity",
-  "help": "How see-through the glass is, from 0 (clear) to 100 (solid): the background material of the island, the dock, the search panel and the control panel.",
+  "help": "How see-through the glass is: 0 is clear, 100 is solid.",
   "key": "opacity",
   "kind": "slider",
-  "managed": false
+  "managed": false,
+  "label": "Glass"
+ },
+ {
+  "id": "niro.theme-schedule",
+  "menu": "Look",
+  "group": "Most used",
+  "title": "Light by day, dark by night",
+  "help": "Or by the clock, at two times you set.",
+  "key": "theme-schedule",
+  "kind": "switch",
+  "managed": false,
+  "label": "Light or dark"
  },
  {
   "id": "niro.blur",
   "menu": "Look",
-  "group": "Glass",
+  "group": "Most used",
   "title": "Blur",
   "help": "Frosted glass behind the dock and application windows.",
   "key": "blur",
   "kind": "switch",
-  "managed": false
- },
- {
-  "id": "niro.blur-strength",
-  "menu": "Look",
-  "group": "Glass",
-  "title": "Blur strength",
-  "help": "How strong the blur is: the blur radius behind windows and the Shell parts, and the dock.",
-  "key": "blur-strength",
-  "kind": "slider",
-  "managed": false
- },
- {
-  "id": "niro.accent",
-  "menu": "Look",
-  "group": "Tone",
-  "title": "Accent colour",
-  "help": "The accent of Niro's own surfaces: the island's highlights, the dock's running dots and the search panel's selection, and, with the top bar and menus…",
-  "key": "accent",
-  "kind": "color",
-  "managed": false
+  "managed": false,
+  "label": "Blur behind the glass"
  },
  {
   "id": "niro.tint",
   "menu": "Look",
-  "group": "Tone",
+  "group": "Glass details",
   "title": "Surface tint",
   "help": "The colour of the dark surfaces: the dock and the search panel.",
   "key": "tint",
@@ -53,21 +57,21 @@ export const INDEX = [
   "managed": false
  },
  {
-  "id": "niro.universal-enabled",
+  "id": "niro.blur-strength",
   "menu": "Look",
-  "group": "Universal Appearance",
-  "title": "Enable system-wide appearance",
-  "help": "Off puts every part of Universal Appearance to rest: the panel, the GNOME Shell parts and the GTK theme integration go back to their own look.",
-  "key": "universal-enabled",
-  "kind": "switch",
+  "group": "Glass details",
+  "title": "Blur strength",
+  "help": "How strong the blur is: the blur radius behind windows and the Shell parts, and the dock.",
+  "key": "blur-strength",
+  "kind": "slider",
   "managed": false
  },
  {
   "id": "niro.preset",
   "menu": "Look",
-  "group": "Universal Appearance",
+  "group": "Glass details",
   "title": "Appearance preset",
-  "help": "Balanced glass: subtle transparency, strong readability.",
+  "help": "A whole set of glass values in one choice.",
   "key": "preset",
   "kind": "select",
   "managed": false
@@ -75,7 +79,7 @@ export const INDEX = [
  {
   "id": "niro.sidebar-opacity",
   "menu": "Look",
-  "group": "Universal Appearance",
+  "group": "Glass details",
   "title": "Sidebar opacity",
   "help": "How solid sidebars are over the glass, from 62 to 100.",
   "key": "sidebar-opacity",
@@ -85,7 +89,7 @@ export const INDEX = [
  {
   "id": "niro.content-opacity",
   "menu": "Look",
-  "group": "Universal Appearance",
+  "group": "Glass details",
   "title": "Content surface opacity",
   "help": "How solid the main content area is over the glass, from 66 to 100.",
   "key": "content-opacity",
@@ -95,7 +99,7 @@ export const INDEX = [
  {
   "id": "niro.elevated-opacity",
   "menu": "Look",
-  "group": "Universal Appearance",
+  "group": "Glass details",
   "title": "Elevated surface opacity",
   "help": "How solid raised things (menus, popups, previews) are, from 70 to 100.",
   "key": "elevated-opacity",
@@ -105,27 +109,18 @@ export const INDEX = [
  {
   "id": "niro.color-scheme",
   "menu": "Look",
-  "group": "Universal Appearance",
-  "title": "Light or dark",
+  "group": "Light and dark",
+  "title": "Style of this panel",
   "help": "The scheme of the control panel.",
   "key": "color-scheme",
   "kind": "select",
-  "managed": false
- },
- {
-  "id": "niro.theme-schedule",
-  "menu": "Look",
-  "group": "Schedule",
-  "title": "Light by day, dark by night",
-  "help": "Switches GNOME between its light and dark style at the two times below.",
-  "key": "theme-schedule",
-  "kind": "switch",
-  "managed": false
+  "managed": false,
+  "was": "Light or dark"
  },
  {
   "id": "niro.theme-light-from",
   "menu": "Look",
-  "group": "Schedule",
+  "group": "Light and dark",
   "title": "Light from",
   "help": "The time the light style starts, as HH:MM (24 hours).",
   "key": "theme-light-from",
@@ -135,7 +130,7 @@ export const INDEX = [
  {
   "id": "niro.theme-dark-from",
   "menu": "Look",
-  "group": "Schedule",
+  "group": "Light and dark",
   "title": "Dark from",
   "help": "The time the dark style starts, as HH:MM (24 hours).",
   "key": "theme-dark-from",
@@ -143,299 +138,19 @@ export const INDEX = [
   "managed": false
  },
  {
-  "id": "niro.dnd-schedule",
+  "id": "niro.universal-enabled",
   "menu": "Look",
-  "group": "Schedule",
-  "title": "Do Not Disturb on a schedule",
-  "help": "Hides notification banners from the first time below until the second, every day, and shows them again after.",
-  "key": "dnd-schedule",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "niro.dnd-from",
-  "menu": "Look",
-  "group": "Schedule",
-  "title": "Do Not Disturb from",
-  "help": "The time banners are hidden from, as HH:MM (24 hours).",
-  "key": "dnd-from",
-  "kind": "text",
-  "managed": false
- },
- {
-  "id": "niro.dnd-until",
-  "menu": "Look",
-  "group": "Schedule",
-  "title": "Do Not Disturb until",
-  "help": "The time banners come back, as HH:MM (24 hours).",
-  "key": "dnd-until",
-  "kind": "text",
-  "managed": false
- },
- {
-  "id": "niro.ha-url",
-  "menu": "Search",
-  "group": "Home Assistant",
-  "title": "Home Assistant address",
-  "help": "The address of your Home Assistant (http://homeassistant.local:8123).",
-  "key": "ha-url",
-  "kind": "text",
-  "managed": false
- },
- {
-  "id": "niro.switcher-shortcut",
-  "menu": "Search",
-  "group": "Window Switcher",
-  "title": "Window switcher",
-  "help": "A shortcut that opens a switcher with a live picture of every window, most recently used first.",
-  "key": "switcher-shortcut",
-  "kind": "shortcut",
-  "managed": false
- },
- {
-  "id": "niro.adaptive-suggestions",
-  "menu": "Search",
-  "group": "Search Behaviour",
-  "title": "Suggest a profile from the application in front",
-  "help": "When Search opens, offers one row that switches to a profile that fits the application in front (Gaming for a game launcher, Deep Work for a code…",
-  "key": "adaptive-suggestions",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "niro.adaptive-live",
-  "menu": "Search",
-  "group": "Search Behaviour",
-  "title": "Watch for suggestions while you work",
-  "help": "Needs \"Suggest a profile from the application in front\".",
-  "key": "adaptive-live",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "niro.permissions-enforced",
-  "menu": "Search",
-  "group": "Search Behaviour",
-  "title": "Ask before other programs use Search actions",
-  "help": "When on, a program that calls Search's actions over D-Bus (the voice assistant, a script) needs your permission for each kind of thing it does…",
-  "key": "permissions-enforced",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "niro.smart-clipboard",
-  "menu": "Search",
-  "group": "System Experience",
-  "title": "Keep secrets out of the clipboard history",
-  "help": "When on, Search checks the island's clipboard history about once a minute and removes unpinned text that looks like a password, a key, a token or a…",
-  "key": "smart-clipboard",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "niro.smart-clipboard-minutes",
-  "menu": "Search",
-  "group": "System Experience",
-  "title": "Forget unpinned clipboard items after",
-  "help": "Needs \"Keep secrets out of the clipboard history\".",
-  "key": "smart-clipboard-minutes",
-  "kind": "stepper",
-  "managed": false
- },
- {
-  "id": "niro.notification-hub",
-  "menu": "Search",
-  "group": "System Experience",
-  "title": "Apply notification rules",
-  "help": "When on, Search watches notifications as they arrive and keeps which application sent each one and how urgent it was (never the title or the text),…",
-  "key": "notification-hub",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "niro.notification-hub-apply",
-  "menu": "Search",
-  "group": "System Experience",
-  "title": "Hide or silence notifications by rule",
-  "help": "Needs \"Apply notification rules\".",
-  "key": "notification-hub-apply",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "niro.perf-recording",
-  "menu": "Search",
-  "group": "System Experience",
-  "title": "Record performance history",
-  "help": "When on, Search takes a reading of processor, memory, swap and load every 30 seconds (every 60 on battery) and keeps the last 360 in memory only.",
-  "key": "perf-recording",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "niro.privacy-dashboard",
-  "menu": "Search",
-  "group": "System Experience",
-  "title": "Privacy overview in Search",
-  "help": "When on, \"privacy\" in Search says whether the microphone, the camera or the screen is in use now and by which application, as far as GNOME lets Niro…",
-  "key": "privacy-dashboard",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "niro.privacy-history",
-  "menu": "Search",
-  "group": "System Experience",
-  "title": "Remember privacy events",
-  "help": "Needs \"Privacy overview in Search\".",
-  "key": "privacy-history",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "niro.audio-router",
-  "menu": "Search",
-  "group": "System Experience",
-  "title": "Audio router actions",
-  "help": "When on, Search can list sound outputs and playing applications (\"audio devices\", \"audio streams\"), set one application's volume and move its sound…",
-  "key": "audio-router",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "niro.universal-hud",
-  "menu": "Search",
-  "group": "System Experience",
-  "title": "On-screen display action",
-  "help": "When on, the hud action shows a short message and level (volume, brightness, battery or your own) in GNOME's own on-screen display, so macros and…",
-  "key": "universal-hud",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "niro.shelf-collections",
-  "menu": "Search",
-  "group": "System Experience",
-  "title": "Shelf collections",
-  "help": "When on, Search can keep named collections of references (file paths, web addresses, short text) in a private file under your Niro Control settings.",
-  "key": "shelf-collections",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "niro.widgets-in-search",
-  "menu": "Search",
-  "group": "System Experience",
-  "title": "Widgets in Search",
-  "help": "When on, Search can list the built-in widgets (processor, memory, load, battery) and show their current values from one reading shared with the…",
-  "key": "widgets-in-search",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "niro.flow-events",
-  "menu": "Search",
-  "group": "System Experience",
-  "title": "Tell Niro Flow about desktop events",
-  "help": "When on, Search tells the Niro Flow service (in the island daemon) when the workspace changes, a monitor is plugged or unplugged, a profile is…",
-  "key": "flow-events",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "niro.tools-above-apps",
-  "menu": "Search",
-  "group": "Search Behaviour",
-  "title": "Tools above applications",
-  "help": "Search shows what it works out itself (a password, a UUID, a hash, a date) above matching applications.",
-  "key": "tools-above-apps",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "niro.world-clock-cities",
-  "menu": "Search",
-  "group": "Search Behaviour",
-  "title": "World clock cities",
-  "help": "The cities Search shows for \"world\", separated by commas (up to eight).",
-  "key": "world-clock-cities",
-  "kind": "text",
-  "managed": false
- },
- {
-  "id": "niro.search-language",
-  "menu": "Search",
-  "group": "Search Behaviour",
-  "title": "Language of Search answers",
-  "help": "The language of dates, weather and times that Search works out.",
-  "key": "search-language",
-  "kind": "select",
-  "managed": false
- },
- {
-  "id": "niro.weather-days",
-  "menu": "Search",
-  "group": "Search Behaviour",
-  "title": "Weather days",
-  "help": "How many days of forecast Search shows for a city (1 to 7).",
-  "key": "weather-days",
-  "kind": "stepper",
-  "managed": false
- },
- {
-  "id": "niro.kill-protected",
-  "menu": "Search",
-  "group": "Search Behaviour",
-  "title": "Processes \"kill\" never offers",
-  "help": "Names of programs, separated by commas, that Search never offers to stop, besides the desktop itself and the system, which are always left out.",
-  "key": "kill-protected",
-  "kind": "text",
-  "managed": false
- },
- {
-  "id": "niro.snip-history-keep",
-  "menu": "Search",
-  "group": "Screenshots",
-  "title": "Snips kept in the history",
-  "help": "How many screenshots the history keeps when it is on (5 to 200); the oldest go first.",
-  "key": "snip-history-keep",
-  "kind": "stepper",
-  "managed": false
- },
- {
-  "id": "niro.snip-history",
-  "menu": "Search",
-  "group": "Screenshots",
-  "title": "Keep a history of snips",
-  "help": "Keeps the last 30 screenshots taken with Niro Snip in your data folder (niro-snip/history), so Search can open them again with \"snips\".",
-  "key": "snip-history",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "niro.snip-upload-url",
-  "menu": "Search",
-  "group": "Screenshots",
-  "title": "Upload address",
-  "help": "An address (https://…) that accepts a PNG sent as a POST; Niro Snip then offers an Upload button and copies the answer (usually a link).",
-  "key": "snip-upload-url",
-  "kind": "text",
-  "managed": false
- },
- {
-  "id": "niro.performance-mode",
-  "menu": "Look",
-  "group": "Universal Appearance",
-  "title": "Performance mode",
-  "help": "Fewer effects for battery and weaker hardware: the blur is left out and surfaces are more solid.",
-  "key": "performance-mode",
+  "group": "Where the look applies",
+  "title": "Enable system-wide appearance",
+  "help": "Off, every part goes back to its own look. Your settings are kept.",
+  "key": "universal-enabled",
   "kind": "switch",
   "managed": false
  },
  {
   "id": "niro.affect-shell",
   "menu": "Look",
-  "group": "Universal Appearance",
+  "group": "Where the look applies",
   "title": "Apply to GNOME Shell parts",
   "help": "The island, the dock and the search panel follow the shared look.",
   "key": "affect-shell",
@@ -443,11 +158,21 @@ export const INDEX = [
   "managed": false
  },
  {
+  "id": "niro.shell-surfaces",
+  "menu": "Look",
+  "group": "Where the look applies",
+  "title": "Style the top bar, menus, notifications, Quick Settings and Overview",
+  "help": "The same glass on GNOME's own surfaces.",
+  "key": "shell-surfaces",
+  "kind": "switch",
+  "managed": false
+ },
+ {
   "id": "niro.affect-gtk",
   "menu": "Look",
-  "group": "Universal Appearance",
+  "group": "Where the look applies",
   "title": "Apply to GTK applications",
-  "help": "Used by the GTK theme integration (installed from Compatibility, never without your consent) and by the control panel.",
+  "help": "This panel, and GTK apps once the theme integration is installed.",
   "key": "affect-gtk",
   "kind": "switch",
   "managed": false
@@ -455,7 +180,7 @@ export const INDEX = [
  {
   "id": "niro.affect-thirdparty",
   "menu": "Look",
-  "group": "Universal Appearance",
+  "group": "Where the look applies",
   "title": "Window-level effects for other applications",
   "help": "Whole-window transparency for applications that cannot be styled from inside (browsers, Electron, Qt).",
   "key": "affect-thirdparty",
@@ -463,9 +188,40 @@ export const INDEX = [
   "managed": false
  },
  {
+  "id": "niro.legacy-global-fade",
+  "menu": "Look",
+  "group": "Where the look applies",
+  "title": "Fade whole windows",
+  "help": "Warning: this fades the whole window, so text, icons and controls lose opacity with the background.",
+  "key": "legacy-global-fade",
+  "kind": "switch",
+  "managed": false,
+  "was": "Old whole-window fade for every application"
+ },
+ {
+  "id": "niro.app-rules",
+  "menu": "Look",
+  "group": "Where the look applies",
+  "title": "Per-application rules (JSON)",
+  "help": "What each app gets, as JSON. \"Apps with their own look\" writes it for you.",
+  "key": "app-rules",
+  "kind": "textarea",
+  "managed": false
+ },
+ {
+  "id": "niro.performance-mode",
+  "menu": "Look",
+  "group": "Speed and safety",
+  "title": "Performance mode",
+  "help": "Fewer effects for battery and weaker hardware: the blur is left out and surfaces are more solid.",
+  "key": "performance-mode",
+  "kind": "switch",
+  "managed": false
+ },
+ {
   "id": "niro.safe-mode",
   "menu": "Look",
-  "group": "Universal Appearance",
+  "group": "Speed and safety",
   "title": "Safe mode",
   "help": "Solid surfaces and no compositor effects, whatever else is set.",
   "key": "safe-mode",
@@ -473,319 +229,63 @@ export const INDEX = [
   "managed": false
  },
  {
-  "id": "niro.app-rules",
-  "menu": "Look",
-  "group": "Universal Appearance",
-  "title": "Per-application rules (JSON)",
-  "help": "The per-application rules of the Compatibility page, as JSON keyed by application id: mode inherit, exclude or fade.",
-  "key": "app-rules",
-  "kind": "textarea",
-  "managed": false
- },
- {
-  "id": "niro.legacy-global-fade",
-  "menu": "Look",
-  "group": "Universal Appearance",
-  "title": "Old whole-window fade for every application",
-  "help": "Warning: this fades the whole window, so text, icons and controls lose opacity with the background.",
-  "key": "legacy-global-fade",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "niro.shell-surfaces",
-  "menu": "Look",
-  "group": "Universal Appearance",
-  "title": "Style the top bar, menus, notifications, Quick Settings and Overview",
-  "help": "Turns the blur extension's panel, Overview and popup blur on, in step with the shared look (strength, safe mode, performance mode).",
-  "key": "shell-surfaces",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "niro.snip-shortcut",
-  "menu": "Search",
-  "group": "Screenshots",
-  "title": "Snip shortcut",
-  "help": "Takes a screenshot and opens it for marking up (Niro Snip).",
-  "key": "snip-shortcut",
-  "kind": "shortcut",
-  "managed": false
- },
- {
-  "id": "niro.search-shortcut",
-  "menu": "Search",
-  "group": "Application Search",
-  "title": "Search shortcut",
-  "help": "Opens the application search.",
-  "key": "search-shortcut",
-  "kind": "shortcut",
-  "managed": false
- },
- {
-  "id": "island.restore-session",
+  "id": "island.open-on",
   "menu": "Island",
-  "group": "Pages and Features",
-  "title": "Open the applications that were open at the next login",
-  "help": "The open applications and where their windows are are remembered, and opened again at the next login (a reboot, a logout), a few seconds after the…",
-  "key": "restore-session",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "island.restore-positions",
-  "menu": "Island",
-  "group": "Pages and Features",
-  "title": "Put the windows back where they were",
-  "help": "A restored application's first window goes back to its workspace, monitor, size and place.",
-  "key": "restore-positions",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "island.restore-session-delay",
-  "menu": "Island",
-  "group": "Pages and Features",
-  "title": "Wait before restoring the session, in seconds",
-  "help": "How long after the session is up the applications are started again, so that what starts by itself is there first (1-60)",
-  "key": "restore-session-delay",
-  "kind": "stepper",
-  "managed": false
- },
- {
-  "id": "island.restore-session-exclude",
-  "menu": "Island",
-  "group": "Pages and Features",
-  "title": "Applications not to restore",
-  "help": "Desktop file ids (org.gnome.Nautilus.desktop) that are neither remembered nor opened again.",
-  "key": "restore-session-exclude",
-  "kind": "list",
-  "managed": false
- },
- {
-  "id": "island.hide-top-bar",
-  "menu": "Island",
-  "group": "Appearance and Behavior",
-  "title": "Take GNOME's top bar away",
-  "help": "With the island on, GNOME's own top bar is slid off the screen and the island stands alone at the top.",
-  "key": "hide-top-bar",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "island.top-bar-style",
-  "menu": "Island",
-  "group": "Appearance and Behavior",
-  "title": "Top bar style",
-  "help": "“glass”: see-through, with no colour of its own, with the island as a black notch hanging from the top of the screen.",
-  "key": "top-bar-style",
+  "group": "Most used",
+  "title": "How the island opens",
+  "help": "Resting the pointer on it is enough, or only a click.",
+  "key": "open-on",
   "kind": "select",
-  "managed": false
+  "managed": false,
+  "label": "Opens when you"
  },
  {
   "id": "island.island-theme",
   "menu": "Island",
-  "group": "Appearance and Behavior",
+  "group": "Most used",
   "title": "The island's look",
-  "help": "black: Island's own black island.",
+  "help": "Plain black, or clear glass over what is behind it.",
   "key": "island-theme",
   "kind": "select",
-  "managed": false
- },
- {
-  "id": "island.open-size",
-  "menu": "Island",
-  "group": "Appearance and Behavior",
-  "title": "How large the open island is",
-  "help": "\"standard\": 600 px wide, its pages 150 px tall.",
-  "key": "open-size",
-  "kind": "select",
-  "managed": false
- },
- {
-  "id": "island.clock-date",
-  "menu": "Island",
-  "group": "Appearance and Behavior",
-  "title": "The day beside the closed island's clock",
-  "help": "\"Fri 6\" before the time while the island shows the clock alone.",
-  "key": "clock-date",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "island.clock-format",
-  "menu": "Island",
-  "group": "Appearance and Behavior",
-  "title": "The island's clock",
-  "help": "system: as GNOME's own clock is set.",
-  "key": "clock-format",
-  "kind": "select",
-  "managed": false
- },
- {
-  "id": "island.glass-tint",
-  "menu": "Island",
-  "group": "Appearance and Behavior",
-  "title": "Glass tint",
-  "help": "With the Glass look: how dark the glass is, from 0 (clear, what is behind shows through) to 100 (dark frosted glass).",
-  "key": "glass-tint",
-  "kind": "slider",
-  "managed": true
- },
- {
-  "id": "island.top-bar-opacity",
-  "menu": "Island",
-  "group": "Appearance and Behavior",
-  "title": "Top bar opacity",
-  "help": "How black the top bar beside the island is, in %: 0 is glass, 100 is black and the island blends into it.",
-  "key": "top-bar-opacity",
-  "kind": "slider",
-  "managed": false
- },
- {
-  "id": "island.top-bar-black-with-windows",
-  "menu": "Island",
-  "group": "Appearance and Behavior",
-  "title": "Black top bar beside windows",
-  "help": "With a see-through or grey top bar: while an app's window reaches the bar (maximized, tiled to the top or moved up there), the bar turns black, so…",
-  "key": "top-bar-black-with-windows",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "island.compact-top-bar",
-  "menu": "Island",
-  "group": "Appearance and Behavior",
-  "title": "Compact top bar",
-  "help": "Smaller text and spacing in the top bar; with the island below the bar, a slimmer bar too.",
-  "key": "compact-top-bar",
-  "kind": "switch",
-  "managed": false
+  "managed": false,
+  "label": "Look"
  },
  {
   "id": "island.island-shape",
   "menu": "Island",
-  "group": "Appearance and Behavior",
+  "group": "Most used",
   "title": "The island's shape",
-  "help": "\"notch\": joined to the top of the screen, its shoulders flaring into it.",
+  "help": "Joined to the top of the screen, or floating a little below it.",
   "key": "island-shape",
   "kind": "select",
-  "managed": false
+  "managed": false,
+  "label": "Shape"
  },
  {
-  "id": "island.island-in-top-bar",
+  "id": "island.voice-shortcut",
   "menu": "Island",
-  "group": "Appearance and Behavior",
-  "title": "Closed island inside the top bar",
-  "help": "Like a notch: the top bar is as tall as the closed island (plus the space below it), so it never covers windows.",
-  "key": "island-in-top-bar",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "island.lyrics-online",
-  "menu": "Island",
-  "group": "Music",
-  "title": "Look up lyrics online",
-  "help": "From LRCLIB, by the song's title, artist and length.",
-  "key": "lyrics-online",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "island.open-on",
-  "menu": "Island",
-  "group": "Appearance and Behavior",
-  "title": "How the island opens",
-  "help": "\"hover\": when the pointer rests on it.",
-  "key": "open-on",
-  "kind": "select",
-  "managed": false
- },
- {
-  "id": "island.hover-delay",
-  "menu": "Island",
-  "group": "Appearance and Behavior",
-  "title": "How long the pointer rests before the island opens, in milliseconds",
-  "help": "",
-  "key": "hover-delay",
-  "kind": "stepper",
-  "managed": false
- },
- {
-  "id": "island.auto-hide",
-  "menu": "Island",
-  "group": "Appearance and Behavior",
-  "title": "Auto-hide the closed island",
-  "help": "off: always shown.",
-  "key": "auto-hide",
-  "kind": "select",
-  "managed": false
- },
- {
-  "id": "island.auto-hide-delay",
-  "menu": "Island",
-  "group": "Appearance and Behavior",
-  "title": "How long the closed island waits before hiding, in seconds",
-  "help": "",
-  "key": "auto-hide-delay",
-  "kind": "stepper",
-  "managed": false
+  "group": "Most used",
+  "title": "Voice assistant shortcut",
+  "help": "Opens the voice assistant and listens.",
+  "key": "voice-shortcut",
+  "kind": "shortcut",
+  "managed": false,
+  "label": "Talk to Niro"
  },
  {
   "id": "island.fullscreen-alerts",
   "menu": "Island",
-  "group": "Alerts",
+  "group": "Notifications",
   "title": "Alerts over full-screen apps",
-  "help": "What the island shows over a full-screen app (a video, a game): all (notifications, music, calls, timers, volume...), important ones only…",
+  "help": "What may show over a game or a video. The rest waits until it closes.",
   "key": "fullscreen-alerts",
   "kind": "select",
   "managed": false
  },
  {
-  "id": "island.fullscreen-reveal",
-  "menu": "Island",
-  "group": "Alerts",
-  "title": "Show the island at the top edge over full-screen apps",
-  "help": "Over a full-screen app (a video, a game) the island stays away, and the top edge of the screen brings it back while the pointer is on it.",
-  "key": "fullscreen-reveal",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "island.island-monitor",
-  "menu": "Island",
-  "group": "Appearance and Behavior",
-  "title": "Display the island is on",
-  "help": "\"primary\": the main display, in its top bar.",
-  "key": "island-monitor",
-  "kind": "select",
-  "managed": false
- },
- {
-  "id": "island.notch-depth",
-  "menu": "Island",
-  "group": "Appearance and Behavior",
-  "title": "Island height",
-  "help": "How far the closed island hangs below the top bar, in pixels, when it is not inside the top bar.",
-  "key": "notch-depth",
-  "kind": "stepper",
-  "managed": false
- },
- {
-  "id": "island.notch-gap",
-  "menu": "Island",
-  "group": "Appearance and Behavior",
-  "title": "Space below the island",
-  "help": "With the closed island inside the top bar: the top bar is a little taller than the island, so the island stops just short of the windows below.",
-  "key": "notch-gap",
-  "kind": "switch",
-  "managed": false
- },
- {
   "id": "island.replace-osd",
   "menu": "Island",
-  "group": "Alerts",
+  "group": "Notifications",
   "title": "Show volume and brightness in the island",
   "help": "",
   "key": "replace-osd",
@@ -795,7 +295,7 @@ export const INDEX = [
  {
   "id": "island.alert-power",
   "menu": "Island",
-  "group": "Alerts",
+  "group": "Notifications",
   "title": "Show charging and battery alerts",
   "help": "",
   "key": "alert-power",
@@ -805,7 +305,7 @@ export const INDEX = [
  {
   "id": "island.alert-network",
   "menu": "Island",
-  "group": "Alerts",
+  "group": "Notifications",
   "title": "Show network alerts",
   "help": "",
   "key": "alert-network",
@@ -815,7 +315,7 @@ export const INDEX = [
  {
   "id": "island.alert-bluetooth",
   "menu": "Island",
-  "group": "Alerts",
+  "group": "Notifications",
   "title": "Show Bluetooth alerts",
   "help": "",
   "key": "alert-bluetooth",
@@ -825,9 +325,9 @@ export const INDEX = [
  {
   "id": "island.alert-bluetooth-battery",
   "menu": "Island",
-  "group": "Alerts",
+  "group": "Notifications",
   "title": "Alert when a Bluetooth device's battery is low",
-  "help": "At 20, 10 and 5 percent, once per level on the way down, for each connected device that reports its battery; again once it has charged more than 5…",
+  "help": "At 20, 10 and 5 percent, once each.",
   "key": "alert-bluetooth-battery",
   "kind": "switch",
   "managed": false
@@ -835,7 +335,7 @@ export const INDEX = [
  {
   "id": "island.alert-caps-lock",
   "menu": "Island",
-  "group": "Alerts",
+  "group": "Notifications",
   "title": "Show Caps Lock alerts",
   "help": "",
   "key": "alert-caps-lock",
@@ -845,7 +345,7 @@ export const INDEX = [
  {
   "id": "island.event-alerts",
   "menu": "Island",
-  "group": "Alerts",
+  "group": "Notifications",
   "title": "Alert before calendar events",
   "help": "An alert before each event with a time, with a Join button when it has a meeting link.",
   "key": "event-alerts",
@@ -855,7 +355,7 @@ export const INDEX = [
  {
   "id": "island.event-alert-minutes",
   "menu": "Island",
-  "group": "Alerts",
+  "group": "Notifications",
   "title": "Minutes before an event its alert shows",
   "help": "",
   "key": "event-alert-minutes",
@@ -863,89 +363,9 @@ export const INDEX = [
   "managed": false
  },
  {
-  "id": "island.world-clocks",
-  "menu": "Island",
-  "group": "Alerts",
-  "title": "World clocks on the Calendar page",
-  "help": "A globe on the Calendar page shows the time in the cities of GNOME’s World Clocks.",
-  "key": "world-clocks",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "island.hidden-pages",
-  "menu": "Island",
-  "group": "Pages and Features",
-  "title": "Pages left out of the island",
-  "help": "Names of the open island’s pages that have no tab: music, notifications, focus, reminders, shelf, calendar.",
-  "key": "hidden-pages",
-  "kind": "list",
-  "managed": false
- },
- {
-  "id": "island.app-usage",
-  "menu": "Island",
-  "group": "Pages and Features",
-  "title": "The Apps page, timing the application in front",
-  "help": "Shows the Apps page and times the application in front, whether or not there is keyboard or pointer input, keeping 30 days on this computer.",
-  "key": "app-usage",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "island.devices-page",
-  "menu": "Island",
-  "group": "Pages and Features",
-  "title": "The Devices page",
-  "help": "Shows the Devices page: each connected Bluetooth device with its battery.",
-  "key": "devices-page",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "island.niro-device-page",
-  "menu": "Island",
-  "group": "Pages and Features",
-  "title": "The Niro Devices page",
-  "help": "Shows the Niro Devices page: your Android phones, as many as you pair, each with its battery, network, memory, storage and newest notifications, and…",
-  "key": "niro-device-page",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "island.agent-alerts-claude",
-  "menu": "Island",
-  "group": "AI Agents",
-  "title": "Answer Claude Code from the island",
-  "help": "When on, Island adds a hook to Claude Code's settings so it hears when Claude needs you or is done; off removes it.",
-  "key": "agent-alerts-claude",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "island.agent-alerts-codex",
-  "menu": "Island",
-  "group": "AI Agents",
-  "title": "Answer Codex from the island",
-  "help": "When on, Island adds hooks to Codex's hooks.json so it hears when Codex needs you or is done; off removes them.",
-  "key": "agent-alerts-codex",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "island.agent-alerts-opencode",
-  "menu": "Island",
-  "group": "AI Agents",
-  "title": "Know when opencode needs you or is done",
-  "help": "When on, Island puts a small plugin (niro-island.js) in opencode's plugins folder, so the island tells you when opencode needs a permission, asks a…",
-  "key": "agent-alerts-opencode",
-  "kind": "switch",
-  "managed": false
- },
- {
   "id": "island.gnome-banners",
   "menu": "Island",
-  "group": "Alerts",
+  "group": "Notifications",
   "title": "Show GNOME's own notification banners instead of the island's",
   "help": "Off (the default): GNOME's own notification banners are hidden and the island shows the notifications.",
   "key": "gnome-banners",
@@ -953,29 +373,9 @@ export const INDEX = [
   "managed": false
  },
  {
-  "id": "island.super-v",
-  "menu": "Island",
-  "group": "Shortcuts",
-  "title": "What Super+V (GNOME's calendar shortcut) opens",
-  "help": "\"island\": the island's clipboard history.",
-  "key": "super-v",
-  "kind": "select",
-  "managed": false
- },
- {
-  "id": "island.track-peek",
-  "menu": "Island",
-  "group": "Music",
-  "title": "Briefly show the new song when the track changes",
-  "help": "",
-  "key": "track-peek",
-  "kind": "switch",
-  "managed": false
- },
- {
   "id": "island.privacy-indicators",
   "menu": "Island",
-  "group": "Alerts",
+  "group": "Notifications",
   "title": "Show when the camera, microphone or screen sharing is in use",
   "help": "",
   "key": "privacy-indicators",
@@ -985,9 +385,9 @@ export const INDEX = [
  {
   "id": "island.call-activity",
   "menu": "Island",
-  "group": "Alerts",
+  "group": "Notifications",
   "title": "Show calls in the island",
-  "help": "While an app uses the microphone for a call (WhatsApp, Telegram, Meet in a browser…), the island shows it, with mute and a way back to the call.",
+  "help": "With mute, and a way back to the call.",
   "key": "call-activity",
   "kind": "switch",
   "managed": false
@@ -995,7 +395,7 @@ export const INDEX = [
  {
   "id": "island.call-preview",
   "menu": "Island",
-  "group": "Alerts",
+  "group": "Notifications",
   "title": "Live preview of the call",
   "help": "The open island shows the call's window as it is on screen, so you see yourself and whoever you call.",
   "key": "call-preview",
@@ -1003,9 +403,19 @@ export const INDEX = [
   "managed": false
  },
  {
+  "id": "island.chimes",
+  "menu": "Island",
+  "group": "Notifications",
+  "title": "Play a sound when a focus session or break ends, and for reminders",
+  "help": "",
+  "key": "chimes",
+  "kind": "switch",
+  "managed": false
+ },
+ {
   "id": "island.focus-dnd",
   "menu": "Island",
-  "group": "Focus",
+  "group": "Notifications",
   "title": "Turn on Do Not Disturb during focus sessions",
   "help": "",
   "key": "focus-dnd",
@@ -1013,19 +423,229 @@ export const INDEX = [
   "managed": false
  },
  {
-  "id": "island.game-mode",
+  "id": "island.track-peek",
   "menu": "Island",
-  "group": "Pages and Features",
-  "title": "Game Mode",
-  "help": "While a game is running: the performance power mode, Do Not Disturb and the Gaming profile, all given back when it closes, and an alert when the CPU…",
-  "key": "game-mode",
+  "group": "Notifications",
+  "title": "Briefly show the new song when the track changes",
+  "help": "",
+  "key": "track-peek",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "niro.notification-hub",
+  "menu": "Island",
+  "group": "Notifications",
+  "title": "Apply notification rules",
+  "help": "Counts who sent what, never the title or the text, and only in memory.",
+  "key": "notification-hub",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "niro.notification-hub-apply",
+  "menu": "Island",
+  "group": "Notifications",
+  "title": "Hide or silence notifications by rule",
+  "help": "Needs \"Apply notification rules\".",
+  "key": "notification-hub-apply",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "niro.dnd-schedule",
+  "menu": "Island",
+  "group": "Notifications",
+  "title": "Do Not Disturb on a schedule",
+  "help": "Hides notification banners from the first time below until the second, every day, and shows them again after.",
+  "key": "dnd-schedule",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "niro.dnd-from",
+  "menu": "Island",
+  "group": "Notifications",
+  "title": "Do Not Disturb from",
+  "help": "The time banners are hidden from, as HH:MM (24 hours).",
+  "key": "dnd-from",
+  "kind": "text",
+  "managed": false
+ },
+ {
+  "id": "niro.dnd-until",
+  "menu": "Island",
+  "group": "Notifications",
+  "title": "Do Not Disturb until",
+  "help": "The time banners come back, as HH:MM (24 hours).",
+  "key": "dnd-until",
+  "kind": "text",
+  "managed": false
+ },
+ {
+  "id": "island.open-size",
+  "menu": "Island",
+  "group": "Size and clock",
+  "title": "How large the open island is",
+  "help": "600 pixels wide, or 720 with taller pages.",
+  "key": "open-size",
+  "kind": "select",
+  "managed": false
+ },
+ {
+  "id": "island.clock-date",
+  "menu": "Island",
+  "group": "Size and clock",
+  "title": "The day beside the closed island's clock",
+  "help": "Like \"Fri 6\", while the island shows the clock alone.",
+  "key": "clock-date",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "island.clock-format",
+  "menu": "Island",
+  "group": "Size and clock",
+  "title": "The island's clock",
+  "help": "As GNOME's own clock, 24 hours, or AM and PM.",
+  "key": "clock-format",
+  "kind": "select",
+  "managed": false
+ },
+ {
+  "id": "island.glass-tint",
+  "menu": "Island",
+  "group": "Size and clock",
+  "title": "Glass tint",
+  "help": "With the Glass look: how dark the glass is, from 0 (clear, what is behind shows through) to 100 (dark frosted glass).",
+  "key": "glass-tint",
+  "kind": "slider",
+  "managed": true
+ },
+ {
+  "id": "island.motion-preset",
+  "menu": "Island",
+  "group": "Size and clock",
+  "title": "How fast the island's fades and slides run",
+  "help": "Its springs stay the same. GNOME's \"reduce animations\" turns them all off.",
+  "key": "motion-preset",
+  "kind": "select",
+  "managed": false
+ },
+ {
+  "id": "island.island-monitor",
+  "menu": "Island",
+  "group": "Size and clock",
+  "title": "Display the island is on",
+  "help": "The main one, the one you are using, or all of them.",
+  "key": "island-monitor",
+  "kind": "select",
+  "managed": false
+ },
+ {
+  "id": "island.hover-delay",
+  "menu": "Island",
+  "group": "Opening and hiding",
+  "title": "How long the pointer rests before the island opens, in milliseconds",
+  "help": "",
+  "key": "hover-delay",
+  "kind": "stepper",
+  "managed": false
+ },
+ {
+  "id": "island.auto-hide",
+  "menu": "Island",
+  "group": "Opening and hiding",
+  "title": "Auto-hide the closed island",
+  "help": "Alerts still show while it is hidden, and pointing at its place brings it back.",
+  "key": "auto-hide",
+  "kind": "select",
+  "managed": false
+ },
+ {
+  "id": "island.auto-hide-delay",
+  "menu": "Island",
+  "group": "Opening and hiding",
+  "title": "How long the closed island waits before hiding, in seconds",
+  "help": "",
+  "key": "auto-hide-delay",
+  "kind": "stepper",
+  "managed": false
+ },
+ {
+  "id": "island.fullscreen-reveal",
+  "menu": "Island",
+  "group": "Opening and hiding",
+  "title": "Show the island at the top edge over full-screen apps",
+  "help": "Move the pointer to the top edge to see it.",
+  "key": "fullscreen-reveal",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "island.hidden-pages",
+  "menu": "Island",
+  "group": "Pages",
+  "title": "Pages left out of the island",
+  "help": "Names of the open island’s pages that have no tab: music, notifications, focus, reminders, shelf, calendar.",
+  "key": "hidden-pages",
+  "kind": "list",
+  "managed": false
+ },
+ {
+  "id": "island.app-usage",
+  "menu": "Island",
+  "group": "Pages",
+  "title": "The Apps page, timing the application in front",
+  "help": "Kept for 30 days, on this computer only.",
+  "key": "app-usage",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "island.devices-page",
+  "menu": "Island",
+  "group": "Pages",
+  "title": "The Devices page",
+  "help": "Shows the Devices page: each connected Bluetooth device with its battery.",
+  "key": "devices-page",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "island.niro-device-page",
+  "menu": "Island",
+  "group": "Pages",
+  "title": "The Niro Devices page",
+  "help": "Your paired Android phones: battery, notifications and their screens.",
+  "key": "niro-device-page",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "island.world-clocks",
+  "menu": "Island",
+  "group": "Pages",
+  "title": "World clocks on the Calendar page",
+  "help": "A globe on the Calendar page shows the time in the cities of GNOME’s World Clocks.",
+  "key": "world-clocks",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "island.lyrics-online",
+  "menu": "Island",
+  "group": "Pages",
+  "title": "Look up lyrics online",
+  "help": "From LRCLIB, by the song's title, artist and length.",
+  "key": "lyrics-online",
   "kind": "switch",
   "managed": false
  },
  {
   "id": "island.clipboard-history",
   "menu": "Island",
-  "group": "Clipboard",
+  "group": "Pages",
   "title": "Keep a history of what you copy",
   "help": "Text, links, images and files, stored only on this computer.",
   "key": "clipboard-history",
@@ -1035,12 +655,355 @@ export const INDEX = [
  {
   "id": "island.voice-assistant",
   "menu": "Island",
-  "group": "Voice Assistant",
+  "group": "Assistant",
   "title": "Voice assistant",
-  "help": "Listen for requests on the shortcut and the mic button, and answer them with the AI chosen: Claude Code, Codex, Grok, opencode or Antigravity (agy).",
+  "help": "Answers with the AI you choose, by the shortcut or the mic button.",
   "key": "voice-assistant",
   "kind": "switch",
   "managed": false
+ },
+ {
+  "id": "island.voice-provider",
+  "menu": "Island",
+  "group": "Assistant",
+  "title": "AI the voice assistant asks",
+  "help": "Auto takes the first one you are signed in to.",
+  "key": "voice-provider",
+  "kind": "text",
+  "managed": false
+ },
+ {
+  "id": "island.voice-claude-model",
+  "menu": "Island",
+  "group": "Assistant",
+  "title": "Model Claude Code answers with",
+  "help": "haiku, sonnet or opus; empty for Claude Code's default.",
+  "key": "voice-claude-model",
+  "kind": "text",
+  "managed": false
+ },
+ {
+  "id": "island.voice-codex-model",
+  "menu": "Island",
+  "group": "Assistant",
+  "title": "Model Codex answers with",
+  "help": "A model id from Codex; empty for the one Codex itself uses.",
+  "key": "voice-codex-model",
+  "kind": "text",
+  "managed": false
+ },
+ {
+  "id": "island.voice-grok-model",
+  "menu": "Island",
+  "group": "Assistant",
+  "title": "Model Grok answers with",
+  "help": "A model id from Grok; empty for the one Grok itself uses.",
+  "key": "voice-grok-model",
+  "kind": "text",
+  "managed": false
+ },
+ {
+  "id": "island.voice-opencode-model",
+  "menu": "Island",
+  "group": "Assistant",
+  "title": "Model opencode answers with",
+  "help": "A model as “opencode models” lists it (provider/model); empty for the one opencode itself uses.",
+  "key": "voice-opencode-model",
+  "kind": "text",
+  "managed": false
+ },
+ {
+  "id": "island.voice-agy-model",
+  "menu": "Island",
+  "group": "Assistant",
+  "title": "Model Antigravity uses",
+  "help": "A model id from “agy models”; empty for agy's default.",
+  "key": "voice-agy-model",
+  "kind": "text",
+  "managed": false,
+  "was": "Model the voice assistant asks"
+ },
+ {
+  "id": "island.voice-speech-model",
+  "menu": "Island",
+  "group": "Assistant",
+  "title": "Speech recognition model",
+  "help": "A whisper.cpp model: tiny, base, small or medium.",
+  "key": "voice-speech-model",
+  "kind": "text",
+  "managed": false
+ },
+ {
+  "id": "island.voice-language",
+  "menu": "Island",
+  "group": "Assistant",
+  "title": "Spoken language",
+  "help": "A language code such as “id” or “en”, several (“id,en”) to tell them apart, or empty to detect any.",
+  "key": "voice-language",
+  "kind": "text",
+  "managed": false
+ },
+ {
+  "id": "island.bot-shape",
+  "menu": "Island",
+  "group": "Assistant",
+  "title": "The assistant's shape",
+  "help": "",
+  "key": "bot-shape",
+  "kind": "select",
+  "managed": false
+ },
+ {
+  "id": "island.bot-color",
+  "menu": "Island",
+  "group": "Assistant",
+  "title": "The assistant's colour",
+  "help": "One of Island's colours (cloud, ink, peach, coral, amber, mint, teal, sky, lavender, rose, graphite) or a colour as #rrggbb.",
+  "key": "bot-color",
+  "kind": "text",
+  "managed": false
+ },
+ {
+  "id": "island.bot-glow",
+  "menu": "Island",
+  "group": "Assistant",
+  "title": "The colours the island glows with while the assistant is open",
+  "help": "match, classic, or a colour as #rrggbb.",
+  "key": "bot-glow",
+  "kind": "text",
+  "managed": false
+ },
+ {
+  "id": "island.voice-keep-chat",
+  "menu": "Island",
+  "group": "Assistant",
+  "title": "How long the assistant keeps a conversation",
+  "help": "Then it starts a new one and deletes the old.",
+  "key": "voice-keep-chat",
+  "kind": "select",
+  "managed": false
+ },
+ {
+  "id": "island.voice-use-selection",
+  "menu": "Island",
+  "group": "Assistant",
+  "title": "Send the selected text to the voice assistant",
+  "help": "So it can work on it (\"make this shorter\").",
+  "key": "voice-use-selection",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "island.voice-read-notifications",
+  "menu": "Island",
+  "group": "Assistant",
+  "title": "Let the voice assistant read notifications",
+  "help": "The last few are sent to the AI with each request.",
+  "key": "voice-read-notifications",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "island.usage-enabled",
+  "menu": "Island",
+  "group": "AI use and agents",
+  "title": "Show AI plan usage",
+  "help": "A page with what is left of each plan, and a warning when one runs low.",
+  "key": "usage-enabled",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "island.usage-claude",
+  "menu": "Island",
+  "group": "AI use and agents",
+  "title": "Show Claude's usage",
+  "help": "",
+  "key": "usage-claude",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "island.usage-codex",
+  "menu": "Island",
+  "group": "AI use and agents",
+  "title": "Show ChatGPT's usage",
+  "help": "",
+  "key": "usage-codex",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "island.usage-grok",
+  "menu": "Island",
+  "group": "AI use and agents",
+  "title": "Show Grok's usage",
+  "help": "",
+  "key": "usage-grok",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "island.usage-opencode",
+  "menu": "Island",
+  "group": "AI use and agents",
+  "title": "Show opencode's usage (Go plan)",
+  "help": "Shows once you sign in with \"opencode auth login\".",
+  "key": "usage-opencode",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "island.usage-deepseek",
+  "menu": "Island",
+  "group": "AI use and agents",
+  "title": "Show DeepSeek's balance",
+  "help": "The money left on your account. Its key goes in \"Sign in to each AI\".",
+  "key": "usage-deepseek",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "island.usage-warn",
+  "menu": "Island",
+  "group": "AI use and agents",
+  "title": "Warn at this share of a limit (%)",
+  "help": "",
+  "key": "usage-warn",
+  "kind": "slider",
+  "managed": false
+ },
+ {
+  "id": "island.usage-critical",
+  "menu": "Island",
+  "group": "AI use and agents",
+  "title": "Warn again at this share of a limit (%)",
+  "help": "",
+  "key": "usage-critical",
+  "kind": "slider",
+  "managed": false
+ },
+ {
+  "id": "island.agent-alerts-claude",
+  "menu": "Island",
+  "group": "AI use and agents",
+  "title": "Answer Claude Code from the island",
+  "help": "Adds a hook to its settings. Off removes it.",
+  "key": "agent-alerts-claude",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "island.agent-alerts-codex",
+  "menu": "Island",
+  "group": "AI use and agents",
+  "title": "Answer Codex from the island",
+  "help": "Adds hooks to its settings. Off removes them.",
+  "key": "agent-alerts-codex",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "island.agent-alerts-opencode",
+  "menu": "Island",
+  "group": "AI use and agents",
+  "title": "Know when opencode needs you or is done",
+  "help": "Adds a small plugin to it. Off removes it.",
+  "key": "agent-alerts-opencode",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "island.hide-top-bar",
+  "menu": "Island",
+  "group": "Top bar",
+  "title": "Hide the top bar",
+  "help": "With the island on, GNOME's own top bar is slid off the screen and the island stands alone at the top.",
+  "key": "hide-top-bar",
+  "kind": "switch",
+  "managed": false,
+  "was": "Take GNOME's top bar away"
+ },
+ {
+  "id": "island.top-bar-style",
+  "menu": "Island",
+  "group": "Top bar",
+  "title": "Top bar style",
+  "help": "See-through, or black so that the island blends into it.",
+  "key": "top-bar-style",
+  "kind": "select",
+  "managed": false
+ },
+ {
+  "id": "island.top-bar-opacity",
+  "menu": "Island",
+  "group": "Top bar",
+  "title": "Top bar opacity",
+  "help": "How black the top bar beside the island is, in %: 0 is glass, 100 is black and the island blends into it.",
+  "key": "top-bar-opacity",
+  "kind": "slider",
+  "managed": false
+ },
+ {
+  "id": "island.top-bar-black-with-windows",
+  "menu": "Island",
+  "group": "Top bar",
+  "title": "Black top bar beside windows",
+  "help": "While a window reaches the bar, so the wallpaper does not show above it.",
+  "key": "top-bar-black-with-windows",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "island.compact-top-bar",
+  "menu": "Island",
+  "group": "Top bar",
+  "title": "Compact top bar",
+  "help": "Smaller text and spacing in the top bar; with the island below the bar, a slimmer bar too.",
+  "key": "compact-top-bar",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "island.island-in-top-bar",
+  "menu": "Island",
+  "group": "Top bar",
+  "title": "Closed island inside the top bar",
+  "help": "The bar is as tall as the island, so the island never covers a window.",
+  "key": "island-in-top-bar",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "island.notch-depth",
+  "menu": "Island",
+  "group": "Top bar",
+  "title": "Island height",
+  "help": "How far the closed island hangs below the top bar, in pixels, when it is not inside the top bar.",
+  "key": "notch-depth",
+  "kind": "stepper",
+  "managed": false
+ },
+ {
+  "id": "island.notch-gap",
+  "menu": "Island",
+  "group": "Top bar",
+  "title": "Space below the island",
+  "help": "The bar is a little taller than the island.",
+  "key": "notch-gap",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "island.super-v",
+  "menu": "Island",
+  "group": "Shortcuts",
+  "title": "Super V opens",
+  "help": "The clipboard history, the calendar, or nothing.",
+  "key": "super-v",
+  "kind": "select",
+  "managed": false,
+  "was": "What Super+V (GNOME's calendar shortcut) opens"
  },
  {
   "id": "island.shortcut-music",
@@ -1127,7 +1090,7 @@ export const INDEX = [
   "menu": "Island",
   "group": "Shortcuts",
   "title": "Shortcut to the Power page",
-  "help": "Opens the island on the Power page (lock, sleep, log out, restart, shut down) from anywhere, holding the keyboard; pressed again, it closes.",
+  "help": "Lock, sleep, log out, restart and shut down.",
   "key": "shortcut-power",
   "kind": "shortcut",
   "managed": false
@@ -1137,7 +1100,7 @@ export const INDEX = [
   "menu": "Island",
   "group": "Shortcuts",
   "title": "Shortcut to the Controls page",
-  "help": "Opens the island on the Controls page (volume, brightness, Bluetooth, Wi-Fi, power mode and more) from anywhere, holding the keyboard; pressed again,…",
+  "help": "Volume, brightness, Bluetooth, Wi-Fi and power mode.",
   "key": "shortcut-controls",
   "kind": "shortcut",
   "managed": false
@@ -1147,7 +1110,7 @@ export const INDEX = [
   "menu": "Island",
   "group": "Shortcuts",
   "title": "Shortcut to the System page",
-  "help": "Opens the island on the System page (CPU, memory, temperature, network) from anywhere, holding the keyboard; pressed again, it closes.",
+  "help": "Processor, memory, temperature and network.",
   "key": "shortcut-system",
   "kind": "shortcut",
   "managed": false
@@ -1163,419 +1126,53 @@ export const INDEX = [
   "managed": false
  },
  {
-  "id": "island.voice-shortcut",
-  "menu": "Island",
-  "group": "Shortcuts",
-  "title": "Voice assistant shortcut",
-  "help": "Opens the voice assistant and listens.",
-  "key": "voice-shortcut",
-  "kind": "shortcut",
-  "managed": false
- },
- {
-  "id": "island.voice-provider",
-  "menu": "Island",
-  "group": "Voice Assistant",
-  "title": "AI the voice assistant asks",
-  "help": "“agy” (Antigravity), “claude” (Claude Code), “codex” (Codex), “grok” (Grok) or “opencode” (opencode), each with its own sign-in; “auto” for the first…",
-  "key": "voice-provider",
-  "kind": "text",
-  "managed": false
- },
- {
-  "id": "island.voice-claude-model",
-  "menu": "Island",
-  "group": "Voice Assistant",
-  "title": "Model Claude Code answers with",
-  "help": "haiku, sonnet or opus; empty for Claude Code's default.",
-  "key": "voice-claude-model",
-  "kind": "text",
-  "managed": false
- },
- {
-  "id": "island.voice-codex-model",
-  "menu": "Island",
-  "group": "Voice Assistant",
-  "title": "Model Codex answers with",
-  "help": "A model id from Codex; empty for the one Codex itself uses.",
-  "key": "voice-codex-model",
-  "kind": "text",
-  "managed": false
- },
- {
-  "id": "island.voice-grok-model",
-  "menu": "Island",
-  "group": "Voice Assistant",
-  "title": "Model Grok answers with",
-  "help": "A model id from Grok; empty for the one Grok itself uses.",
-  "key": "voice-grok-model",
-  "kind": "text",
-  "managed": false
- },
- {
-  "id": "island.voice-opencode-model",
-  "menu": "Island",
-  "group": "Voice Assistant",
-  "title": "Model opencode answers with",
-  "help": "A model as “opencode models” lists it (provider/model); empty for the one opencode itself uses.",
-  "key": "voice-opencode-model",
-  "kind": "text",
-  "managed": false
- },
- {
-  "id": "island.voice-agy-model",
-  "menu": "Island",
-  "group": "Voice Assistant",
-  "title": "Model the voice assistant asks",
-  "help": "A model id from “agy models”; empty for agy's default.",
-  "key": "voice-agy-model",
-  "kind": "text",
-  "managed": false
- },
- {
-  "id": "island.voice-speech-model",
-  "menu": "Island",
-  "group": "Voice Assistant",
-  "title": "Speech recognition model",
-  "help": "A whisper.cpp model: tiny, base, small or medium.",
-  "key": "voice-speech-model",
-  "kind": "text",
-  "managed": false
- },
- {
-  "id": "island.voice-language",
-  "menu": "Island",
-  "group": "Voice Assistant",
-  "title": "Spoken language",
-  "help": "A language code such as “id” or “en”, several (“id,en”) to tell them apart, or empty to detect any.",
-  "key": "voice-language",
-  "kind": "text",
-  "managed": false
- },
- {
-  "id": "island.bot-shape",
-  "menu": "Island",
-  "group": "Voice Assistant",
-  "title": "The assistant's shape",
-  "help": "",
-  "key": "bot-shape",
-  "kind": "select",
-  "managed": false
- },
- {
-  "id": "island.bot-color",
-  "menu": "Island",
-  "group": "Voice Assistant",
-  "title": "The assistant's colour",
-  "help": "One of Island's colours (cloud, ink, peach, coral, amber, mint, teal, sky, lavender, rose, graphite) or a colour as #rrggbb.",
-  "key": "bot-color",
-  "kind": "text",
-  "managed": false
- },
- {
-  "id": "island.motion-preset",
-  "menu": "Island",
-  "group": "Appearance and Behavior",
-  "title": "How fast the island's fades and slides run",
-  "help": "\"default\" keeps the island's own timings.",
-  "key": "motion-preset",
-  "kind": "select",
-  "managed": false
- },
- {
-  "id": "island.bot-glow",
-  "menu": "Island",
-  "group": "Voice Assistant",
-  "title": "The colours the island glows with while the assistant is open",
-  "help": "\"match\" follows the assistant's colour, \"classic\" is violet, blue and cyan, or a colour as #rrggbb to glow around.",
-  "key": "bot-glow",
-  "kind": "text",
-  "managed": false
- },
- {
-  "id": "island.voice-keep-chat",
-  "menu": "Island",
-  "group": "Voice Assistant",
-  "title": "How long the assistant keeps a conversation",
-  "help": "Until midnight (never more than a day), or after 30 minutes or 2 hours without a word: then it starts a new one and deletes the old, here and in the…",
-  "key": "voice-keep-chat",
-  "kind": "select",
-  "managed": false
- },
- {
-  "id": "island.voice-use-selection",
-  "menu": "Island",
-  "group": "Voice Assistant",
-  "title": "Send the selected text to the voice assistant",
-  "help": "So it can work on it (\"make this shorter\").",
-  "key": "voice-use-selection",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "island.voice-read-notifications",
-  "menu": "Island",
-  "group": "Voice Assistant",
-  "title": "Let the voice assistant read notifications",
-  "help": "Send the last few notifications with each request, so the AI (Claude Code, Codex, Grok, opencode or Antigravity) can read them out or summarise them.",
-  "key": "voice-read-notifications",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "island.usage-enabled",
-  "menu": "Island",
-  "group": "AI Usage",
-  "title": "Show AI plan usage",
-  "help": "A Usage page and warnings for Claude (signed in with Claude Code), ChatGPT Plus or Pro (signed in with Codex, `codex login`), Grok, and the balance…",
-  "key": "usage-enabled",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "island.usage-claude",
-  "menu": "Island",
-  "group": "AI Usage",
-  "title": "Show Claude's usage",
-  "help": "",
-  "key": "usage-claude",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "island.usage-codex",
-  "menu": "Island",
-  "group": "AI Usage",
-  "title": "Show ChatGPT's usage",
-  "help": "",
-  "key": "usage-codex",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "island.usage-grok",
-  "menu": "Island",
-  "group": "AI Usage",
-  "title": "Show Grok's usage",
-  "help": "",
-  "key": "usage-grok",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "island.usage-opencode",
-  "menu": "Island",
-  "group": "AI Usage",
-  "title": "Show opencode's usage (Go plan)",
-  "help": "The 5-hour, weekly and monthly limits of an OpenCode Go plan, read with the plan's API key that opencode keeps once you sign in to it (opencode auth…",
-  "key": "usage-opencode",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "island.usage-deepseek",
-  "menu": "Island",
-  "group": "AI Usage",
-  "title": "Show DeepSeek's balance",
-  "help": "The money left on your DeepSeek API account, read with an API key that you add in Settings (Island, AI Usage).",
-  "key": "usage-deepseek",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "island.usage-warn",
-  "menu": "Island",
-  "group": "AI Usage",
-  "title": "Warn at this share of a limit (%)",
-  "help": "",
-  "key": "usage-warn",
-  "kind": "slider",
-  "managed": false
- },
- {
-  "id": "island.usage-critical",
-  "menu": "Island",
-  "group": "AI Usage",
-  "title": "Warn again at this share of a limit (%)",
-  "help": "",
-  "key": "usage-critical",
-  "kind": "slider",
-  "managed": false
- },
- {
-  "id": "island.chimes",
-  "menu": "Island",
-  "group": "Alerts",
-  "title": "Play a sound when a focus session or break ends, and for reminders",
-  "help": "",
-  "key": "chimes",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "dock.dock-style",
-  "menu": "Dock",
-  "group": "Appearance",
-  "title": "Dock style",
-  "help": "The look of the dock: like macOS, floating and magnifying, or like Windows 11, small icons in the middle of the bottom edge with no bar behind them.",
-  "key": "dock-style",
-  "kind": "select",
-  "managed": false
- },
- {
   "id": "dock.icon-size",
   "menu": "Dock",
-  "group": "Appearance",
+  "group": "Most used",
   "title": "Icon size",
-  "help": "Size of dock icons in pixels (16-128)",
+  "help": "From 16 to 128 pixels.",
   "key": "icon-size",
-  "kind": "slider",
-  "managed": false
+  "kind": "stepper",
+  "managed": false,
+  "label": "Icon size"
+ },
+ {
+  "id": "dock.dock-position",
+  "menu": "Dock",
+  "group": "Most used",
+  "title": "Dock position",
+  "help": "The edge of the screen it sits on.",
+  "key": "dock-position",
+  "kind": "select",
+  "managed": false,
+  "label": "Place"
  },
  {
   "id": "dock.auto-hide",
   "menu": "Dock",
-  "group": "Applications and Indicators",
+  "group": "Most used",
   "title": "Auto-hide",
-  "help": "Whether to auto-hide the dock when the pointer moves away.",
+  "help": "It slides away when the pointer leaves, and comes back at the edge.",
   "key": "auto-hide",
   "kind": "switch",
-  "managed": false
- },
- {
-  "id": "dock.hide-when-maximized",
-  "menu": "Dock",
-  "group": "Applications and Indicators",
-  "title": "Hide under maximized and full-screen windows",
-  "help": "The dock stays up on the desktop and over small windows, and slides away while a maximized or full-screen window covers it; the screen edge brings it…",
-  "key": "hide-when-maximized",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "dock.minimized-in-dock",
-  "menu": "Dock",
-  "group": "Applications and Indicators",
-  "title": "Minimized windows at the end of the dock",
-  "help": "A minimized window of a pinned app goes to a thumbnail at the dock's right end, after a separator, as on macOS; a click brings it back.",
-  "key": "minimized-in-dock",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "dock.hide-system-dock",
-  "menu": "Dock",
-  "group": "Applications and Indicators",
-  "title": "Turn off the system's own dock",
-  "help": "While this dock is on, the docks the system brings (Ubuntu Dock, Dash to Dock) are turned off, and turned on again when this one is.",
-  "key": "hide-system-dock",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "dock.fullscreen-reveal",
-  "menu": "Dock",
-  "group": "Applications and Indicators",
-  "title": "Hide over full-screen apps, show at the edge",
-  "help": "Over a full-screen app (a video, a game) the dock stays away, and the screen edge it sits on brings it back while the pointer is there.",
-  "key": "fullscreen-reveal",
-  "kind": "switch",
-  "managed": false
+  "managed": false,
+  "label": "Hide when not in use"
  },
  {
   "id": "dock.magnification-enabled",
   "menu": "Dock",
-  "group": "Motion",
+  "group": "Most used",
   "title": "Enable magnification",
-  "help": "Whether icons grow when the pointer hovers near the dock",
+  "help": "Icons get bigger as the pointer passes over them.",
   "key": "magnification-enabled",
   "kind": "switch",
-  "managed": false
- },
- {
-  "id": "dock.magnification-scale",
-  "menu": "Dock",
-  "group": "Motion",
-  "title": "Magnification max scale",
-  "help": "Maximum scale applied to the icon directly under the cursor (1.0 = no magnification)",
-  "key": "magnification-scale",
-  "kind": "stepper",
-  "managed": false
- },
- {
-  "id": "dock.magnification-falloff",
-  "menu": "Dock",
-  "group": "Motion",
-  "title": "Magnification falloff distance",
-  "help": "How far (in pixels) the magnification wave reaches from the cursor",
-  "key": "magnification-falloff",
-  "kind": "stepper",
-  "managed": false
- },
- {
-  "id": "dock.running-indicators",
-  "menu": "Dock",
-  "group": "Applications and Indicators",
-  "title": "Show running indicators",
-  "help": "Show a small dot under icons of running apps",
-  "key": "running-indicators",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "dock.running-indicator-style",
-  "menu": "Dock",
-  "group": "Applications and Indicators",
-  "title": "Running indicator style",
-  "help": "0 = a dot, two for several windows (macOS style), 1 = horizontal bar.",
-  "key": "running-indicator-style",
-  "kind": "select",
-  "managed": false
- },
- {
-  "id": "dock.bounce-on-launch",
-  "menu": "Dock",
-  "group": "Motion",
-  "title": "Bounce on launch",
-  "help": "Play a bounce animation on the dock icon when a new app is launched",
-  "key": "bounce-on-launch",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "dock.animation-duration",
-  "menu": "Dock",
-  "group": "Motion",
-  "title": "Animation duration",
-  "help": "Duration of the show/hide animation in milliseconds (0 = instant, max 1000)",
-  "key": "animation-duration",
-  "kind": "stepper",
-  "managed": false
- },
- {
-  "id": "dock.icon-spacing",
-  "menu": "Dock",
-  "group": "Appearance",
-  "title": "Space between icons",
-  "help": "Room between two icons on top of the 8 pixels they always have (0-24)",
-  "key": "icon-spacing",
-  "kind": "slider",
-  "managed": false
- },
- {
-  "id": "dock.dock-padding",
-  "menu": "Dock",
-  "group": "Appearance",
-  "title": "Dock padding",
-  "help": "The room between the dock's edge and its icons, in pixels (2-40)",
-  "key": "dock-padding",
-  "kind": "slider",
-  "managed": false
+  "managed": false,
+  "label": "Grow under the pointer"
  },
  {
   "id": "dock.icon-theme",
   "menu": "Dock",
-  "group": "Appearance",
+  "group": "Icons",
   "title": "Icon theme",
   "help": "The icon theme the dock's icons come from.",
   "key": "icon-theme",
@@ -1585,7 +1182,7 @@ export const INDEX = [
  {
   "id": "dock.icon-style",
   "menu": "Dock",
-  "group": "Appearance",
+  "group": "Icons",
   "title": "Icon shape",
   "help": "A tile behind each icon: none, a rounded square, a circle or a glass tile",
   "key": "icon-style",
@@ -1595,7 +1192,7 @@ export const INDEX = [
  {
   "id": "dock.icon-color",
   "menu": "Dock",
-  "group": "Appearance",
+  "group": "Icons",
   "title": "Icon colours",
   "help": "The icons' own colours, half faded, or in grey",
   "key": "icon-color",
@@ -1603,39 +1200,81 @@ export const INDEX = [
   "managed": false
  },
  {
-  "id": "dock.app-button-icon",
+  "id": "dock.magnification-scale",
   "menu": "Dock",
-  "group": "Appearance",
-  "title": "Applications button icon",
-  "help": "The picture on the button that opens all applications",
-  "key": "app-button-icon",
-  "kind": "select",
+  "group": "Icons",
+  "title": "Magnification max scale",
+  "help": "How big the icon under the pointer gets. 1 is no growing.",
+  "key": "magnification-scale",
+  "kind": "stepper",
   "managed": false
+ },
+ {
+  "id": "dock.magnification-falloff",
+  "menu": "Dock",
+  "group": "Icons",
+  "title": "How far the growing reaches",
+  "help": "How far from the pointer icons still grow.",
+  "key": "magnification-falloff",
+  "kind": "stepper",
+  "managed": false,
+  "was": "Magnification falloff distance"
  },
  {
   "id": "dock.icon-quality",
   "menu": "Dock",
-  "group": "Motion",
-  "title": "Icon quality multiplier",
-  "help": "Render icons at a minimum of N times native resolution; HiDPI and magnification may increase it automatically (1, 2, or 4)",
+  "group": "Icons",
+  "title": "Sharper icons",
+  "help": "Draws icons at 1, 2 or 4 times their size. Sharp screens may raise it by themselves.",
   "key": "icon-quality",
   "kind": "stepper",
+  "managed": false,
+  "was": "Icon quality multiplier"
+ },
+ {
+  "id": "dock.bounce-on-launch",
+  "menu": "Dock",
+  "group": "Icons",
+  "title": "Bounce on launch",
+  "help": "The icon bounces while its app starts.",
+  "key": "bounce-on-launch",
+  "kind": "switch",
   "managed": false
  },
  {
-  "id": "dock.show-threshold",
+  "id": "dock.running-indicators",
   "menu": "Dock",
-  "group": "Motion",
-  "title": "Show threshold",
-  "help": "Distance in pixels from screen edge to trigger dock show",
-  "key": "show-threshold",
-  "kind": "stepper",
+  "group": "Icons",
+  "title": "Show running indicators",
+  "help": "A small mark under the apps that are open.",
+  "key": "running-indicators",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "dock.running-indicator-style",
+  "menu": "Dock",
+  "group": "Icons",
+  "title": "Running indicator style",
+  "help": "A dot, or two for several windows. Or one bar.",
+  "key": "running-indicator-style",
+  "kind": "select",
+  "managed": false
+ },
+ {
+  "id": "dock.dock-style",
+  "menu": "Dock",
+  "group": "Colour and glass",
+  "title": "Dock style",
+  "help": "macOS floats and grows. Windows 11 is a row of small icons at the bottom edge.",
+  "key": "dock-style",
+  "kind": "select",
   "managed": false
  },
  {
   "id": "dock.dock-opacity",
   "menu": "Dock",
-  "group": "Appearance",
+  "group": "Colour and glass",
   "title": "Dock opacity",
   "help": "Dock background opacity percentage (0-100)",
   "key": "dock-opacity",
@@ -1645,7 +1284,7 @@ export const INDEX = [
  {
   "id": "dock.dock-background-color",
   "menu": "Dock",
-  "group": "Appearance",
+  "group": "Colour and glass",
   "title": "Dock background color",
   "help": "Hex color for dock background (e.g. #1e1e1e)",
   "key": "dock-background-color",
@@ -1653,69 +1292,221 @@ export const INDEX = [
   "managed": true
  },
  {
-  "id": "dock.dock-border-radius",
-  "menu": "Dock",
-  "group": "Appearance",
-  "title": "Dock border radius",
-  "help": "Corner radius of the dock in pixels",
-  "key": "dock-border-radius",
-  "kind": "stepper",
-  "managed": false
- },
- {
   "id": "dock.dock-blur-enabled",
   "menu": "Dock",
-  "group": "Appearance",
+  "group": "Colour and glass",
   "title": "Enable dock blur",
-  "help": "Apply blur effect behind the dock for a frosted glass look.",
+  "help": "Frosted glass behind the dock.",
   "key": "dock-blur-enabled",
   "kind": "switch",
   "managed": true
  },
  {
-  "id": "dock.dock-position",
+  "id": "dock.dock-border-radius",
   "menu": "Dock",
-  "group": "Appearance",
-  "title": "Dock position",
-  "help": "Position of the dock on screen (0=bottom, 1=left, 2=right, 3=top)",
-  "key": "dock-position",
-  "kind": "select",
+  "group": "Colour and glass",
+  "title": "Dock border radius",
+  "help": "How round the corners of the dock are.",
+  "key": "dock-border-radius",
+  "kind": "stepper",
   "managed": false
  },
  {
-  "id": "dock.enable-keyboard-nav",
+  "id": "dock.dock-padding",
   "menu": "Dock",
-  "group": "Shortcuts",
-  "title": "Enable keyboard navigation",
-  "help": "Allow keyboard shortcuts to control the dock",
-  "key": "enable-keyboard-nav",
+  "group": "Colour and glass",
+  "title": "Dock padding",
+  "help": "The room between the edge of the dock and its icons.",
+  "key": "dock-padding",
+  "kind": "slider",
+  "managed": false
+ },
+ {
+  "id": "dock.icon-spacing",
+  "menu": "Dock",
+  "group": "Colour and glass",
+  "title": "Space between icons",
+  "help": "On top of the 8 pixels there always are.",
+  "key": "icon-spacing",
+  "kind": "slider",
+  "managed": false
+ },
+ {
+  "id": "dock.custom-css",
+  "menu": "Dock",
+  "group": "Colour and glass",
+  "title": "Custom dock CSS",
+  "help": "A stylesheet of your own for the dock.",
+  "key": "custom-css",
+  "kind": "textarea",
+  "managed": true
+ },
+ {
+  "id": "dock.hide-when-maximized",
+  "menu": "Dock",
+  "group": "Showing and hiding",
+  "title": "Hide under maximized and full-screen windows",
+  "help": "It stays on the desktop and over small windows.",
+  "key": "hide-when-maximized",
   "kind": "switch",
   "managed": false
  },
  {
-  "id": "dock.toggle-dock",
+  "id": "dock.fullscreen-reveal",
   "menu": "Dock",
-  "group": "Shortcuts",
-  "title": "Toggle dock visibility",
-  "help": "Keyboard shortcut to toggle dock visibility",
-  "key": "toggle-dock",
-  "kind": "shortcut",
+  "group": "Showing and hiding",
+  "title": "Hide over full-screen apps, show at the edge",
+  "help": "Move the pointer to its edge to see it over a game or a video.",
+  "key": "fullscreen-reveal",
+  "kind": "switch",
   "managed": false
  },
  {
-  "id": "dock.focus-app",
+  "id": "dock.hide-system-dock",
   "menu": "Dock",
-  "group": "Shortcuts",
-  "title": "Focus app 1 to 10",
-  "help": "Focus the Nth app in the dock: Super+1 to Super+0 by default",
-  "key": "focus-app",
-  "kind": "shortcuts",
+  "group": "Showing and hiding",
+  "title": "Turn off the system's own dock",
+  "help": "Ubuntu Dock and Dash to Dock are off while this one is on.",
+  "key": "hide-system-dock",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "dock.animation-duration",
+  "menu": "Dock",
+  "group": "Showing and hiding",
+  "title": "Animation duration",
+  "help": "How long it takes to slide in and out. 0 is at once.",
+  "key": "animation-duration",
+  "kind": "stepper",
+  "managed": false
+ },
+ {
+  "id": "dock.show-threshold",
+  "menu": "Dock",
+  "group": "Showing and hiding",
+  "title": "How close to the edge to point",
+  "help": "How near the pointer has to come to bring the dock back.",
+  "key": "show-threshold",
+  "kind": "stepper",
+  "managed": false,
+  "was": "Show threshold"
+ },
+ {
+  "id": "dock.show-applications-button",
+  "menu": "Dock",
+  "group": "Apps and previews",
+  "title": "Show applications button",
+  "help": "A button that opens all your applications.",
+  "key": "show-applications-button",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "dock.show-applications-button-position",
+  "menu": "Dock",
+  "group": "Apps and previews",
+  "title": "Applications button position",
+  "help": "Which end of the dock it stands at.",
+  "key": "show-applications-button-position",
+  "kind": "select",
+  "managed": false
+ },
+ {
+  "id": "dock.app-button-icon",
+  "menu": "Dock",
+  "group": "Apps and previews",
+  "title": "Applications button icon",
+  "help": "The picture on the button that opens all applications",
+  "key": "app-button-icon",
+  "kind": "select",
+  "managed": false
+ },
+ {
+  "id": "dock.show-running-apps",
+  "menu": "Dock",
+  "group": "Apps and previews",
+  "title": "Show running applications",
+  "help": "Apps that are open but not pinned stand in the dock too.",
+  "key": "show-running-apps",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "dock.drag-reorder",
+  "menu": "Dock",
+  "group": "Apps and previews",
+  "title": "Drag to reorder",
+  "help": "Drag a pinned icon to another place.",
+  "key": "drag-reorder",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "dock.minimized-in-dock",
+  "menu": "Dock",
+  "group": "Apps and previews",
+  "title": "Minimized windows at the end of the dock",
+  "help": "As a small picture. Click it to bring the window back.",
+  "key": "minimized-in-dock",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "dock.dock-workspace-mode",
+  "menu": "Dock",
+  "group": "Apps and previews",
+  "title": "Show running apps from",
+  "help": "Open apps of every workspace, or only of the one you see.",
+  "key": "dock-workspace-mode",
+  "kind": "select",
+  "managed": false,
+  "was": "Dock workspace mode"
+ },
+ {
+  "id": "dock.window-previews",
+  "menu": "Dock",
+  "group": "Apps and previews",
+  "title": "Window previews",
+  "help": "Point at an icon to see its windows live.",
+  "key": "window-previews",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "dock.preview-scale",
+  "menu": "Dock",
+  "group": "Apps and previews",
+  "title": "Preview thumbnail width",
+  "help": "How wide each picture is.",
+  "key": "preview-scale",
+  "kind": "stepper",
+  "managed": false
+ },
+ {
+  "id": "dock.media-controls",
+  "menu": "Dock",
+  "group": "Apps and previews",
+  "title": "Enable media controls",
+  "help": "Play and pause in the menu of the app that plays.",
+  "key": "media-controls",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "dock.media-indicator",
+  "menu": "Dock",
+  "group": "Apps and previews",
+  "title": "Media indicator",
+  "help": "A note on the icon of the app that plays.",
+  "key": "media-indicator",
+  "kind": "switch",
   "managed": false
  },
  {
   "id": "dock.stack-downloads",
   "menu": "Dock",
-  "group": "Applications and Indicators",
+  "group": "Folders and Trash",
   "title": "Downloads stack",
   "help": "A Downloads folder at the dock's end: a click lists its newest files",
   "key": "stack-downloads",
@@ -1725,9 +1516,9 @@ export const INDEX = [
  {
   "id": "dock.stack-files",
   "menu": "Dock",
-  "group": "Applications and Indicators",
+  "group": "Folders and Trash",
   "title": "Files listed in a stack",
-  "help": "How many of the newest files a stack lists (5 to 30)",
+  "help": "How many of the newest files a stack lists.",
   "key": "stack-files",
   "kind": "stepper",
   "managed": false
@@ -1735,7 +1526,7 @@ export const INDEX = [
  {
   "id": "dock.download-active-seconds",
   "menu": "Dock",
-  "group": "Applications and Indicators",
+  "group": "Folders and Trash",
   "title": "Download still going after (seconds)",
   "help": "The bar under Downloads shows while a partly downloaded file changed this recently (10 to 600 seconds).",
   "key": "download-active-seconds",
@@ -1745,7 +1536,7 @@ export const INDEX = [
  {
   "id": "dock.stack-trash",
   "menu": "Dock",
-  "group": "Applications and Indicators",
+  "group": "Folders and Trash",
   "title": "Trash stack",
   "help": "The Trash at the dock's end: a click lists what is in it, with a way to empty it",
   "key": "stack-trash",
@@ -1755,7 +1546,7 @@ export const INDEX = [
  {
   "id": "dock.stack-custom",
   "menu": "Dock",
-  "group": "Applications and Indicators",
+  "group": "Folders and Trash",
   "title": "Folder stack",
   "help": "A folder of your choice (its full path, such as /home/you/Projects) as a stack at the dock's end.",
   "key": "stack-custom",
@@ -1765,7 +1556,7 @@ export const INDEX = [
  {
   "id": "dock.stack-documents",
   "menu": "Dock",
-  "group": "Applications and Indicators",
+  "group": "Folders and Trash",
   "title": "Documents stack",
   "help": "A Documents folder at the dock's end: a click lists its newest files",
   "key": "stack-documents",
@@ -1773,323 +1564,87 @@ export const INDEX = [
   "managed": false
  },
  {
-  "id": "dock.show-applications-button",
+  "id": "dock.enable-keyboard-nav",
   "menu": "Dock",
-  "group": "Applications and Indicators",
-  "title": "Show applications button",
-  "help": "Show a button to access all installed applications",
-  "key": "show-applications-button",
+  "group": "Shortcuts",
+  "title": "Enable keyboard navigation",
+  "help": "The shortcuts below work.",
+  "key": "enable-keyboard-nav",
   "kind": "switch",
   "managed": false
  },
  {
-  "id": "dock.show-applications-button-position",
+  "id": "dock.toggle-dock",
   "menu": "Dock",
-  "group": "Applications and Indicators",
-  "title": "Applications button position",
-  "help": "Position of the applications button (0=start, 1=end)",
-  "key": "show-applications-button-position",
-  "kind": "select",
+  "group": "Shortcuts",
+  "title": "Toggle dock visibility",
+  "help": "Shows or hides the dock.",
+  "key": "toggle-dock",
+  "kind": "shortcut",
   "managed": false
  },
  {
-  "id": "dock.custom-css",
+  "id": "dock.focus-app",
   "menu": "Dock",
-  "group": "Appearance",
-  "title": "Custom dock CSS",
-  "help": "Custom CSS stylesheet applied to the dock",
-  "key": "custom-css",
-  "kind": "textarea",
-  "managed": true
- },
- {
-  "id": "dock.window-previews",
-  "menu": "Dock",
-  "group": "Windows and Media",
-  "title": "Window previews",
-  "help": "Show live thumbnail previews of app windows on hover",
-  "key": "window-previews",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "dock.preview-scale",
-  "menu": "Dock",
-  "group": "Windows and Media",
-  "title": "Preview thumbnail width",
-  "help": "Width of each preview thumbnail in pixels (100-400)",
-  "key": "preview-scale",
-  "kind": "stepper",
-  "managed": false
- },
- {
-  "id": "dock.show-running-apps",
-  "menu": "Dock",
-  "group": "Applications and Indicators",
-  "title": "Show running applications",
-  "help": "Show non-favorite running applications in the dock",
-  "key": "show-running-apps",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "dock.dock-workspace-mode",
-  "menu": "Dock",
-  "group": "Appearance",
-  "title": "Dock workspace mode",
-  "help": "Which workspaces show running apps (0=all, 1=current only)",
-  "key": "dock-workspace-mode",
-  "kind": "select",
-  "managed": false
- },
- {
-  "id": "dock.media-controls",
-  "menu": "Dock",
-  "group": "Windows and Media",
-  "title": "Enable media controls",
-  "help": "Show play/pause controls in the dock context menu when media is playing",
-  "key": "media-controls",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "dock.media-indicator",
-  "menu": "Dock",
-  "group": "Windows and Media",
-  "title": "Media indicator",
-  "help": "Show a music note indicator on the icon of the currently playing media app",
-  "key": "media-indicator",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "dock.drag-reorder",
-  "menu": "Dock",
-  "group": "Applications and Indicators",
-  "title": "Drag to reorder",
-  "help": "Allow dragging pinned icons to reorder them",
-  "key": "drag-reorder",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "windows.blur",
-  "menu": "Windows",
-  "group": "Window Blur",
-  "title": "Blur windows",
-  "help": "Frosted glass behind application windows. Set in Look. It shows only where a window is see-through itself (a GTK app with the GTK theme integration, a terminal with its own transparency).",
-  "key": "blur",
-  "kind": "switch",
-  "managed": true
- },
- {
-  "id": "blur.enable-all",
-  "menu": "Windows",
-  "group": "Window Blur",
-  "title": "Blur every app by default",
-  "help": "Off: only the apps listed under \"Only blur these\".",
-  "key": "enable-all",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "blur.whitelist",
-  "menu": "Windows",
-  "group": "Window Blur",
-  "title": "Only blur these apps",
-  "help": "Window classes, used when \"every app\" is off.",
-  "key": "whitelist",
-  "kind": "list",
-  "managed": false
- },
- {
-  "id": "blur.blacklist",
-  "menu": "Windows",
-  "group": "Window Blur",
-  "title": "Never blur these apps",
-  "help": "Window classes: video players and the like.",
-  "key": "blacklist",
-  "kind": "list",
-  "managed": false
- },
- {
-  "id": "windows.opacity",
-  "menu": "Windows",
-  "group": "Window Blur",
-  "title": "Glass opacity",
-  "help": "How see-through the glass of the island, dock and search is. Set in Look. It does not fade application windows: a window is see-through only if the application draws itself that way.",
-  "key": "opacity",
-  "kind": "slider",
-  "managed": true
- },
- {
-  "id": "blur.dynamic-opacity",
-  "menu": "Windows",
-  "group": "Window Blur",
-  "title": "Keep the focused window opaque",
-  "help": "On: no blur behind the window you are using, so it stays crisp and costs less. Off: it is blurred like the others.",
-  "key": "dynamic-opacity",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "blur.unblur-when-fullscreen",
-  "menu": "Windows",
-  "group": "Window Blur",
-  "title": "Unblur full-screen apps",
-  "help": "No blur behind a full-screen window (a game, a video).",
-  "key": "unblur-when-fullscreen",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "blur.blur-menus",
-  "menu": "Windows",
-  "group": "Window Blur",
-  "title": "Blur application menus",
-  "help": "GTK popovers and the like.",
-  "key": "blur-menus",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "blur.blur-on-overview",
-  "menu": "Windows",
-  "group": "Window Blur",
-  "title": "Blur apps in the overview",
-  "help": "Keep the blur behind windows while the Overview is open.",
-  "key": "blur-on-overview",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "windows.blur-strength",
-  "menu": "Windows",
-  "group": "Window Blur",
-  "title": "Blur strength",
-  "help": "How strong the blur is: the blur radius behind windows and the Shell parts, and the dock. The island keeps its own tuned blur. Set in Look.",
-  "key": "blur-strength",
-  "kind": "slider",
-  "managed": true
- },
- {
-  "id": "corners.global-rounded-corner-settings.enabled",
-  "menu": "Windows",
-  "group": "Rounded Corners",
-  "title": "Round window corners",
-  "help": "Off: no window is rounded (an application with its own rule in the list keeps its rule).",
-  "key": "global-rounded-corner-settings",
-  "kind": "switch",
+  "group": "Shortcuts",
+  "title": "Focus app 1 to 10",
+  "help": "Super+1 to Super+0, unless you change them.",
+  "key": "focus-app",
+  "kind": "shortcuts",
   "managed": false
  },
  {
   "id": "corners.global-rounded-corner-settings.borderRadius",
   "menu": "Windows",
-  "group": "Rounded Corners",
+  "group": "Most used",
   "title": "Corner radius",
   "help": "",
   "key": "global-rounded-corner-settings",
-  "kind": "stepper",
-  "managed": false
+  "kind": "slider",
+  "managed": false,
+  "label": "Rounded corners"
  },
  {
-  "id": "corners.global-rounded-corner-settings.keepRoundedCorners.maximized",
+  "id": "blur.enable-all",
   "menu": "Windows",
-  "group": "Rounded Corners",
-  "title": "Keep corners on maximized windows",
-  "help": "",
-  "key": "global-rounded-corner-settings",
+  "group": "Most used",
+  "title": "Blur every app by default",
+  "help": "Off, only the apps listed under \"Only blur these\" get it.",
+  "key": "enable-all",
   "kind": "switch",
-  "managed": false
- },
- {
-  "id": "corners.global-rounded-corner-settings.keepRoundedCorners.fullscreen",
-  "menu": "Windows",
-  "group": "Rounded Corners",
-  "title": "Keep corners on full-screen windows",
-  "help": "",
-  "key": "global-rounded-corner-settings",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "corners.skip-libadwaita-app",
-  "menu": "Windows",
-  "group": "Rounded Corners",
-  "title": "Skip GTK 4 (libadwaita) apps",
-  "help": "They round their own corners.",
-  "key": "skip-libadwaita-app",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "corners.skip-libhandy-app",
-  "menu": "Windows",
-  "group": "Rounded Corners",
-  "title": "Skip libhandy apps",
-  "help": "",
-  "key": "skip-libhandy-app",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "corners.border-width",
-  "menu": "Windows",
-  "group": "Rounded Corners",
-  "title": "Border width",
-  "help": "",
-  "key": "border-width",
-  "kind": "stepper",
-  "managed": false
- },
- {
-  "id": "corners.blacklist",
-  "menu": "Windows",
-  "group": "Rounded Corners",
-  "title": "Never round these apps",
-  "help": "Window classes.",
-  "key": "blacklist",
-  "kind": "list",
-  "managed": false
- },
- {
-  "id": "corners.shadows",
-  "menu": "Windows",
-  "group": "Rounded Corners",
-  "title": "Window shadow",
-  "help": "Focused and unfocused windows: offset, blur, spread and opacity.",
-  "key": "focused-shadow",
-  "kind": "dict",
-  "managed": false
+  "managed": false,
+  "label": "Glass behind windows"
  },
  {
   "id": "tile.enabled",
   "menu": "Windows",
-  "group": "Tiling",
+  "group": "Most used",
   "title": "Tile the windows",
   "help": "Windows on a monitor are arranged by the chosen layout, none over another.",
   "key": "enabled",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "label": "Arrange windows side by side"
+ },
+ {
+  "id": "tile.gap-inner",
+  "menu": "Windows",
+  "group": "Most used",
+  "title": "Gap between windows",
+  "help": "Space between tiled windows, in pixels (0-40).",
+  "key": "gap-inner",
+  "kind": "stepper",
+  "managed": false,
+  "label": "Space between windows"
  },
  {
   "id": "tile.layout",
   "menu": "Windows",
   "group": "Tiling",
   "title": "Layout",
-  "help": "How the windows are arranged: Dwindle (splits again and again), Master left/right, Center master, Grid, Three columns, Horizontal or Vertical split,…",
+  "help": "How the windows share the screen.",
   "key": "layout",
   "kind": "select",
-  "managed": false
- },
- {
-  "id": "tile.gap-inner",
-  "menu": "Windows",
-  "group": "Tiling",
-  "title": "Gap between windows",
-  "help": "Space between tiled windows, in pixels (0-40).",
-  "key": "gap-inner",
-  "kind": "stepper",
   "managed": false
  },
  {
@@ -2123,36 +1678,6 @@ export const INDEX = [
   "managed": false
  },
  {
-  "id": "tile.monitor-recovery",
-  "menu": "Windows",
-  "group": "Tiling",
-  "title": "Move windows back and forth when a monitor leaves and returns",
-  "help": "When a monitor is unplugged its windows go to the primary monitor, and go back to it when it returns.",
-  "key": "monitor-recovery",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "tile.rules-engine",
-  "menu": "Windows",
-  "group": "Tiling",
-  "title": "Use the advanced window rules",
-  "help": "Reads the rules in \"advanced-rules\" (conditions, priority, stop) on top of the simple ones.",
-  "key": "rules-engine",
-  "kind": "switch",
-  "managed": false
- },
- {
-  "id": "tile.advanced-rules",
-  "menu": "Windows",
-  "group": "Tiling",
-  "title": "Advanced window rules",
-  "help": "JSON list: {\"id\": \"calc\", \"conditions\": {\"appId\": \"org.gnome.Calculator\"}, \"actions\": {\"tile\": \"float\", \"above\": true}, \"priority\": 1, \"stop\": false}.",
-  "key": "advanced-rules",
-  "kind": "text",
-  "managed": false
- },
- {
   "id": "tile.animate",
   "menu": "Windows",
   "group": "Tiling",
@@ -2167,15 +1692,266 @@ export const INDEX = [
   "menu": "Windows",
   "group": "Tiling",
   "title": "Applications never tiled",
-  "help": "Window classes (the app id, like org.gnome.Calculator) that stay as they are: calculators, pickers and the like.",
+  "help": "Calculators, pickers and the like, by app id: org.gnome.Calculator.",
   "key": "floating-apps",
   "kind": "list",
   "managed": false
  },
  {
-  "id": "tile.shortcut-toggle",
+  "id": "tile.monitor-recovery",
   "menu": "Windows",
   "group": "Tiling",
+  "title": "Move windows back and forth when a monitor leaves and returns",
+  "help": "When a monitor is unplugged its windows go to the primary monitor, and go back to it when it returns.",
+  "key": "monitor-recovery",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "corners.global-rounded-corner-settings.enabled",
+  "menu": "Windows",
+  "group": "Corners and shadow",
+  "title": "Round window corners",
+  "help": "Off, only apps with their own rule are rounded.",
+  "key": "global-rounded-corner-settings",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "corners.global-rounded-corner-settings.keepRoundedCorners.maximized",
+  "menu": "Windows",
+  "group": "Corners and shadow",
+  "title": "Keep corners on maximized windows",
+  "help": "",
+  "key": "global-rounded-corner-settings",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "corners.global-rounded-corner-settings.keepRoundedCorners.fullscreen",
+  "menu": "Windows",
+  "group": "Corners and shadow",
+  "title": "Keep corners on full-screen windows",
+  "help": "",
+  "key": "global-rounded-corner-settings",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "corners.skip-libadwaita-app",
+  "menu": "Windows",
+  "group": "Corners and shadow",
+  "title": "Leave apps that round themselves",
+  "help": "They round their own corners.",
+  "key": "skip-libadwaita-app",
+  "kind": "switch",
+  "managed": false,
+  "was": "Skip GTK 4 (libadwaita) apps"
+ },
+ {
+  "id": "corners.skip-libhandy-app",
+  "menu": "Windows",
+  "group": "Corners and shadow",
+  "title": "Skip libhandy apps",
+  "help": "",
+  "key": "skip-libhandy-app",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "corners.border-width",
+  "menu": "Windows",
+  "group": "Corners and shadow",
+  "title": "Border width",
+  "help": "A line around every window. 0 is none.",
+  "key": "border-width",
+  "kind": "stepper",
+  "managed": false
+ },
+ {
+  "id": "corners.blacklist",
+  "menu": "Windows",
+  "group": "Corners and shadow",
+  "title": "Never round these apps",
+  "help": "Window classes.",
+  "key": "blacklist",
+  "kind": "list",
+  "managed": false
+ },
+ {
+  "id": "corners.shadows",
+  "menu": "Windows",
+  "group": "Corners and shadow",
+  "title": "Window shadow",
+  "help": "Focused and unfocused windows: offset, blur, spread and opacity.",
+  "key": "focused-shadow",
+  "kind": "dict",
+  "managed": false
+ },
+ {
+  "id": "windows.opacity",
+  "menu": "Windows",
+  "group": "Blur behind windows",
+  "title": "Glass opacity",
+  "help": "For the island, the dock and search. It does not fade windows.",
+  "key": "opacity",
+  "kind": "slider",
+  "managed": true
+ },
+ {
+  "id": "windows.blur",
+  "menu": "Windows",
+  "group": "Blur behind windows",
+  "title": "Blur windows",
+  "help": "Shows where a window is see-through by itself.",
+  "key": "blur",
+  "kind": "switch",
+  "managed": true
+ },
+ {
+  "id": "windows.blur-strength",
+  "menu": "Windows",
+  "group": "Blur behind windows",
+  "title": "Blur strength",
+  "help": "Behind windows and the dock. The island keeps its own.",
+  "key": "blur-strength",
+  "kind": "slider",
+  "managed": true
+ },
+ {
+  "id": "blur.whitelist",
+  "menu": "Windows",
+  "group": "Blur behind windows",
+  "title": "Only blur these apps",
+  "help": "Window classes, used when \"every app\" is off.",
+  "key": "whitelist",
+  "kind": "list",
+  "managed": false
+ },
+ {
+  "id": "blur.blacklist",
+  "menu": "Windows",
+  "group": "Blur behind windows",
+  "title": "Never blur these apps",
+  "help": "Window classes: video players and the like.",
+  "key": "blacklist",
+  "kind": "list",
+  "managed": false
+ },
+ {
+  "id": "blur.dynamic-opacity",
+  "menu": "Windows",
+  "group": "Blur behind windows",
+  "title": "Keep the focused window opaque",
+  "help": "No blur behind the window you are using, so it stays crisp.",
+  "key": "dynamic-opacity",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "blur.unblur-when-fullscreen",
+  "menu": "Windows",
+  "group": "Blur behind windows",
+  "title": "Unblur full-screen apps",
+  "help": "No blur behind a full-screen window (a game, a video).",
+  "key": "unblur-when-fullscreen",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "blur.blur-menus",
+  "menu": "Windows",
+  "group": "Blur behind windows",
+  "title": "Blur application menus",
+  "help": "GTK popovers and the like.",
+  "key": "blur-menus",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "blur.blur-on-overview",
+  "menu": "Windows",
+  "group": "Blur behind windows",
+  "title": "Blur apps in the overview",
+  "help": "Keep the blur behind windows while the Overview is open.",
+  "key": "blur-on-overview",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "tile.rules-engine",
+  "menu": "Windows",
+  "group": "Window rules",
+  "title": "Use the advanced window rules",
+  "help": "Reads the rules in \"advanced-rules\" (conditions, priority, stop) on top of the simple ones.",
+  "key": "rules-engine",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "tile.advanced-rules",
+  "menu": "Windows",
+  "group": "Window rules",
+  "title": "Advanced window rules",
+  "help": "JSON list: {\"id\": \"calc\", \"conditions\": {\"appId\": \"org.gnome.Calculator\"}, \"actions\": {\"tile\": \"float\", \"above\": true}, \"priority\": 1, \"stop\": false}.",
+  "key": "advanced-rules",
+  "kind": "text",
+  "managed": false
+ },
+ {
+  "id": "island.restore-session",
+  "menu": "Windows",
+  "group": "At login",
+  "title": "Open the applications that were open at the next login",
+  "help": "With their windows where they were, a few seconds after you log in.",
+  "key": "restore-session",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "island.restore-positions",
+  "menu": "Windows",
+  "group": "At login",
+  "title": "Put the windows back where they were",
+  "help": "A restored application's first window goes back to its workspace, monitor, size and place.",
+  "key": "restore-positions",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "island.restore-session-delay",
+  "menu": "Windows",
+  "group": "At login",
+  "title": "Wait before restoring the session, in seconds",
+  "help": "How long after the session is up the applications are started again, so that what starts by itself is there first (1-60)",
+  "key": "restore-session-delay",
+  "kind": "stepper",
+  "managed": false
+ },
+ {
+  "id": "island.restore-session-exclude",
+  "menu": "Windows",
+  "group": "At login",
+  "title": "Applications not to restore",
+  "help": "Desktop file ids (org.gnome.Nautilus.desktop) that are neither remembered nor opened again.",
+  "key": "restore-session-exclude",
+  "kind": "list",
+  "managed": false
+ },
+ {
+  "id": "niro.switcher-shortcut",
+  "menu": "Windows",
+  "group": "Shortcuts",
+  "title": "Window switcher",
+  "help": "A shortcut that opens a switcher with a live picture of every window, most recently used first.",
+  "key": "switcher-shortcut",
+  "kind": "shortcut",
+  "managed": false
+ },
+ {
+  "id": "tile.shortcut-toggle",
+  "menu": "Windows",
+  "group": "Shortcuts",
   "title": "Tiling on or off",
   "help": "Turns the tiling of windows on and off.",
   "key": "shortcut-toggle",
@@ -2185,7 +1961,7 @@ export const INDEX = [
  {
   "id": "tile.shortcut-layout",
   "menu": "Windows",
-  "group": "Tiling",
+  "group": "Shortcuts",
   "title": "Next layout",
   "help": "Goes to the next layout in the list.",
   "key": "shortcut-layout",
@@ -2195,7 +1971,7 @@ export const INDEX = [
  {
   "id": "tile.shortcut-promote",
   "menu": "Windows",
-  "group": "Tiling",
+  "group": "Shortcuts",
   "title": "Make the window the main one",
   "help": "Moves the focused window to the first place: the main window of the Master layouts.",
   "key": "shortcut-promote",
@@ -2205,7 +1981,7 @@ export const INDEX = [
  {
   "id": "tile.shortcut-float",
   "menu": "Windows",
-  "group": "Tiling",
+  "group": "Shortcuts",
   "title": "Float or tile the window",
   "help": "Takes the focused window out of the tiling, or puts it back.",
   "key": "shortcut-float",
@@ -2215,7 +1991,7 @@ export const INDEX = [
  {
   "id": "tile.shortcut-grow",
   "menu": "Windows",
-  "group": "Tiling",
+  "group": "Shortcuts",
   "title": "Bigger main window",
   "help": "Makes the main window of the Master layouts bigger.",
   "key": "shortcut-grow",
@@ -2225,7 +2001,7 @@ export const INDEX = [
  {
   "id": "tile.shortcut-shrink",
   "menu": "Windows",
-  "group": "Tiling",
+  "group": "Shortcuts",
   "title": "Smaller main window",
   "help": "Makes the main window of the Master layouts smaller.",
   "key": "shortcut-shrink",
@@ -2235,7 +2011,7 @@ export const INDEX = [
  {
   "id": "tile.shortcut-switcher",
   "menu": "Windows",
-  "group": "Tiling",
+  "group": "Shortcuts",
   "title": "Layout switcher",
   "help": "Opens the list of layouts: type to search, arrows and Enter, or click, to apply one to this workspace.",
   "key": "shortcut-switcher",
@@ -2245,7 +2021,7 @@ export const INDEX = [
  {
   "id": "tile.shortcut-focus-left",
   "menu": "Windows",
-  "group": "Tiling",
+  "group": "Shortcuts",
   "title": "Focus the window on the left",
   "help": "Moves the focus to the tiled window nearest on the left.",
   "key": "shortcut-focus-left",
@@ -2255,7 +2031,7 @@ export const INDEX = [
  {
   "id": "tile.shortcut-focus-right",
   "menu": "Windows",
-  "group": "Tiling",
+  "group": "Shortcuts",
   "title": "Focus the window on the right",
   "help": "Moves the focus to the tiled window nearest on the right.",
   "key": "shortcut-focus-right",
@@ -2265,7 +2041,7 @@ export const INDEX = [
  {
   "id": "tile.shortcut-focus-up",
   "menu": "Windows",
-  "group": "Tiling",
+  "group": "Shortcuts",
   "title": "Focus the window above",
   "help": "Moves the focus to the tiled window nearest above.",
   "key": "shortcut-focus-up",
@@ -2275,7 +2051,7 @@ export const INDEX = [
  {
   "id": "tile.shortcut-focus-down",
   "menu": "Windows",
-  "group": "Tiling",
+  "group": "Shortcuts",
   "title": "Focus the window below",
   "help": "Moves the focus to the tiled window nearest below.",
   "key": "shortcut-focus-down",
@@ -2285,7 +2061,7 @@ export const INDEX = [
  {
   "id": "tile.shortcut-swap-left",
   "menu": "Windows",
-  "group": "Tiling",
+  "group": "Shortcuts",
   "title": "Swap with the window on the left",
   "help": "Trades places with the tiled window nearest on the left.",
   "key": "shortcut-swap-left",
@@ -2295,7 +2071,7 @@ export const INDEX = [
  {
   "id": "tile.shortcut-swap-right",
   "menu": "Windows",
-  "group": "Tiling",
+  "group": "Shortcuts",
   "title": "Swap with the window on the right",
   "help": "Trades places with the tiled window nearest on the right.",
   "key": "shortcut-swap-right",
@@ -2305,7 +2081,7 @@ export const INDEX = [
  {
   "id": "tile.shortcut-swap-up",
   "menu": "Windows",
-  "group": "Tiling",
+  "group": "Shortcuts",
   "title": "Swap with the window above",
   "help": "Trades places with the tiled window nearest above.",
   "key": "shortcut-swap-up",
@@ -2315,7 +2091,7 @@ export const INDEX = [
  {
   "id": "tile.shortcut-swap-down",
   "menu": "Windows",
-  "group": "Tiling",
+  "group": "Shortcuts",
   "title": "Swap with the window below",
   "help": "Trades places with the tiled window nearest below.",
   "key": "shortcut-swap-down",
@@ -2323,21 +2099,126 @@ export const INDEX = [
   "managed": false
  },
  {
+  "id": "niro.search-shortcut",
+  "menu": "Search",
+  "group": "Most used",
+  "title": "Search shortcut",
+  "help": "Opens the application search.",
+  "key": "search-shortcut",
+  "kind": "shortcut",
+  "managed": false,
+  "label": "Opens with"
+ },
+ {
+  "id": "niro.search-language",
+  "menu": "Search",
+  "group": "Most used",
+  "title": "Language of Search answers",
+  "help": "The language of dates, weather and times that Search works out.",
+  "key": "search-language",
+  "kind": "select",
+  "managed": false,
+  "label": "Language of answers"
+ },
+ {
+  "id": "niro.tools-above-apps",
+  "menu": "Search",
+  "group": "Most used",
+  "title": "Tools above applications",
+  "help": "Search shows what it works out itself (a password, a UUID, a hash, a date) above matching applications.",
+  "key": "tools-above-apps",
+  "kind": "switch",
+  "managed": false,
+  "label": "Show answers above apps"
+ },
+ {
   "id": "emoji.emoji-keybind",
   "menu": "Search",
-  "group": "Emoji Picker",
+  "group": "Most used",
   "title": "Open the emoji picker",
   "help": "Super+. and Super+; by default, as on Windows. Add or change them here.",
   "key": "emoji-keybind",
   "kind": "shortcut",
+  "managed": false,
+  "label": "Emoji open with"
+ },
+ {
+  "id": "niro.world-clock-cities",
+  "menu": "Search",
+  "group": "Answers and tools",
+  "title": "World clock cities",
+  "help": "The cities Search shows for \"world\", separated by commas (up to eight).",
+  "key": "world-clock-cities",
+  "kind": "text",
+  "managed": false
+ },
+ {
+  "id": "niro.weather-days",
+  "menu": "Search",
+  "group": "Answers and tools",
+  "title": "Weather days",
+  "help": "How many days of forecast Search shows for a city (1 to 7).",
+  "key": "weather-days",
+  "kind": "stepper",
+  "managed": false
+ },
+ {
+  "id": "niro.widgets-in-search",
+  "menu": "Search",
+  "group": "Answers and tools",
+  "title": "Widgets in Search",
+  "help": "Processor, memory, load and battery, only when you ask.",
+  "key": "widgets-in-search",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "niro.audio-router",
+  "menu": "Search",
+  "group": "Answers and tools",
+  "title": "Audio router actions",
+  "help": "Set the volume of one app, or move its sound to another output.",
+  "key": "audio-router",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "niro.universal-hud",
+  "menu": "Search",
+  "group": "Answers and tools",
+  "title": "Let programs show a level",
+  "help": "Macros and plans can show a message or a level on screen.",
+  "key": "universal-hud",
+  "kind": "switch",
+  "managed": false,
+  "was": "On-screen display action"
+ },
+ {
+  "id": "niro.kill-protected",
+  "menu": "Search",
+  "group": "Answers and tools",
+  "title": "Processes \"kill\" never offers",
+  "help": "Names of programs, separated by commas, that Search never offers to stop, besides the desktop itself and the system, which are always left out.",
+  "key": "kill-protected",
+  "kind": "text",
+  "managed": false
+ },
+ {
+  "id": "niro.ha-url",
+  "menu": "Search",
+  "group": "Answers and tools",
+  "title": "Home Assistant address",
+  "help": "The address of your Home Assistant (http://homeassistant.local:8123).",
+  "key": "ha-url",
+  "kind": "text",
   "managed": false
  },
  {
   "id": "emoji.active-keybind",
   "menu": "Search",
-  "group": "Emoji Picker",
+  "group": "Emoji",
   "title": "Open with the shortcut",
-  "help": "Off: the picker only opens from its icon in the top bar.",
+  "help": "Off, it only opens from its icon in the top bar.",
   "key": "active-keybind",
   "kind": "switch",
   "managed": false
@@ -2345,7 +2226,7 @@ export const INDEX = [
  {
   "id": "emoji.always-show",
   "menu": "Search",
-  "group": "Emoji Picker",
+  "group": "Emoji",
   "title": "Show the picker's icon",
   "help": "The smiley in the top bar. Off: only the shortcut opens it.",
   "key": "always-show",
@@ -2355,7 +2236,7 @@ export const INDEX = [
  {
   "id": "emoji.window-location",
   "menu": "Search",
-  "group": "Emoji Picker",
+  "group": "Emoji",
   "title": "Where it opens",
   "help": "Under the top bar, or next to the text cursor.",
   "key": "window-location",
@@ -2365,9 +2246,9 @@ export const INDEX = [
  {
   "id": "emoji.position",
   "menu": "Search",
-  "group": "Emoji Picker",
+  "group": "Emoji",
   "title": "Order of the pieces",
-  "help": "Search and the recent row above the emoji, or below them. Takes effect the next time the emoji extension starts (log out and in).",
+  "help": "Search and recent emoji above the rest, or below. From the next login.",
   "key": "position",
   "kind": "select",
   "managed": false
@@ -2375,7 +2256,7 @@ export const INDEX = [
  {
   "id": "emoji.nbcols",
   "menu": "Search",
-  "group": "Emoji Picker",
+  "group": "Emoji",
   "title": "Emoji per row",
   "help": "How many emoji fit in a row of the picker.",
   "key": "nbcols",
@@ -2385,7 +2266,7 @@ export const INDEX = [
  {
   "id": "emoji.emojisize",
   "menu": "Search",
-  "group": "Emoji Picker",
+  "group": "Emoji",
   "title": "Size of the emoji",
   "help": "In pixels.",
   "key": "emojisize",
@@ -2395,7 +2276,7 @@ export const INDEX = [
  {
   "id": "emoji.recent-rows",
   "menu": "Search",
-  "group": "Emoji Picker",
+  "group": "Emoji",
   "title": "Rows of recent emoji",
   "help": "How many rows of the emoji used last are kept above the list.",
   "key": "recent-rows",
@@ -2405,9 +2286,9 @@ export const INDEX = [
  {
   "id": "emoji.paste-on-select",
   "menu": "Search",
-  "group": "Emoji Picker",
+  "group": "Emoji",
   "title": "Paste when one is picked",
-  "help": "Off: it is only copied, and you paste it yourself.",
+  "help": "Off, it is only copied and you paste it yourself.",
   "key": "paste-on-select",
   "kind": "switch",
   "managed": false
@@ -2415,7 +2296,7 @@ export const INDEX = [
  {
   "id": "emoji.keep-open",
   "menu": "Search",
-  "group": "Emoji Picker",
+  "group": "Emoji",
   "title": "Stay open after a pick",
   "help": "Pick several in a row.",
   "key": "keep-open",
@@ -2425,10 +2306,160 @@ export const INDEX = [
  {
   "id": "emoji.copy-on-close",
   "menu": "Search",
-  "group": "Emoji Picker",
+  "group": "Emoji",
   "title": "Copy several at once",
   "help": "Right-click or Shift+Enter collects; the whole is copied when the picker closes.",
   "key": "copy-on-close",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "niro.snip-shortcut",
+  "menu": "Search",
+  "group": "Screenshots",
+  "title": "Snip shortcut",
+  "help": "Takes a screenshot and opens it for marking up (Niro Snip).",
+  "key": "snip-shortcut",
+  "kind": "shortcut",
+  "managed": false
+ },
+ {
+  "id": "niro.snip-history",
+  "menu": "Search",
+  "group": "Screenshots",
+  "title": "Keep a history of snips",
+  "help": "The last 30, in your data folder. A screenshot can hold private things.",
+  "key": "snip-history",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "niro.snip-history-keep",
+  "menu": "Search",
+  "group": "Screenshots",
+  "title": "Snips kept in the history",
+  "help": "How many screenshots the history keeps when it is on (5 to 200); the oldest go first.",
+  "key": "snip-history-keep",
+  "kind": "stepper",
+  "managed": false
+ },
+ {
+  "id": "niro.snip-upload-url",
+  "menu": "Search",
+  "group": "Screenshots",
+  "title": "Upload address",
+  "help": "Where the Upload button sends a picture. Empty is no upload.",
+  "key": "snip-upload-url",
+  "kind": "text",
+  "managed": false
+ },
+ {
+  "id": "niro.smart-clipboard",
+  "menu": "Search",
+  "group": "Clipboard and shelf",
+  "title": "Keep secrets out of the clipboard history",
+  "help": "Takes out what looks like a password, a key or a card number, within a minute.",
+  "key": "smart-clipboard",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "niro.smart-clipboard-minutes",
+  "menu": "Search",
+  "group": "Clipboard and shelf",
+  "title": "Forget unpinned clipboard items after",
+  "help": "Needs \"Keep secrets out of the clipboard history\".",
+  "key": "smart-clipboard-minutes",
+  "kind": "stepper",
+  "managed": false
+ },
+ {
+  "id": "niro.shelf-collections",
+  "menu": "Search",
+  "group": "Clipboard and shelf",
+  "title": "Shelf collections",
+  "help": "Named lists of files, links and short texts.",
+  "key": "shelf-collections",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "niro.adaptive-suggestions",
+  "menu": "Search",
+  "group": "Suggestions and automation",
+  "title": "Suggest a profile from the application in front",
+  "help": "One row in Search, like Gaming for a game. Nothing is applied by itself.",
+  "key": "adaptive-suggestions",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "niro.adaptive-live",
+  "menu": "Search",
+  "group": "Suggestions and automation",
+  "title": "Watch for suggestions while you work",
+  "help": "Needs \"Suggest a profile from the application in front\".",
+  "key": "adaptive-live",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "island.game-mode",
+  "menu": "Search",
+  "group": "Suggestions and automation",
+  "title": "Game Mode",
+  "help": "Full power, Do Not Disturb and the Gaming profile while a game runs.",
+  "key": "game-mode",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "niro.flow-events",
+  "menu": "Search",
+  "group": "Suggestions and automation",
+  "title": "Tell Niro Flow about desktop events",
+  "help": "So that a workflow can start from them. Never window titles or text.",
+  "key": "flow-events",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "niro.permissions-enforced",
+  "menu": "Search",
+  "group": "Privacy and permissions",
+  "title": "Ask before other programs use Search actions",
+  "help": "Once or always, for each kind of thing a program wants to do.",
+  "key": "permissions-enforced",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "niro.privacy-dashboard",
+  "menu": "Search",
+  "group": "Privacy and permissions",
+  "title": "Privacy overview in Search",
+  "help": "Type \"privacy\" to see what uses the microphone, the camera or the screen.",
+  "key": "privacy-dashboard",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "niro.privacy-history",
+  "menu": "Search",
+  "group": "Privacy and permissions",
+  "title": "Remember privacy events",
+  "help": "Needs \"Privacy overview in Search\".",
+  "key": "privacy-history",
+  "kind": "switch",
+  "managed": false
+ },
+ {
+  "id": "niro.perf-recording",
+  "menu": "Search",
+  "group": "Privacy and permissions",
+  "title": "Record performance history",
+  "help": "A reading every 30 seconds, in memory only.",
+  "key": "perf-recording",
   "kind": "switch",
   "managed": false
  }

@@ -6,6 +6,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk?version=4.0';
 
+import {askFirst} from './components.js';
 import {CATALOG} from './catalog.js';
 import {describeValue, diff, stalePartsAffected, summarize, validateProfile} from './profileLogic.js';
 import type {Change, Summary} from './profileLogic.js';
@@ -17,9 +18,9 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export function profilesPage(engine: ProfileEngine, ctx) {
     const byId = new Map(CATALOG.map(i => [i.id, i]));
-    const root = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 18, margin_top: 18, margin_bottom: 24, margin_start: 18, margin_end: 18});
+    const root = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 18, margin_top: 4, margin_bottom: 16, margin_start: 16, margin_end: 16});
     const scroller = new Gtk.ScrolledWindow({hscrollbar_policy: Gtk.PolicyType.NEVER, vexpand: true,
-        child: new Adw.Clamp({child: root, maximum_size: 860, tightening_threshold: 600})});
+        child: new Adw.Clamp({child: root, maximum_size: 760, tightening_threshold: 760})});
 
     // ---- Dialogs
     const failure = (title: string, message: string) => {
@@ -67,7 +68,10 @@ export function profilesPage(engine: ProfileEngine, ctx) {
     const report = (name: string, result) => {
         if (result.ok) {
             const t = result.changed.length ? `Applied "${name}": ${plural(result.changed.length, 'setting')} changed` : `"${name}" already matches`;
-            ctx.toast(t, result.changed.length ? () => undoLast() : undefined, 'Undo');
+            // the backup made just before is the way back, for the toast's Undo and the header's
+            const last = result.changed.length ? engine.backups()[0] : null;
+            const undo = last && ctx.undoable(name, () => { const r = engine.restore(last.file); if (!r.ok) throw new Error(`"${r.failed.title}" could not be written: ${r.failed.error}`); refresh(); });
+            ctx.toast(t, undo ?? undefined, 'Undo');
             const pending = stalePartsAffected(result.changed, ctx.stale ?? [], CATALOG);
             const lines = [...(result.skipped ?? []).map(s => `Left out, not a valid value: ${s}`), ...(result.notes ?? []).map(n => n.text), ...(pending.length ? [`${pending.join(', ')} ${pending.length === 1 ? 'has' : 'have'} an update that loads at your next login: until then these settings are read by the older version.`] : [])];
             if (lines.length) failure('Applied, with notes', lines.join('\n\n'));
@@ -80,16 +84,13 @@ export function profilesPage(engine: ProfileEngine, ctx) {
         refresh();
     };
 
-    const undoLast = () => {
-        const last = engine.backups()[0];
-        if (last) attempt('Undo failed', () => { const r = engine.restore(last.file); report('the backup', r); });
-    };
-
     const apply = (profile) => {
         const target = engine.settingsOf(profile);
         const changes = engine.preview(target);
-        confirm(`Apply "${profile.name}"?`, changes, 'Apply', () => attempt('Apply failed', () => report(profile.name, engine.apply(profile.id))),
-            summarize(changes, {...engine.capture(), ...target}, engine.items, ctx.stale ?? []));
+        const go = () => attempt('Apply failed', () => report(profile.name, engine.apply(profile.id)));
+        const sum = summarize(changes, {...engine.capture(), ...target}, engine.items, ctx.stale ?? []);
+        // one click when there is nothing to warn about: Undo takes it back
+        if (!sum.conflicts.length && !sum.login) go(); else confirm(`Apply "${profile.name}"?`, changes, 'Apply', go, sum);
     };
 
     const ask = (title: string, body: string, initial: string, verb: string, go: (text: string, menus: string[]) => void, scopes = false) => {
@@ -139,7 +140,7 @@ export function profilesPage(engine: ProfileEngine, ctx) {
 
     // ---- The pieces of the page
     const status = new Adw.PreferencesGroup();
-    const actions = new Gtk.Box({spacing: 8, halign: Gtk.Align.START});
+    const actions = new Gtk.Box({spacing: 8, halign: Gtk.Align.START});   // (in the group, under its rows)
     const cards = new Gtk.FlowBox({selection_mode: Gtk.SelectionMode.NONE, max_children_per_line: 3, min_children_per_line: 1, column_spacing: 12, row_spacing: 12, homogeneous: true, valign: Gtk.Align.START});
     const backupsGroup = new Adw.PreferencesGroup({title: 'Backups', description: 'A backup is made before every profile is applied or restored. The last 10 are kept.'});
     const backupsExpander = new Adw.ExpanderRow({title: 'Backups', subtitle: 'Restore an earlier state of every setting'});
@@ -160,7 +161,7 @@ export function profilesPage(engine: ProfileEngine, ctx) {
     [newBtn, importBtn, backupBtn].forEach(b => actions.append(b));
 
     const card = (p, active: boolean, modified: boolean) => {
-        const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 8, margin_top: 14, margin_bottom: 14, margin_start: 14, margin_end: 14});
+        const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 8, margin_top: 12, margin_bottom: 12, margin_start: 12, margin_end: 12});
         const head = new Gtk.Box({spacing: 8});
         head.append(new Gtk.Label({label: p.name, xalign: 0, hexpand: true, css_classes: ['title-4'], ellipsize: 3, max_width_chars: 20}));
         if (active) head.append(new Gtk.Label({label: modified ? 'Active · modified' : 'Active', css_classes: [modified ? 'warning' : 'success', 'caption-heading']}));
@@ -177,7 +178,7 @@ export function profilesPage(engine: ProfileEngine, ctx) {
         menu.append('Rename…', `p.rename::${p.id}`); menu.append('Duplicate', `p.duplicate::${p.id}`);
         menu.append('Update from current settings', `p.update::${p.id}`); menu.append('Export…', `p.export::${p.id}`);
         menu.append('Delete', `p.delete::${p.id}`);
-        const more = new Gtk.MenuButton({icon_name: 'view-more-symbolic', css_classes: ['flat'], menu_model: menu, tooltip_text: 'More'});
+        const more = new Gtk.MenuButton({icon_name: 'view-more-symbolic', css_classes: ['niro-round'], menu_model: menu, tooltip_text: 'More'});
         more.update_property([Gtk.AccessibleProperty.LABEL], [`More actions for ${p.name}`]);
         row.append(more);
         box.append(row);
@@ -206,10 +207,7 @@ export function profilesPage(engine: ProfileEngine, ctx) {
     act('export', p => fileDialog('Export profile', true, `${p.id}.json`, path => attempt('Not exported', () => { engine.exportTo(p.id, path); ctx.toast(`Exported to ${path}`); })));
     act('delete', p => {
         if (protectedMsg(p)) return;
-        const d = Adw.AlertDialog.new(`Delete "${p.name}"?`, 'The profile file is removed. Your current settings are not changed.');
-        d.add_response('cancel', 'Cancel'); d.add_response('go', 'Delete'); d.set_response_appearance('go', Adw.ResponseAppearance.DESTRUCTIVE);
-        d.connect('response', (_d, r) => r === 'go' && attempt('Not deleted', () => { engine.remove(p.id); refresh(); }));
-        d.present(ctx.window);
+        askFirst(ctx, `Delete "${p.name}"?`, 'The profile file is removed. Your current settings are not changed.', 'Delete', () => attempt('Not deleted', () => { engine.remove(p.id); refresh(); }));
     });
     scroller.insert_action_group('p', group);
 
@@ -264,20 +262,15 @@ export function profilesPage(engine: ProfileEngine, ctx) {
                 const target = validateProfile({format: 'niro-profile', version: 1, name: 'backup', settings: stored}, CATALOG, true).profile.settings;
                 { const changes = engine.preview(target); confirm(`Restore "${b.label}"?`, changes, 'Restore', () => attempt('Restore failed', () => report('the backup', engine.restore(b.file))), summarize(changes, {...engine.capture(), ...target}, engine.items, ctx.stale ?? [], 'The settings as they are now are backed up first.')); }
             }));
-            const del = new Gtk.Button({icon_name: 'user-trash-symbolic', css_classes: ['flat'], valign: Gtk.Align.CENTER, tooltip_text: 'Delete this backup'});
+            const del = new Gtk.Button({icon_name: 'user-trash-symbolic', css_classes: ['niro-round', 'niro-quiet'], valign: Gtk.Align.CENTER, tooltip_text: 'Delete this backup'});
             del.update_property([Gtk.AccessibleProperty.LABEL], [`Delete backup ${b.label}`]);
-            del.connect('clicked', () => {   // (a backup is what brings settings back: not removed by one stray click)
-                const d = Adw.AlertDialog.new(`Delete the backup "${b.label}"?`, 'The file is removed for good. Your current settings are not changed.');
-                d.add_response('cancel', 'Cancel'); d.add_response('go', 'Delete'); d.set_response_appearance('go', Adw.ResponseAppearance.DESTRUCTIVE);
-                d.connect('response', (_d, r) => r === 'go' && attempt('Not deleted', () => { engine.deleteBackup(b.file); refresh(); }));
-                d.present(ctx.window);
-            });
+            del.connect('clicked', () => askFirst(ctx, `Delete the backup "${b.label}"?`, 'The file is removed for good. Your current settings are not changed.', 'Delete', () => attempt('Not deleted', () => { engine.deleteBackup(b.file); refresh(); })));
             row.add_suffix(restore); row.add_suffix(del);
             backupsExpander.add_row(row); backupRows.push(row);
         }
     }
 
-    root.append(status); root.append(actions); root.append(cards);
+    status.add(actions); root.append(status); root.append(cards);
     const bg = new Adw.PreferencesGroup(); bg.add(backupsExpander); root.append(bg);
 
     // the settings can change from anywhere (the other pages, gsettings): look again a moment after the last change

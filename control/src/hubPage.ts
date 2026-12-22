@@ -5,8 +5,10 @@
 // and counts, never a notification's title or text.
 import Adw from 'gi://Adw?version=1';
 import GLib from 'gi://GLib';
+import GObject from 'gi://GObject';
 import Gtk from 'gi://Gtk?version=4.0';
 
+import {askFirst} from './components.js';
 import {DBusHubBackend} from './hubBackend.js';
 import {createHub, RULE_VERDICTS} from './hubLogic.js';
 
@@ -44,16 +46,16 @@ export function hubPage(model, ctx, backend = new DBusHubBackend(), settings = m
     retry.connect('clicked', () => hub.refresh());
     stack.add_named(status, 'status');
 
-    const body = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 18, margin_top: 18, margin_bottom: 24, margin_start: 18, margin_end: 18});
-    stack.add_named(new Gtk.ScrolledWindow({hscrollbar_policy: Gtk.PolicyType.NEVER, vexpand: true, child: new Adw.Clamp({child: body, maximum_size: 860, tightening_threshold: 600})}), 'main');
+    const body = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 18, margin_top: 4, margin_bottom: 16, margin_start: 16, margin_end: 16});
+    stack.add_named(new Gtk.ScrolledWindow({hscrollbar_policy: Gtk.PolicyType.NEVER, vexpand: true, child: new Adw.Clamp({child: body, maximum_size: 760, tightening_threshold: 760})}), 'main');
 
-    const banner = new Adw.Banner({revealed: false}); banner.set_name('hub-banner');
+    const banner = new Adw.Banner({revealed: false}); banner.bind_property('revealed', banner, 'visible', GObject.BindingFlags.SYNC_CREATE);   // (hidden it still takes the space between two parts) banner.set_name('hub-banner');
     banner.connect('button-clicked', () => hub.dismissNotice());
     // typed values survive a redraw (a rule added, a refresh) so a half-written form is not wiped
     const form = {app: '', verdict: 0, from: '22:00', to: '07:00', snoozeApp: '', minutes: '30'};
     const problems = {rule: '', quiet: '', snooze: ''};
 
-    const button = (label, fn, css = ['flat'], name = null) => {
+    const button = (label, fn, css = [], name = null) => {
         const b = new Gtk.Button({label, valign: Gtk.Align.CENTER, css_classes: css}); if (name) b.set_name(name);
         b.connect('clicked', fn); return b;
     };
@@ -112,7 +114,7 @@ export function hubPage(model, ctx, backend = new DBusHubBackend(), settings = m
         const seenRow = new Adw.ActionRow({title: S.seen === null ? 'Not counted yet' : `${S.seen} notification${S.seen === 1 ? '' : 's'}`, subtitle: S.apps.length ? '' : 'Nothing has arrived yet.', subtitle_lines: 0}); seenRow.set_name('hub-seen');
         seen.add(seenRow);
         S.apps.forEach(a => { const r = new Adw.ActionRow({title: esc(a.app), subtitle: `${a.count} notification${a.count === 1 ? '' : 's'}`}); r.set_name(`hub-app:${a.app}`); seen.add(r); });
-        seen.set_header_suffix(button('Clear', () => hub.clearHistory(), ['flat'], 'hub-clear'));
+        seen.set_header_suffix(button('Clear…', () => askFirst(ctx, 'Clear what was seen?', 'The counts start again from nothing. The rules stay.', 'Clear', () => hub.clearHistory()), [], 'hub-clear'));
 
         // ---- rules
         const rules = group('Rules', 'What happens to an application\'s notifications. * means every application.');
@@ -120,7 +122,7 @@ export function hubPage(model, ctx, backend = new DBusHubBackend(), settings = m
         else if (!S.rules.length) { const r = new Adw.ActionRow({title: 'No rules yet', subtitle: 'Every notification shows as usual.'}); r.set_name('hub-no-rules'); rules.add(r); }
         for (const rule of S.rules) {
             const r = new Adw.ActionRow({title: esc(rule.app), subtitle: VERDICT_TEXT[rule.verdict] ?? rule.verdict}); r.set_name(`hub-rule:${rule.app}`);
-            const rm = button('Remove', () => hub.removeRule(rule.app), ['flat', 'destructive-action'], `hub-remove:${rule.app}`);
+            const rm = button('Remove', () => askFirst(ctx, `Remove the rule for ${rule.app}?`, 'Its notifications show as they do without a rule.', 'Remove', () => hub.removeRule(rule.app)), ['destructive-action'], `hub-remove:${rule.app}`);
             rm.set_sensitive(!busy());
             rm.update_property([Gtk.AccessibleProperty.LABEL], [`Remove the rule for ${rule.app}`]);
             r.add_suffix(rm); rules.add(r);
@@ -139,7 +141,7 @@ export function hubPage(model, ctx, backend = new DBusHubBackend(), settings = m
         // ---- quiet hours
         const quiet = group('Quiet hours', 'No banners between two times each day. Urgent notifications still show.');
         const qState = new Adw.ActionRow({title: S.quiet ? `Quiet from ${S.quiet.from} to ${S.quiet.to}` : 'Quiet hours are off', title_lines: 0}); qState.set_name('hub-quiet-state');
-        if (S.quiet) qState.add_suffix(button('Turn off', () => hub.clearQuiet(), ['flat'], 'hub-quiet-off'));
+        if (S.quiet) qState.add_suffix(button('Turn off', () => hub.clearQuiet(), [], 'hub-quiet-off'));
         quiet.add(qState);
         const qRow = new Adw.ActionRow({title: S.quiet ? 'Change the hours' : 'Set the hours', subtitle: 'HH:MM, 24 hours', title_lines: 0}); qRow.set_name('hub-quiet-row');
         const setQ = button('Set', async () => { problems.quiet = await hub.setQuiet(form.from, form.to) ?? ''; render(); }, ['suggested-action'], 'hub-quiet-set');
