@@ -39,7 +39,9 @@ All sizes are logical pixels.
 | Compact, hanging | as wide as it shows, at least 164 × (P + 30; Settings 24–40) | 16 | 10 | As above |
 | Peek (alert) | fits its content, up to 380 wide × (P + 56); 56 high off a black bar; 12 px round the badge on every side, and the value or button as far from the right edge | 28 | 13 | Badge · title/subtitle (a notification's words on up to two lines) · value, level bar or button, centred |
 | Peek with buttons | fits its words up to 440, its buttons whole up to 560; buttons that don't fit go on to a line below; 16 px round one lit along its edges | 28 | 13 | Badge · title/subtitle · code · small buttons under the words, from the left |
-| Expanded | at least 600 × (P + 170) on every page; wider when its tabs and status need room (about 650 with the usual tabs); 720 for lyrics. With Settings → Appearance → Size on Large, 720 wide (840 for lyrics) × (P + 230): every page 210 tall, each laid out for the room (the cover and the timer's ring 146 px, the month's days 24 px (22 with six weeks), more rows of notifications and reminders, the call's window copy larger), the type its usual size and the clipboard's cards theirs (107 px, from the top) | 32 | 22 | Header row (tabs) · page, 20 px in from the sides and the bottom |
+| Card | 380 × 140 (All: 380 × 212), 440 wide on Large | 28 | 13 | One page at a glance: its mark and name, one big line, a bar, what is next and at most three buttons |
+| Circles | as tall as the closed island (32 beside the open one), 8 px from its ends | round | – | What else runs, each with its progress round it; open, All on the right |
+| Expanded | at least 600 × (P + 170) on every page; wider when its heading and status need room; 720 for lyrics. With Settings → Appearance → Size on Large, 720 wide (840 for lyrics) × (P + 230): every page 210 tall, each laid out for the room (the cover and the timer's ring 146 px, the month's days 24 px (22 with six weeks), more rows of notifications and reminders, the call's window copy larger), the type its usual size and the clipboard's cards theirs (107 px, from the top) | 28 | 22 | Header row (whose page it is) · page, 20 px in from the sides and the bottom |
 
 Every width is even, so the island sits centred on its display to the pixel.
 
@@ -51,8 +53,8 @@ bar setting; hanging, 6 px below the bar, 32 tall; on a display without the bar,
 clock and signs are the notch's: the bar's size inside it (a 15 px clock, a 22 px cover), larger off it
 (17 px, 24 px). Closed, its ends are half its height round; an alert, the open island and the
 assistant grow down from where it sits, their corners as in the table on all four sides (no larger
-than half their height), the open island with a header of its own (32 px) 8 px down, its tabs 11 px from
-the pill's edge and clear of its corners, its pages 20 px from the sides and the bottom as the notch's. It never blends into a
+than half their height), the open island with a header of its own (32 px) 8 px down, its heading
+clear of its corners, its pages 20 px from the sides and the bottom as the notch's. It never blends into a
 black bar, and a faint hairline (lit from above) sets it apart from what is behind it on black too.
 The island itself still starts at the top, so the room above a pill takes the pointer like the rest
 (auto-hide's band, hovering).
@@ -201,19 +203,20 @@ place, dimmed, so the layout never jumps.
 | Two-finger swipe up / down on an alert | Put it away / open it | – |
 | Super+V (GNOME's calendar shortcut) | Open the Calendar page, held open (Settings → Island → Shortcuts may give it to the clipboard history instead, search ready, pressed on the Shelf's row; with the page it opens left out of the island, it opens the other one) | Close; on another page, turn to this one |
 | Super+I (Settings: any shortcut) | Ask the assistant; typing while it listens types the request instead | Speak again |
-| Click a tab | – | Go to that page |
-| Ctrl+Tab, Ctrl+Shift+Tab (or Ctrl+Page Down / Up), held open from the keyboard | – | The next or previous page with a tab, round from the last to the first |
-| Ctrl+1 … Ctrl+9, held open from the keyboard | – | The first … ninth tab shown |
+| Click a circle | Open that thing's card | Turn to that thing's card; All: every page as a tile, and back |
+| Click a card's heading | – | Open the page in full; the full page's heading leads back to the card |
+| Ctrl+Tab, Ctrl+Shift+Tab (or Ctrl+Page Down / Up), held open from the keyboard | – | The next or previous page, as a card or in full as it is now, round from the last to the first |
+| Ctrl+1 … Ctrl+9, held open from the keyboard | – | The first … ninth page shown |
 | A page's own shortcut (Settings → Island → Shortcuts; none at first) | Open on that page, held open as with Super+V | Close; on another page, turn to that one |
 
 Shortcuts are set in one place, Settings → Island → Shortcuts, one a page: Super+V shows on the row of the page it opens (the Shelf's clipboard or the Calendar). Given another shortcut there, that page lets go of Super+V, which then opens nothing; Super+V pressed in the sheet that asks for either row's shortcut takes it back: GNOME takes the keys before any window sees them, so Island hands them to the sheet while it waits. One GNOME or Island already uses is refused, saying which. A row's × takes off what it shows (its own shortcut, or else Super+V, which then opens nothing until given again); the sheet that asks for a shortcut fits what it says, no scrolling, with Esc to cancel and Backspace to remove. The Clipboard page says which shortcut opens the history.
-| Scroll, or swipe with two fingers, over the header (tabs and status) | – | Change page: down or right the next, up or left the one before; one page a swipe, one a wheel click (at most one every 0.2 s while it spins); stops at the first and last page |
+| Scroll, or swipe with two fingers, over the header | – | Change page: down or right the next, up or left the one before; one page a swipe, one a wheel click (at most one every 0.2 s while it spins); stops at the first and last page |
 | Scroll, or swipe with two fingers, over a page | – | Lists, lyrics and the calendar's events scroll; the page never changes |
 | ← → Enter (search field) | – | Choose a clipboard card; Enter pastes it into the window in front |
 | Esc | – | Clear the search, stop typing or renaming; then close when opened with Super+V |
 
 **Default page on open**, first match wins: the page of the alert being
-shown → the page picked by hand (a tab, or the Shelf after a file
+shown → the page picked by hand (a tile, a circle, or the Shelf after a file
 was dragged onto the island), remembered for 5 minutes and forgotten when a
 call starts → Call during a call → Notifications if some arrived unseen
 (during Do Not Disturb) → Music if something plays → Timer if the timer
@@ -301,21 +304,24 @@ with the wheel or touchpad and never show a scrollbar.
 
 ## 5. Pages
 
-Every page shares the header row inside the top bar. On
-the left, a tab per page: icons, the open page's in a lit pill with its
-name, and a red dot on Notifications while some are unseen. On the right a
-red "● 0:42" pill while the screen records (click to stop), a green "📞 1:15"
-pill during a call on any page but Call (click: the Call page), the privacy
-dots, the music bars, the assistant's sparkle, `[timer ring] Tue 20 Oct 12:26` and the gear. The
-first tab's pill, the gear's icon and the pages' contents share the same 20 px edges; every tab is 26 px
-tall, 3 px from the band's top and bottom, the open one's name on the clock's line. When the tabs and
-the status together need more than 600, the island grows to fit them, by the same amount on both
-sides so it stays centred. The Call tab, its phone in green, only shows during a call, and the
-Devices tab only while a Bluetooth device is connected. Scrolling or swiping over the header changes
+Opened by the pointer or a click, the island shows the page as a **card**: what matters and what can be done now, in
+one size for every page (the views are in `cards.ts`, what each says in `cardModels.ts`). The page's colour glows from
+the card's lower left. **All**, in the circle on the right, lays every page out as a tile, five to a row, a red dot on
+one with news. A shortcut, an alert or a card's heading opens the page in full.
+
+Every full page shares the header row inside the top bar. On the left the page's mark and name with a ‹: a click goes
+back to its card. On the right a red "● 0:42" pill while the screen records (click to stop), the privacy
+dots, the music bars, the assistant's sparkle, `[timer ring] Tue 20 Oct 12:26` and the gear. The heading, the gear's
+icon and the pages' contents share the same 20 px edges. The Call page only shows during a call, and the
+Devices page only while a Bluetooth device is connected. Scrolling or swiping over the header changes
 the page (see §3).
 
+**Circles** (Settings → Appearance → Circles beside it: none, one or two; two by default): closed, what runs besides
+what the island itself shows, in this order: call, recording, meeting, music, timer, a plan nearly used up,
+each with its progress as a ring. The pointer on one opens its card. Open, there is always one on each side.
+
 Pages sit 20 px in from the island's sides and from its bottom (cards' 12 px corners concentric with
-the island's 32); on each page rows and columns line up on shared edges, and buttons and switches
+the island's 28); on each page rows and columns line up on shared edges, and buttons and switches
 come in one size each (text buttons 25 px tall, an alert's own included).
 
 **Call**, with round controls. A call is the microphone held for over 2 s

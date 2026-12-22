@@ -107,8 +107,6 @@ class TasksPage extends Page {
             y_expand: true,
         });
         this._scroll.set_child(this._list);
-        this._newRow = this._buildNewRow();
-        // Under the new row when there are none.
         this._empty = label('', 'island-reminders-empty', {x_align: Clutter.ActorAlign.CENTER});
         // An icon over the words and a hint, in the middle of the room the list leaves.
         this._emptyBox = new St.BoxLayout({...VERTICAL, style_class: 'island-reminders-none', x_expand: true, y_expand: true,
@@ -134,24 +132,23 @@ class TasksPage extends Page {
 
     // Building
 
-    /** "Reminders", the count of open ones, and +. */
+    /** The field for a new one, how many are open, and +. */
     _buildHeader() {
         const header = new St.BoxLayout({style_class: 'island-reminders-header'});
-        header.add_child(label('Reminders', 'island-reminders-title', {x_expand: true}));
-        this._count = label('', 'island-reminders-count');
+        header.add_child(this._buildNewRow());
+        this._count = label('', 'island-reminders-count', {y_align: Clutter.ActorAlign.CENTER});
         header.add_child(this._count);
         // A small round button, as the other pages' actions, on the page's right edge.
         const add = iconButton('island-plus-symbolic', 'island-button-round island-button-small island-reminders-add',
-            () => this._focusNew(), {size: 13, accessibleName: 'New reminder'});
+            () => this._entry.text.trim() ? this._add() : this._focusNew(), {size: 13, accessibleName: 'New reminder'});
         add.y_align = Clutter.ActorAlign.CENTER;
         header.add_child(add);
         return header;
     }
 
-    // The last row: a faint ring and a field, where typing a title and Enter adds it.
+    // A faint ring and a field, where typing a title and Enter adds it.
     _buildNewRow() {
-        // Never y_expand: its column fills the row, and that would pass up (see `_row`).
-        const row = new St.BoxLayout({style_class: 'island-reminder island-reminder-new', y_expand: false});
+        const row = new St.BoxLayout({style_class: 'island-reminder island-reminder-new', x_expand: true});
         row.add_child(new St.Widget({style_class: 'island-reminder-check faint', y_align: Clutter.ActorAlign.CENTER}));
         const column = new St.BoxLayout({...VERTICAL, x_expand: true, y_expand: true});
         this._entry = new St.Entry({style_class: 'island-reminder-field', hint_text: 'New reminder', can_focus: true, x_expand: true});
@@ -173,11 +170,10 @@ class TasksPage extends Page {
         return row;
     }
 
-    /** The + button: into the new row's field, scrolled into view. */
+    /** The + button with nothing typed: into the field. */
     _focusNew() {
         this.emit('request-keyboard', true);
         this._entry.grab_key_focus();
-        this._revealNew();
     }
 
     /** Scrolls to the bottom once the list has laid out. */
@@ -220,10 +216,6 @@ class TasksPage extends Page {
         // A count of none says nothing the empty list does not.
         this._count.visible = shown.length > 0;
 
-        // The field stays in place, with what is typed in it and its focus, while the rows above it are
-        // rebuilt: taking it off the stage, even for a moment, would drop the keyboard focus.
-        if (!this._newRow.get_parent())
-            this._list.add_child(this._newRow);
         // The rows of unchanged reminders stay; those of changed or gone ones go.
         const keys = new Map(shown.map(task => [task.id, JSON.stringify(task)]));
         const going = [...this._rows].filter(([id, row]) => keys.get(id) !== row._key);

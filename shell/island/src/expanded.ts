@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 zickrian
 
-// The open island: a header row inside the top bar (tabs to the pages on the
+// The open island: a header row inside the top bar (whose page it is on the
 // left; live activity and the clock on the right) above one page at a time. See docs/product-spec.md, section 5.
 
 import Clutter from 'gi://Clutter';
@@ -12,16 +12,17 @@ import St from 'gi://St';
 
 import {timerColor} from './compact.js';
 import {VERTICAL, onUiScale, px, uiScale} from './compat.js';
+import {TILES} from './cardRules.js';
 import * as Format from './format.js';
 import * as Playback from './playback.js';
 import {watchClock} from './wallClock.js';
 import {dur, motionOn} from './motion.js';
 import {roomGate} from './surfaceMotion.js';
-import {Bars, PrivacyDots, RecordingDot, Ring, easeTo, fence, icon, iconButton, label, slideBy} from './widgets.js';
+import {Bars, PrivacyDots, RecordingDot, Ring, fence, icon, iconButton, label, slideBy} from './widgets.js';
 
 /** Sizes and distances in CSS pixels (see `px`). */
 export const EXPANDED_WIDTH = 600;
-/** The least room between the tabs and the status on the right. */
+/** The least room between the heading and the status on the right. */
 const HEADER_GAP = 16;
 export const PAGE_HEIGHT = 150;
 /** Settings → Appearance → Size: Large makes the open island wider and every page taller, each laying itself out for
@@ -29,29 +30,9 @@ export const PAGE_HEIGHT = 150;
  * five or six weeks whole. */
 export const LARGE_WIDTH = 720;
 export const LARGE_PAGE_HEIGHT = 210;
-/** Room below the page, as at its sides (.island-page): 20 px all round, cards' 12 px corners concentric with the 32. */
+/** Room below the page, as at its sides (.island-page): 20 px all round, cards' 12 px corners concentric with the 28. */
 export const BOTTOM_PADDING = 20;
 
-/** Each page's tab: its icon, and the label shown while it is open. */
-const TABS = {
-    call: {icon: 'island-phone', label: 'Call'},
-    meeting: {icon: 'island-meeting', label: 'Meeting'},
-    music: {icon: 'island-music', label: 'Music'},
-    notifications: {icon: 'island-bell', label: 'Notifications'},
-    focus: {icon: 'island-timer', label: 'Timer'},
-    reminders: {icon: 'island-tasks', label: 'Reminders'},
-    shelf: {icon: 'island-shelf', label: 'Shelf'},
-    calendar: {icon: 'island-calendar', label: 'Calendar'},
-    apps: {icon: 'island-apps', label: 'Apps'},
-    devices: {icon: 'island-headphones', label: 'Devices'},
-    niro: {icon: 'island-smartphone', label: 'Niro Devices'},
-    usage: {icon: 'island-gauge', label: 'Usage'},
-    controls: {icon: 'island-settings', label: 'Controls'},
-    system: {icon: 'island-bolt', label: 'System'},
-    power: {icon: 'island-power', label: 'Power'},
-};
-/** How bright a tab's icon is: open, under the pointer, otherwise. */
-const TAB_OPACITY = {open: 255, hover: 200, idle: 140};
 /** The settings icon's, as bright as the sparkle's colour (0.6) beside it. */
 const SETTINGS_OPACITY = 153;
 
@@ -96,6 +77,8 @@ export const ExpandedView = GObject.registerClass({
         'voice-requested': {},
         // The gear by the clock: Island's settings.
         'settings-requested': {},
+        // The heading: that page's card.
+        'card-requested': {param_types: [GObject.TYPE_STRING]},
     },
 }, class ExpandedView extends St.BoxLayout {
     /** `privacy` and `call` feed the header's status; `pages` are built by the island, in tab order. */
@@ -126,11 +109,11 @@ export const ExpandedView = GObject.registerClass({
         // even while the island is closed, so opening it already knows the width its tabs need.
         this.connect('notify::mapped', () => {
             if (this.mapped)
-                this._syncTabs();
+                this._syncHeading();
         });
         this.connect('notify::stage', () => {
             if (this.get_stage())
-                this._syncTabs();
+                this._syncHeading();
         });
         this.add_child(this._header);
         this.add_child(this._buildPager());
@@ -155,7 +138,7 @@ export const ExpandedView = GObject.registerClass({
                 if (page === this.page)
                     this.emit('tint-motion', time, level);
             });
-            page.connect('news-changed', () => this._syncTabs());
+            page.connect('news-changed', () => this._syncHeading());
             page.connect('availability-changed', () => this._onAvailabilityChanged(page));
             page.connect('cold', () => this._scheduleOpenWarm());
         }
@@ -170,20 +153,18 @@ export const ExpandedView = GObject.registerClass({
         this._syncWidth();
         // Another scale, font or theme: the tab names are measured again, and the width with them.
         onUiScale(this, () => {
-            this._nameWidths.clear();
-            this._syncTabs();
+            this._syncHeading();
         }, {now: false});
-        this._themeChanged = St.ThemeContext.get_for_stage(global.stage).connect('changed', () => this._nameWidths.clear());
         this.connect('destroy', () => this._onDestroy());
     }
 
-    /** Tabs on the left, status and clock on the right. */
+    /** Whose page it is on the left, status and clock on the right. */
     _buildHeader() {
         // Reactive from the start (never toggled, no hover tracked): scrolls over it turn pages.
         const header = new St.Widget({layout_manager: new Clutter.BinLayout(), style_class: 'island-header', reactive: true});
         header.connect('scroll-event', (_actor, event) => this._flipFromScroll(event));
-        this._tabsBox = this._buildTabs();
-        header.add_child(this._tabsBox);
+        this._heading = this._buildHeading();
+        header.add_child(this._heading);
 
         // Right: a running recording (click to stop), privacy dots, music, the focus ring and the clock.
         // A call has its own green tab on the left.
@@ -240,112 +221,29 @@ export const ExpandedView = GObject.registerClass({
         this._syncWidth();
     }
 
-    /** A tab per page; the open one is lit and says its name. */
-    _buildTabs() {
-        const tabs = new St.BoxLayout({style_class: 'island-tabs', x_expand: true, x_align: Clutter.ActorAlign.START, y_align: Clutter.ActorAlign.CENTER});
-        /** The open name's width per tab, measured once (see `_syncTabs`). */
-        this._nameWidths = new Map();
-        this._tabs = this._pages.map((page, index) => {
-            const {icon: iconName, label: text} = TABS[page.name];
-            const glyph = new St.Widget({layout_manager: new Clutter.BinLayout(), y_align: Clutter.ActorAlign.CENTER});
-            const tabIcon = new St.Icon({gicon: icon(iconName), icon_size: 16});
-            glyph.add_child(tabIcon);
-            // Something new waits on this page (unseen notifications).
-            const badge = new St.Widget({
-                style_class: 'island-tab-badge',
-                x_expand: true,
-                y_expand: true,
-                x_align: Clutter.ActorAlign.END,
-                y_align: Clutter.ActorAlign.START,
-                visible: false,
-            });
-            glyph.add_child(badge);
-            const name = label(text, 'island-tab-label', {y_align: Clutter.ActorAlign.CENTER});
-            // The name opens and closes by width, so the tabs beside it slide over instead of jumping.
-            const nameClip = new St.Widget({layout_manager: new Clutter.BinLayout(), clip_to_allocation: true, width: 0, y_align: Clutter.ActorAlign.CENTER});
-            nameClip.add_child(name);
-            const box = new St.BoxLayout({style_class: 'island-tab-box'});
-            box.add_child(glyph);
-            box.add_child(nameClip);
-            const tab = new St.Button({
-                style_class: `island-tab island-tab-${page.name}`,
-                child: box,
-                can_focus: true,
-                track_hover: true,
-                accessible_name: text,
-                y_align: Clutter.ActorAlign.CENTER,
-            });
-            tab.connect('clicked', () => this.showPage(index));
-            // Hovering fades its icon only: nothing else of the tabs changes.
-            tab.connect('notify::hover', () => this._syncTabIcon(this._tabs[index]));
-            tabs.add_child(tab);
-            // Drawn in lines; filled while its page is open (`-fill`, see `_syncTabs`).
-            return {tab, icon: tabIcon, name, nameClip, badge, gicons: [icon(iconName), icon(`${iconName}-fill`)]};
-        });
-        return tabs;
+    /** Whose page it is, as on its card, and the way back to that card. */
+    _buildHeading() {
+        this._mark = new St.Bin({style_class: 'island-glance-mark', y_align: Clutter.ActorAlign.CENTER, child: new St.Icon({icon_size: 11})});
+        this._name = label('', 'island-heading-name');
+        const box = new St.BoxLayout({style_class: 'island-heading-box'});
+        box.add_child(new St.Icon({gicon: icon('island-chevron-left-symbolic'), icon_size: 12, y_align: Clutter.ActorAlign.CENTER}));
+        box.add_child(this._mark);
+        box.add_child(this._name);
+        const heading = new St.Button({style_class: 'island-heading', child: box, can_focus: true, x_expand: true, x_align: Clutter.ActorAlign.START,
+            y_align: Clutter.ActorAlign.CENTER});
+        heading.connect('clicked', () => this.emit('card-requested', this.page.name));
+        return heading;
     }
 
-    /** The tab's icon as bright as its state (open, hovered or idle), fading with its background. */
-    _syncTabIcon(entry) {
-        if (!entry)
-            return;
-        const {tab, icon: tabIcon} = entry;
-        // 150 ms, as the tab's background in the stylesheet.
-        const open = this._tabs[this._index] === entry;
-        const opacity = TAB_OPACITY[open ? 'open' : tab.hover ? 'hover' : 'idle'];
-        if (tabIcon.opacity !== opacity)
-            easeTo(tabIcon, {opacity}, dur(150));
-    }
-
-    /** Lights the open page's tab and shows which pages have news. */
-    _syncTabs() {
-        const animate = this.mapped && motionOn();
-        this._tabs.forEach((entry, index) => {
-            const {tab, icon: tabIcon, gicons, name, nameClip, badge} = entry;
-            const open = index === this._index;
-            const available = this._pages[index].available;
-            if (tab.visible !== available)
-                tab.visible = available;
-            const news = !open && Boolean(this._pages[index].hasNews);
-            if (badge.visible !== news)
-                badge.visible = news;
-            // Measured once on the stage (styled), then kept: measuring right after the restyle below would
-            // style and lay the name out in this frame. Until then the open name keeps its width.
-            let width = 0;
-            if (open) {
-                if (!this._nameWidths.has(index) && this.get_stage()) {
-                    // In the current style: just after a scale change its text would still be the old size.
-                    name.ensure_style();
-                    this._nameWidths.set(index, name.get_preferred_width(-1)[1]);
-                }
-                width = this._nameWidths.get(index) ?? nameClip.width;
-            }
-            // Only a tab that opened, closed or got its name's width changes: touching the others would restyle
-            // or measure them in the frame the pages start to slide.
-            if (entry.open === open && entry.width === width)
-                return;
-            entry.open = open;
-            entry.width = width;
-            if (open)
-                tab.add_style_pseudo_class('checked');
-            else
-                tab.remove_style_pseudo_class('checked');
-            const gicon = gicons[open ? 1 : 0];
-            if (tabIcon.gicon !== gicon)
-                tabIcon.gicon = gicon;
-            nameClip.remove_all_transitions();
-            name.remove_all_transitions();
-            if (animate) {
-                // (with the pages' own slide, which it opens with: under any preset the two keep step)
-                easeTo(nameClip, {width}, dur(SLIDE_DURATION), Clutter.AnimationMode.EASE_OUT_CUBIC);
-                easeTo(name, {opacity: open ? 255 : 0}, dur(SLIDE_DURATION));
-            } else {
-                nameClip.width = width;
-                name.opacity = open ? 255 : 0;
-            }
-            this._syncTabIcon(entry);
-        });
-        // The open tab's name may need more room.
+    /** Names the open page. */
+    _syncHeading() {
+        const {label: short, title: text = short, icon: glyph, tint} = TILES[this.page.name];
+        if (this._name.text !== text) {
+            this._name.text = text;
+            this._mark.child.gicon = icon(glyph);
+            this._mark.style = `background-color: ${tint};`;
+            this._heading.accessible_name = `${text}: back to its card`;
+        }
         this._syncWidth();
     }
 
@@ -420,37 +318,14 @@ export const ExpandedView = GObject.registerClass({
         return Math.max(this.page.preferredWidth ?? px(this._large ? LARGE_WIDTH : EXPANDED_WIDTH), this._headerWidth());
     }
 
-    // The tabs and the status side by side with room between, so they never overlap,
+    // The heading and the status side by side with room between, so they never overlap,
     // whatever is showing (a call, a recording, a long date).
     _headerWidth() {
         if (!this._header?.get_stage())
             return 0;
-        // As wide as with the longest tab name open, so switching tabs never resizes the island. Names
-        // are measured in the open one's font: the others, never shown yet, may not be styled.
-        const longest = this._longestName();
-        // The tabs without their names, whose widths ease while switching, then room for the longest name.
-        const shown = this._tabs.reduce((sum, {nameClip}) => sum + nameClip.width, 0);
-        const [, tabs] = this._tabsBox.get_preferred_width(-1);
+        const [, heading] = this._heading.get_preferred_width(-1);
         const [, status] = this._status.get_preferred_width(-1);
-        return Math.ceil(tabs - shown + longest + status +
-            this._header.get_theme_node().get_horizontal_padding() + px(HEADER_GAP));
-    }
-
-    /** The widest tab name with its gap from the icon, measured once per font: names never change. */
-    _longestName() {
-        const openName = this._tabs[this._index]?.name;
-        if (!openName)
-            return 0;
-        // The scale too: the same font is wider at 2x.
-        const font = `${openName.get_theme_node().get_font().to_string()} ${uiScale()}`;
-        if (this._names?.font !== font) {
-            // The open name's own margin (its gap from the icon), the same for every name.
-            const gap = openName.get_preferred_width(-1)[1] - openName.clutter_text.get_preferred_width(-1)[1];
-            const widest = Math.max(...this._tabs.map(({name}) =>
-                openName.clutter_text.create_pango_layout(name.text).get_pixel_size()[0]));
-            this._names = {font, width: gap + widest};
-        }
-        return this._names.width;
+        return Math.ceil(heading + status + this._header.get_theme_node().get_horizontal_padding() + px(HEADER_GAP));
     }
 
     /** RGB colour to wash the island with, or null. */
@@ -488,21 +363,6 @@ export const ExpandedView = GObject.registerClass({
     hideWarmPages() {
         for (const page of this._pages)
             this.warmPage(page, false);
-    }
-
-    /** Styles each tab open and hovered once, out of sight, for its first time to cost no frame. */
-    warmTabs() {
-        if (this._tabsWarmed || !this.mapped)
-            return;
-        this._tabsWarmed = true;
-        for (const {tab} of this._tabs) {
-            for (const pseudo of ['checked', 'hover']) {
-                if (tab.has_style_pseudo_class(pseudo))
-                    continue;
-                tab.add_style_pseudo_class(pseudo);
-                tab.remove_style_pseudo_class(pseudo);
-            }
-        }
     }
 
     /** Null if Island has no such page. */
@@ -596,13 +456,13 @@ export const ExpandedView = GObject.registerClass({
 
     /** Tabs and header after the open page changed. */
     _syncPage() {
-        this._syncTabs();
+        this._syncHeading();
         this._updateHeader();
     }
 
     /** A page lost its tab: leave it for the next page that has one. */
     _onAvailabilityChanged(page) {
-        this._syncTabs();
+        this._syncHeading();
         // The Music page left out takes the song's bars from the header too.
         this._updateHeader();
         if (page !== this.page || page.available)
@@ -651,7 +511,7 @@ export const ExpandedView = GObject.registerClass({
      * `roomGate`). Narrowing, the room goes and the content with it, before the edge reaches it. */
     followSurface(state) {
         if (!state) {
-            this._tabsBox.translation_x = 0;
+            this._heading.translation_x = 0;
             this._gates = null;
             this._stopFade();
             this._fade = 1;
@@ -661,7 +521,7 @@ export const ExpandedView = GObject.registerClass({
         const scale = uiScale();
         // Already shown in a new size (the lyrics opened or closed): the view glides to its place by itself (see Island `_onViewWidth`),
         // so its tabs ride with it and its header is there all along; only a view coming in is pinned to the edge and waits for room.
-        this._tabsBox.translation_x = state.resizing ? 0 : state.left;
+        this._heading.translation_x = state.resizing ? 0 : state.left;
         const across = state.resizing ? 1 : roomGate(state.width, state.finalWidth, {edge: GATE_EDGE * scale, ramp: GATE_RAMP * scale});
         const down = roomGate(state.height, state.finalHeight, {edge: BOTTOM_PADDING * scale, ramp: GATE_RAMP * scale});
         this._gates = {header: across, page: across * down};
@@ -999,7 +859,6 @@ export const ExpandedView = GObject.registerClass({
     _onDestroy() {
         this._stopFade();
         this._endOpenWarm();
-        St.ThemeContext.get_for_stage(global.stage).disconnect(this._themeChanged);
         this._stopClock();
         this._stopRecordingTick();
         this._daemon.disconnect(this._daemonChanged);

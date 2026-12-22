@@ -12,7 +12,7 @@ ev "$C.expand('music'); 1" > /dev/null; sleep 3
 echo "WIDTH $(ev "$C._expanded._width + ' header ' + $C._expanded._headerWidth()")"
 ev "(function(){ globalThis.__bx = (n, a) => { if (!a || !a.get_stage()) return [n, 0, 0, 0, 0, 0, 0]; const [x, y] = a.get_transformed_position(), [w, h] = a.get_transformed_size();
     return [n, x, y, w, h, a.get_paint_opacity(), a.mapped && a.visible ? 1 : 0]; };
-  globalThis.__rows = () => { const e = $C._expanded; return [__bx('stage', $C._island._stage), __bx('tab0', (e._tabs.find(t => t.tab.visible) || e._tabs[0]).tab), __bx('status', e._status),
+  globalThis.__rows = () => { const e = $C._expanded; return [__bx('stage', $C._island._stage), __bx('tab0', e._heading), __bx('status', e._status),
     __bx('header', e._header), __bx('pager', e._pagerArea), __bx('first', e.pageNamed('notifications'))]; };
   return 1; })()" > /dev/null
 ev "(function(){ const GLib = imports.gi.GLib; globalThis.__fr = {rows: [], label: 'start', expr: () => __rows()};

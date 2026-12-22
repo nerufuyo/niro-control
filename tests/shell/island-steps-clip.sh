@@ -14,7 +14,7 @@ ev "(function(){ globalThis.__bx = (n, a) => { if (!a || !a.get_stage()) return 
     return [n, x, y, w, h, a.get_paint_opacity(), a.mapped && a.visible ? 1 : 0]; };
   globalThis.__rows = () => { const c = $C._compact, e = $C._expanded, i = $C._island, s = i._stage;
     return [__bx('stage', s), __bx('island', i), __bx('lead', c._lead.child), __bx('right', c._right.child), __bx('clock', c._clockTime), __bx('compact', c),
-            __bx('tab0', (e._tabs.find(t => t.tab.visible) || e._tabs[0]).tab), __bx('tab1', e._tabs.filter(t => t.tab.visible)[1]?.tab), __bx('expanded', e), __bx('page', e.page), i._width.value, i._height.value]; }; return 1; })()" > /dev/null
+            __bx('tab0', e._heading), __bx('expanded', e), __bx('page', e.page), i._width.value, i._height.value]; }; return 1; })()" > /dev/null
 # One row per painted frame (the stage's after-paint: layout is done, so the boxes are what is on the screen; a timeline's new-frame
 # comes before the layout of its frame and reads the one before for the actors the layout moves).
 ev "(function(){ const GLib = imports.gi.GLib; globalThis.__fr = {rows: [], label: 'start', expr: () => __rows()};

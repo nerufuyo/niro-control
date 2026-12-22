@@ -59,6 +59,7 @@ Island,Appearance and Behavior,Take GNOME's top bar away,switch,,true,"With the 
 Island,Appearance and Behavior,Top bar style,select,Glass / Black,glass,"“glass”: see-through, with no colour of its own, with the island as a black notch hanging from the top of the screen.",top-bar-style,island.top-bar-style
 Island,Appearance and Behavior,The island's look,select,Black / Glass,glass,black: Island's own black island.,island-theme,island.island-theme
 Island,Appearance and Behavior,How large the open island is,select,Standard / Large,standard,"""standard"": 600 px wide, its pages 150 px tall.",open-size,island.open-size
+Island,Pages and Features,Circles beside the island,select,None / One / Two,two,"What runs besides the thing the island shows (music, a timer, a call) gets a circle of its own beside it: two, one a side; one, on the right; or…",beside-clock,island.beside-clock
 Island,Appearance and Behavior,The day beside the closed island's clock,switch,,false,"""Fri 6"" before the time while the island shows the clock alone.",clock-date,island.clock-date
 Island,Appearance and Behavior,The island's clock,select,System / 24h / 12h,system,system: as GNOME's own clock is set.,clock-format,island.clock-format
 Island,Appearance and Behavior,Glass tint,slider,0–100,0,"With the Glass look: how dark the glass is, from 0 (clear, what is behind shows through) to 100 (dark frosted glass).",glass-tint,island.glass-tint

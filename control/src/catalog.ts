@@ -982,6 +982,34 @@ export const CATALOG: Item[] = [
   ]
  },
  {
+  "id": "island.beside-clock",
+  "menu": "Island",
+  "group": "Pages and Features",
+  "title": "Circles beside the island",
+  "help": "What runs besides the thing the island shows (music, a timer, a call) gets a circle of its own beside it: two, one a side; one, on the right; or…",
+  "detail": "What runs besides the thing the island shows (music, a timer, a call) gets a circle of its own beside it: two, one a side; one, on the right; or none, the second then shows inside the island.",
+  "source": "island",
+  "key": "beside-clock",
+  "type": "s",
+  "default": "two",
+  "unit": "",
+  "kind": "select",
+  "options": [
+   {
+    "value": "none",
+    "label": "None"
+   },
+   {
+    "value": "one",
+    "label": "One"
+   },
+   {
+    "value": "two",
+    "label": "Two"
+   }
+  ]
+ },
+ {
   "id": "island.clock-date",
   "menu": "Island",
   "group": "Appearance and Behavior",

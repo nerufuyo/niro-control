@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Judges tests/shell/island-steps-clip.sh's frames (one row per painted frame: [ms, label, [stage, island, lead, right, clock, compact, tab0, tab1,
+"""Judges tests/shell/island-steps-clip.sh's frames (one row per painted frame: [ms, label, [stage, island, lead, right, clock, compact, tab0,
 expanded, page, springW, springH]], each actor [name, x, y, w, h, paint opacity, shown], in screen pixels).
 
 Content actors (the closed island's signs and clock, the open island's first tab and page) are judged while they are SHOWN (paint opacity of at
@@ -15,8 +15,8 @@ PAGE_INSET = 20       # px: a page's content is inset from its box by the header
 CLIP_SLACK = 3        # px, rounding of the stage's whole-pixel edges
 JUMP_SLACK = 4        # px beyond the stage's own edge movement in one frame (rounding, the 1 px spring step)
 MAX_GAP_MS = 60       # a later frame is a dropped one
-NAMES = ['stage', 'island', 'lead', 'right', 'clock', 'compact', 'tab0', 'tab1', 'expanded', 'page']
-JUDGED = ['lead', 'right', 'clock', 'tab0', 'tab1', 'page']
+NAMES = ['stage', 'island', 'lead', 'right', 'clock', 'compact', 'tab0', 'expanded', 'page']
+JUDGED = ['lead', 'right', 'clock', 'tab0', 'page']
 off = len(sys.argv) > 2 and sys.argv[2] == 'off'
 
 rows = [r for r in json.load(open(sys.argv[1])) if r[2]]

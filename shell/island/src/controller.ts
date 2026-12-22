@@ -57,6 +57,9 @@ import {PowerPage} from './pages/power.js';
 import {ControlsPage} from './pages/controls.js';
 import {ReminderWatcher} from './reminders.js';
 import {buttonCommand} from './niroDeviceRules.js';
+import {CardsView} from './cards.js';
+import {circlesFor} from './cardRules.js';
+import {Circles} from './circles.js';
 import * as Theme from './theme.js';
 import {GREETING, InstalledApps, UNDO_MS, VoiceView, stopUnit, actionTypes, aiSettings, openSetUp, openSignIn, runActions, signInHint, stopPending, voiceContext} from './voice.js';
 import {autoHide, revealBand} from './visibilityRules.js';
@@ -137,7 +140,8 @@ const PEEK_RADIUS = 28;
 // the screen's top instead of below the bar.
 const PEEK_TOP_GLASS = 6;
 const PEEK_SHOULDER = 13;
-const EXPANDED_RADIUS = 32;
+const CARD_RADIUS = 28;
+const EXPANDED_RADIUS = 28;
 const EXPANDED_SHOULDER = 22;
 const VOICE_RADIUS = 26;
 // The pill (Settings → Shape) floats with room above it: centred in the top bar (36 px round a pill, see shell.js), 3 px
@@ -356,8 +360,16 @@ export class Controller {
         this._sessionRestore = new SessionRestore(this._settings);
         this._shelf = this._expanded.pageNamed('shelf');
         this._shelfHelper = new ShelfHelper(this._island, this._shelf);
-        for (const view of [this._compact, ...this._peeks, this._expanded, this._voice])
+        /** Open on one thing's card, not on a page in full (see cards.ts). */
+        this._asCard = false;
+        this._cards = new CardsView(this._daemon, this._expanded, this._settings);
+        this._cards.connect('open-page', (_view, name) => this.expand(name));
+        this._cards.connect('show-card', (_view, name) => this._showCard(name));
+        this._cards.connect('changed', () => this._presentation === 'expanded' && this._render());
+        for (const view of [this._compact, ...this._peeks, this._expanded, this._cards, this._voice])
             this._island.addView(view);
+        this._circles = new Circles(this._island, {onPress: page => this._showCard(page), progressOf: name => this._progressOf(name)});
+        this._compact.beside = this._besideMost > 0;
         Main.layoutManager.addChrome(this._island, this._chromeParams());
         this._chrome = this._chromeParams();
         // GNOME Shell shutting down takes the island with the stage, Island still on, and GNOME 51 runs on a
@@ -504,7 +516,12 @@ export class Controller {
             if (expanded.page === this._shelf)
                 this._shelfHelper?.prepare();
             this._shelfHelper?.sync();
+            if (this._presentation === 'expanded' && this._asCard) {
+                this._syncTint();
+                this._syncCircles();
+            }
         });
+        expanded.connect('card-requested', (_view, name) => this._showCard(name));
         expanded.connect('page-settled', () => this._shelfHelper?.sync());
         expanded.pageNamed('shelf').connect('helper-area-changed', () => this._shelfHelper?.sync());
         // Lyrics widen the island and wash it with the cover's colour; a page that lists things may be taller.
@@ -643,6 +660,10 @@ export class Controller {
             this._settingsChanged.push(this._settings.connect(`changed::${key}`, () => this._syncEventAlerts()));
         for (const key of ['hidden-pages', 'world-clocks', 'app-usage', 'devices-page', 'niro-device-page', 'open-size'])
             this._settingsChanged.push(this._settings.connect(`changed::${key}`, () => this._syncPages()));
+        this._settingsChanged.push(this._settings.connect('changed::beside-clock', () => {
+            this._compact.beside = this._besideMost > 0;
+            this._syncCircles();
+        }));
         this._settingsChanged.push(this._settings.connect('changed::app-usage-clear', () => this._syncAppUsage()));
         for (const key of ['island-theme', 'glass-tint'])
             this._settingsChanged.push(this._settings.connect(`changed::${key}`, () => this._syncTheme()));
@@ -700,6 +721,8 @@ export class Controller {
                 this._onAssistant();
             else if (key === 'chat')
                 this._onHistory();
+            if (['nowPlaying', 'pomodoro', 'meeting', 'usage'].includes(key))
+                this._syncCircles();
         });
         daemon.connect('voice-level', (_daemon, level) => {
             // Sound coming in: it records.
@@ -812,7 +835,11 @@ export class Controller {
                 URGENT_SYSTEM_ALERTS.includes(event.kind)));
 
         // Sharing or recording the screen, what others write and what was copied stay out of sight.
-        this._privacy.connect('changed', () => this._syncSharing());
+        this._privacy.connect('changed', () => {
+            this._syncSharing();
+            this._syncCircles();
+        });
+        this._call.connect('changed', () => this._syncCircles());
         this._syncSharing();
         this._privacy.connect('recording-started', () =>
             this._post(Alerts.recordingStarted(() => this._privacy.stopRecording())));
@@ -1630,6 +1657,15 @@ export class Controller {
         let size, view;
         switch (presentation) {
         case 'expanded': {
+            if (this._asCard) {
+                // One thing's card hangs as an alert does: below the bar, or from where a pill floats.
+                const inset = gap ?? (this._blendsIn ? top : PEEK_TOP_GLASS * scale);
+                size = {width: this._cards.preferredWidth, height: inset + this._cards.contentHeight, radius: CARD_RADIUS * scale,
+                    shoulder: gap === null ? PEEK_SHOULDER * scale : 0};
+                view = this._cards;
+                view.style = `padding-top: ${inset / scale}px;`;
+                break;
+            }
             const header = gap === null ? (this._onBar ? top : HEADER_WITHOUT_BAR * scale) : expandedInset + HEADER_WITHOUT_BAR * scale;
             size = {
                 width: this._expanded.preferredWidth,
@@ -1661,10 +1697,15 @@ export class Controller {
         size.width = 2 * Math.round(size.width / 2);
         view.set_size(size.width, size.height);
         if (this._onBar)
-            this._topBar.reserveWidth(this._compact.preferredWidth);
+            this._topBar.reserveWidth(this._compact.preferredWidth + 2 * (this._circles?.room ?? 0));
         // An alert moves by its priority: a critical one snappy, a routine one calm (see surfaceMotion.ts alertMotion).
         this._island.morph(size, view, {spring: presentation === 'peek' ? this._alertSpring() : null});
         this._expanded.setActive(presentation === 'expanded');
+        const cards = presentation === 'expanded' && this._asCard, cameIn = cards && !this._cards.active;
+        this._cards.setActive(cards);
+        if (cameIn)
+            this._cards.enter();
+        this._syncCircles();
         // (hidden behind a full-screen window, nothing of it is drawn: its frames stop)
         this._voice.setActive(presentation === 'voice' && this._island.visible);
         // A new alert under the pointer: its × shows (or not) at once.
@@ -1809,7 +1850,6 @@ export class Controller {
         if (pages.length || all) {
             steps.push(() => {
                 this._warmShown = island.warmView(expanded, true);
-                expanded.warmTabs();
             });
             // Each page stays shown until the next step, so a frame lays it out too.
             pages.forEach((page, i) => steps.push(() => {
@@ -1878,8 +1918,9 @@ export class Controller {
         const voice = this._presentation === 'voice';
         // An alert that asks or tells what an agent did glows in its colours, still: drawn once.
         const glow = this._presentation === 'peek' ? this._alert?.glow : null;
-        const tint = voice ? this._botLook.palette.glow : glow ?? (expanded ? this._expanded.tint : null);
-        const style = voice || glow ? 'aura' : expanded ? this._expanded.tintStyle : null;
+        const card = expanded && this._asCard;
+        const tint = voice ? this._botLook.palette.glow : glow ?? (expanded ? (card ? null : this._expanded.tint) ?? this._cards.wash : null);
+        const style = voice || glow ? 'aura' : expanded ? card || !this._expanded.tint ? 'pool' : this._expanded.tintStyle : null;
         const newGlow = Boolean(glow) && this._alert !== this._glowAlert;
         this._glowAlert = glow ? this._alert : null;
         if (tint !== this._tint || style !== this._tintStyle) {
@@ -2018,6 +2059,8 @@ export class Controller {
             const rested = Math.hypot(nowX - x, nowY - y) <= px(REST_DISTANCE_PX);
             if (rested && this._voiceWorking)
                 this._reopenVoice({byHover: true});
+            else if (rested && this._circles.pointed)
+                this._showCard(this._circles.pointed);
             else if (rested)
                 this.expand();
             else if (this._island.hovered)
@@ -2234,8 +2277,8 @@ export class Controller {
         }
     }
 
-    /** Opens the island, on `pageName` or the most useful page. */
-    expand(pageName = null) {
+    /** Opens the island: on `pageName` in full, else on the card of the most useful page. `card` says which outright. */
+    expand(pageName = null, {card = pageName === null} = {}) {
         // An action finishing after Island was turned off.
         if (this._destroying)
             return;
@@ -2251,10 +2294,84 @@ export class Controller {
         else
             this._dismissAlert(false);
         this._expandWanted = true;
+        this._asCard = card;
+        this._cards.all = false;
         // Closed once it is open, a command still waiting for Run or Deny waits its turn as an alert.
         if (this._voiceOpen)
             this._closeVoice();
         this._render();
+    }
+
+    /** Opens the island on `name`'s card, or on "All"; a page with nothing to show now (its tab gone) opens "All". */
+    _showCard(name) {
+        const page = name === 'all' ? null : this._expanded.pageNamed(name);
+        if (page?.available) {
+            this.expand(name, {card: true});
+            // Picked by hand, it is what the island opens on for a while.
+            this._pagePickedAt = Date.now();
+            return;
+        }
+        const again = this._presentation === 'expanded' && this._asCard && this._cards.all;
+        if (!this._expandWanted || !this._asCard)
+            this.expand(null, {card: true});
+        this._cards.all = !again;
+    }
+
+    /** What runs now, whether the island shows it or not (see `circlesFor`). */
+    _liveThings() {
+        const {nowPlaying, pomodoro, meeting} = this._daemon.state;
+        const usage = this._expanded.pageNamed('usage');
+        return [
+            this._call.active && 'call',
+            this._privacy.recording && 'recording',
+            ['recording', 'writing'].includes(meeting?.phase) && 'meeting',
+            Playback.showsClosed(nowPlaying) && 'music',
+            pomodoro && pomodoro.phase !== 'idle' && 'focus',
+            usage && !usage.hidden && this._usageShare() * 100 >= (usage._marks?.warn ?? 80) && 'usage',
+        ].filter(name => name && !this._expanded.pageNamed(name)?.hidden);
+    }
+
+    /** The fullest AI limit, 0..1. */
+    _usageShare() {
+        const windows = (this._daemon.state.usage?.providers ?? []).flatMap(provider => provider.windows ?? []);
+        return Math.max(0, ...windows.map(({percent}) => percent)) / 100;
+    }
+
+    /** How far along `name` is, for the ring round its circle; full for what has no end in sight. */
+    _progressOf(name) {
+        const {nowPlaying, pomodoro} = this._daemon.state;
+        if (name === 'music')
+            return Playback.lengthMs(nowPlaying) > 0 ? Playback.positionMs(nowPlaying) / Playback.lengthMs(nowPlaying) : 0;
+        if (name === 'focus' && pomodoro?.duration_ms) {
+            const left = pomodoro.running ? Math.max(0, pomodoro.ends_at_ms - Date.now()) : pomodoro.remaining_ms;
+            return 1 - left / pomodoro.duration_ms;
+        }
+        if (name === 'usage')
+            return this._usageShare();
+        return this._liveThings().includes(name) ? 1 : 0;
+    }
+
+    /** How many circles Settings allows beside the island. */
+    get _besideMost() {
+        return ['none', 'one', 'two'].indexOf(this._settings.get_string('beside-clock'));
+    }
+
+    /** The circles beside the island for what it shows now; none beside the assistant, or while the screen is locked away. */
+    _syncCircles() {
+        if (!this._circles || this._destroying)
+            return;
+        const most = this._besideMost, open = this._presentation === 'expanded';
+        const shown = open ? this._asCard && this._cards.all ? null : this._expanded.page?.name : this._compact.primary;
+        const {left, right} = most > 0 && this._presentation !== 'voice' ? circlesFor(this._liveThings(), shown, most) : {};
+        const {inset, height} = this._closedShape(this._onBar);
+        const size = Math.min(px(32), Math.max(px(20), 2 * Math.round((height - inset) / 2)));
+        const room = this._circles.room;
+        // Open, they are even whatever runs: "All" on the right, what else runs on the left, or the switches.
+        const shows = open && most > 0 ? {left: right ?? ['controls', 'notifications'].find(name => name !== shown), right: 'all'} : {left, right};
+        this._circles.show(shows, {size, top: Math.round(inset + Math.max(0, height - inset - size) / 2),
+            chosen: open && this._asCard ? this._cards.all ? 'all' : shown : null});
+        if (this._onBar && this._circles.room !== room)
+            this._topBar.reserveWidth(this._compact.preferredWidth + 2 * this._circles.room);
     }
 
     /** Closes the open island or the assistant, then shows what waited. */
@@ -3536,6 +3653,8 @@ export class Controller {
 
         // The views listen to the services below, so they go first.
         this._destroyMirrors();
+        this._circles.destroy();
+        this._circles = null;
         this._island.destroy();
         this._screen.destroy();
         this._writer.destroy();

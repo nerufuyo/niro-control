@@ -102,6 +102,19 @@ impl PomodoroService {
         Ok(self.changed(&emitter).await?)
     }
 
+    /// Makes the phase under way longer, by 1 to 60 minutes.
+    async fn extend(
+        &mut self,
+        minutes: u32,
+        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
+    ) -> fdo::Result<()> {
+        if !(1..=60).contains(&minutes) {
+            return Err(fdo::Error::InvalidArgs("1 to 60 minutes".into()));
+        }
+        self.timer.extend(minutes);
+        Ok(self.changed(&emitter).await?)
+    }
+
     /// Ends the current phase early.
     async fn skip(
         &mut self,

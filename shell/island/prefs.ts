@@ -397,6 +397,11 @@ export default class IslandPreferences extends ExtensionPreferences {
             ['standard', 'Standard'],
             ['large', 'Large'],
         ]));
+        look.add(choiceRow(settings, 'beside-clock', 'Circles beside it', 'What else is running, each in a circle beside the island', [
+            ['two', 'Up to two'],
+            ['one', 'One'],
+            ['none', 'None'],
+        ]));
         look.add(switchRow(settings, 'clock-date', 'Show the date', 'The day beside the time on the closed island, as “Fri 6”'));
         look.add(switchRow(settings, 'privacy-indicators', 'Privacy indicators', 'Dots when the camera, microphone or screen sharing is in use'));
         look.add(choiceRow(settings, 'island-monitor', 'Display', 'With more than one display, where the island is', [

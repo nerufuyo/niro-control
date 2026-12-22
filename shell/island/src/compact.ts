@@ -467,7 +467,8 @@ export const CompactView = GObject.registerClass({
         // shows its sign on the right; the rest only on the open island.
         const activities = [recording && 'recording', onCall && 'call', hasTrack && 'music', timerActive && 'timer']
             .filter(Boolean);
-        const [primary, second] = activities;
+        // With circles beside the island (Settings), the second has one of its own; the first keeps its companion.
+        const [primary, second] = this._beside ? activities.slice(0, 1) : activities;
         const splitBefore = this._activities.length >= 2;
         this._activities = activities;
         const split = activities.length >= 2;
@@ -552,9 +553,23 @@ export const CompactView = GObject.registerClass({
         }
     }
 
+    /** Whether what runs second shows in a circle beside the island, not in it. */
+    set beside(beside) {
+        if (beside === Boolean(this._beside))
+            return;
+        this._beside = beside;
+        this._refresh();
+    }
+
+    /** What the closed island is about, by its page's name; null for the clock alone. */
+    get primary() {
+        const [primary = null] = this._activities;
+        return primary === 'timer' ? 'focus' : primary;
+    }
+
     /** How many activities (recording, call, music, timer) are live: two or more share the island (the surface is `split`). */
     get activityCount() {
-        return this._activities.length;
+        return this._beside ? Math.min(1, this._activities.length) : this._activities.length;
     }
 
     /** Ms a sign waits before it fades in, so the content arrives in order, after the shape: the first sign at once, what goes

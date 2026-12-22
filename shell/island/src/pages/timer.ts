@@ -46,7 +46,7 @@ class TimerPage extends Page {
     _init(daemon, {height}) {
         super._init(daemon, {
             style_class: 'island-page island-timer',
-            layout_manager: new Clutter.BoxLayout(),
+            layout_manager: new Clutter.BinLayout(),
             height,
         });
         this.name = 'focus';
@@ -58,11 +58,11 @@ class TimerPage extends Page {
         inside.add_child(this._time);
         inside.add_child(this._phase);
         this._ring = new Ring({size: RING_SIZE, lineWidth: 5, trackOpacity: 0.14, child: inside});
-        this._ring.y_align = Clutter.ActorAlign.CENTER;
+        this._ring.set({x_expand: true, y_expand: true, x_align: Clutter.ActorAlign.START, y_align: Clutter.ActorAlign.CENTER});
         this.add_child(this._ring);
-        this.add_child(new St.Widget({x_expand: true}));
 
-        const steppers = new St.BoxLayout({...VERTICAL, style_class: 'island-steppers', y_align: Clutter.ActorAlign.CENTER});
+        const middle = {x_expand: true, y_expand: true, x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER};
+        const steppers = new St.BoxLayout({...VERTICAL, style_class: 'island-steppers', ...middle});
         this._values = new Map();
         // The fields and − / + buttons, locked while a session is under way (see `_syncLock`), and their pills.
         this._lockable = [];
@@ -75,14 +75,12 @@ class TimerPage extends Page {
         // The stopwatch's laps take the steppers' place while it is the stopwatch (see `_setMode`).
         this._watch = stopwatch;
         this._mode = 'timer';
-        this._laps = label('', 'island-timer-phase', {y_align: Clutter.ActorAlign.CENTER, visible: false});
+        this._laps = label('', 'island-timer-phase', {...middle, visible: false});
         this._laps.clutter_text.line_alignment = 0;
-        this.insert_child_above(this._laps, steppers);
-        this.add_child(new St.Widget({x_expand: true}));
+        this.add_child(this._laps);
 
         // Reset only once started; then Start, Pause or Resume.
-        const controls = new St.BoxLayout({style_class: 'island-timer-controls', x_expand: true,
-            x_align: Clutter.ActorAlign.END, y_align: Clutter.ActorAlign.CENTER});
+        const controls = new St.BoxLayout({style_class: 'island-timer-controls', x_align: Clutter.ActorAlign.CENTER});
         this._reset = iconButton('island-reset', 'island-button-round',
             () => this._resetPressed(), {size: 14, accessibleName: 'Reset the timer'});
         this._reset.y_align = Clutter.ActorAlign.CENTER;
@@ -99,20 +97,21 @@ class TimerPage extends Page {
         this._play = new St.Button({style_class: 'island-start-pill', child: pill, can_focus: true, accessible_name: 'Start or pause'});
         this._play.connect('clicked', () => this._toggle());
         controls.add_child(this._play);
-        const slot = new St.Widget({layout_manager: new Clutter.BinLayout()});
-        onUiScale(slot, scale => {
-            slot.width = CONTROLS_WIDTH * scale;
-            if (this.mapped)
-                this._centreSteppers();
-        });
-        slot.add_child(controls);
-        // Timer or stopwatch: a small switch in the corner above Start.
-        this._modeButton = new St.Button({style_class: 'island-button-flat', label: 'Stopwatch', can_focus: true, x_align: Clutter.ActorAlign.END,
-            y_align: Clutter.ActorAlign.START, translation_y: -34, accessible_name: 'Switch between the timer and the stopwatch'});
-        this._modeButton.connect('clicked', () => this._setMode(this._mode === 'timer' ? 'watch' : 'timer'));
-        slot.add_child(this._modeButton);
-        this.add_child(slot);
-        this._slot = slot;
+        // Timer or stopwatch, over its buttons.
+        const modes = new St.BoxLayout({style_class: 'island-segmented', x_align: Clutter.ActorAlign.CENTER});
+        this._modes = new Map([['timer', 'Timer'], ['watch', 'Stopwatch']].map(([mode, text]) => {
+            const button = new St.Button({style_class: 'island-segment', label: text, can_focus: true, checked: mode === 'timer'});
+            button.connect('clicked', () => this._setMode(mode));
+            modes.add_child(button);
+            return [mode, button];
+        }));
+        const side = new St.BoxLayout({...VERTICAL, style_class: 'island-timer-side', x_expand: true, y_expand: true, x_align: Clutter.ActorAlign.END,
+            y_align: Clutter.ActorAlign.CENTER});
+        // As wide whatever the buttons say, so Reset coming or going moves nothing else.
+        onUiScale(side, scale => (side.width = CONTROLS_WIDTH * scale));
+        side.add_child(modes);
+        side.add_child(controls);
+        this.add_child(side);
 
         this.watch(['pomodoro'], () => this._update());
         this.watch(['pomodoroConfig'], () => this._syncSteppers());
@@ -308,7 +307,7 @@ class TimerPage extends Page {
         this._cancelTyping();
         this._mode = mode;
         const watch = mode === 'watch';
-        this._modeButton.label = watch ? 'Timer' : 'Stopwatch';
+        this._modes.forEach((button, name) => (button.checked = name === mode));
         this._steppers.visible = !watch;
         this._laps.visible = watch;
         this._update();
@@ -400,19 +399,6 @@ class TimerPage extends Page {
     onActivate() {
         this._update();
         this._syncSteppers();
-        this._centreSteppers();
-    }
-
-    /** Midway between the ring and Start, measured as "Start" whatever the button says now: the same shift
-     * idle, running or paused, so nothing moves as Reset and Pause take the room on the right. */
-    _centreSteppers() {
-        const text = this._playLabel.clutter_text;
-        const [, button] = this._play.get_preferred_width(-1);
-        const [shown] = text.create_pango_layout(text.text).get_pixel_size();
-        const [start] = text.create_pango_layout('Start').get_pixel_size();
-        const shift = Math.round((this._slot.width - (button - shown + start)) / 2);
-        if (this._steppers.translation_x !== shift)
-            this._steppers.translation_x = shift;
     }
 
     /** Forgets unanswered clicks, and settles a length still being typed. */

@@ -23,7 +23,7 @@ export const POWER_HEIGHT = 176;
 const MODE_NOTES = {
     'power-saver': ['island-battery-symbolic', 'Quieter, uses less power'],
     'balanced': ['island-gauge', 'The everyday default'],
-    'performance': ['island-bolt', 'Full speed, more heat and noise'],
+    'performance': ['island-bolt', 'Full speed, more heat'],
 };
 
 const ACTIONS = [

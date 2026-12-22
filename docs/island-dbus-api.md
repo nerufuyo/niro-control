@@ -69,6 +69,7 @@ if the player then rejects the command, island-daemon only logs it.
 | `Start()` | | Start a focus session, or resume a paused phase. |
 | `StartPhase(s phase)` | | Start `focus`, `short_break` or `long_break` right away (`idle` stops). |
 | `Pause()`, `Stop()`, `Skip()` | | `Skip` ends the phase early without counting it. |
+| `Extend(u minutes)` | | Makes the phase under way 1 to 60 minutes longer, running or paused. |
 | `SetConfig(s json)` | | Replace the configuration (below). |
 | `State` | `s` | `{phase, running, ends_at_ms, started_at_ms, remaining_ms, duration_ms, completed_sessions, sessions_before_long_break, today_sessions, today_focus_ms}`; `phase` is `idle`, `focus`, `short_break` or `long_break`; `started_at_ms` is when the phase first ran, null while it waits to be started (a focus session after a break, without `auto_start_focus`). |
 | `Config` | `s` | `{focus_minutes, short_break_minutes, long_break_minutes, sessions_before_long_break, auto_start_breaks, auto_start_focus}` |
