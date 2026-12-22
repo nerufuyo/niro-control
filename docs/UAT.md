@@ -47,7 +47,7 @@ Run in a normal GNOME Wayland session after logging in with the current package 
 | 41 | Presentation mode | Search: `presentation`, Enter; leave the computer idle past the screen-off time; run it again | Banners are hidden and the screen stays on; running it again puts both back |
 | 42 | Light by day, dark by night | Niro Control → Look → Schedule: switch it on, set "Dark from" two minutes ahead | At that minute GNOME's style turns dark; a manual switch in between stays until the next time; switched off, nothing changes |
 | 43 | Download indicator | Start a download in the browser; look at the Downloads folder at the dock's end | A red bar pulses under the folder while the file is being written, and is gone when it ends; the tooltip says how many are downloading |
-| 44 | Hide private details | Niro Snip on a screenshot with an e-mail address and a phone number, the eye button | Pixelated boxes over them (undo removes one at a time); "Nothing private found" when there is none |
+| 44 | Hide private details | Niro Snip on a screenshot with an e-mail address and a phone number, the eye button | Pixelated boxes over them (undo removes one at a time); "Found nothing to hide: check the picture yourself" when there is none |
 | 45 | QR code | Search: `qr https://example.com`, Enter | Niro Snip opens the code; a phone's camera reads it |
 | 46 | Translate and meaning | Search: `tr id good morning`; `define serendipity` | The translation / meanings appear within a second or two; offline, "Lookup failed" |
 | 47 | Weather and clocks | Search: `cuaca bandung`; `world` | Now and three days; five clocks |

@@ -7,8 +7,21 @@ it asks the relay for that room, and the relay joins the two connections.
 
 What passes is the phone and computer's own TLS 1.3, both keys pinned, exactly as on the local network.
 The relay cannot read or change it. It sees only the addresses, when each side is online and how much
-passes. Its token keeps other people from using the relay. The token travels in the clear, so anyone who
-captures it can only use the relay or tie up a phone's room. They cannot read or pretend to be either side.
+passes. Its token keeps other people from using the relay. The token is never sent: the relay asks with random
+characters, and each side answers with an HMAC-SHA256 made with the token, so what someone captures on the way is
+of no use later. Programs older than this sent the token itself. The relay still takes that, so that phones and
+computers can be updated one at a time: update the relay first, then the computers and phones, then change the token.
+
+**Change the token when a phone is lost, or is no longer yours.** The owner's phones know the token and the room of
+this computer's screen, and forgetting a phone (or `niro-phone owner off`) does not take them back. With them,
+someone can reach this computer's remote desktop, where only its own user name and password stop them. Change it in
+`/etc/niro-relay.env`, restart niro-relay, then on the computer:
+
+```sh
+niro-phone relay set SERVER_IP:47822 NEW_TOKEN
+```
+
+The other phones hear the new token the next time they link nearby.
 
 On the phone it is kept light. There is no relay connection while a computer is connected (at home,
 over Wi-Fi). Otherwise there is one connection, on which the phone only reads; the relay pings it every

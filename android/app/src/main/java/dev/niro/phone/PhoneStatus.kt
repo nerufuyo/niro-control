@@ -23,7 +23,7 @@ import android.telephony.SignalStrength
 import android.telephony.TelephonyCallback
 import android.telephony.TelephonyDisplayInfo
 import android.telephony.TelephonyManager
-import dev.niro.phone.link.HelperConnection
+import dev.niro.phone.direct.DirectServer
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -90,9 +90,9 @@ object PhoneStatus {
         watchChanged()
 
         val telephony = ctx.getSystemService(TelephonyManager::class.java)
-        if (telephony != null) {
+        if (telephony != null && Build.VERSION.SDK_INT >= 31) {
             // The network type (5G, LTE) needs READ_PHONE_STATE, which the Mac grants at setup;
-            // without it only the bars are shown.
+            // without it only the bars are shown. Android 11 has no TelephonyCallback: neither is shown there.
             telephonyCallback = registerTelephony(telephony, withDisplayInfo = true)
                 ?: registerTelephony(telephony, withDisplayInfo = false)
         }
@@ -116,7 +116,7 @@ object PhoneStatus {
         main.removeCallbacks(delayedPublish)
         runCatching { ctx.unregisterReceiver(battery) }
         runCatching { ctx.unregisterReceiver(watch) }
-        telephonyCallback?.let { cb -> runCatching { ctx.getSystemService(TelephonyManager::class.java)?.unregisterTelephonyCallback(cb) } }
+        if (Build.VERSION.SDK_INT >= 31) telephonyCallback?.let { cb -> runCatching { ctx.getSystemService(TelephonyManager::class.java)?.unregisterTelephonyCallback(cb) } }
         networkCallback?.let { cb -> runCatching { ctx.getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) } }
         telephonyCallback = null
         networkCallback = null
@@ -161,6 +161,7 @@ object PhoneStatus {
         }.getOrNull()
     }
 
+    @android.annotation.TargetApi(31)
     private fun registerTelephony(telephony: TelephonyManager, withDisplayInfo: Boolean): TelephonyCallback? {
         val callback: TelephonyCallback = if (withDisplayInfo) {
             object : TelephonyCallback(), TelephonyCallback.SignalStrengthsListener, TelephonyCallback.DisplayInfoListener {
@@ -234,7 +235,7 @@ object PhoneStatus {
         current.watch?.let { watch ->
             msg.put("watch", JSONObject().put("name", watch.name).put("connected", watch.connected).putOpt("battery", watch.battery))
         }
-        if (HelperConnection.send(msg)) {
+        if (DirectServer.send(msg)) {
             sent = current
             sentAt = SystemClock.uptimeMillis()
         }

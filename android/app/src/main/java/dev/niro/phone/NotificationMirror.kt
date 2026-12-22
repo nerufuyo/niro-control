@@ -19,24 +19,21 @@ import android.os.SystemClock
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Base64
-import dev.niro.phone.link.HelperConnection
+import dev.niro.phone.direct.DirectServer
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 
 /**
- * Mirrors the phone's notifications to the Mac through the helper link.
+ * Mirrors the phone's notifications to the computer over the direct link.
  *   → {"t":"notif","key","pkg","app","title","text","when","icon":<base64 png>,
  *      "actions":[{"title","reply":bool}],"quiet":bool}
  *   → {"t":"notif-removed","key"}          dismissed or opened on the phone
  *   → {"t":"notif-active","keys":[…]}      after catch-up: what's still showing
  *   ← {"t":"notif-dismiss","key"}          dismissed on the Mac
- *   ← {"t":"notif-filter","muted":[pkg…]}  apps the computer doesn't want (never sent to it; calls still are)
+ *   ← {"t":"notif-filter","muted":[pkg…]}  apps the computer doesn't want (never sent to it)
  *   ← {"t":"notif-action","key","i","text"?}  button (or reply with text) clicked on the Mac
- *   ← {"t":"notif-open","key"}             notification clicked on the Mac: open it here
- *   ← {"t":"notif-open","key","display"}   … or in a Mac window (that window's display, via the helper)
- * Access is granted by the Mac over adb (`cmd notification allow_listener`), so there's no
- * settings screen to visit, and turning mirroring off on the Mac revokes it again.
+ * A call has a card on the island (its buttons are [callAction]); the computer isn't told of it.
  * All state is touched on the main thread only.
  */
 class NotificationMirror : NotificationListenerService() {
@@ -62,8 +59,7 @@ class NotificationMirror : NotificationListenerService() {
         )
 
         /**
-         * Apps whose notifications the computer doesn't want: they aren't sent at all (calls still
-         * are). Kept across connections; each computer sends its own list right after connecting.
+         * Apps whose notifications the computer doesn't want: they aren't sent at all. Kept across connections; each computer sends its own list right after connecting.
          */
         @Volatile private var muted: Set<String> = emptySet()
 
@@ -109,8 +105,7 @@ class NotificationMirror : NotificationListenerService() {
         if (BuildConfig.DEBUG && !sampling) runCatching {
             registerReceiver(samples, android.content.IntentFilter(SAMPLE), android.Manifest.permission.DUMP, main, RECEIVER_EXPORTED); sampling = true
         }
-        Status.lastEvent = "notification mirroring on"
-        if (HelperConnection.macConnected) catchUp()
+        if (DirectServer.hasComputers) catchUp()
     }
 
     override fun onListenerDisconnected() {
@@ -165,12 +160,8 @@ class NotificationMirror : NotificationListenerService() {
         island?.removed(sbn)
         active.remove(sbn.key)
         quietUntil.remove(sbn.key)
-        if (calls.remove(sbn.key) != null) {
-            HelperConnection.send(JSONObject().put("t", "call-ended").put("key", sbn.key))
-            return
-        }
         if (delivered.remove(sbn.key) != null) {
-            HelperConnection.send(JSONObject().put("t", "notif-removed").put("key", sbn.key))
+            DirectServer.send(JSONObject().put("t", "notif-removed").put("key", sbn.key))
         }
     }
 
@@ -181,7 +172,7 @@ class NotificationMirror : NotificationListenerService() {
     private fun mirror(sbn: StatusBarNotification, quiet: Boolean): Boolean {
         val n = sbn.notification
         if (sbn.packageName == packageName) return false
-        if (isCall(n)) return mirrorCall(sbn)
+        if (isCall(n)) { active[sbn.key] = n; return false }
         if (sbn.packageName in muted) return false
         // Ongoing (music, navigation, foreground services) and group summaries aren't alerts.
         if (sbn.isOngoing || n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return false
@@ -193,7 +184,7 @@ class NotificationMirror : NotificationListenerService() {
 
         active[sbn.key] = n
         // No Mac: nothing to build (catch-up sends it when one connects).
-        if (!HelperConnection.macConnected) return false
+        if (!DirectServer.hasComputers) return false
         // Buttons are part of the version: the Mac's button index must match the phone's list.
         val fingerprint = "$title\u0000$text\u0000" + usableActions(n).joinToString("\u0001") { it.title.toString() }
         if (delivered[sbn.key] == fingerprint) return false
@@ -214,7 +205,7 @@ class NotificationMirror : NotificationListenerService() {
             .put("quiet", quiet || SystemClock.uptimeMillis() < (quietUntil[sbn.key] ?: 0))
         if (sbn.packageName !in iconsSent) icon(sbn.packageName)?.let { msg.put("icon", it) }
         // Only remember it as delivered if it actually reached the Mac; otherwise catch-up sends it.
-        if (!HelperConnection.send(msg)) return false
+        if (!DirectServer.send(msg)) return false
         delivered[sbn.key] = fingerprint
         iconsSent += sbn.packageName
         return true
@@ -231,7 +222,6 @@ class NotificationMirror : NotificationListenerService() {
         val sorted = showing.sortedByDescending { it.postTime }
         val sentBefore = delivered.keys.toSet()
         delivered.clear()
-        calls.clear()
         iconsSent.clear() // a new connection: maybe another Mac, without our icons
         var banners = 0
         val now = System.currentTimeMillis()
@@ -240,7 +230,7 @@ class NotificationMirror : NotificationListenerService() {
             if (mirror(sbn, quiet = !alert) && alert) banners++
         }
         val keys = JSONArray().apply { sorted.forEach { put(it.key) } }
-        HelperConnection.send(JSONObject().put("t", "notif-active").put("keys", keys))
+        DirectServer.send(JSONObject().put("t", "notif-active").put("keys", keys))
     }
 
     private fun applyMuted(packages: Set<String>) {
@@ -251,11 +241,11 @@ class NotificationMirror : NotificationListenerService() {
         // Newly muted: gone from the computer.
         for (sbn in showing) {
             if (sbn.packageName in packages && sbn.packageName !in before && delivered.remove(sbn.key) != null) {
-                HelperConnection.send(JSONObject().put("t", "notif-removed").put("key", sbn.key))
+                DirectServer.send(JSONObject().put("t", "notif-removed").put("key", sbn.key))
             }
         }
         // Unmuted: what they have showing now goes over, quietly.
-        if (HelperConnection.macConnected) {
+        if (DirectServer.hasComputers) {
             for (sbn in showing) {
                 if (sbn.packageName in before && sbn.packageName !in packages) mirror(sbn, quiet = true)
             }
@@ -281,58 +271,23 @@ class NotificationMirror : NotificationListenerService() {
             } else {
                 fire(action.actionIntent, null)
             }
-            Status.lastEvent = "ran \"${action.title}\" from your ${Desktop.name(this@NotificationMirror)}"
-        }.onFailure { Status.lastEvent = "action failed: ${it.message}" }
+        }.onFailure { android.util.Log.w("Niro", "notification action failed: ${it.javaClass.simpleName}") }
     }
 
-    /**
-     * Google Messages keeps its own read state and ignores the SMS store, so after marking a
-     * conversation read we also press "Mark as read" on its notification, if it still has one.
-     * Matched by conversation title (contact name or number); the button by its semantic
-     * action, so it works in any language.
-     */
-    fun markConversationRead(name: String?, address: String) = main.post {
-        val digits = address.filter(Char::isDigit).takeLast(8)
-        val notifications = runCatching { activeNotifications }.getOrNull() ?: return@post
-        for (sbn in notifications) {
-            if (sbn.packageName != "com.google.android.apps.messaging") continue
-            val extras = sbn.notification.extras
-            val title = (extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)
-                ?: extras.getCharSequence(Notification.EXTRA_TITLE))?.toString() ?: continue
-            val matches = (name != null && title.equals(name, ignoreCase = true)) ||
-                (digits.length >= 6 && title.filter(Char::isDigit).takeLast(8) == digits) || title == address
-            val actions = sbn.notification.actions.orEmpty()
-            // Prefer the semantic tag (any language); some apps don't set it, so fall back to the label.
-            val action = actions.firstOrNull { it.semanticAction == Notification.Action.SEMANTIC_ACTION_MARK_AS_READ }
-                ?: actions.firstOrNull { it.title?.toString().equals("Mark as read", ignoreCase = true) }
-            android.util.Log.i("Niro", "Google Messages notification: title match=$matches (have name=${name != null}), " +
-                "semantic actions=${actions.map { it.semanticAction }}, mark-read button=${action != null}")
-            if (!matches || action == null) continue
-            runCatching { fire(action.actionIntent, null) }
-                .onSuccess { android.util.Log.i("Niro", "pressed Mark as read in Google Messages") }
-        }
-    }
-
-    /** Opens the notification's target on the phone (or on [display], a Mac window's), as tapping it would. */
-    fun open(key: String, display: Int = -1) = main.post {
+    /** Opens the notification's target, as tapping it would. */
+    fun open(key: String) = main.post {
         val n = active[key] ?: runCatching { getActiveNotifications(arrayOf(key)) }.getOrNull()?.firstOrNull()?.notification
             ?: run { // already gone here: the Mac's copy is stale, drop it
             android.util.Log.i("Niro", "notification to open is no longer showing")
-            HelperConnection.send(JSONObject().put("t", "notif-removed").put("key", key))
+            DirectServer.send(JSONObject().put("t", "notif-removed").put("key", key))
             return@post
         }
         val target = n.contentIntent ?: run {
             android.util.Log.i("Niro", "notification to open has nothing to open")
             return@post
         }
-        runCatching {
-            if (display >= 0) {
-                if (HelperConnection.helper?.sendIntentOnDisplay(target, display) != true) error("the helper couldn't open it there")
-            } else {
-                fire(target, null)
-            }
-        }.onSuccess { android.util.Log.i("Niro", "opened a notification${if (display >= 0) " on display $display" else ""}") }
-            .onFailure { Status.lastEvent = "open failed: ${it.message}"; android.util.Log.i("Niro", "notification open failed: ${it.message}") }
+        runCatching { fire(target, null) }.onSuccess { android.util.Log.i("Niro", "opened a notification") }
+            .onFailure { android.util.Log.i("Niro", "notification open failed: ${it.message}") }
         // Tapping an auto-cancel notification removes it; do the same.
         // The removal is reported back as usual: the Mac's banner went, but its notification list keeps it until then.
         if (n.flags and Notification.FLAG_AUTO_CANCEL != 0) {
@@ -342,73 +297,23 @@ class NotificationMirror : NotificationListenerService() {
 
     // MARK: Calls
 
-    /** Call notifications the Mac has, by key: what it was sent (so unchanged re-posts aren't re-sent). */
-    private val calls = HashMap<String, String>()
-
     /** A call screen's notification (CallStyle): the Phone app's and VoIP apps' alike. */
     internal fun isCall(n: Notification) =
         n.extras.getString(Notification.EXTRA_TEMPLATE) == "android.app.Notification\$CallStyle"
 
-    /**
-     *   → {"t":"call","key","pkg","app","state":"incoming"|"ongoing"|"screening","name","photo"?,
-     *      "since"?,"can":["answer","decline","hangup"]}
-     *   → {"t":"call-ended","key"}
-     *   ← {"t":"call-action","key","do":"answer"|"decline"|"hangup"}
-     * The phone keeps its own call screen; these are its buttons, pressed from the Mac.
-     */
-    private fun mirrorCall(sbn: StatusBarNotification): Boolean {
-        val n = sbn.notification
-        active[sbn.key] = n
-        if (!HelperConnection.macConnected) return false
-        val extras = n.extras
-        val state = when (extras.getInt(EXTRA_CALL_TYPE)) {
-            1 -> "incoming"
-            2 -> "ongoing"
-            3 -> "screening"
-            else -> return false
-        }
-        @Suppress("DEPRECATION") val person = extras.getParcelable<android.app.Person>("android.callPerson")
-        val name = (person?.name ?: extras.getCharSequence(Notification.EXTRA_TITLE))?.toString().orEmpty().take(100)
-        val can = JSONArray()
-        CALL_INTENTS.forEach { (action, extra) -> if (callIntent(n, extra) != null) can.put(action) }
-        val since = if (extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)) n.`when` else 0L
-        val fingerprint = "$state\u0000$name\u0000$can\u0000$since"
-        if (calls[sbn.key] == fingerprint) return false
-        val msg = JSONObject().put("t", "call").put("key", sbn.key).put("pkg", sbn.packageName)
-            .put("app", appLabel(sbn.packageName)).put("state", state).put("name", name).put("can", can)
-        if (since > 0) msg.put("since", since)
-        if (sbn.key !in calls) callPhoto(person)?.let { msg.put("photo", it) }
-        android.util.Log.i("Niro", "call notification: $state, buttons $can")
-        if (!HelperConnection.send(msg)) return false
-        calls[sbn.key] = fingerprint
-        return true
-    }
-
-    /** Answer, decline or hang up from the Mac: the call notification's own button. */
+    /** Answer, decline or hang up from the island: the call notification's own button. */
     fun callAction(key: String, action: String) = main.post {
         val n = active[key]?.takeIf { isCall(it) } ?: return@post
         val extra = CALL_INTENTS.firstOrNull { it.first == action }?.second ?: return@post
         val intent = callIntent(n, extra) ?: return@post
         runCatching { fire(intent, null) }
-            .onSuccess { android.util.Log.i("Niro", "call: $action from the Mac") }
+            .onSuccess { android.util.Log.i("Niro", "call: $action") }
             .onFailure { android.util.Log.i("Niro", "call: $action failed: $it") }
     }
 
     internal fun callIntent(n: Notification, extra: String): PendingIntent? =
         @Suppress("DEPRECATION") n.extras.getParcelable<PendingIntent>(extra)
 
-    /** The caller's picture, if the call has one: a small JPEG. */
-    private fun callPhoto(person: android.app.Person?): String? = runCatching {
-        val drawable = person?.icon?.loadDrawable(this) ?: return null
-        val size = 160
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        drawable.setBounds(0, 0, size, size)
-        drawable.draw(Canvas(bitmap))
-        val jpeg = ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG, 85, it) }
-        Base64.encodeToString(jpeg.toByteArray(), Base64.NO_WRAP)
-    }.getOrNull()
-
-    /** Through the helper when linked (it may open activities from the background); else directly. */
     private fun answer(key: String, action: Notification.Action, inputs: List<RemoteInput>, text: String) {
         val fill = Intent().addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
         RemoteInput.addResultsToIntent(inputs.toTypedArray(), fill, Bundle().apply {
@@ -436,8 +341,6 @@ class NotificationMirror : NotificationListenerService() {
     internal fun launch(intent: PendingIntent) { runCatching { fire(intent, null) }.onFailure { android.util.Log.w("Niro", "island: open failed: $it") } }
 
     private fun fire(intent: PendingIntent, fillIn: Intent?) {
-        val viaHelper = runCatching { HelperConnection.helper?.sendIntent(intent, fillIn) == true }.getOrDefault(false)
-        if (viaHelper) return
         // From Android 14 the sender says it lets an activity start from the background; the tap is the person's.
         val allow = if (android.os.Build.VERSION.SDK_INT < 34) null else android.app.ActivityOptions.makeBasic()
             .setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle()

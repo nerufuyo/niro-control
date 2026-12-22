@@ -3,7 +3,9 @@ Modified from Nearside on 2026-12-09: renamed to Niro (package dev.niro.phone, t
 scheme, the _niro._tcp service, niro- sockets and pairing labels), with Niro's icon and its
 pairing page on Niro's site. Licensed under the GNU Affero General Public License, version 3
 or (at your option) any later version (see LICENSE). Niro Control is not affiliated with
-Nearside. The upstream notice follows, unchanged.
+Nearside. On 2026-12-22 Nearside's shell helper (helper/, with the files adapted from scrcpy and
+the Shizuku technique), its texts, photos, contacts, file transfers and home screen were
+removed from this app. The upstream notice follows, unchanged.
 
 ===============================================================================
 Nearside

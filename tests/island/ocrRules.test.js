@@ -19,6 +19,12 @@ test('private details: e-mail, long numbers, split card numbers, keys', () => {
     assert.equal(boxes([row('Phone:', 5), row('t62', 60), row('812-3456-7890', 100)]).length, 2);    // the country code goes with the number
     assert.equal(boxes([row('4242', 5), row('4242', 50), row('4242', 95), row('4242', 140)]).length, 4);
     assert.equal(boxes([row('Zx9Kq2Wm7Rt4Yp1Vb6Nc3Hs8Ld5Fg0Ja', 5)]).length, 1);
+    const line = text => boxes(text.split(' ').map((word, i) => row(word, 5 + i * 45))).length;
+    for (const [text, hidden] of [['(555) 123-4567', 2], ['+1 (555) 123-4567', 3], ['+44 20 7946 0958', 4], ['06 12 34 56 78', 5], ['3782 822463 10005', 3],
+        ['DE89 3704 0044 0532 0130 00', 6], [['AKIA', 'IOSFODNN7EXAMPLE'].join(''), 1]])
+        assert.equal(line(text), hidden, text);
+    // a table's columns are not one number
+    assert.equal(boxes([row('1024', 5), row('2048', 105), row('4096', 205)]).length, 0);
     // ordinary text and short numbers stay
     assert.equal(boxes([row('Total', 5), row('2026', 50), row('items', 95), row('12', 140)]).length, 0);
     assert.equal(boxes([row('1234', 5, 1), row('5678', 50, 2)]).length, 0);       // digit groups on different lines are not one number

@@ -1,5 +1,5 @@
 # Niro Control: `make` builds and tests everything; `make rpm` (Fedora) or `make deb` (Ubuntu/Debian) makes the package; `make install` installs it.
-.PHONY: all build test test-shell test-installed test-dbus lint deb rpm install activate clean catalog deps
+.PHONY: all build test test-android apk test-shell test-installed test-dbus lint deb rpm install activate clean catalog deps
 
 # Which package format this machine uses: rpm on Fedora and friends, deb on Debian and Ubuntu.
 PKG := $(shell command -v dpkg-deb >/dev/null 2>&1 && echo deb || echo rpm)
@@ -15,6 +15,21 @@ test:
 	cargo test -p island-core -p island-daemon -p niro-flow -p niro-phone -p niro-relay
 	# without glslc or Vulkan, the processor-only build, as packaging/build.sh does
 	cargo test -p island-whisper $$({ command -v glslc >/dev/null && pkg-config --exists vulkan; } || echo --no-default-features)
+	$(MAKE) --no-print-directory test-android
+
+# The phone app's tests and lint. Without the Android SDK they are left out, with a word about it; Gradle takes JDK 17 to 24.
+test-android:
+	@sdk="$${ANDROID_HOME:-$$HOME/Android/Sdk}"; \
+	if [ ! -d "$$sdk" ] && [ ! -f android/local.properties ]; then echo "no Android SDK: the phone app was NOT tested"; exit 0; fi; \
+	for jdk in "$$JAVA_HOME" "$$HOME/.jdks/temurin-21"; do [ -n "$$jdk" ] && [ -d "$$jdk" ] && export JAVA_HOME="$$jdk" && break; done; \
+	[ -d "$$sdk" ] && export ANDROID_HOME="$$sdk"; \
+	cd android && ./gradlew --console=plain $(or $(TASKS),testDebugUnitTest lintDebug)
+
+# The phone app as released, signed with NIRO_KEYSTORE (docs/MAINTAINING.md).
+apk:
+	@[ -f "$$NIRO_KEYSTORE" ] || { echo "NIRO_KEYSTORE: the phone app's signing key"; exit 1; }
+	NIRO_KEYSTORE="$$(realpath "$$NIRO_KEYSTORE")" $(MAKE) --no-print-directory test-android TASKS=assembleRelease
+	mkdir -p out && cp android/app/build/outputs/apk/release/app-release.apk out/Niro-phone.apk
 
 test-shell:           # a headless GNOME Shell against this checkout (needs the daemon built); no installed package required
 	tests/shell/run-staged.sh

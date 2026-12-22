@@ -1,51 +1,26 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 The Nearside contributors (github.com/ramiejleh/Nearside).
 // Modified for Niro Control, 2026: rebranded as Niro. See android/NOTICE.
-// The phone's media sessions (what's playing), as the shell sees them; the phone app uses the
-// same code over the direct link, with its own sessions ([sessionsFrom]).
-package dev.niro.phone.helper.display
+// The phone's media sessions (what's playing), for the computers that watch.
+package dev.niro.phone
 
-import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.media.MediaMetadata
 import android.media.session.MediaController
-import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Handler
-import android.os.IBinder
 import android.os.Looper
 import android.util.Base64
-import dev.niro.phone.helper.FakeContext
-import dev.niro.phone.helper.Log
+import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 
-@SuppressLint("PrivateApi", "DiscouragedPrivateApi")
 object Media {
-    /** Where the sessions come from: the shell's way by default; the phone app sets its own. */
-    var sessionsFrom: () -> List<MediaController> = ::sessions
-    var packages: () -> PackageManager = { FakeContext.instance.packageManager }
-
-    /**
-     * The active sessions, straight from the media_session service: MediaSessionManager can't be
-     * made in app_process (its service registry is only set up in app processes). The shell may
-     * read and control any session (MEDIA_CONTENT_CONTROL), as `cmd media_session` does.
-     */
-    private fun sessions(): List<MediaController> {
-        val binder = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java)
-            .invoke(null, "media_session") as IBinder
-        val service = Class.forName("android.media.session.ISessionManager\$Stub")
-            .getMethod("asInterface", IBinder::class.java).invoke(null, binder)!!
-        // (ComponentName, userId), then (…, package) on Android 17. A package narrows the list to
-        // that package's own sessions (the shell's: none), so it's left out.
-        val getSessions = service.javaClass.methods.first { it.name == "getSessions" }
-        val args = arrayOfNulls<Any?>(getSessions.parameterCount).also { it[1] = 0 }
-        @Suppress("UNCHECKED_CAST")
-        val tokens = getSessions.invoke(service, *args) as List<MediaSession.Token>
-        return tokens.map { MediaController(FakeContext.instance, it) }
-    }
+    /** The sessions and the names of apps, set by DirectFeatures.NowPlaying before anything else here runs. */
+    lateinit var sessionsFrom: () -> List<MediaController>
+    lateinit var packages: () -> PackageManager
 
     // MARK: What's playing, for the computers' Now Playing
 
@@ -85,7 +60,7 @@ object Media {
     fun update() = handler.post {
         if (wanted() && !watching) {
             watching = true
-            Log.d("watching what's playing")
+            Log.d("Niro", "watching what's playing")
             tick.run()
         } else if (!wanted() && watching) stop()
     }
@@ -96,7 +71,7 @@ object Media {
         current = null
         watching = false
         lastKey = null
-        Log.d("stopped watching what's playing")
+        Log.d("Niro", "stopped watching what's playing")
     }
 
     /**
@@ -114,7 +89,7 @@ object Media {
             runCatching { current?.unregisterCallback(callback) }
             current = pick
             runCatching { pick?.registerCallback(callback, handler) }
-            Log.d("now playing from ${pick?.packageName ?: "nothing"}")
+            Log.d("Niro", "now playing from ${pick?.packageName ?: "nothing"}")
         }
         publish()
     }
@@ -186,7 +161,7 @@ object Media {
             (soft.height * scale).toInt().coerceAtLeast(1), true) else soft
         val bytes = ByteArrayOutputStream().also { scaled.compress(Bitmap.CompressFormat.JPEG, 82, it) }.toByteArray()
         Base64.encodeToString(bytes, Base64.NO_WRAP)
-    }.onFailure { Log.d("couldn't read the cover art: $it") }.getOrNull()
+    }.onFailure { Log.d("Niro", "couldn't read the cover art: $it") }.getOrNull()
 
     private val names = HashMap<String, String>()
     private fun appName(pkg: String): String = names.getOrPut(pkg) {
@@ -209,13 +184,4 @@ object Media {
             "seek" -> controls.seekTo(msg.optLong("pos").coerceAtLeast(0))
         }
     }
-
-    /** Pauses anything [packages] are playing; true if something was paused. */
-    fun pause(packages: Set<String>): Boolean = runCatching {
-        if (packages.isEmpty()) return false
-        val playing = sessionsFrom().filter { it.packageName in packages && it.playbackState?.state == PlaybackState.STATE_PLAYING }
-        playing.forEach { it.transportControls.pause() }
-        if (playing.isNotEmpty()) Log.d("paused ${playing.joinToString { it.packageName }} before stopping its sound")
-        playing.isNotEmpty()
-    }.onFailure { Log.d("couldn't pause media: ${it.cause ?: it}") }.getOrDefault(false)
 }

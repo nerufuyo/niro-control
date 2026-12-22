@@ -252,8 +252,8 @@ they end.
 | `Dismiss()` | | Clears a finished or failed meeting; `State` goes back to `idle`. |
 | `State` | `s` | `{phase, started_ms, ended_ms, lines, heard, reply, notes, auto, error, hint}`. `phase` is `idle`, `recording`, `writing`, `done` or `failed`. `lines` is the last 40 of `{who: "me"\|"them", text, at}`, and `heard` how many there have been. `reply` is `{question, say, diagram, status: "thinking"\|"done"\|"error", auto}` or null; `diagram` is `{nodes: [{id, label}], edges: [{from, to, label?}]}` (at most 12 and 24) or null. `notes` is `{summary, decisions, actions, email}` or null. `hint` says what is missing in words ("Only your microphone is heard…"). PropertiesChanged is sent to GNOME Shell alone. |
 
-A finished meeting is kept in `~/.local/share/island/meetings/<started_ms>.json` (`{started_ms, ended_ms, lines, notes}`, private to the
-user; the newest 30), and sent to the owner's phone as it changes (`Phone1`'s `{"t":"meeting", ...State}`).
+A meeting is kept in `~/.local/share/island/meetings/<started_ms>.json` as it is heard (`{started_ms, ended_ms, lines, notes}`, private to the
+user; the newest 30; `notes` is null until they are written), and sent to the owner's phone as it changes (`Phone1`'s `{"t":"meeting", ...State}`).
 
 ## org.niro.island.Clipboard1
 

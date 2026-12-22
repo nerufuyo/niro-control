@@ -4,9 +4,11 @@
 //! both keys pinned: the relay can neither read nor change it, only see when and how much.
 //!
 //! Each connection starts with one line:
-//!   `niro-relay 1 listen <room> <token>`: the phone, waiting. It hears "p" now and then (so the mobile
-//!   network keeps the connection), then "go" when a computer came, and the computer's bytes follow.
-//!   `niro-relay 1 dial <room> <token>`: the computer. It hears "ok" and the phone's bytes follow, or "none".
+//!   `niro-relay 2 listen <room>`: the phone, waiting. It hears "p" now and then (so the mobile network
+//!   keeps the connection), then "go" when a computer came, and the computer's bytes follow.
+//!   `niro-relay 2 dial <room>`: the computer. It hears "ok" and the phone's bytes follow, or "none".
+//! Before any of that the relay answers with 32 random hex characters, and the caller shows that it has the
+//! token without sending it: the HMAC-SHA256 of its line, a space and those characters, keyed with the token.
 //! A room is 32 hex characters (niro-phone's `relay::room`), the token the one this relay was given.
 //!
 //! Usage: `NIRO_RELAY_TOKEN=<16 to 64 of A-Z a-z 0-9 - _> niro-relay [ADDRESS:PORT]` (0.0.0.0:47822).
@@ -26,6 +28,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use hmac::{Hmac, Mac};
+use sha2::Sha256;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc};
@@ -108,9 +112,10 @@ enum Role {
 
 async fn handle(mut tcp: TcpStream, slot: OwnedSemaphorePermit, rooms: &Rooms, token: &str, ping: Duration, id: u64) -> io::Result<()> {
     tcp.set_nodelay(true)?;
-    let line = tokio::time::timeout(FIRST_LINE_WAIT, read_line(&mut tcp)).await.map_err(|_| io::ErrorKind::TimedOut)??;
     // Anything else, a wrong token included, is closed without a word.
-    let Some((role, room)) = parse(&line, token) else { return Ok(()) };
+    let Some((role, room)) = tokio::time::timeout(FIRST_LINE_WAIT, greet(&mut tcp, token)).await.map_err(|_| io::ErrorKind::TimedOut)?? else {
+        return Ok(());
+    };
     match role {
         Role::Listen => listen(tcp, slot, room, rooms, ping, id).await,
         Role::Dial => {
@@ -127,18 +132,65 @@ async fn handle(mut tcp: TcpStream, slot: OwnedSemaphorePermit, rooms: &Rooms, t
     }
 }
 
-/// "niro-relay 1 listen|dial <room> <token>", the token compared in constant time.
-fn parse(line: &str, token: &str) -> Option<(Role, String)> {
+/// The caller's first line, once it has shown that it has the token; None is a stranger.
+async fn greet(tcp: &mut TcpStream, token: &str) -> io::Result<Option<(Role, String)>> {
+    let line = read_line(tcp).await?;
     let words: Vec<&str> = line.split(' ').collect();
-    let [ "niro-relay", "1", role, room, given ] = words[..] else { return None };
+    let (role, room, given) = match words[..] {
+        ["niro-relay", "2", role, room] => (role, room, None),
+        // shortcut: version 1, which sends the token in the clear, is still taken from phones and computers not updated yet;
+        // delete it once they are (two releases after 1.17).
+        ["niro-relay", "1", role, room, given] => (role, room, Some(given)),
+        _ => return Ok(None),
+    };
     let role = match role {
         "listen" => Role::Listen,
         "dial" => Role::Dial,
-        _ => return None,
+        _ => return Ok(None),
     };
-    let room_ok = valid_room(room);
-    let same = given.len() == token.len() && given.bytes().zip(token.bytes()).fold(0, |d, (a, b)| d | (a ^ b)) == 0;
-    (room_ok && same).then(|| (role, room.to_owned()))
+    if !valid_room(room) {
+        return Ok(None);
+    }
+    let known = match given {
+        Some(given) => same(given, token),
+        None => {
+            let mut random = [0u8; 16];
+            getrandom::getrandom(&mut random).map_err(|e| io::Error::other(e.to_string()))?;
+            let nonce = hex(&random);
+            tcp.write_all(format!("{nonce}\n").as_bytes()).await?;
+            same(&read_line(tcp).await?, &proof(token, &line, &nonce))
+        }
+    };
+    Ok(known.then(|| (role, room.to_owned())))
+}
+
+/// Compared in constant time.
+fn same(a: &str, b: &str) -> bool {
+    a.len() == b.len() && a.bytes().zip(b.bytes()).fold(0, |d, (a, b)| d | (a ^ b)) == 0
+}
+
+/// What shows that a caller has the token (niro-phone's `relay::proof` and the phone app's DirectRelay.proof make the same).
+fn proof(token: &str, line: &str, nonce: &str) -> String {
+    let mut mac = Hmac::<Sha256>::new_from_slice(token.as_bytes()).expect("any key length");
+    mac.update(format!("{line} {nonce}").as_bytes());
+    hex(&mac.finalize().into_bytes())
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// A connection to the relay that has said its `line` ("niro-relay 2 dial ROOM") and shown it has the token.
+async fn call(relay: &str, line: &str, token: &str) -> io::Result<TcpStream> {
+    let greeting = async {
+        let mut tcp = TcpStream::connect(relay).await?;
+        tcp.set_nodelay(true)?;
+        tcp.write_all(format!("{line}\n").as_bytes()).await?;
+        let nonce = read_line(&mut tcp).await?;
+        tcp.write_all(format!("{}\n", proof(token, line, &nonce)).as_bytes()).await?;
+        Ok(tcp)
+    };
+    tokio::time::timeout(FIRST_LINE_WAIT, greeting).await.map_err(|_| io::ErrorKind::TimedOut)?
 }
 
 /// A phone waits in its room until a computer asks for it, then the two are joined. A phone back after
@@ -225,7 +277,7 @@ async fn share(relay: String, room: String, target: String, token: Arc<str>) -> 
                 });
             }
             Err(e) => {
-                // A wrong token is an end of file at once: the relay closes without a word.
+                // A wrong token, or a relay older than this program, is an end of file at once: it closes without a word.
                 eprintln!("niro-relay: {relay}: {e}; again in {}s", pause.as_secs());
                 tokio::time::sleep(pause).await;
                 pause = (pause * 2).min(Duration::from_secs(600));
@@ -236,9 +288,7 @@ async fn share(relay: String, room: String, target: String, token: Arc<str>) -> 
 
 /// One wait at the relay: the connection once someone opened the room ("go").
 async fn wait_at(relay: &str, room: &str, token: &str) -> io::Result<TcpStream> {
-    let mut tcp = tokio::time::timeout(FIRST_LINE_WAIT, TcpStream::connect(relay)).await.map_err(|_| io::ErrorKind::TimedOut)??;
-    tcp.set_nodelay(true)?;
-    tcp.write_all(format!("niro-relay 1 listen {room} {token}\n").as_bytes()).await?;
+    let mut tcp = call(relay, &format!("niro-relay 2 listen {room}"), token).await?;
     loop {
         // A "p" every 4 minutes: twice that in silence, and the way to the relay is gone.
         match tokio::time::timeout(PING * 2, read_line(&mut tcp)).await.map_err(|_| io::ErrorKind::TimedOut)??.as_str() {
@@ -274,9 +324,7 @@ async fn open(listener: TcpListener, relay: String, room: String, token: Arc<str
 /// after its first, before `share` waits again: "none" is tried twice more, half a second apart.
 async fn dial(relay: &str, room: &str, token: &str) -> io::Result<TcpStream> {
     for _ in 0..3 {
-        let mut tcp = tokio::time::timeout(FIRST_LINE_WAIT, TcpStream::connect(relay)).await.map_err(|_| io::ErrorKind::TimedOut)??;
-        tcp.set_nodelay(true)?;
-        tcp.write_all(format!("niro-relay 1 dial {room} {token}\n").as_bytes()).await?;
+        let mut tcp = call(relay, &format!("niro-relay 2 dial {room}"), token).await?;
         match tokio::time::timeout(FIRST_LINE_WAIT, read_line(&mut tcp)).await.map_err(|_| io::ErrorKind::TimedOut)??.as_str() {
             "ok" => return Ok(tcp),
             "none" => tokio::time::sleep(Duration::from_millis(500)).await,
@@ -412,6 +460,26 @@ mod tests {
             viewer.read_exact(&mut got).await.unwrap();
             assert_eq!(&got, b"yo");
         }
+    }
+
+    #[tokio::test]
+    async fn the_token_is_shown_without_sending_it() {
+        let address = relay(Duration::from_secs(60)).await;
+        let line = format!("niro-relay 2 dial {ROOM}");
+        // The right answer to this relay's own question gets in ("none": nobody waits there).
+        let mut computer = call(&address, &line, TOKEN).await.unwrap();
+        assert_eq!(read_line(&mut computer).await.unwrap(), "none");
+        // Another token, or an answer heard on another connection, does not.
+        let mut stranger = call(&address, &line, "wrong-token-0123456789").await.unwrap();
+        assert_eq!(stranger.read(&mut [0u8; 8]).await.unwrap(), 0);
+        let mut first = says(&address, &line).await;
+        let heard = proof(TOKEN, &line, &read_line(&mut first).await.unwrap());
+        let mut replay = says(&address, &line).await;
+        read_line(&mut replay).await.unwrap();
+        replay.write_all(format!("{heard}\n").as_bytes()).await.unwrap();
+        assert_eq!(replay.read(&mut [0u8; 8]).await.unwrap(), 0);
+        // The same in niro-phone and the phone app.
+        assert_eq!(proof(TOKEN, &line, "00112233445566778899aabbccddeeff"), "20fc1746fa401cb83c25e280f77896c28eef6fb0b6d0469ab3b2c134d788f4a2");
     }
 
     #[test]

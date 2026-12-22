@@ -169,7 +169,7 @@ internal class IslandWellness(
 
     /** Every 15 minutes while the screen is on; it starts again when the screen does. */
     private val readSteps: Runnable = Runnable {
-        if (!stepsOn() || !service.getSystemService(PowerManager::class.java).isInteractive) return@Runnable
+        if (Build.VERSION.SDK_INT < 34 || !stepsOn() || !service.getSystemService(PowerManager::class.java).isInteractive) return@Runnable
         stepsAt = SystemClock.elapsedRealtime()
         val today = LocalDate.now()
         val request = AggregateRecordsRequest.Builder<Long>(TimeInstantRangeFilter.Builder()

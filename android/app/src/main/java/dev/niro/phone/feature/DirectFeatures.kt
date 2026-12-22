@@ -10,30 +10,23 @@ import android.content.Context
 import android.media.session.MediaSessionManager
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
+import dev.niro.phone.Media
 import dev.niro.phone.NotificationMirror
 import dev.niro.phone.direct.DirectServer
-import dev.niro.phone.helper.display.Media
 import org.json.JSONObject
 
-/**
- * What the shell helper does with Wireless debugging, done by the app itself for the setup
- * without it. These messages only ever reach the app over the direct link: with Wireless
- * debugging the helper takes them first.
- */
+/** The clipboard and what's playing, shared with the paired computers. */
 object DirectFeatures {
-    private const val TAG = "Niro"
 
     /** Text copied on a computer. Apps may set the clipboard any time (only reading it is limited). */
     object Clipboard : PhoneFeature {
-        override val id = "clipboard"
         override val types = setOf("clip")
         override fun handle(context: Context, msg: JSONObject) {
             val text = msg.optString("text")
             Handler(Looper.getMainLooper()).post {
                 context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Niro", text))
             }
-            // One clipboard for the phone and every computer, as with the helper.
+            // One clipboard for the phone and every computer.
             val from = msg.optString("from")
             val passOn = JSONObject().put("t", "clip").put("text", text).put("ts", msg.optLong("ts", System.currentTimeMillis()))
             DirectServer.sessions.filter { it.id != from }.forEach { it.send(passOn) }
@@ -41,11 +34,10 @@ object DirectFeatures {
     }
 
     /**
-     * What's playing and its controls: the helper's code ([Media]), with the sessions the app
-     * may see because it's a notification listener.
+     * What's playing and its controls ([Media]), with the sessions the app may see because it's a
+     * notification listener.
      */
     object NowPlaying : PhoneFeature {
-        override val id = "nowPlaying"
         override val types = setOf("media-watch", "media-cmd")
         private val watchers = java.util.concurrent.CopyOnWriteArraySet<String>()
         @Volatile private var set = false

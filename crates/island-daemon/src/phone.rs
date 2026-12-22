@@ -14,6 +14,7 @@ use std::process::Stdio;
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
+use base64::Engine as _;
 use futures_util::StreamExt;
 use log::{info, warn};
 use serde::{Deserialize, Serialize};
@@ -573,8 +574,6 @@ struct Notes {
     icons: HashMap<String, String>,
     /// What came back from the desktop: (id, action), action "" for closed by the user.
     events: UnboundedReceiver<(u32, String)>,
-    /// Desktop ids we closed ourselves, whose NotificationClosed isn't the user's.
-    closing: Vec<u32>,
 }
 
 /// NotificationClosed's reason when the user dismissed it.
@@ -588,7 +587,7 @@ impl Notes {
             .ok();
         if let Some(p) = &proxy {
             let (Ok(mut actions), Ok(mut closed)) = (p.receive_signal("ActionInvoked").await, p.receive_signal("NotificationClosed").await) else {
-                return Notes { proxy, shown: HashMap::new(), icons: HashMap::new(), events, closing: Vec::new() };
+                return Notes { proxy, shown: HashMap::new(), icons: HashMap::new(), events };
             };
             tokio::spawn(async move {
                 loop {
@@ -606,7 +605,7 @@ impl Notes {
                 }
             });
         }
-        Notes { proxy, shown: HashMap::new(), icons: HashMap::new(), events, closing: Vec::new() }
+        Notes { proxy, shown: HashMap::new(), icons: HashMap::new(), events }
     }
 
     /// `phone` is the phone's name, said with the app's: there may be several with the same apps.
@@ -652,7 +651,6 @@ impl Notes {
 
     async fn close(&mut self, key: &str) {
         let (Some(proxy), Some(id)) = (&self.proxy, self.shown.remove(key).map(|(id, _)| id)) else { return };
-        self.closing.push(id);
         let _: zbus::Result<()> = proxy.call("CloseNotification", &(id,)).await;
     }
 
@@ -672,10 +670,6 @@ impl Notes {
 
     /// The phone's answer to a desktop event: a button pressed, or dismissed by the user.
     fn answer(&mut self, id: u32, action: String) -> Option<Value> {
-        if let Some(i) = self.closing.iter().position(|c| *c == id) {
-            self.closing.swap_remove(i);
-            return None;
-        }
         let key = self.shown.iter().find(|(_, v)| v.0 == id).map(|(k, _)| k.clone())?;
         if action.is_empty() {
             self.shown.remove(&key);
@@ -688,46 +682,15 @@ impl Notes {
 
 /// A base64 PNG as the `image-data` hint: (width, height, rowstride, alpha, bits, channels, RGBA).
 fn image_data(b64: &str) -> Option<Variant<'static>> {
-    let png = base64(b64)?;
+    let png = base64::engine::general_purpose::STANDARD.decode(b64).ok()?;
     let img = image::load_from_memory_with_format(&png, image::ImageFormat::Png).ok()?.to_rgba8();
     let (w, h) = (img.width() as i32, img.height() as i32);
     Some(Variant::from((w, h, w * 4, true, 8i32, 4i32, img.into_raw())))
 }
 
-/// Standard base64, padding optional; None on anything else.
-fn base64(s: &str) -> Option<Vec<u8>> {
-    let mut out = Vec::with_capacity(s.len() * 3 / 4);
-    let (mut acc, mut bits) = (0u32, 0);
-    for c in s.bytes().filter(|c| !c.is_ascii_whitespace() && *c != b'=') {
-        let v = match c {
-            b'A'..=b'Z' => c - b'A',
-            b'a'..=b'z' => c - b'a' + 26,
-            b'0'..=b'9' => c - b'0' + 52,
-            b'+' => 62,
-            b'/' => 63,
-            _ => return None,
-        } as u32;
-        acc = acc << 6 | v;
-        bits += 6;
-        if bits >= 8 {
-            bits -= 8;
-            out.push((acc >> bits) as u8);
-        }
-    }
-    Some(out)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn base64_decodes() {
-        assert_eq!(base64("aGVsbG8=").unwrap(), b"hello");
-        assert_eq!(base64("aGVsbG8").unwrap(), b"hello");
-        assert_eq!(base64("").unwrap(), b"");
-        assert!(base64("a$==").is_none());
-    }
 
     #[tokio::test]
     async fn several_phones_share_the_clipboard_and_keep_their_own_state() {
@@ -747,7 +710,7 @@ mod tests {
         assert_eq!(to_a.try_recv().unwrap()["t"], "servers");
         assert_eq!(to_b.try_recv().unwrap()["list"][0]["name"], "web-1");
         let (_guest, events) = unbounded_channel();
-        let mut guest = Notes { proxy: None, shown: HashMap::new(), icons: HashMap::new(), events, closing: vec![] };
+        let mut guest = Notes { proxy: None, shown: HashMap::new(), icons: HashMap::new(), events };
         handle("c", &mut guest, json!({"t": "servers-watch", "on": true})).await;
         // Nor Orca's agents: a guest's prompt is dropped, with no answer.
         handle("c", &mut guest, json!({"t": "agent-send", "pane": "t:a", "text": "hi"})).await;
@@ -755,7 +718,7 @@ mod tests {
         assert!(to_a.try_recv().is_err() && to_b.try_recv().is_err() && to_c.try_recv().is_err());
 
         let (_tx, events) = unbounded_channel();
-        let mut notes = Notes { proxy: None, shown: HashMap::new(), icons: HashMap::new(), events, closing: vec![] };
+        let mut notes = Notes { proxy: None, shown: HashMap::new(), icons: HashMap::new(), events };
         handle("b", &mut notes, json!({"t": "hello", "name": "POCO", "android": "16"})).await;
         handle("b", &mut notes, json!({"t": "phone-status", "battery": 80, "ram": [2, 8], "watch": {"name": "Band", "connected": true}})).await;
         assert_eq!(to_b.try_recv().unwrap()["t"], "notif-filter");
@@ -799,9 +762,9 @@ mod tests {
     fn desktop_events_answer_the_phone() {
         let (_tx, events) = unbounded_channel();
         let shown = HashMap::from([("k".into(), (7, Value::Null))]);
-        let mut notes = Notes { proxy: None, shown, icons: HashMap::new(), events, closing: vec![9] };
+        let mut notes = Notes { proxy: None, shown, icons: HashMap::new(), events };
         assert_eq!(notes.answer(7, "1".into()).unwrap(), json!({"t": "notif-action", "key": "k", "i": 1}));
-        assert!(notes.answer(9, String::new()).is_none(), "one we closed ourselves");
+        assert!(notes.answer(9, String::new()).is_none(), "one no longer shown");
         assert_eq!(notes.answer(7, String::new()).unwrap(), json!({"t": "notif-dismiss", "key": "k"}));
         assert!(notes.answer(7, String::new()).is_none());
     }

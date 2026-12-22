@@ -12,7 +12,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use island_core::voice::{Endpointer, Verdict, rms};
-use log::{debug, info, warn};
+use log::{debug, warn};
 use serde::Serialize;
 use serde_json::{Value, json};
 use tokio::sync::{Mutex, mpsc, watch};
@@ -27,7 +27,7 @@ use super::mic::Mic;
 use super::whisper::{self, Whisper};
 use super::{Context, or};
 use crate::caller::shell_only;
-use crate::store::{create_private_dir, data_dir, prune_newest, write_private};
+use crate::store::{Store, create_private_dir, data_dir, prune_newest};
 
 /// The lines the state carries (the island shows a few; the whole transcript goes to the notes and the file).
 const SHOWN: usize = 40;
@@ -242,6 +242,8 @@ struct Session {
     ended: usize,
     /// Every line, for the notes and the file.
     lines: Vec<Line>,
+    /// Where the meeting is kept.
+    file: Store<Value>,
     /// How many of them the AI has been told already: it keeps the conversation, so it is sent only the new ones.
     told: usize,
     /// A question is with the AI; the newest one that came meanwhile waits.
@@ -262,10 +264,11 @@ pub async fn run(iface: InterfaceRef<MeetingService>, mut commands: Commands) {
                 Command::Start(context, auto) => {
                     if session.is_none() {
                         state = State { auto, ..State::default() };
-                        match begin(*context, &events_tx) {
+                        let started_ms = now_ms();
+                        match begin(*context, started_ms, &events_tx) {
                             Ok(started) => {
                                 state.phase = Phase::Recording;
-                                state.started_ms = now_ms();
+                                state.started_ms = started_ms;
                                 if started.sides < 2 {
                                     state.hint = "Only your microphone is heard: what the computer plays could not be recorded.".into();
                                 }
@@ -317,6 +320,8 @@ pub async fn run(iface: InterfaceRef<MeetingService>, mut commands: Commands) {
                         open.lines.push(line.clone());
                         state.heard = open.lines.len();
                         state.lines = open.lines[open.lines.len().saturating_sub(SHOWN)..].to_vec();
+                        // Now, not with the notes: a logout or a crash loses nothing said so far.
+                        save(&open.file, &state, &open.lines);
                         if question {
                             ask(open, &mut state, text, true);
                         }
@@ -369,7 +374,8 @@ pub async fn run(iface: InterfaceRef<MeetingService>, mut commands: Commands) {
                             }
                         }
                         state.phase = Phase::Done;
-                        save(&state, &open.lines);
+                        save(&open.file, &state, &open.lines);
+                        tokio::task::spawn_blocking(|| prune_newest(&meetings_dir(), KEPT));
                     }
                 }
             },
@@ -384,7 +390,7 @@ pub async fn run(iface: InterfaceRef<MeetingService>, mut commands: Commands) {
 }
 
 /// Starts the speech model, both recorders and the AI's writer. `Err` is (what went wrong, what to do).
-fn begin(context: Context, events: &mpsc::UnboundedSender<Event>) -> Result<Session, (String, String)> {
+fn begin(context: Context, started_ms: i64, events: &mpsc::UnboundedSender<Event>) -> Result<Session, (String, String)> {
     let model = or(&context.whisper_model, "small").to_owned();
     if !whisper::installed() {
         return Err(("Speech recognition is not set up".into(), format!("Run island-setup-voice {model}.")));
@@ -417,6 +423,7 @@ fn begin(context: Context, events: &mpsc::UnboundedSender<Event>) -> Result<Sess
         sides,
         ended: 0,
         lines: Vec::new(),
+        file: Store::at(meetings_dir().join(format!("{started_ms}.json"))),
         told: 0,
         answering: false,
         waiting: None,
@@ -516,19 +523,20 @@ async fn listen(
 async fn make_out(who: &'static str, audio: Vec<i16>, whisper: Arc<Mutex<Whisper>>, events: mpsc::UnboundedSender<Event>) {
     let at = now_ms();
     debug!("meeting notes: {who}: making out {} ms of speech", audio.len() * 1000 / 16_000);
-    let heard = tokio::time::timeout(TRANSCRIBE_TIMEOUT, async { whisper.lock().await.transcribe(&audio).await }).await;
+    // The limit is for making it out, not for waiting its turn.
+    let heard = whisper.lock().await.transcribe_within(&audio, TRANSCRIBE_TIMEOUT).await;
     match heard {
-        Ok(Ok(text)) => {
+        Some(Ok(text)) => {
             debug!("meeting notes: {who}: {} characters heard", text.chars().count());
             if let Some(text) = spoken(&text) {
                 let _ = events.send(Event::Heard(Line { who, text, at }));
             }
         }
-        Ok(Err(err)) => {
+        Some(Err(err)) => {
             warn!("meeting notes: speech recognition failed: {err:#}");
             let _ = events.send(Event::Trouble("Speech recognition failed for a moment."));
         }
-        Err(_) => {
+        None => {
             warn!("meeting notes: speech recognition took too long");
             let _ = events.send(Event::Trouble("Speech recognition took too long for a moment."));
         }
@@ -760,21 +768,9 @@ fn meetings_dir() -> PathBuf {
     data_dir().join("meetings")
 }
 
-/// Keeps the meeting (private to the user) with the transcript in full, and the newest `KEPT`.
-fn save(state: &State, lines: &[Line]) {
-    let file = json!({"started_ms": state.started_ms, "ended_ms": state.ended_ms, "lines": lines, "notes": state.notes});
-    let path = meetings_dir().join(format!("{}.json", state.started_ms));
-    tokio::task::spawn_blocking(move || {
-        let dir = meetings_dir();
-        let result = create_private_dir(&dir).and_then(|()| write_private(&path, file.to_string().as_bytes()));
-        match result {
-            Ok(()) => {
-                info!("meeting notes: kept {}", path.display());
-                prune_newest(&dir, KEPT);
-            }
-            Err(err) => warn!("meeting notes: could not keep the meeting: {err}"),
-        }
-    });
+/// Keeps the meeting so far (private to the user), the transcript in full; `notes` is null until they are written.
+fn save(file: &Store<Value>, state: &State, lines: &[Line]) {
+    file.save(&json!({"started_ms": state.started_ms, "ended_ms": state.ended_ms, "lines": lines, "notes": state.notes}));
 }
 
 #[cfg(test)]
@@ -783,6 +779,17 @@ mod tests {
 
     fn line(who: &'static str, text: &str) -> Line {
         Line { who, text: text.into(), at: 0 }
+    }
+
+    #[test]
+    fn a_meeting_is_kept_before_its_notes_are_written() {
+        let path = std::env::temp_dir().join(format!("island-meeting-{}/1.json", std::process::id()));
+        let file = Store::at(path.clone());
+        let state = State { phase: Phase::Recording, started_ms: 1, ..State::default() };
+        save(&file, &state, &[line("me", "hello"), line("them", "hi")]);
+        let kept: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        assert_eq!((kept["lines"].as_array().unwrap().len(), &kept["notes"]), (2, &Value::Null));
+        std::fs::remove_dir_all(path.parent().unwrap()).ok();
     }
 
     #[test]

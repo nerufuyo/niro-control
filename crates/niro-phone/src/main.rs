@@ -195,7 +195,7 @@ async fn pair_phone(dir: &std::path::Path, json: bool, owner: bool) -> Result<()
         line(&mut tokio::io::stdout(), &json!({"url": url, "rows": qr_rows(&url)?, "code": code})).await?;
     } else {
         print_qr(&url)?;
-        eprintln!("Install the Niro phone app (android/ in niro-control; Niro-phone.apk) on the phone,");
+        eprintln!("Install the Niro phone app on the phone (Niro-phone.apk, where the release has it, or built from android/),");
         eprintln!("then scan this code with its camera. Tap Pair only if the phone shows {code}:\n{url}\n\nWaiting for the phone…");
     }
     let deadline = Instant::now() + PAIR_WINDOW;

@@ -488,7 +488,7 @@ export class Editor {
                 for (const box of boxes) this.marks.push({tool: 'pixelate', color: this.color, size: this.size, points: [[box[0], box[1]]], box});
                 this.redo = [];
                 this.area.queue_draw();
-                this.say(boxes.length ? `Hid ${boxes.length} private ${boxes.length === 1 ? 'detail' : 'details'}: check the picture` : 'Nothing private found');
+                this.say(boxes.length ? `Hid ${boxes.length} private ${boxes.length === 1 ? 'detail' : 'details'}: check the picture` : 'Found nothing to hide: check the picture yourself');
             } catch (e) { this.say(`Could not read the text: ${e.message}`); }
         });
     }

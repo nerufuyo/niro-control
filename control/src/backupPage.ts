@@ -109,7 +109,7 @@ export function backupPage(model, ctx, env = realEnv(appVersion()), files = new 
         const plan = S.plan;
         if (plan) {
             const pv = group(`Preview: ${plan.file ?? 'backup'}`, plan.ok
-                ? `${plan.changes.length} setting${plan.changes.length === 1 ? '' : 's'} would change; ${plan.unchanged} already the same${plan.skipped.length ? `; not installed here and skipped: ${plan.skipped.map(s => SOURCES.find(x => x[0] === s)?.[1] ?? s).join(', ')}` : ''}.`
+                ? `${plan.changes.length} setting${plan.changes.length === 1 ? '' : 's'} would change; ${plan.unchanged} already the same${plan.skipped.length ? `; not here and left out: ${plan.skipped.map(s => SOURCES.find(x => x[0] === s)?.[1] ?? s).join(', ')}` : ''}.`
                 : 'This backup was refused. Nothing will be written.');
             pv.set_name('backup-preview');
             for (const p of plan.problems.slice(0, MAX_SHOWN)) pv.add(textRow(p, '', 'backup-problem', ['error']));

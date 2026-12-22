@@ -221,9 +221,12 @@ fn mask_line(line: &str) -> String {
     // ASCII-only, so offsets in `lower` stay valid in `line` (İ grows when lowercased).
     let lower = line.to_ascii_lowercase();
     // "password=…", "token: …", "Authorization: Bearer …": what follows the first one is hidden.
+    // "--password …" too: an option's value may be the next word.
     let cut = key_ends(&lower)
         .filter_map(|end| {
-            let cut = end + line[end..].find([':', '='])? + 1;
+            let option = line[..end].rsplit(' ').next().is_some_and(|word| word.starts_with("--"))
+                && line[end..].starts_with(' ');
+            let cut = if option { end } else { end + line[end..].find([':', '='])? + 1 };
             (!line[cut..].trim().is_empty()).then_some(cut)
         })
         .min();
@@ -330,6 +333,8 @@ mod tests {
             "passwordHash=abc",
             "password2=abc",
             "Your password is: abc",
+            "/usr/bin/mysqldump --user app --password abc shop",
+            "tool --api-key=abc",
         ] {
             assert!(!mask_secrets(secret).contains("abc"), "{secret}");
         }

@@ -113,8 +113,11 @@ export class SessionRestore {
     }
 
     _scheduleSave() {
-        if (this._restoring || this._saveId)
+        if (this._restoring)
             return;
+        // Counted from the last change, not the first: applications closing one by one at a logout never settle.
+        if (this._saveId)
+            GLib.Source.remove(this._saveId);
         this._saveId = GLib.timeout_add(GLib.PRIORITY_LOW, SAVE_DELAY_MS, () => {
             this._saveId = 0;
             this.save();

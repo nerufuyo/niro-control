@@ -58,8 +58,11 @@ object Live {
 
     fun progress(s: Signals): Progress {
         val textPercent = TextPercentageExtractor.extract(s.title, s.text)
-        val percent = (if (s.progressMax > 0) s.progress * 100 / s.progressMax else textPercent ?: 0).coerceIn(0, 100)
-        val finished = percent >= 100 || FINISHED.any { s.text.contains(it, ignoreCase = true) }
+        // Some apps count bytes: times 100 that is past an Int.
+        val percent = (if (s.progressMax > 0) (s.progress * 100L / s.progressMax).toInt() else textPercent ?: 0).coerceIn(0, 100)
+        // The words only count where nothing says it still runs: "2 of 5 downloaded" at 40% is not done.
+        val counted = s.progressMax > 0 || textPercent != null || s.indeterminate
+        val finished = percent >= 100 || (!counted && FINISHED.any { s.text.contains(it, ignoreCase = true) })
         return Progress(percent, s.indeterminate && textPercent == null && s.progressMax <= 0, finished)
     }
 
@@ -83,7 +86,7 @@ object Live {
             distance = it.value
             instruction = source.replace(distance, "").trim { c -> c == '·' || c == '-' || c.isWhitespace() }
         }
-        val percent = if (progressMax > 0) (progress * 100 / progressMax).coerceIn(0, 100) else -1
+        val percent = if (progressMax > 0) (progress * 100L / progressMax).toInt().coerceIn(0, 100) else -1
         return Nav(instruction.ifEmpty { fallback }, distance, eta, percent)
     }
 

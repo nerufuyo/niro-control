@@ -22,8 +22,6 @@ import dev.niro.phone.NotificationMirror
 import dev.niro.phone.R
 import dev.niro.phone.feature.AppFeatures
 import dev.niro.phone.feature.Features
-import dev.niro.phone.feature.Protocol
-import org.json.JSONArray
 import org.json.JSONObject
 import java.io.DataInputStream
 import java.io.DataOutputStream
@@ -39,14 +37,14 @@ import javax.net.ssl.SSLSocket
 import javax.net.ssl.X509TrustManager
 
 /**
- * The setup without Wireless debugging: the phone app itself is what computers connect to.
+ * The phone app itself is what computers connect to.
  *
  * - TLS 1.3 on the local network, advertised over NSD as `_niro._tcp`. Both sides show a
  *   certificate: the phone's key lives in the Android Keystore (DirectKeys), and a computer is
  *   only taken if its key is one paired here, or the one a pairing link named a moment ago.
  * - Frames: a 4-byte big-endian length, a kind byte (0: a JSON message), then that many bytes.
  *   Anything over [MAX_FRAME] ends the connection.
- * - Runs as a foreground service ("connected device"), only while this setup is in use.
+ * - Runs as a foreground service ("connected device"), only while a computer is paired or pairing.
  * - From another network, through the relay a paired computer named (DirectRelay): the same TLS,
  *   on a socket the relay joined with that computer's.
  * - Pairing: the computer proves it knows the link's secret first, bound to both keys; the
@@ -83,13 +81,10 @@ class DirectServer : Service() {
         super.onDestroy()
     }
 
-    /** One computer's connection. */
     /** One computer's connection; [relayed] when it came through the relay, from another network. */
     class Session(val socket: SSLSocket, val fingerprint: String, val name: String, val relayed: Boolean = false) {
         val id = fingerprint.take(16)
         private val out = DataOutputStream(socket.outputStream.buffered())
-        /** Files it's sending us, by stream (DirectFiles). */
-        val puts = java.util.concurrent.ConcurrentHashMap<Int, DirectFiles.Put>()
 
         val label = "direct:${id.take(8)}"
         /**
@@ -115,17 +110,6 @@ class DirectServer : Service() {
                 }
             }.isSuccess
         }
-
-        /** A piece of a file on [stream] (a kind 1 frame); waits until it's written, as [bytes] is reused. */
-        fun sendData(stream: Int, bytes: ByteArray, length: Int): Boolean = open && runCatching {
-            writer.submit {
-                out.writeInt(length + 4)
-                out.writeByte(1)
-                out.writeInt(stream)
-                out.write(bytes, 0, length)
-                out.flush()
-            }.get()
-        }.onFailure { close() }.isSuccess
 
         /** [msg] goes first, then the connection closes. */
         fun bye(msg: JSONObject) {
@@ -180,6 +164,7 @@ class DirectServer : Service() {
             val to = msg.optString("to").takeIf { it.isNotEmpty() }
             if (to != null) msg.remove("to")
             val targets = sessions.filter { to == null || it.id == to }
+            if (targets.isEmpty()) dev.niro.phone.Trace.dropped(msg, "no computer to send it to")
             return targets.map { it.send(msg) }.any { it }
         }
 
@@ -325,8 +310,7 @@ class DirectServer : Service() {
                 start(context, session)
                 val current = session
                 while (true) {
-                    val msg = unread?.also { unread = null } ?: read(input, current.label) { stream, bytes -> DirectFiles.data(current, stream, bytes) } ?: break
-                    if (msg.optString("t") in DirectFiles.types) { DirectFiles.handle(context, current, msg); continue }
+                    val msg = unread?.also { unread = null } ?: read(input, current.label) ?: break
                     if (msg.optString("t") == "servers") {
                         DirectServers.list = msg.optJSONArray("list") ?: org.json.JSONArray()
                         if (msg.has("orca")) DirectAgents.available = msg.optBoolean("orca")
@@ -350,7 +334,6 @@ class DirectServer : Service() {
                 proven()
                 runCatching { socket.close() }
                 session?.close()
-                session?.let { DirectFiles.closed(context, it) }
                 if (session != null && sessions.remove(session)) {
                     refreshNotification(context)
                     if (sessions.isEmpty()) {
@@ -415,8 +398,7 @@ class DirectServer : Service() {
             DirectRelay.reconnect()
             refreshNotification(context)
             session.send(JSONObject().put("t", "hello").put("sdk", Build.VERSION.SDK_INT).put("shared", true).put("direct", true)
-                .put("model", Build.MODEL).put("name", phoneName(context)).put("android", Build.VERSION.RELEASE).put("proto", Protocol.VERSION).put("features", JSONArray(Protocol.direct))
-                // The computer sends a newer phone app if it has one (PhoneUpdate).
+                .put("model", Build.MODEL).put("name", phoneName(context)).put("android", Build.VERSION.RELEASE).put("proto", 1)
                 .put("version", runCatching { context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode }.getOrDefault(0L)))
             session.send(JSONObject().put("t", "app").put("linked", true))
             DirectServers.greet(session)
@@ -430,20 +412,15 @@ class DirectServer : Service() {
         private fun phoneName(context: Context): String =
             Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)?.take(100)?.ifBlank { null } ?: Build.MODEL
 
-        /** The next message; pieces of files on the way go to [data] (none before pairing). */
-        private fun read(input: DataInputStream, label: String = "direct", data: ((Int, ByteArray) -> Unit)? = null): JSONObject? {
+        /** The next message. */
+        private fun read(input: DataInputStream, label: String = "direct"): JSONObject? {
             while (true) {
                 val length = input.readInt()
                 if (length < 0 || length > MAX_FRAME) throw IOException("frame of $length bytes")
                 val kind = input.readByte().toInt()
                 val bytes = ByteArray(length)
                 input.readFully(bytes)
-                if (kind == 1 && length >= 4) {
-                    val stream = java.nio.ByteBuffer.wrap(bytes, 0, 4).int
-                    data?.invoke(stream, bytes.copyOfRange(4, length))
-                    continue
-                }
-                if (kind != 0) continue
+                if (kind != 0) continue // a kind this app doesn't take
                 return (runCatching { JSONObject(String(bytes)) }.getOrNull() ?: JSONObject())
                     .also { dev.niro.phone.Trace.received(label, it, length) }
             }

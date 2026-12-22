@@ -25,11 +25,12 @@ object Delivery {
         FINDING("Finding a driver", "mencari (?:driver|pengemudi|mitra)|finding (?:a |your )?driver|looking for (?:a |your )?driver"),
         ACCEPTED("Driver heading to the shop", "menuju (?:ke )?(?:restoran|resto|toko|merchant)|(?:heading|on (?:his|her|their|the) way) to (?:the )?(?:restaurant|store|merchant|shop)|menerima pesanan"),
         PREPARING("Preparing your order", "sedang (?:disiapkan|dimasak|dibuat|diracik|diproses|dikemas)|preparing|being prepared"),
-        DELIVERING("On the way to you", "dalam perjalanan|sedang (?:diantar|mengantar)|mengantar pesanan|on (?:its|the) way|out for delivery|is delivering"),
+        DELIVERING("On the way to you", "dalam perjalanan|sedang (?:diantar|mengantar)|mengantar pesanan|on (?:its|the) way|out for delivery|is delivering|being delivered"),
         ARRIVED("Driver has arrived", "(?:telah|sudah) (?:tiba|sampai)(?! di (?:restoran|resto|toko|merchant))|has arrived(?! at (?:the )?(?:restaurant|store|merchant|shop))"),
         /** Collected at the shop: where a driver would have arrived. */
         READY("Ready to pick up", "siap (?:untuk )?(?:di)?(?:ambil|pick ?up)|(?:bisa|dapat|silakan) (?:di)?ambil|ready (?:for|to) (?:be )?(?:pick(?:ed)?[ -]?up|collect)"),
-        DELIVERED("Delivered", "telah diterima|sudah diterima|pesanan selesai|delivered|order completed");
+        /** Not "will be delivered by 18:20", "is being delivered" or "could not be delivered". */
+        DELIVERED("Delivered", "telah diterima|sudah diterima|pesanan selesai|(?<!(?:\\bbe|\\bbeing|\\bnot|\\bnot yet|(?:\\bnot|n['’]t)(?: yet)? been) )delivered|order completed");
 
         val pattern = Regex(words, RegexOption.IGNORE_CASE)
 

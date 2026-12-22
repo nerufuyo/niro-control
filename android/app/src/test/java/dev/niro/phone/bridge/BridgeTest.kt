@@ -55,6 +55,10 @@ class BridgeTest {
         assertEquals(60, Live.progress(signals(title = "Updating", text = "60%", indeterminate = true)).percent)
         assertTrue(Live.progress(signals(max = 10, progress = 10)).finished)
         assertTrue(Live.progress(signals(text = "Download completed")).finished)
+        // Still running, whatever the words say; and a count in bytes does not overflow.
+        assertTrue(!Live.progress(signals(text = "2 of 5 downloaded", max = 5, progress = 2)).finished)
+        assertTrue(!Live.progress(signals(text = "Verifying downloaded files", indeterminate = true)).finished)
+        assertEquals(50, Live.progress(signals(max = 2_000_000_000, progress = 1_000_000_000)).percent)
         assertTrue(Live.progress(signals(indeterminate = true)).indeterminate)
     }
 
@@ -163,7 +167,10 @@ class BridgeTest {
             "Your driver is heading to the restaurant" to Delivery.Stage.ACCEPTED, "Pesanan sedang disiapkan" to Delivery.Stage.PREPARING,
             "Driver dalam perjalanan ke lokasimu" to Delivery.Stage.DELIVERING, "Your order is on the way" to Delivery.Stage.DELIVERING,
             "Driver telah tiba" to Delivery.Stage.ARRIVED, "Pesanan telah diterima" to Delivery.Stage.DELIVERED, "Order delivered" to Delivery.Stage.DELIVERED,
+            "Your order has been delivered" to Delivery.Stage.DELIVERED, "Your order is being delivered" to Delivery.Stage.DELIVERING,
         ).forEach { (words, stage) -> assertEquals(words, stage, Delivery.stage(words)) }
+        listOf("Your order will be delivered by 18:20", "Your order could not be delivered", "It hasn't been delivered", "Not yet delivered")
+            .forEach { assertNull(it, Delivery.stage(it)) }
         assertTrue(Delivery.stage("Driver telah tiba di restoran") != Delivery.Stage.ARRIVED)
         assertEquals("B 1234 XYZ", Delivery.plate("Driver B1234XYZ sedang menuju lokasimu"))
         assertEquals(null, Delivery.plate("Pesanan 12345 sedang diantar"))

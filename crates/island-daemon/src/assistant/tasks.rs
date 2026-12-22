@@ -72,6 +72,8 @@ impl Task {
             format!("--unit={}", self.unit()),
             "--collect".into(),
             "--quiet".into(),
+            // Else systemd fills in every `${…}` itself, before bash: `${f%.png}` becomes nothing.
+            "--expand-environment=no".into(),
         ]);
         if self.scope == Scope::User {
             argv.extend([

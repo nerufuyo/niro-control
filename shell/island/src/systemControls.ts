@@ -13,7 +13,7 @@ import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as Signals from 'resource:///org/gnome/shell/misc/signals.js';
 
-import {batteryState, orderedProfiles, parseWifiList, wifiFailure} from './powerRules.js';
+import {batteryState, nmcliFields, orderedProfiles, parseWifiList, wifiFailure} from './powerRules.js';
 
 const SETTINGS_DAEMON = 'org.gnome.SettingsDaemon.Power';
 const POWER_PATH = '/org/gnome/SettingsDaemon/Power';
@@ -255,8 +255,8 @@ export class WifiNetworks extends Signals.EventEmitter {
         this.available = false;
         this.enabled = false;
         this.networks = [];
-        /** The saved connections: network name -> the name of its saved connection (not always the same: another tool may have named it
-         * "Home 1"), joined with no password asked. */
+        /** The saved connections: network name -> the UUID of its saved connection (its name may be another's too: a VPN called
+         * "Office" beside the network "Office"), joined with no password asked. */
         this.known = new Map();
         this.connecting = '';
         this.error = null;
@@ -310,21 +310,26 @@ export class WifiNetworks extends Signals.EventEmitter {
         if (this.enabled && rescan)
             await this._exec(['nmcli', 'device', 'wifi', 'rescan']);
         const list = this.enabled ? await this._run(['nmcli', '-t', '-f', 'IN-USE,SSID,SIGNAL,SECURITY', 'device', 'wifi', 'list']) : '';
-        const saved = await this._run(['nmcli', '-t', '-f', 'NAME,UUID,TYPE', 'connection', 'show']);
-        // A saved connection is the network it names inside (its SSID), not the name it was given.
-        const profiles = (saved ?? '').split('\n').map(line => line.split(/(?<!\\):/).map(field => field.replace(/\\:/g, ':')))
-            .filter(([, , type]) => type === '802-11-wireless');
         const known = new Map();
-        await Promise.all(profiles.map(async ([name, uuid]) => {
-            const ssid = (await this._run(['nmcli', '-g', '802-11-wireless.ssid', 'connection', 'show', 'uuid', uuid]))?.trim() || name;
+        for (const {ssid, uuid} of await this._saved()) {
             if (!known.has(ssid))
-                known.set(ssid, name);
-        }));
+                known.set(ssid, uuid);
+        }
         if (this._destroyed || turn !== this._turn)
             return;
         this.known = known;
         this.networks = parseWifiList(list);
         this.emit('changed');
+    }
+
+    /** The saved Wi-Fi connections: [{ssid, uuid}]. Each is the network it names inside (its SSID), not the name it was given. */
+    async _saved() {
+        const saved = await this._run(['nmcli', '-t', '-f', 'NAME,UUID,TYPE', 'connection', 'show']);
+        const profiles = (saved ?? '').split('\n').map(nmcliFields).filter(([, , type]) => type === '802-11-wireless');
+        return Promise.all(profiles.map(async ([name, uuid]) => {
+            const ssid = await this._run(['nmcli', '-g', '802-11-wireless.ssid', 'connection', 'show', 'uuid', uuid]);
+            return {ssid: nmcliFields(ssid?.trim() ?? '')[0] || name, uuid};
+        }));
     }
 
     setEnabled(on) {
@@ -345,12 +350,13 @@ export class WifiNetworks extends Signals.EventEmitter {
         this.error = null;
         this.emit('changed');
         let result;
+        const before = profile ? [] : (await this._saved()).map(({uuid}) => uuid);
         if (profile) {
             // A password given for a saved network replaces the saved one, and is kept for the whole computer (not in one login's keyring),
             // so the network joins by itself at boot and after a drop.
             if (password !== null)
-                await this._exec(['nmcli', 'connection', 'modify', 'id', profile, 'wifi-sec.psk', password, 'wifi-sec.psk-flags', '0']);
-            result = await this._exec(['nmcli', '--wait', '25', 'connection', 'up', 'id', profile]);
+                await this._exec(['nmcli', 'connection', 'modify', 'uuid', profile, 'wifi-sec.psk', password, 'wifi-sec.psk-flags', '0']);
+            result = await this._exec(['nmcli', '--wait', '25', 'connection', 'up', 'uuid', profile]);
         } else {
             const join = () => this._exec(['nmcli', '--wait', '25', 'device', 'wifi', 'connect', network.ssid, ...(network.secure ? ['password', password] : [])]);
             result = await join();
@@ -371,8 +377,12 @@ export class WifiNetworks extends Signals.EventEmitter {
             }
             this.error = {ssid: network.ssid, ...why};
             // A connection this try made and that never worked would only be tried again, with the same password.
-            if (!profile)
-                await this._exec(['nmcli', 'connection', 'delete', 'id', network.ssid]);
+            if (!profile) {
+                for (const {ssid, uuid} of await this._saved()) {
+                    if (ssid === network.ssid && !before.includes(uuid))
+                        await this._exec(['nmcli', 'connection', 'delete', 'uuid', uuid]);
+                }
+            }
         }
         if (!this._destroyed)
             await this.refresh();
@@ -380,7 +390,7 @@ export class WifiNetworks extends Signals.EventEmitter {
             // Joined by hand once: it is joined by itself from now on.
             const kept = this.known.get(network.ssid);
             if (kept)
-                await this._exec(['nmcli', 'connection', 'modify', 'id', kept, 'connection.autoconnect', 'yes']);
+                await this._exec(['nmcli', 'connection', 'modify', 'uuid', kept, 'connection.autoconnect', 'yes']);
         }
         return result.ok ? 'connected' : 'failed';
     }
@@ -395,7 +405,9 @@ export class WifiNetworks extends Signals.EventEmitter {
 
     /** Forgets a saved network: the next join asks for its password again. */
     async forget(ssid) {
-        await this._exec(['nmcli', 'connection', 'delete', 'id', this.known.get(ssid) ?? ssid]);
+        const uuid = this.known.get(ssid);
+        if (uuid)
+            await this._exec(['nmcli', 'connection', 'delete', 'uuid', uuid]);
         this.error = null;
         if (!this._destroyed)
             await this.refresh();

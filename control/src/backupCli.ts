@@ -19,8 +19,8 @@ const HELP = `niro-control backup: export and restore the Niro settings
 Left out, always:
 ${EXCLUSIONS.map(e => `  - ${e}`).join('\n')}
 
-An import refuses the whole file when it has an unknown key, a value of the wrong type or range, a secret-looking entry, a newer
-format, a damaged checksum, or is larger than ${MAX_BYTES / 1024} KB. Sources whose extension is not installed are skipped.
+An import refuses the whole file when it has a value of the wrong type or range, a secret-looking entry, a newer format, a damaged
+checksum, or is larger than ${MAX_BYTES / 1024} KB. Settings this version does not have, and sources not installed, are left out and named.
 `;
 
 export function backupCli(args: string[]): number | null {
@@ -46,7 +46,7 @@ export function backupCli(args: string[]): number | null {
         const plan = planImport(parsed.entries, env);
         for (const p of plan.problems) printerr(`refused: ${p}`);
         for (const c of plan.changes) print(`${c.id}: ${shortValue(c.before)} -> ${shortValue(c.after)}`);
-        print(`${plan.changes.length} to change, ${plan.unchanged} already the same${plan.skipped.length ? `, skipped (not installed): ${plan.skipped.join(', ')}` : ''}.`);
+        print(`${plan.changes.length} to change, ${plan.unchanged} already the same${plan.skipped.length ? `, left out (not here): ${plan.skipped.join(', ')}` : ''}.`);
         if (!plan.ok) { printerr('Nothing was written: the backup was refused.'); return 1; }
         if (flag === '--backup-preview') return 0;
         if (!args.includes('--yes')) { printerr('Run again with --yes to import.'); return 2; }

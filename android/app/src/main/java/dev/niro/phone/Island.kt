@@ -335,6 +335,7 @@ class Island(private val service: NotificationMirror) {
             if (intent.action == Intent.ACTION_SCREEN_OFF) game.leave(now)
             else if (!away) front.let { if (full && frontGame && it != null) game.start(it, now) else main.postDelayed(gameOver, GameSession.GAP_MS) }
             sources.watch()
+            again()
             update()
         }
     }
@@ -399,7 +400,7 @@ class Island(private val service: NotificationMirror) {
     /** A gentle tap, when the person wants them. */
     private fun feel() {
         if (!settings.haptics) return
-        val vibrator = service.getSystemService(android.os.VibratorManager::class.java)?.defaultVibrator ?: return
+        val vibrator = service.getSystemService(android.os.Vibrator::class.java) ?: return
         runCatching { vibrator.vibrate(android.os.VibrationEffect.createPredefined(android.os.VibrationEffect.EFFECT_DOUBLE_CLICK)) }
     }
 
@@ -457,6 +458,7 @@ class Island(private val service: NotificationMirror) {
     /** What the phone itself says happened, from system broadcasts only: nothing is polled. */
     private val events = object : BroadcastReceiver() {
         private val last = HashMap<String, Long>()
+        @android.annotation.SuppressLint("MissingPermission") // the device's name: in runCatching
         override fun onReceive(context: Context, intent: Intent) {
             if (!settings.on(Feature.DEVICES)) return
             val card = when (intent.action) {
@@ -465,7 +467,7 @@ class Island(private val service: NotificationMirror) {
                 }
                 BluetoothDevice.ACTION_ACL_CONNECTED, BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
                     // The name needs the Bluetooth permission; without it the card says so in general words.
-                    val device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                    @Suppress("DEPRECATION") val device = intent.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE)
                     val name = runCatching { device?.name }.getOrNull().orEmpty()
                     // Every profile of one device says it, and a flaky one says it again and again: once in 10 s per device and way.
                     if (SystemClock.uptimeMillis() - (last["${intent.action}$name"] ?: -20_000L) < 10_000) return
@@ -558,20 +560,22 @@ class Island(private val service: NotificationMirror) {
         // An app with an island of its own (a Xiaomi focus notification) is not drawn twice, and the closed pill steps aside for it.
         if (n.extras.containsKey("miui.focus.param")) { if (focus.add(sbn.key)) update(); return }
         if (service.isCall(n)) return if (settings.on(Feature.CALLS)) call(sbn) else Unit
-        if (live(sbn)) return
-        // Ongoing (music) and group summaries aren't alerts; a secret one says it shows nothing.
-        if (sbn.isOngoing || n.flags and Notification.FLAG_GROUP_SUMMARY != 0 || n.visibility == Notification.VISIBILITY_SECRET) return
-        if (!settings.on(Feature.ALERTS) || service.justReplied(sbn.key)) return
         val ranking = NotificationListenerService.Ranking()
-        if (!service.currentRanking.getRanking(sbn.key, ranking) ||
-            ranking.importance < android.app.NotificationManager.IMPORTANCE_DEFAULT || !ranking.matchesInterruptionFilter()) return
+        val ranked = service.currentRanking.getRanking(sbn.key, ranking)
         // On the lock screen the island shows what the lock screen would: nothing of a secret one, the app's name for a private one.
-        val locked = service.getSystemService(KeyguardManager::class.java).isKeyguardLocked
-        val visibility = if (ranking.lockscreenVisibilityOverride != NO_OVERRIDE) ranking.lockscreenVisibilityOverride else n.visibility
+        val locked = locked()
+        val override = if (ranked && Build.VERSION.SDK_INT >= 31) ranking.lockscreenVisibilityOverride else NO_OVERRIDE
+        val visibility = if (override != NO_OVERRIDE) override else n.visibility
         if (locked && visibility == Notification.VISIBILITY_SECRET) return
         val preview = settings.preview(sbn.packageName)
         val hidden = (locked && (visibility == Notification.VISIBILITY_PRIVATE && !privateAllowed())) || settings.profile.hideContent || preview == Preview.APP
         val senderOnly = !hidden && preview == Preview.SENDER
+        if (live(sbn, hidden, senderOnly)) return
+        // Ongoing (music) and group summaries aren't alerts; a secret one says it shows nothing.
+        if (sbn.isOngoing || n.flags and Notification.FLAG_GROUP_SUMMARY != 0 || n.visibility == Notification.VISIBILITY_SECRET) return
+        if (!settings.on(Feature.ALERTS) || service.justReplied(sbn.key)) return
+        if (!ranked ||
+            ranking.importance < android.app.NotificationManager.IMPORTANCE_DEFAULT || !ranking.matchesInterruptionFilter()) return
         val extras = n.extras
         val title = if (hidden) appName(sbn.packageName) else extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         val text = if (hidden || senderOnly) "New notification" else extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
@@ -615,14 +619,15 @@ class Island(private val service: NotificationMirror) {
     /**
      * A notification that stays and changes while something goes on (a route, a timer, a download) is not an
      * alert: it is a card of its own for as long as it lives. True when it was one (shown or not: off is off).
+     * [hidden] shows only its app, and how far it is; [senderOnly] its title too.
      */
-    private fun live(sbn: StatusBarNotification): Boolean {
+    private fun live(sbn: StatusBarNotification, hidden: Boolean, senderOnly: Boolean): Boolean {
         val n = sbn.notification
         val e = n.extras
         fun str(key: String) = e.getCharSequence(key)?.toString()?.trim().orEmpty()
         val title = str(Notification.EXTRA_TITLE).ifEmpty { str(Notification.EXTRA_TITLE_BIG) }
         val text = str(Notification.EXTRA_TEXT).ifEmpty { str(Notification.EXTRA_BIG_TEXT) }
-        if ((sbn.packageName in Delivery.APPS || (sbn.packageName == service.packageName && e.getBoolean(DEMO_ORDER))) && delivery(sbn, title, text)) return true
+        if ((sbn.packageName in Delivery.APPS || (sbn.packageName == service.packageName && e.getBoolean(DEMO_ORDER))) && delivery(sbn, title, text, hidden || senderOnly)) return true
         val signals = Live.Signals(
             pkg = sbn.packageName, category = n.category, template = e.getString(Notification.EXTRA_TEMPLATE).orEmpty(),
             showsChronometer = e.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER), whenMs = n.`when`,
@@ -630,7 +635,9 @@ class Island(private val service: NotificationMirror) {
             indeterminate = e.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE), ongoing = sbn.isOngoing, channelId = n.channelId,
             title = title, text = text, subText = str(Notification.EXTRA_SUB_TEXT), infoText = str(Notification.EXTRA_INFO_TEXT),
         )
-        val kind = Live.kind(signals) ?: return finished(sbn, title)
+        val shown = if (hidden) "" else title
+        val said = if (hidden || senderOnly) "" else text
+        val kind = Live.kind(signals) ?: return finished(sbn, if (hidden) appName(sbn.packageName) else title)
         val feature = when (kind) { Live.Kind.NAVIGATION -> Feature.NAVIGATION; Live.Kind.TIMER -> Feature.TIMERS; Live.Kind.PROGRESS -> Feature.PROGRESS; Live.Kind.DELIVERY -> Feature.DELIVERY }
         if (!settings.on(feature)) return true
         val key = "live:${sbn.key}"
@@ -638,32 +645,35 @@ class Island(private val service: NotificationMirror) {
         // The app's own symbol for it (a download's arrow) marks how far it is.
         val glyph = lives[sbn.key]?.card?.glyph ?: runCatching { n.smallIcon?.loadDrawable(service) }.getOrNull()
         val color = IslandTokens.onDark(n.color, VIOLET)
-        val picture = picture(n) ?: appIcon(sbn.packageName)
+        val picture = picture(n).takeUnless { hidden } ?: appIcon(sbn.packageName)
+        val buttons = if (hidden || senderOnly) emptyList() else actionButtons(n)
         val card = when (kind) {
             Live.Kind.PROGRESS -> {
                 val p = Live.progress(signals)
                 // A finished download shows its tick for a moment and goes; its notification stays.
                 if (p.finished && !done.add(sbn.key)) { lives.remove(sbn.key); update(); return true }
                 if (p.finished) main.postDelayed({ if (lives.remove(sbn.key) != null) update() }, ALERT_MS)
-                IslandCard(key, picture, title.ifBlank { text.ifBlank { app } }, text.takeIf { title.isNotBlank() }.orEmpty(), open = n.contentIntent, kind = HyperIsland.Kind.PROGRESS,
-                    app = if (title.isBlank() && text.isBlank()) "" else app, glyph = glyph,
+                IslandCard(key, picture, shown.ifBlank { said.ifBlank { app } }, said.takeIf { shown.isNotBlank() }.orEmpty(), open = n.contentIntent, kind = HyperIsland.Kind.PROGRESS,
+                    app = if (shown.isBlank() && said.isBlank()) "" else app, glyph = glyph,
                     percent = if (p.indeterminate) -1 else p.percent, finished = p.finished,
                     accent = if (p.finished) DONE else color, fraction = if (p.finished) 1f else if (p.indeterminate) -1f else p.percent / 100f)
             }
             Live.Kind.DELIVERY -> return false // made by [delivery], never by [Live.kind]
             Live.Kind.TIMER -> {
                 val down = e.getBoolean("android.chronometerCountDown") || n.`when` > System.currentTimeMillis()
-                IslandCard(key, picture, title.ifBlank { app }, "", app = if (title.isBlank()) "" else app,
+                IslandCard(key, picture, shown.ifBlank { app }, "", app = if (shown.isBlank()) "" else app,
                     since = if (down) 0 else n.`when`, until = if (down) n.`when` else 0, open = n.contentIntent,
-                    kind = HyperIsland.Kind.TIMER, persistent = true, accent = AMBER, buttons = actionButtons(n))
+                    kind = HyperIsland.Kind.TIMER, persistent = true, accent = AMBER, buttons = buttons)
             }
             Live.Kind.NAVIGATION -> {
-                val nav = Live.nav(title, str(Notification.EXTRA_TEXT), str(Notification.EXTRA_BIG_TEXT), str(Notification.EXTRA_SUB_TEXT),
+                // Its title is a street, not who it is from.
+                fun step(key: String) = if (hidden || senderOnly) "" else str(key)
+                val nav = Live.nav(if (senderOnly) "" else shown, step(Notification.EXTRA_TEXT), step(Notification.EXTRA_BIG_TEXT), step(Notification.EXTRA_SUB_TEXT),
                     signals.progressMax, signals.progress, app)
                 // The app's own picture is its arrow when it sends one; else the words say which way.
                 val arrow = if (n.getLargeIcon() == null) Live.turn(nav.instruction)?.let(::arrow) else null
                 IslandCard(key, arrow ?: picture, nav.instruction, listOf(nav.distance, nav.eta).filter { it.isNotEmpty() }.joinToString(" • "), open = n.contentIntent, kind = HyperIsland.Kind.NAV, distance = nav.distance, eta = nav.eta,
-                    app = app, glyph = glyph, symbol = arrow != null, percent = nav.percent, persistent = true, accent = color, fraction = if (nav.percent < 0) -1f else nav.percent / 100f, buttons = actionButtons(n))
+                    app = if (hidden || senderOnly) "" else app, glyph = glyph, symbol = arrow != null, percent = nav.percent, persistent = true, accent = color, fraction = if (nav.percent < 0) -1f else nav.percent / 100f, buttons = buttons)
             }
         }
         val fresh = lives.remove(sbn.key) == null
@@ -678,7 +688,7 @@ class Island(private val service: NotificationMirror) {
      * An order of a delivery app: a card with its stage that follows the order. Its offers stay off the island unless
      * asked for; anything else of the app (a message from the driver) is an ordinary alert. True when taken here.
      */
-    private fun delivery(sbn: StatusBarNotification, title: String, text: String): Boolean {
+    private fun delivery(sbn: StatusBarNotification, title: String, text: String, hidden: Boolean): Boolean {
         val n = sbn.notification
         if (Delivery.offers(n.channelId)) return !settings.on(Feature.PROMOS)
         val order = if (title.isEmpty() && text.isEmpty()) Delivery.drawn(Drawn.read(service, n)) else null
@@ -691,18 +701,17 @@ class Island(private val service: NotificationMirror) {
         if (order != null && drawn.add(sbn.key) || sbn.packageName in Delivery.SHOPS) lives.entries.removeAll { it.value.kind == Live.Kind.DELIVERY && it.key !in drawn && sameApp(it.key) }
         val done = stage == Delivery.Stage.DELIVERED
         // What the app says of the driver: the plate and minutes to arrival when its words have them, its own picture (often the driver's).
-        val hidden = settings.profile.hideContent || settings.preview(sbn.packageName) == Preview.APP
-        val arrival = order?.arrival ?: Delivery.eta(words).orEmpty()
+        val arrival = if (hidden) "" else order?.arrival ?: Delivery.eta(words).orEmpty()
         val window = order?.window.orEmpty().ifEmpty { arrival }
-        val about = (listOfNotNull(window.takeIf { it.isNotEmpty() }?.let { service.getString(R.string.isl_arrives, it) }, Delivery.plate(words)) + order?.about.orEmpty()).joinToString(" · ")
-        val app = listOf(appName(sbn.packageName), order?.place.orEmpty().takeUnless { hidden }.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ")
-        val picture = picture(n)
+        val about = if (hidden) "" else (listOfNotNull(window.takeIf { it.isNotEmpty() }?.let { service.getString(R.string.isl_arrives, it) }, Delivery.plate(words)) + order?.about.orEmpty()).joinToString(" · ")
+        val app = if (hidden) "" else listOf(appName(sbn.packageName), order?.place.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ")
+        val picture = picture(n).takeUnless { hidden }
         // The app's own words where it has them; a stage only places the order on its line.
-        val said = if (order == null || hidden) stage?.label ?: service.getString(R.string.isl_order) else order.status
+        val said = if (hidden) appName(sbn.packageName) else order?.status ?: stage?.label ?: service.getString(R.string.isl_order)
         val card = IslandCard("live:${sbn.key}", picture ?: appIcon(sbn.packageName), said, about, open = n.contentIntent,
             kind = HyperIsland.Kind.PROGRESS, percent = stage?.let { (it.fraction * 100).toInt() } ?: -1, finished = done, persistent = !done, eta = if (done) "" else arrival,
             accent = if (done) DONE else IslandTokens.onDark(n.color, VIOLET), fraction = stage?.fraction ?: -1f, app = app,
-            stages = if (stage != null) Delivery.STEPS else 0, glyph = glyph(stage))
+            stages = if (stage != null) Delivery.STEPS else 0, glyph = if (hidden) null else glyph(stage))
         val fresh = lives.remove(sbn.key) == null
         val at = stage?.name ?: words.filterNot { it.isDigit() } // minutes counting down are no news
         val moved = stages.put(sbn.key, at) != at
@@ -819,7 +828,7 @@ class Island(private val service: NotificationMirror) {
         val now = SystemClock.uptimeMillis()
         if (now - lastLinked < LINKED_EVERY_MS) return
         lastLinked = now
-        alert(IslandCard("niro", appIcon(service.packageName), "Niro", "Connected to your ${Desktop.name(service)}"))
+        alert(IslandCard("niro", appIcon(service.packageName), "Niro", "Connected to your computer"))
     }
 
     private fun call(sbn: StatusBarNotification) {
@@ -1193,5 +1202,8 @@ class Island(private val service: NotificationMirror) {
     }
 
     /** The screen turned or the settings changed: the window is made again for what is there now. */
-    fun redraw() { overlay.detach(); sources.watch(); update() }
+    fun redraw() { overlay.detach(); sources.watch(); again(); update() }
+
+    /** What goes on is drawn once more: the profile, or the lock screen, may hide now what it showed. */
+    private fun again() = runCatching { service.activeNotifications }.getOrNull().orEmpty().filter { it.key in lives }.forEach(::posted)
 }

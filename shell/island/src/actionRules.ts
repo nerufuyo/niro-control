@@ -83,9 +83,12 @@ export function runnable(action, {home, cache = `${home}/.cache`, uid, gid}) {
     if (root && (rest[0] !== String(uid) || rest[1] !== String(gid) || !logPath.test(rest[2])))
         return false;
     const allowed = [
-        /^--user$/, /^--unit=island-run-[\w-]+$/, /^--collect$/, /^--quiet$/, /^--property=RuntimeMaxSec=\d+$/,
+        /^--user$/, /^--unit=island-run-[\w-]+$/, /^--collect$/, /^--quiet$/, /^--expand-environment=no$/, /^--property=RuntimeMaxSec=\d+$/,
         /^--setenv=(DEBIAN_FRONTEND|LANG)=[\w.-]*$/,
     ];
+    // Without it systemd rewrites `${…}` in the command after it was shown.
+    if (!argv.slice(1, end).includes('--expand-environment=no'))
+        return false;
     return argv.slice(1, end).every(option => allowed.some(rule => rule.test(option)) ||
         pathAllowed(option, root) || (!root && option === `--working-directory=${home}`) ||
         (!root && /^--property=Standard(Output|Error)=append:/.test(option) &&

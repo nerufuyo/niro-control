@@ -23,14 +23,14 @@ becomes a `phone-<id>.json` the next time that phone is reached.
 | Phase | What | State |
 |---|---|---|
 | 1 | Direct link: pairing, TLS 1.3 with both keys pinned, mDNS via Avahi, framed JSON, a JSON-lines bridge | done |
-| 2 | Island daemon integration, several phones at once: clipboard, notifications, phone status, now playing | done, but replies and texts |
-| 3 | File transfers (kind-1 frames, `file-get` / `file-put`), photos | |
-| 4 | Wireless-debugging link: the shell helper over system `adb` (pair, connect, push the helper) | |
-| 5 | Phone apps in windows, calls through the computer, webcam (display protocol, video decode) | |
+| 2 | Island daemon integration, several phones at once: clipboard, notifications, phone status, now playing | done |
+
+Nearside's file transfers, photos, texts, calls and shell helper are not ported, and Niro's phone app no longer has its side of
+them. A phone's screen comes through scrcpy instead (`crates/island-daemon/src/mirror.rs`).
 
 ## The phone app and its pairing page
 
-- `android/`: build with `./gradlew assembleDebug` (JDK 17+ and the Android SDK).
+- `android/`: build with `./gradlew assembleDebug` (JDK 17 to 24 and the Android SDK).
 - `android/pair-page/`: the page the QR code opens, at `/pair/` on the gh-pages branch
   (`https://nerufuyo.github.io/niro-control/pair/`); `scripts/publish-rpm-repo.sh` puts it there with a release.
   Without it, plug the phone in with USB debugging on: the island's "Add a phone" opens the link on it. By hand:

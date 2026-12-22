@@ -242,6 +242,27 @@ impl Whisper {
         result
     }
 
+    /// `transcribe` in at most `limit` (`None` when it took longer), for a helper kept for many recordings.
+    pub async fn transcribe_within(&mut self, audio: &[i16], limit: Duration) -> Option<anyhow::Result<String>> {
+        let result = tokio::time::timeout(limit, self.transcribe(audio)).await.ok();
+        // Its answer may still come, and the next recording would take it for its own: a new helper. So too when it stopped.
+        let alive = match &result {
+            Some(Ok(_)) => true,
+            Some(Err(err)) => err.downcast_ref::<Answered>().is_some(),
+            None => false,
+        };
+        if !alive {
+            match Self::start_with(self.helper.clone(), &self.model, &self.language, !self.on_gpu) {
+                Ok(mut fresh) => {
+                    fresh.audio = self.audio.clone();
+                    *self = fresh;
+                }
+                Err(err) => warn!("speech recognition could not start again: {err:#}"),
+            }
+        }
+        result
+    }
+
     /// Waits for the helper to load its model once, then asks it.
     async fn attempt(&mut self, audio: &[i16]) -> anyhow::Result<String> {
         if !self.ready {
@@ -359,6 +380,30 @@ mod tests {
         assert!(!whisper.on_gpu);
         // The recording is gone once heard.
         assert!(!dir.join("voice.pcm").exists());
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[tokio::test]
+    async fn a_late_answer_is_never_taken_for_the_next_recording() {
+        let dir = folder(&["base"]);
+        let script = dir.join("island-whisper");
+        // The first start answers "one" only after two seconds; the next one answers "two" at once.
+        std::fs::write(
+            &script,
+            "#!/bin/sh\n\
+             echo '{\"ready\":true,\"device\":\"cpu\"}'\n\
+             read line\n\
+             if mkdir \"$0.started\" 2>/dev/null; then sleep 2; echo '{\"text\":\"one\"}'; else echo '{\"text\":\"two\"}'; fi\n\
+             read line\n",
+        )
+        .unwrap();
+        let executable = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+        std::fs::set_permissions(&script, executable).unwrap();
+        let mut whisper = Whisper::start_with(script, "base", "id", true).unwrap();
+        whisper.audio = dir.join("voice.pcm");
+        assert!(whisper.transcribe_within(&[0; 1600], Duration::from_millis(300)).await.is_none());
+        let next = whisper.transcribe_within(&[0; 1600], Duration::from_secs(10)).await;
+        assert_eq!(next.unwrap().unwrap(), "two");
         std::fs::remove_dir_all(dir).ok();
     }
 
