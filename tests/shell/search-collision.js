@@ -34,7 +34,8 @@ global.__searchCollision = 'running';
     if (!isl) { global.__searchCollision = JSON.stringify(out); return; }
     const settleIsland = async () => { await sleep(1300); };
     const collapse = async () => { C().collapse(); await settleIsland(); };
-    const expand = async () => { C().expand(); await settleIsland(); };
+    // (a page in full: the card it opens as ends above Search, so there is nothing to stay clear of)
+    const expand = async () => { C().expand('controls'); await settleIsland(); };
     const gap = (s) => ext(s._box).y - ext(isl).b;
     const detail = () => { const s = S(), b = ext(s._box), i = ext(isl); return 'monitor ' + monW + 'x' + monH + ' scale ' + scale + ' island bottom ' + i.b.toFixed(1) + ' search top ' + b.y.toFixed(1) + ' default ' + s._defaultY + ' dodge ' + s._motion.dodge.value.toFixed(2); };
 
@@ -52,7 +53,7 @@ global.__searchCollision = 'running';
     let evals = 0;
     const origPlace = s._placeNow.bind(s);
     s._placeNow = function (i) { evals++; return origPlace(i); };
-    C().expand();
+    C().expand('controls');
     await sleep(60);
     for (const ch of 'ab') { key(ch.charCodeAt(0)); await sleep(20); }          // type while it moves
     await settleIsland();
@@ -113,8 +114,8 @@ global.__searchCollision = 'running';
     // ---- 6. rapid expand/collapse while Search is open, 20 cycles, both end states
     s._open(); await sleep(800);
     for (const end of ['collapsed', 'expanded']) {
-        for (let i = 0; i < 20; i++) { C().expand(); await sleep(30 + (i * 37) % 90); C().collapse(); await sleep(30 + (i * 53) % 110); }
-        if (end === 'expanded') { C().expand(); }
+        for (let i = 0; i < 20; i++) { C().expand('controls'); await sleep(30 + (i * 37) % 90); C().collapse(); await sleep(30 + (i * 53) % 110); }
+        if (end === 'expanded') { C().expand('controls'); }
         await sleep(1800);
         const d = detail();
         if (end === 'collapsed') check('20 rapid expand/collapse cycles then collapsed: back at the normal anchor, nothing stuck', Math.abs(ext(s._box).y - s._defaultY) < EPS && s._motion.dodge.value === 0 && !s._motion.animator.active, d);
@@ -131,7 +132,7 @@ global.__searchCollision = 'running';
     ifs.set_boolean('enable-animations', false);
     await collapse();
     s._open(); await sleep(300);
-    await (async () => { C().expand(); await sleep(700); })();
+    await (async () => { C().expand('controls'); await sleep(700); })();
     const dj = s._motion.dodge;
     check('animations off: offset equals its target (jumped) and no frame source is running', dj.value === dj.target && dj.target > 0 && !s._frames && !s._motion.animator.active, 'value ' + dj.value + ' target ' + dj.target);
     check('animations off: Search clear of the island', gap(s) >= GAP - EPS, detail());
