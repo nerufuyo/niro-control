@@ -143,7 +143,7 @@ const PEEK_SHOULDER = 13;
 const CARD_RADIUS = 28;
 const EXPANDED_RADIUS = 28;
 const EXPANDED_SHOULDER = 22;
-const VOICE_RADIUS = 26;
+const VOICE_RADIUS = 28;
 // The pill (Settings → Shape) floats with room above it: centred in the top bar (36 px round a pill, see shell.js), 3 px
 // above and below; just below a bar it hangs under; from a display's top edge without one. Closed, it is 30 px tall in
 // the bar and 32 off it, its signs and clock the bar's size in it as the notch's are (larger off it), and fully round;
@@ -1776,7 +1776,8 @@ export class Controller {
         // Off a black bar its room above counts from the screen's top, as much as below; a pill's from where it floats.
         const gap = this._pillGapOn(onBar);
         const inset = gap ?? (this._blendsInOn(onBar) ? this._topBar.height : 0);
-        const size = {width: peek.preferredWidth, height: inset + peek.preferredHeight, radius: PEEK_RADIUS * scale,
+        const height = peek.preferredHeight;
+        const size = {width: peek.preferredWidth, height: inset + height, radius: Math.min(PEEK_RADIUS * scale, height / 2),
             shoulder: gap === null ? PEEK_SHOULDER * scale : 0};
         peek.style = `padding-top: ${inset / scale}px;`;
         return size;

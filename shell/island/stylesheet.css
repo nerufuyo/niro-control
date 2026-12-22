@@ -295,6 +295,10 @@
 .island-peek-row-line .island-peek-actions { padding-top: 0; }
 .island-peek-row-line .island-pill-small { font-size: 12px; padding: 4px 12px; }
 
+/* A message: who over what it says, 48 px tall (peek.js). */
+.island-peek-row-message { padding: 0 14px 0 8px; spacing: 10px; }
+.island-peek-row-message .island-peek-actions { padding-top: 0; }
+
 /* ── Voice assistant ──────────────────────────────────── */
 
 /* The orb on the left, then what was heard above the answer (voice.js sizes them to match). */

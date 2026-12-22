@@ -46,7 +46,7 @@ for (const item of CATALOG) {
     });
     bound++;
 }
-if (bound !== 243) fail(`bound ${bound} items, expected 243`);
+if (bound !== 244) fail(`bound ${bound} items, expected 244`);
 
 // dictionary fields keep their siblings: changing the radius leaves the rest of the setting as it was
 const radius = bindingFor(CATALOG.find(i => i.id === 'corners.global-rounded-corner-settings.borderRadius'), stores);
@@ -159,7 +159,7 @@ if (display) {
     model.setMode('advanced', false);
     const advanced = rowsNow();
     model.setMode('simple', false);
-    if (simple.names.size !== 243 || advanced.names.size !== 243) fail(`rows: simple ${simple.names.size}, advanced ${advanced.names.size}`);
+    if (simple.names.size !== 244 || advanced.names.size !== 244) fail(`rows: simple ${simple.names.size}, advanced ${advanced.names.size}`);
     if (JSON.stringify(engine.capture()) !== values) fail('switching mode changed a value');
     if (model.advancedWidgets.length < 5) fail('the Advanced groups were not found');
     // in Simple mode the advanced groups are hidden and a hint says how many are; in Advanced the reverse
