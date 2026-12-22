@@ -78,7 +78,7 @@ class MainActivity : NiroScreen() {
         connection = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(22), dp(6), dp(22), dp(24))
+            setPadding(dp(22), 0, dp(22), dp(28)) // the slime has air of its own above it
             background = rounded(surface, 28)
         }
         slime = Slime(this)
@@ -139,7 +139,7 @@ class MainActivity : NiroScreen() {
     /** A row that opens another of Niro's screens. */
     private fun door(title: String, about: String, screen: Class<*>) = LinearLayout(this).apply {
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(16), dp(12), dp(12), dp(12))
+        setPadding(dp(16), dp(12), dp(16), dp(12))
         background = ripple(rounded(0, 0), 0)
         isClickable = true; isFocusable = true; visibility = View.GONE
         contentDescription = "$title. $about"
@@ -149,7 +149,7 @@ class MainActivity : NiroScreen() {
             addView(text(15f, bold = true).apply { text = title })
             addView(text(13f).apply { text = about; setTextColor(soft) })
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        addView(ImageView(context).apply { setImageResource(R.drawable.ic_set_chevron); imageTintList = android.content.res.ColorStateList.valueOf(soft) }, LinearLayout.LayoutParams(dp(20), dp(20)))
+        addView(ImageView(context).apply { setImageResource(R.drawable.ic_set_chevron); imageTintList = android.content.res.ColorStateList.valueOf(soft) }, LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = -dp(6) }) // the arrow itself at the edge, not its box
     }
 
     private fun header() = LinearLayout(this).apply {
@@ -300,7 +300,7 @@ class MainActivity : NiroScreen() {
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             serverList.addView(line)
             if (i < list.length() - 1) serverList.addView(View(this).apply { setBackgroundColor(divider) },
-                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply { marginStart = dp(40) })
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply { marginStart = dp(40); marginEnd = dp(16) })
         }
     }
 
@@ -336,7 +336,7 @@ class MainActivity : NiroScreen() {
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             computerList.addView(line)
             // What can be done with it: its screen, if it shares it, and unpairing.
-            val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(54), 0, dp(16), dp(14)) }
+            val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(52), 0, dp(16), dp(16)) }
             computer.screen?.let { port ->
                 actions.addView(pill("Open screen", main = true) { openScreen(port) }.apply { contentDescription = "Open ${computer.name}'s screen" },
                     LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(10) })
@@ -344,7 +344,7 @@ class MainActivity : NiroScreen() {
             actions.addView(pill("Unpair", quiet = true) { unpair(computer.fingerprint, computer.name) })
             computerList.addView(actions)
             if (i < computers.size - 1) computerList.addView(View(this).apply { setBackgroundColor(divider) },
-                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply { marginStart = dp(54) })
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply { marginStart = dp(52); marginEnd = dp(16) })
         }
     }
 
@@ -409,7 +409,7 @@ class MainActivity : NiroScreen() {
         val line = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(18), dp(if (quiet) 12 else 16), dp(16), dp(if (quiet) 12 else 16))
+            setPadding(dp(16), dp(if (quiet) 12 else 16), dp(16), dp(if (quiet) 12 else 16))
             contentDescription = "$title: ${if (ok) okText else todoText}"
         }
         line.addView(ImageView(this).apply { setImageResource(if (ok) R.drawable.ic_status_ok else R.drawable.ic_status_todo) },
@@ -431,7 +431,7 @@ class MainActivity : NiroScreen() {
         checklist.removeAllViews()
         lines.sortedBy { it.first }.forEachIndexed { i, (_, line) ->
             if (i > 0) checklist.addView(View(this).apply { setBackgroundColor(divider) },
-                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply { marginStart = dp(58) })
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply { marginStart = dp(56); marginEnd = dp(16) })
             checklist.addView(line)
         }
         lines.clear()

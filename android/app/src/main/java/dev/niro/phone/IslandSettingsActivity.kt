@@ -22,6 +22,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
 import android.health.connect.HealthPermissions
@@ -182,7 +183,7 @@ class IslandSettingsActivity : NiroScreen() {
         c.addView(group(null,
             nav(null, s(R.string.set_apps), sub = if (apps == 0) s(R.string.set_apps_all) else getString(R.string.set_apps_off, apps)) { open(Page.APPS) },
             row(null, s(R.string.set_computer), s(if (computer) R.string.set_computer_on else R.string.set_computer_off), View(this).apply {
-                background = rounded(if (computer) IslandTokens.SUCCESS else t.text2, 99); layoutParams = LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(8) }
+                background = rounded(if (computer) IslandTokens.SUCCESS else t.text2, 99); layoutParams = LinearLayout.LayoutParams(dp(8), dp(8))
             }),
             row(null, s(R.string.set_movement), s(if (settings.calm) R.string.set_calm_sub else R.string.set_full_sub),
                 segment(listOf(false to s(R.string.set_full), true to s(R.string.set_calm)), settings.calm) { settings.calm = it; redraw(); render() }),
@@ -347,7 +348,7 @@ class IslandSettingsActivity : NiroScreen() {
             orientation = LinearLayout.VERTICAL
             addView(section(s(R.string.set_sec_preview)))
             addView(row)
-            addView(label(13f, t.text2).apply { text = s(R.string.set_preview_note); setPadding(dp(4), dp(6), dp(4), 0) })
+            addView(label(13f, t.text2).apply { text = s(R.string.set_preview_note); setPadding(dp(16), dp(8), dp(16), 0) })
         }
     }
 
@@ -690,7 +691,7 @@ class IslandSettingsActivity : NiroScreen() {
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(56)
             addView(label(13f, t.text2).apply { text = getString(R.string.ob_step, step + 1, last + 1) }, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(textButton(s(R.string.ob_skip)) { finishWelcome() })
+            addView(textButton(s(R.string.ob_skip)) { finishWelcome() }, LinearLayout.LayoutParams(-2, dp(48)).apply { marginEnd = -dp(12) }) // the word itself at the edge
         })
         val (title, body) = when (step) {
             0 -> R.string.ob1_title to R.string.ob1_body
@@ -699,8 +700,8 @@ class IslandSettingsActivity : NiroScreen() {
             3 -> R.string.set_place to R.string.ob4_body
             else -> R.string.ob5_title to R.string.ob5_body
         }
-        c.addView(label(26f, t.text, medium = true).apply { text = s(title); setPadding(dp(4), dp(8), dp(4), 0) })
-        c.addView(label(15f, t.text2).apply { text = s(body); setPadding(dp(4), dp(8), dp(4), dp(8)) })
+        c.addView(label(26f, t.text, medium = true).apply { text = s(title); setPadding(0, dp(8), 0, 0) })
+        c.addView(label(15f, t.text2).apply { text = s(body); setPadding(0, dp(8), 0, dp(8)) })
         fun granted(on: Boolean, ask: () -> Unit) = if (on) c.addView(group(null, info(R.drawable.ic_set_check, s(R.string.set_allowed), null, iconColor = IslandTokens.SUCCESS)))
             else c.addView(button(s(R.string.ob_allow), primary = true) { ask() }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(8) })
         when (step) {
@@ -762,7 +763,7 @@ class IslandSettingsActivity : NiroScreen() {
             outlineProvider = ViewOutlineProvider.BACKGROUND; clipToOutline = true
             rows.filterNotNull().forEachIndexed { i, row ->
                 if (i > 0) addView(View(context).apply { setBackgroundColor(t.divider) },
-                    LinearLayout.LayoutParams(-1, 1).apply { marginStart = dp(if (row.getTag(R.id.island_row_icon) == true) 56 else 16) })
+                    LinearLayout.LayoutParams(-1, 1).apply { marginStart = dp(if (row.getTag(R.id.island_row_icon) == true) 56 else 16); marginEnd = dp(16) })
                 addView(row)
             }
         })
@@ -773,7 +774,7 @@ class IslandSettingsActivity : NiroScreen() {
         LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(56)
-            setPadding(dp(16), dp(10), dp(12), dp(10))
+            setPadding(dp(16), dp(10), dp(16), dp(10))
             if (iconId != null || picture != null) {
                 setTag(R.id.island_row_icon, true)
                 addView(if (picture != null) ImageView(context).apply { setImageDrawable(picture) } else icon(iconId!!, iconColor),
@@ -792,7 +793,7 @@ class IslandSettingsActivity : NiroScreen() {
         val end = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             if (!value.isNullOrBlank()) addView(label(13f, t.text2).apply { text = value; maxWidth = dp(150); setPadding(dp(12), 0, dp(4), 0) })
-            if (chevron) addView(icon(R.drawable.ic_set_chevron, t.text2), LinearLayout.LayoutParams(dp(20), dp(20)))
+            if (chevron) addView(icon(R.drawable.ic_set_chevron, t.text2), LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = -dp(6) }) // the arrow itself at the edge, not its box
         }
         return row(iconId, title, sub, end, picture, iconColor = iconColor).apply {
             background = press(); isClickable = true; isFocusable = true
@@ -826,12 +827,16 @@ class IslandSettingsActivity : NiroScreen() {
     private fun switch(on: Boolean, change: (Boolean) -> Unit) = Switch(this).apply {
         isChecked = on
         isClickable = false; isFocusable = false // the row turns it
-        fun track(color: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp(99).toFloat(); setSize(dp(40), dp(24)) }
+        fun track(color: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp(99).toFloat(); setSize(dp(44), dp(22)) }
         trackDrawable = StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_checked), track(accent))
             addState(intArrayOf(), track(if (dark) 0xFF58585E.toInt() else 0xFFD1D1D6.toInt()))
         }
-        thumbTintList = ColorStateList.valueOf(Color.WHITE)
+        // Its knob stays inside the track, 2 dp from every side of it, so on or off the switch ends at the same edge.
+        val knob = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.WHITE); setSize(dp(18), dp(18)) }
+        // (not an InsetDrawable: Switch takes its insets off the track)
+        thumbDrawable = LayerDrawable(arrayOf(knob)).apply { setLayerInset(0, dp(2), dp(2), dp(2), dp(2)) }
+        thumbTextPadding = 0; switchMinWidth = dp(44)
         setOnCheckedChangeListener { _, value -> change(value) }
     }
 
@@ -864,14 +869,15 @@ class IslandSettingsActivity : NiroScreen() {
         }
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(12), dp(8), dp(4))
+            setPadding(dp(16), dp(12), dp(16), dp(4))
             addView(LinearLayout(context).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 addView(label(15f, t.text).apply { text = title }, LinearLayout.LayoutParams(0, -2, 1f))
-                addView(value, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+                addView(value)
             })
             addView(LinearLayout(context).apply {
                 gravity = Gravity.CENTER_VERTICAL
+                setPadding(-dp(14), 0, -dp(14), 0) // the signs under the words' edges, not their 44 dp to touch
                 addView(stepper("−", -1, R.string.set_less), LinearLayout.LayoutParams(dp(44), dp(44)))
                 addView(bar, LinearLayout.LayoutParams(0, dp(44), 1f))
                 addView(stepper("+", 1, R.string.set_more), LinearLayout.LayoutParams(dp(44), dp(44)))

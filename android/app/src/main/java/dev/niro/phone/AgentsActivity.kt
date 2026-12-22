@@ -93,7 +93,7 @@ class AgentsActivity : NiroScreen() {
 
         bar = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(8), dp(16), dp(12))
+            setPadding(dp(16), dp(12), dp(16), dp(12))
             visibility = View.GONE
         }
         val keys = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
