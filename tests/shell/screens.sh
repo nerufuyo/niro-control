@@ -9,6 +9,8 @@ export ROOT=$PWD WINDOWS="${WINDOWS:-20}" OUT="${OUT:-}"
 
 one() {
     export SCREEN=$1 WORK; WORK=$(mktemp -d); mkdir -m 700 "$WORK/run"; export XDG_RUNTIME_DIR="$WORK/run"
+    # the panel would read the settings of an installed Niro, which may be older than these pages
+    mkdir "$WORK/schemas"; cp "$ROOT"/control/*.gschema.xml "$ROOT"/shell/*/schemas/*.gschema.xml "$WORK/schemas/"; glib-compile-schemas "$WORK/schemas"
     timeout 150 dbus-run-session -- bash -c '
     export WAYLAND_DISPLAY=niro-screen
     gsettings set org.gnome.shell welcome-dialog-last-shown-version "99.0" 2>/dev/null
@@ -20,7 +22,7 @@ one() {
         W=$(ev "globalThis.__screens?.want ?? null")
         case "$W" in
             *windows*) gjs -m "$ROOT/tests/shell/win.js" "$WINDOWS" > /dev/null 2>&1 & ev "__screens.want = 0" > /dev/null;;
-            *panel*) NIRO_NOBANNER=1 niro-control > "$WORK/panel.log" 2>&1 & ev "__screens.want = 0" > /dev/null;;
+            *panel*) NIRO_SCHEMA_DIR="$WORK/schemas" NIRO_NOBANNER=1 niro-control > "$WORK/panel.log" 2>&1 & ev "__screens.want = 0" > /dev/null;;
             *shot*) n=$(ev "__screens.name" | grep -oP "[a-z]+(?=\\\\*\"+)" | tail -1)
                 [ -n "$OUT" ] && gdbus call --session --dest org.gnome.Shell.Screenshot --object-path /org/gnome/Shell/Screenshot --method org.gnome.Shell.Screenshot.Screenshot false false "$OUT/$SCREEN-$n.png" > /dev/null 2>&1
                 ev "__screens.want = 0" > /dev/null;;

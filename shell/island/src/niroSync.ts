@@ -206,7 +206,11 @@ export class NiroSync {
 
     /** Island's own highlights in the accent: the rules of its stylesheet that name the default one, again in the user's (shared/tokens.js). */
     _applyAccent(accent, tint) {
-        this._sheet ??= new TextDecoder().decode(Gio.File.new_for_uri(import.meta.url).get_parent().get_parent().get_child('stylesheet.css').load_contents(null)[1]);
+        const own = Gio.File.new_for_uri(import.meta.url).get_parent().get_parent();
+        // The layouts' and the emoji's sheets too, where installed beside it.
+        this._sheet ??= [own, ...['tile@niro.local', 'emoji@niro.local'].map(name => own.get_parent().get_child(name))]
+            .map(dir => dir.get_child('stylesheet.css')).filter(file => file.query_exists(null))
+            .map(file => new TextDecoder().decode(file.load_contents(null)[1])).join('\n');
         const css = accentRules(this._sheet, accent, tint);
         const dir = GLib.build_filenamev([GLib.get_user_cache_dir(), 'niro']);
         GLib.mkdir_with_parents(dir, 0o755);

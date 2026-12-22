@@ -34,3 +34,7 @@
 .niro-search-hint { color: rgba(255, 255, 255, 0.7); font-size: 12px; padding: 8px 12px 0 12px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
 /* The window switcher's panel: solid without blur, glass with it (the Blur extension's stylesheet). */
 .niro-switcher { background-color: rgba(28, 28, 32, 0.92); }
+.niro-switcher-head { spacing: 7px; padding: 0 16px 14px 16px; }
+.niro-switcher-mark { width: 18px; height: 18px; border-radius: 6px; background-color: #5ab0ff; color: #ffffff; }
+.niro-switcher-name { font-size: 12px; font-weight: 600; color: rgba(255, 255, 255, 0.7); }
+.niro-switcher-count { font-size: 12px; color: rgba(255, 255, 255, 0.7); }

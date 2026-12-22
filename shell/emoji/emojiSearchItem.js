@@ -21,6 +21,7 @@ export class EmojiSearchItem {
     this._defaultHint = _("Type here to search…");
     this.searchEntry = new St.Entry({
       name: "searchEntry",
+      style_class: "EmojisSearch",
       can_focus: true,
       hint_text: this._defaultHint,
       track_hover: true,
