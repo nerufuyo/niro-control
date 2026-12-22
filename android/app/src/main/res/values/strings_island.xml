@@ -187,7 +187,8 @@
     <string name="feat_calendar">Calendar and meetings</string>
     <string name="feat_calendar_sub">An event within 10 minutes, with Join; asks for access to the calendar</string>
     <string name="isl_sample">Sample</string>
-    <string name="isl_speed_sub">Download %1$s · Upload %2$s</string>
+    <string name="isl_download">Download</string>
+    <string name="isl_upload">Upload</string>
     <string name="isl_volume_media">Media volume</string>
     <string name="isl_volume_ring">Ring volume</string>
     <string name="isl_screenshot">Screenshot</string>
@@ -195,6 +196,8 @@
     <string name="isl_open">Open</string>
     <string name="isl_event">Event</string>
     <string name="isl_starts_at">Starts at %s</string>
+    <string name="isl_arrives">Arrives %s</string>
+    <string name="isl_order">Order in progress</string>
     <string name="isl_join">Join</string>
     <string name="ob_step">Step %1$d of %2$d</string>
     <string name="ob_skip">Skip</string>
@@ -253,7 +256,6 @@
     <string name="steps_sub">From Health Connect, read on this phone only</string>
     <string name="steps_note">Today\'s steps in the quick panel (long press the island), and a card when you reach the goal.</string>
     <string name="steps_of">%1$s of %2$s steps</string>
-    <string name="steps_goal_title">%s steps today</string>
     <string name="steps_goal">Goal reached</string>
     <string name="steps_denied">Health Connect did not allow reading steps</string>
     <string name="steps_privacy">Steps: Niro reads today\'s total from Health Connect on this phone to show it on the island. It never sends, keeps or logs it.</string>
