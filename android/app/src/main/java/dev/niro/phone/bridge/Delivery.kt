@@ -8,26 +8,50 @@ package dev.niro.phone.bridge
  */
 object Delivery {
     /** shortcut: apps known by package name, the ones this was written against; any other app's notifications are ordinary ones. */
-    val APPS = setOf("com.gojek.app", "com.grabtaxi.passenger", "com.shopee.id", "com.tokopedia.tkpd", "com.lazada.android")
+    val APPS = setOf("com.gojek.app", "com.grabtaxi.passenger", "com.shopee.id", "com.tokopedia.tkpd", "com.lazada.android", "com.kopikenangan")
+
+    /**
+     * Shops with an app of their own: each step is a notification of its own (the newest is the order), and "your order
+     * has been received" is the shop's word for a new order, not for one you hold.
+     */
+    val SHOPS = setOf("com.kopikenangan")
+
+    private val OFFERS = Regex("^moe_|offer|promo|marketing", RegexOption.IGNORE_CASE)
+
+    /** A channel only offers come through: Grab's "Offers From Grab", the one of MoEngage (a marketing service) in others. */
+    fun offers(channelId: String?) = channelId != null && OFFERS.containsMatchIn(channelId)
 
     enum class Stage(val label: String, words: String) {
         FINDING("Finding a driver", "mencari (?:driver|pengemudi|mitra)|finding (?:a |your )?driver|looking for (?:a |your )?driver"),
         ACCEPTED("Driver heading to the shop", "menuju (?:ke )?(?:restoran|resto|toko|merchant)|(?:heading|on (?:his|her|their|the) way) to (?:the )?(?:restaurant|store|merchant|shop)|menerima pesanan"),
-        PREPARING("Preparing your order", "sedang (?:disiapkan|dimasak|diproses|dikemas)|preparing|being prepared"),
+        PREPARING("Preparing your order", "sedang (?:disiapkan|dimasak|dibuat|diracik|diproses|dikemas)|preparing|being prepared"),
         DELIVERING("On the way to you", "dalam perjalanan|sedang (?:diantar|mengantar)|mengantar pesanan|on (?:its|the) way|out for delivery|is delivering"),
         ARRIVED("Driver has arrived", "(?:telah|sudah) (?:tiba|sampai)(?! di (?:restoran|resto|toko|merchant))|has arrived(?! at (?:the )?(?:restaurant|store|merchant|shop))"),
+        /** Collected at the shop: where a driver would have arrived. */
+        READY("Ready to pick up", "siap (?:untuk )?(?:di)?(?:ambil|pick ?up)|(?:bisa|dapat|silakan) (?:di)?ambil|ready (?:for|to) (?:be )?(?:pick(?:ed)?[ -]?up|collect)"),
         DELIVERED("Delivered", "telah diterima|sudah diterima|pesanan selesai|delivered|order completed");
 
         val pattern = Regex(words, RegexOption.IGNORE_CASE)
 
-        /** How far along an order is, of six steps. */
-        val fraction get() = (ordinal + 1) / entries.size.toFloat()
+        /** How far along an order is, of [STEPS]. */
+        val fraction get() = (if (this >= READY) ordinal else ordinal + 1) / STEPS.toFloat()
     }
 
-    /** Latest stage first: "arrived" says more than "on the way" when both are in the text. */
-    private val LATEST_FIRST = listOf(Stage.DELIVERED, Stage.ARRIVED, Stage.ACCEPTED, Stage.PREPARING, Stage.DELIVERING, Stage.FINDING)
+    const val STEPS = 6
 
-    fun stage(text: String): Stage? = LATEST_FIRST.firstOrNull { it.pattern.containsMatchIn(text) }
+    /** Latest stage first: "arrived" says more than "on the way" when both are in the text. */
+    private val LATEST_FIRST = listOf(Stage.DELIVERED, Stage.ARRIVED, Stage.READY, Stage.ACCEPTED, Stage.PREPARING, Stage.DELIVERING, Stage.FINDING)
+
+    /** A ride under way is on its way too, but not to you. */
+    private val RIDING = Regex("(?:you(?:['’]re| are)|kamu|anda) (?:sedang )?(?:on (?:the|your) way|dalam perjalanan)|on (?:the|your) way to (?:your )?(?:destination|drop)|menuju (?:ke )?(?:tujuan|destinasi)", RegexOption.IGNORE_CASE)
+
+    private val RECEIVED = Regex("(?:telah|sudah) diterima", RegexOption.IGNORE_CASE)
+
+    fun stage(text: String, pkg: String = ""): Stage? {
+        if (RIDING.containsMatchIn(text)) return null
+        val words = if (pkg in SHOPS) text.replace(RECEIVED, "") else text
+        return LATEST_FIRST.firstOrNull { it.pattern.containsMatchIn(words) }
+    }
 
     private val PROMO = Regex("""\b(?:promo|diskon|voucher|cashback|gratis ongkir|flash sale|kupon|coupon|hemat|% off)\b|\d\s?%""", RegexOption.IGNORE_CASE)
 
@@ -39,6 +63,32 @@ object Delivery {
 
     /** The driver's plate when an order's words carry one, as "B 1234 XYZ". */
     fun plate(text: String): String? = PLATE.find(text)?.destructured?.let { (area, n, end) -> "$area $n $end" }
+
+    private const val CLOCK = """\d{1,2}[:.]\d{2}(?: ?[AaPp][Mm])?"""
+    private val WINDOW = Regex("""($CLOCK) ?[-–—] ?($CLOCK)""")
+    private val TIME = Regex("""\b$CLOCK""")
+
+    /**
+     * An order whose app draws its own notification: [status] in the app's words, [arrival] the latest it says
+     * ("8 min", or "18:20" of "18:05 - 18:20"), [window] those words whole, [about] the rest ("On time"), [place] the shop.
+     */
+    class Order(val status: String, val arrival: String, val window: String, val about: List<String>, val place: String)
+
+    // Grab puts an offer with a countdown under the order ("...cross_sell_countdown_title").
+    private val OFFER = Regex("cross_?sell|countdown|banner|promo|advert")
+
+    /** The order in the [lines] a drawn notification shows (each with its view's name), or null when none says how it goes. */
+    fun drawn(lines: List<Pair<String, String>>): Order? {
+        val own = lines.filter { (id, text) -> !OFFER.containsMatchIn(id) && !promo(text) }
+        val (times, words) = own.partition { (_, text) -> WINDOW.containsMatchIn(text) || MINUTES.containsMatchIn(text) || TIME.matches(text) }
+        val said = words.firstOrNull { stage(it.second) != null } ?: words.firstOrNull { it.first.endsWith("content_text") }
+            ?: times.firstOrNull { it.first.endsWith("content_title") } ?: return null
+        val parts = said.second.split(" · ", " • ").filter { it.isNotBlank() }
+        val status = parts.firstOrNull { stage(it) != null } ?: parts.last()
+        val window = times.firstOrNull()?.second.orEmpty()
+        val arrival = eta(window) ?: WINDOW.find(window)?.groupValues?.get(2) ?: TIME.find(window)?.value.orEmpty()
+        return Order(status, arrival, window.takeIf { it != status }.orEmpty(), parts - status, words.firstOrNull { it.first.endsWith("mex_name") }?.second.orEmpty())
+    }
 
     /** Minutes to arrival when the words say them ("tiba dalam 8 menit"), as "8 min". */
     fun eta(text: String): String? = MINUTES.find(text)?.groupValues?.get(1)?.let { "$it min" }

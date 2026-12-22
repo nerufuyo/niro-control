@@ -114,14 +114,14 @@ internal class IslandWellness(
         countdown = name to time
         if (said != time) { said = time; card()?.let(say) }
         at(Feature.PRAYER, time) {
-            say(IslandCard("prayer-now", icon(R.drawable.ic_island_prayer), name(name), s(R.string.prayer_now), accent = IslandTokens.WARNING))
+            say(IslandCard("prayer-now", icon(R.drawable.ic_island_prayer), name(name), s(R.string.prayer_now), app = s(R.string.feat_prayer), accent = IslandTokens.WARNING))
             prayer(time); changed()
         }
     }
 
     /** The countdown to the next prayer, while there is one: a thing going on, beside the others. */
     fun card(): IslandCard? = countdown?.let { (name, at) ->
-        IslandCard("prayer", icon(R.drawable.ic_island_prayer), name(name), service.getString(R.string.prayer_at, clock(at)), until = at,
+        IslandCard("prayer", icon(R.drawable.ic_island_prayer), name(name), service.getString(R.string.prayer_at, clock(at)), app = s(R.string.feat_prayer), from = at - LEAD, until = at,
             kind = HyperIsland.Kind.TIMER, persistent = true, accent = IslandTokens.WARNING)
     }
 
@@ -188,8 +188,8 @@ internal class IslandWellness(
     }
 
     private fun goal(n: Long, sample: Boolean) = IslandCard(if (sample) "sample-steps" else "steps", icon(R.drawable.ic_island_steps),
-        service.getString(R.string.steps_goal_title, count(n)), listOfNotNull(s(R.string.sample).takeIf { sample }, s(R.string.steps_goal)).joinToString(" · "),
-        accent = IslandTokens.SUCCESS)
+        s(R.string.steps_goal), if (sample) s(R.string.sample) else "", app = s(R.string.feat_steps), figure = count(n), fraction = 1f,
+        glyph = icon(R.drawable.ic_set_check), accent = IslandTokens.SUCCESS)
 
     /** Today's steps toward the goal, for the quick panel; empty while off or not read yet. */
     fun stepsLine(): String = if (!stepsOn() || steps < 0) "" else service.getString(R.string.steps_of, count(steps), count(settings.stepsGoal.toLong()))
@@ -200,8 +200,8 @@ internal class IslandWellness(
 
     /** Debug samples for [Island.sample]: each says it is one, and its buttons do nothing. */
     fun sample(kind: String): IslandCard? = when (kind) {
-        "prayer" -> IslandCard("sample-prayer", icon(R.drawable.ic_island_prayer), name(Prayer.Name.ASR), s(R.string.sample),
-            until = System.currentTimeMillis() + LEAD, kind = HyperIsland.Kind.TIMER, accent = IslandTokens.WARNING)
+        "prayer" -> IslandCard("sample-prayer", icon(R.drawable.ic_island_prayer), name(Prayer.Name.ASR), s(R.string.sample), app = s(R.string.feat_prayer),
+            from = System.currentTimeMillis() - LEAD / 3, until = System.currentTimeMillis() + LEAD * 2 / 3, kind = HyperIsland.Kind.TIMER, accent = IslandTokens.WARNING)
         "water" -> reminder(Feature.WATER, sample = true)
         "stand" -> reminder(Feature.STAND, sample = true)
         "steps" -> goal(settings.stepsGoal.toLong(), sample = true)

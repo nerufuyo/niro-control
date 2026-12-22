@@ -186,7 +186,8 @@
     <string name="feat_calendar">Kalender dan rapat</string>
     <string name="feat_calendar_sub">Acara dalam 10 menit, dengan Gabung; meminta akses ke kalender</string>
     <string name="isl_sample">Contoh</string>
-    <string name="isl_speed_sub">Unduh %1$s · Unggah %2$s</string>
+    <string name="isl_download">Unduh</string>
+    <string name="isl_upload">Unggah</string>
     <string name="isl_volume_media">Volume media</string>
     <string name="isl_volume_ring">Volume dering</string>
     <string name="isl_screenshot">Tangkapan layar</string>
@@ -194,6 +195,8 @@
     <string name="isl_open">Buka</string>
     <string name="isl_event">Acara</string>
     <string name="isl_starts_at">Mulai pukul %s</string>
+    <string name="isl_arrives">Tiba %s</string>
+    <string name="isl_order">Pesanan berjalan</string>
     <string name="isl_join">Gabung</string>
     <string name="ob_step">Langkah %1$d dari %2$d</string>
     <string name="ob_skip">Lewati</string>
@@ -252,7 +255,6 @@
     <string name="steps_sub">Dari Health Connect, hanya dibaca di ponsel ini</string>
     <string name="steps_note">Langkah hari ini di panel cepat (tekan lama island), dan kartu saat target tercapai.</string>
     <string name="steps_of">%1$s dari %2$s langkah</string>
-    <string name="steps_goal_title">%s langkah hari ini</string>
     <string name="steps_goal">Target tercapai</string>
     <string name="steps_denied">Health Connect tidak mengizinkan membaca langkah</string>
     <string name="steps_privacy">Langkah: Niro membaca jumlah hari ini dari Health Connect di ponsel ini untuk ditampilkan di island. Tidak pernah dikirim, disimpan, atau dicatat.</string>

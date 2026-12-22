@@ -86,13 +86,24 @@ internal class IslandCard(
     val app: String = "", val time: Long = 0,
     /** The battery's level, for a card about the battery: its large figure. */
     val level: Int = -1,
-    /** An order's stages, drawn as points on a line: [fraction] is (the stage it is at + 1) / [stages]. */
+    /** An order's stages, drawn as steps of a line: [fraction] is (the stage it is at + 1) / [stages]. */
     val stages: Int = 0,
+    /** What marks where it is on its line (an order's stage, a download's own symbol); null: a knob. */
+    val glyph: Drawable? = null,
+    /** Its one large figure ("80%", "1.2 MB/s"), where its kind has none of its own (a level, a share, a time). */
+    val figure: String = "",
+    /** When a countdown to [until] began: how far that is now is its progress. */
+    val from: Long = 0,
+    /** [icon] is a symbol of ours, shown in the card's colour, not an app's picture. */
+    val symbol: Boolean = icon is android.graphics.drawable.VectorDrawable,
     /** What the closed pill's right end says, the first of these that fits (a speed, long and short); empty: [IslandOverlay.short] picks. */
     val pill: List<String> = emptyList(),
 ) {
     /** Set when others wait behind it ("+2 more"). */
     var more: String = ""
+
+    /** How far it is now, 0..1, or less than 0 when nothing says. */
+    fun part(): Float = if (from in 1 until until) ((System.currentTimeMillis() - from).toFloat() / (until - from)).coerceIn(0f, 1f) else fraction
 }
 
 /**
@@ -111,6 +122,8 @@ internal class IslandOverlay(private val context: Context, private val events: E
         fun collapse()
         /** A touch elsewhere on the screen. */
         fun outside()
+        /** Whether a song is on the pill, which two quick taps pause; if not, one tap need not wait for a second. */
+        fun song(): Boolean
         fun doubleTap()
         fun swipe(step: Int)
         /** A finger is on it: it stays open a while longer. */
@@ -130,7 +143,12 @@ internal class IslandOverlay(private val context: Context, private val events: E
         const val SETTLE_MS = 150L
         /** How much of its square a normalized symbol fills: the status bar's icons show about 45 of 55 px. */
         const val VISIBLE = 0.82f
-        const val SOFT = IslandTokens.TEXT_2
+        const val SOFT = IslandTokens.GLASS_TEXT_2
+        /** Room above and under a button's words, and all round one's picture, that takes touches but is not drawn. */
+        const val INSET = 6
+        const val INSET_PICTURE = 4
+        /** How far the glass blurs what is behind an open card. */
+        const val BLUR = 28
         const val GREY = IslandTokens.ELEVATED
         /** The full-screen dot's radius. */
         const val DOT = 3
@@ -153,34 +171,41 @@ internal class IslandOverlay(private val context: Context, private val events: E
         fun set(to: Float) { target = to; snap() }
     }
 
-    /** How far something is, as a thin line under an open card (the closed pill shows it round its edge instead). */
-    private inner class Meter : View(context) {
-        var fraction = -1f
+    /**
+     * How far something is, as a line under an open card (the closed pill shows it round its edge instead): filled in
+     * the card's colour up to where it is, marked there by [glyph] or a plain knob; in [steps] parts for an order's stages.
+     */
+    private inner class Track : View(context) {
+        var steps = 0
+        var fraction = 0f
         var color = Color.WHITE
+        var glyph: Drawable? = null
+            set(value) { if (field !== value) { field = value; picture = value?.constantState?.newDrawable(resources)?.mutate() ?: value; picture?.setTint(IslandTokens.EXPANDED) } }
+        private var picture: Drawable? = null
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        override fun onDraw(canvas: Canvas) {
-            val r = height / 2f
-            paint.color = IslandTokens.ELEVATED; canvas.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), r, r, paint)
-            paint.color = color; canvas.drawRoundRect(0f, 0f, maxOf(height.toFloat(), width * fraction.coerceIn(0f, 1f)), height.toFloat(), r, r, paint)
-        }
-    }
+        /** Its height: room for the picture, or for the knob. */
+        val tall get() = dp(if (glyph != null) 32 else 16)
 
-    /** An order's stages as points on a line, those it has passed filled in the card's colour. */
-    private inner class Stages : View(context) {
-        var count = 0
-        var done = 0
-        var color = Color.WHITE
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         override fun onDraw(canvas: Canvas) {
-            if (count < 2) return
-            val r = dpf(4f); val y = height / 2f
-            val step = (width - 2 * r) / (count - 1)
-            paint.strokeWidth = dpf(2f)
-            for (i in 0 until count - 1) {
-                paint.color = if (i < done) color else IslandTokens.ELEVATED
-                canvas.drawLine(r + i * step, y, r + (i + 1) * step, y, paint)
+            val y = height / 2f; val gap = dpf(4f); val half = dpf(2f)
+            val n = steps.coerceAtLeast(1)
+            val step = (width - gap * (n - 1)) / n
+            val ring = dpf(if (glyph != null) 3f else 2f)
+            val r = if (glyph != null) y else dpf(8f)
+            val at = n * fraction.coerceIn(0f, 1f) - 1
+            // In the middle of the step it is at (between two while it moves on), or as far along an unbroken line.
+            val x = (if (n > 1) at * (step + gap) + step / 2 else width * fraction.coerceIn(0f, 1f)).coerceIn(r - ring, width - r + ring)
+            val full = if (n > 1) x + (width - x) * (at - (n - 2)).coerceIn(0f, 1f) else x // the last step is whole
+            fun part(from: Float, to: Float) { if (to - from >= half) canvas.drawRoundRect(from, y - half, to, y + half, half, half, paint) }
+            // Nothing where the marker is: the glass shows round it.
+            fun line(from: Float, to: Float, c: Int) { paint.color = c; part(from, minOf(to, x - r)); part(maxOf(from, x + r), to) }
+            for (i in 0 until n) {
+                val a = i * (step + gap)
+                if (full < a + step) line(maxOf(a, minOf(full, a + step)), a + step, IslandTokens.TRACK)
+                if (full > a) line(a, minOf(a + step, full), color)
             }
-            for (i in 0 until count) { paint.color = if (i <= done) color else IslandTokens.ELEVATED; canvas.drawCircle(r + i * step, y, r, paint) }
+            paint.color = color; canvas.drawCircle(x, y, r - ring, paint)
+            picture?.let { val b = dpf(8f); it.setBounds((x - b).toInt(), (y - b).toInt(), (x + b).toInt(), (y + b).toInt()); it.draw(canvas) }
         }
     }
 
@@ -201,8 +226,8 @@ internal class IslandOverlay(private val context: Context, private val events: E
                 val h = height * tall
                 canvas.drawRoundRect(i * 2 * w, (height - h) / 2, i * 2 * w + w, (height + h) / 2, w / 2, w / 2, paint)
             }
-            // 4 a second: bars need no more, and every frame wakes the screen's compositor. Still when off, saving power or hidden.
-            if (playing && !still && isShown && power.isInteractive && !power.isPowerSaveMode) postInvalidateDelayed(250)
+            // 10 a second, not each frame: a song plays for hours, and every frame wakes the screen's compositor. Still when off, saving power or hidden.
+            if (playing && !still && isShown && power.isInteractive && !power.isPowerSaveMode) postInvalidateDelayed(100)
         }
     }
 
@@ -236,7 +261,13 @@ internal class IslandOverlay(private val context: Context, private val events: E
         fontFeatureSettings = "tnum" // figures of one width: a countdown does not wobble
         if (bold) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
-    private fun picture(round: Float) = ImageView(context).apply {
+    private fun picture(round: Float): ImageView = object : ImageView(context) {
+        /** In [ghost]'s picture the outline does not cut the corners. */
+        override fun draw(canvas: Canvas) {
+            if (!canvas.isHardwareAccelerated) canvas.clipPath(Path().apply { addRoundRect(0f, 0f, width.toFloat(), height.toFloat(), width * round, width * round, Path.Direction.CW) })
+            super.draw(canvas)
+        }
+    }.apply {
         scaleType = ImageView.ScaleType.CENTER_CROP
         clipToOutline = true
         outlineProvider = object : ViewOutlineProvider() {
@@ -246,6 +277,8 @@ internal class IslandOverlay(private val context: Context, private val events: E
 
     // Closed: a picture at one end, and at the other the one figure that matters.
     private val endIcon = picture(0.3f)
+    /** How far down the closed pill's pictures are moved, to be level with the status bar's. */
+    private var lift = 0f
     // Sized by [applyLook]: the status bar's clock's size when matching it, else 11 dp.
     private val endText = Chronometer(context).also { style(it, 11f, Color.WHITE, true); it.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 11f) }
     private val endBars = Bars()
@@ -263,7 +296,12 @@ internal class IslandOverlay(private val context: Context, private val events: E
         addView(endText, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         addView(endBars, FrameLayout.LayoutParams(dp(20), dp(16), Gravity.CENTER))
     }
-    private val closed = LinearLayout(context).apply { addView(leftEnd); addView(View(context)); addView(rightEnd) }
+    private val closed = LinearLayout(context).apply {
+        // Its picture comes from where the open card had it: only the pill's edge cuts it.
+        listOf(this, leftEnd, leftGroup).forEach { it.clipChildren = false; it.clipToPadding = false }
+        forceHasOverlappingRendering(false) // or fading it would cut at its bounds too
+        addView(leftEnd); addView(View(context)); addView(rightEnd)
+    }
 
     // Open: the picture, the words, and what can be done.
     private val icon = picture(0.3f)
@@ -272,46 +310,103 @@ internal class IslandOverlay(private val context: Context, private val events: E
     private val inline = LinearLayout(context)
     private val extra = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     /** Where a notification came from and when ("WhatsApp · 2 min. ago"), over its title. */
-    private val source = label(12f, IslandTokens.TEXT_3)
+    private val source = label(12f, IslandTokens.GLASS_TEXT_3)
     /** A card's one large figure (the battery's level, a download's share, a route's distance, a timer's time), in figures all as wide. */
     private val figure = Chronometer(context).also { style(it, 28f, Color.WHITE, true); it.fontFeatureSettings = "tnum"; it.includeFontPadding = false }
-    private val meter = Meter()
+    private val track = Track()
     // The other thing going on, under an open card: a tap brings it to the front.
     private val nextIcon = ImageView(context)
     private val nextTitle = label(13f, SOFT)
     private val nextFigure = Chronometer(context).also { style(it, 13f, Color.WHITE, true); it.fontFeatureSettings = "tnum" }
     private val next = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(0, dp(14), 0, 0)
+        setPadding(dp(12), dp(10), dp(12), dp(10))
+        background = GradientDrawable().apply { cornerRadius = dpf(16f); setColor(IslandTokens.CONTROL) }
         addView(nextIcon, LinearLayout.LayoutParams(dp(20), dp(20)))
         addView(nextTitle, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(10) })
         addView(nextFigure, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
     }
-    private val stages = Stages()
-    private val opened = LinearLayout(context).apply {
+    private val words = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; addView(source); addView(title); addView(sub) }
+    private val opened: LinearLayout = object : LinearLayout(context) {
+        /** A card on its way out takes no new touch: its buttons are there still, but not seen. */
+        override fun dispatchTouchEvent(event: MotionEvent) = (open || event.actionMasked != MotionEvent.ACTION_DOWN) && super.dispatchTouchEvent(event)
+    }.apply {
         orientation = LinearLayout.VERTICAL
+        clipChildren = false; clipToPadding = false // its parts slide in; only the glass's edge cuts them
         setPadding(dp(16), dp(16), dp(16), dp(16))
         addView(LinearLayout(context).apply {
-            gravity = Gravity.CENTER_VERTICAL
+            gravity = Gravity.CENTER_VERTICAL; clipChildren = false
             addView(icon, LinearLayout.LayoutParams(dp(44), dp(44)))
-            addView(LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; addView(source); addView(title); addView(sub) },
-                LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
+            addView(words, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
             addView(figure, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(12) })
             addView(inline)
         })
-        addView(meter, LinearLayout.LayoutParams(-1, dp(4)).apply { topMargin = dp(14) })
-        addView(stages, LinearLayout.LayoutParams(-1, dp(24)).apply { topMargin = dp(12) })
+        addView(track, LinearLayout.LayoutParams(-1, dp(32)).apply { topMargin = dp(12) })
         addView(extra)
-        addView(next)
+        addView(next, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
     }
+    /** Where a song is: a bar to move it by, or only a line when its player cannot be moved. */
     private var bar: SeekBar? = null
+    private var played: Track? = null
     private var elapsed: TextView? = null
     private var total: TextView? = null
     private var dragging = false
 
-    private val body = FrameLayout(context).apply {
-        setBackgroundColor(Color.BLACK)
-        clipToOutline = true
+    /**
+     * What the pill is made of: the camera's black while closed, frosted glass when open, one turning into the other
+     * as it grows. The blur is [IslandGlass]'s; this is the tint on it, the light falling on its top and its bright rim.
+     */
+    private val surface = object : Drawable() {
+        private val fill = Paint()
+        private val light = Paint().apply { shader = android.graphics.LinearGradient(0f, 0f, 0f, 1f, 0x16FFFFFF, 0x05FFFFFF, android.graphics.Shader.TileMode.CLAMP) }
+        private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = dpf(1f)
+            shader = android.graphics.LinearGradient(0f, 0f, 0f, 1f, 0x52FFFFFF, 0x14FFFFFF, android.graphics.Shader.TileMode.CLAMP)
+        }
+        private val scale = android.graphics.Matrix()
+        override fun draw(canvas: Canvas) {
+            val p = mix.value.coerceIn(0f, 1000f) / 1000
+            val solid = if (frosted) 1 - (1 - IslandTokens.GLASS) * p else 1f
+            fill.color = if (p == 0f) IslandTokens.ISLAND else IslandTokens.EXPANDED
+            fill.alpha = (255 * solid).roundToInt()
+            canvas.drawRect(bounds, fill)
+            if (p == 0f) return
+            val w = pillW.value; val h = pillH.value; val x = (bounds.width() - w) / 2; val y = pillY.value; val i = dpf(0.5f)
+            scale.setScale(1f, h); scale.postTranslate(0f, y)
+            light.shader.setLocalMatrix(scale); rim.shader.setLocalMatrix(scale)
+            light.alpha = (255 * p).roundToInt(); rim.alpha = light.alpha
+            canvas.drawRect(x, y, x + w, y + h, light)
+            canvas.drawRoundRect(x + i, y + i, x + w - i, y + h - i, radius(h) - i, radius(h) - i, rim)
+        }
+        override fun setAlpha(alpha: Int) = Unit
+        override fun setColorFilter(filter: android.graphics.ColorFilter?) = Unit
+        @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+    /** The blurred window under this one; null before Android 12 or when the system refused it. */
+    private var glass: IslandGlass? = null
+    /** Whether the system blurs behind the island now; the card is solid when it does not. */
+    private var frosted = false
+
+    /** What was shown before, as a picture of it, fading out while the next thing fades in. */
+    private val ghost = object : View(context) {
+        private var was = android.graphics.Picture()
+        /** Where the shape's top was then: the picture goes along with it. */
+        var top0 = 0f
+        fun take(v: View) {
+            alpha = if (v.visibility == VISIBLE) v.alpha else 0f
+            if (alpha == 0f) return
+            was = android.graphics.Picture(); top0 = pillY.value
+            val canvas = was.beginRecording(body.width, body.height)
+            canvas.translate(v.left.toFloat(), v.top.toFloat()); canvas.concat(v.matrix)
+            v.draw(canvas)
+            was.endRecording(); invalidate()
+        }
+        override fun onDraw(canvas: Canvas) { canvas.translate((width - was.width) / 2f, 0f); canvas.drawPicture(was) }
+    }.apply { alpha = 0f }
+
+    private val body: FrameLayout = FrameLayout(context).apply {
+        background = surface
+        clipToOutline = true; clipChildren = false
         outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(view: View, outline: Outline) {
                 val w = shape()
@@ -322,7 +417,7 @@ internal class IslandOverlay(private val context: Context, private val events: E
             }
         }
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-        addView(opened); addView(closed)
+        addView(ghost, FrameLayout.LayoutParams(-1, -1)); addView(opened); addView(closed)
     }
     private fun shape(): Int = pillW.value.roundToInt().coerceAtMost(root.width)
     private fun radius(h: Float) = minOf(h / 2, dpf(30f))
@@ -333,10 +428,11 @@ internal class IslandOverlay(private val context: Context, private val events: E
         override fun dispatchDraw(canvas: Canvas) {
             super.dispatchDraw(canvas)
             val card = bubbleCard ?: return
-            if (card.fraction < 0) return
+            val far = card.part()
+            if (far < 0) return
             stroke.color = card.accent
             val i = dpf(1.5f)
-            canvas.drawArc(i, i, width - i, height - i, -90f, 360 * card.fraction.coerceIn(0f, 1f), false, stroke)
+            canvas.drawArc(i, i, width - i, height - i, -90f, 360 * far.coerceAtMost(1f), false, stroke)
         }
     }.apply {
         background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.BLACK) }
@@ -402,7 +498,8 @@ internal class IslandOverlay(private val context: Context, private val events: E
             if (guides && BuildConfig.DEBUG) drawGuides(canvas)
             dotColor?.let { dotPaint.color = it; canvas.drawCircle(width / 2f + camera / 2f + clearPx() + dpf(DOT.toFloat()), pillY.value + pillH.value / 2, dpf(DOT.toFloat()), dotPaint) }
             val card = shown ?: return
-            if (card.fraction < 0 || open) return // open, the card's own line shows it
+            val seen = 1 - 3 * mix.value / 1000 // open, the card's own line shows it
+            if (card.part() < 0 || seen <= 0) return
             // The progress runs round the pill from the top middle.
             val i = dpf(1f)
             val x = (width - shape()) / 2 + i
@@ -419,8 +516,8 @@ internal class IslandOverlay(private val context: Context, private val events: E
             edge.lineTo(width / 2f, y)
             measure.setPath(edge, false)
             part.rewind()
-            measure.getSegment(0f, measure.length * card.fraction.coerceIn(0f, 1f), part, true)
-            stroke.color = card.accent
+            measure.getSegment(0f, measure.length * (far.value / 1000).coerceIn(0f, 1f), part, true)
+            stroke.color = card.accent; stroke.alpha = (255 * seen.coerceAtMost(1f)).roundToInt()
             canvas.drawPath(part, stroke)
         }
 
@@ -438,8 +535,16 @@ internal class IslandOverlay(private val context: Context, private val events: E
 
     private val gestures = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent) = true
-        override fun onSingleTapConfirmed(e: MotionEvent): Boolean { events.tap(); return true }
-        override fun onDoubleTap(e: MotionEvent): Boolean { events.doubleTap(); return true }
+        /** Asked once a tap: what it opens may change the answer before the second. */
+        private var twice = false
+        override fun onSingleTapUp(e: MotionEvent): Boolean {
+            twice = events.song()
+            // On a card still opening it was meant for the pill, a second time: it would close what the first one opened.
+            if (!twice && !(open && mix.value != mix.target)) events.tap()
+            return true
+        }
+        override fun onSingleTapConfirmed(e: MotionEvent): Boolean { if (twice) events.tap(); return true }
+        override fun onDoubleTap(e: MotionEvent): Boolean { if (twice) events.doubleTap(); return true }
         override fun onLongPress(e: MotionEvent) { feel(body, android.view.HapticFeedbackConstants.LONG_PRESS); events.expand() }
         override fun onFling(from: MotionEvent?, to: MotionEvent, vx: Float, vy: Float): Boolean {
             if (abs(vx) > abs(vy)) { feel(body, android.view.HapticFeedbackConstants.CLOCK_TICK); events.swipe(if (vx < 0) 1 else -1) } else if (vy < 0) events.collapse() else events.expand()
@@ -468,6 +573,13 @@ internal class IslandOverlay(private val context: Context, private val events: E
     private val pillW = Spring()
     private val pillH = Spring()
     private val pillY = Spring()
+    // The same spring for all that moves with the shape, in thousandths: from closed to open, from the last thing
+    // shown to this one, and how far along its line this one is. Stopped halfway, each turns back from where it is.
+    private val mix = Spring()
+    private val fresh = Spring()
+    private val far = Spring()
+    /** What the open card's views hold: the card shown, but for one that is closing onto something else. */
+    private var held = ""
     private var attached = false
     private var hiding = false
     private var open = false
@@ -493,14 +605,22 @@ internal class IslandOverlay(private val context: Context, private val events: E
         if (!attached && !attach()) return false
         undot()
         hiding = false
-        val another = card.key != shown?.key || opened != open
+        val another = card.key != shown?.key
+        if (another) {
+            if (shown != null && !still) { if (mix.value < 300) ghost.take(closed) else if (opened) ghost.take(this.opened) }
+            fresh.set(0f); far.set(0f)
+        }
+        fresh.target = 1000f; far.target = card.part().coerceAtLeast(0f) * 1000; mix.target = if (opened) 1000f else 0f
         shown = card
         open = opened
+        frosted = Build.VERSION.SDK_INT >= 31 && glass != null && IslandGlass.works(wm)
         bindEnds(card)
-        bindCard(card)
+        // Closing onto something else, the card goes as it was: its words do not change on the way out.
+        if (opened || held == card.key || mix.value <= 0f) { bindCard(card, held == card.key && mix.value > 500); held = card.key }
         next.visibility = if (opened && second != null) View.VISIBLE else View.GONE
         if (opened && second != null) {
-            nextIcon.setImageDrawable(second.icon); nextTitle.text = second.title
+            nextIcon.setImageDrawable(second.icon); nextIcon.imageTintList = if (second.symbol) ColorStateList.valueOf(second.accent) else null
+            nextTitle.text = second.title
             clock(nextFigure, second, short(second)); nextFigure.setTextColor(second.accent)
             next.contentDescription = second.title
             next.setOnClickListener { events.tapSecond() }
@@ -508,8 +628,8 @@ internal class IslandOverlay(private val context: Context, private val events: E
         bubbleCard = second?.takeIf { !opened && below }
         badge.setImageDrawable(second?.icon)
         badge.visibility = if (second != null && !below) View.VISIBLE else View.GONE
-        body.contentDescription = listOf(card.title, card.sub, card.more).filter { it.isNotBlank() }.joinToString(". ")
-        layout(another)
+        body.contentDescription = listOf(card.app, card.title, card.figure, card.sub, card.more).filter { it.isNotBlank() }.joinToString(". ")
+        layout()
         return true
     }
 
@@ -519,7 +639,7 @@ internal class IslandOverlay(private val context: Context, private val events: E
         if (dotColor != null && !idle) return detach() // the dot just goes: no pill to shrink into the camera
         undot()
         shown = null; open = false; hiding = !idle; bubbleCard = null
-        listOf(this.opened, closed).forEach { it.animate().cancel(); it.animate().alpha(0f).setStartDelay(0).setDuration(100).start() }
+        fresh.target = 0f; mix.target = 0f
         moveBubble()
         target(if (idle) idleWidth() else dp(SEED_W), tall(), 0)
     }
@@ -537,6 +657,7 @@ internal class IslandOverlay(private val context: Context, private val events: E
         body.visibility = View.INVISIBLE
         touchable(false)
         target(camera + 2 * (clearPx() + dp(2 * DOT)), tall(), 0)
+        mix.set(0f); fresh.set(0f)
         pillW.snap(); pillH.snap(); pillY.snap() // nothing of the pill shows to move
     }
 
@@ -593,6 +714,8 @@ internal class IslandOverlay(private val context: Context, private val events: E
     fun detach() {
         Choreographer.getInstance().removeFrameCallback(frame)
         if (attached) runCatching { wm.removeViewImmediate(root) }
+        if (Build.VERSION.SDK_INT >= 31) glass?.close()
+        glass = null; mix.set(0f); fresh.set(0f); held = ""; ghost.alpha = 0f
         attached = false; hiding = false; composing = false; shown = null; open = false; bound = ""
     }
 
@@ -607,6 +730,7 @@ internal class IslandOverlay(private val context: Context, private val events: E
         pillW.set(dp(SEED_W).toFloat()); pillH.set(tall().toFloat()); pillY.set(0f)
         params.width = dp(SEED_W); params.height = tall()
         params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        if (Build.VERSION.SDK_INT >= 31) glass = runCatching { IslandGlass(top ?: context, params, dp(BLUR)) }.onFailure { android.util.Log.w("Niro", "island: no glass: $it") }.getOrNull()
         attached = runCatching { wm.addView(root, params) }.onFailure { android.util.Log.w("Niro", "island: can't add its window: $it") }.isSuccess
         root.visibility = View.VISIBLE
         return attached
@@ -669,7 +793,8 @@ internal class IslandOverlay(private val context: Context, private val events: E
             endText.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }
         endText.translationY = glyphShift(endText) + if (l.match) half(l.textY) else 0f
-        listOf(endIcon, badge, endBars).forEach { it.translationY = if (l.match) half(l.iconY) else 0f }
+        lift = if (l.match) half(l.iconY) else 0f
+        listOf(endIcon, badge, endBars).forEach { it.translationY = lift }
         val bars = if (l.match) half(l.bars).roundToInt() else dp(16)
         endBars.layoutParams = FrameLayout.LayoutParams(bars * 5 / 4, bars, Gravity.CENTER)
         val b = iconPx(glyph = false)
@@ -736,8 +861,7 @@ internal class IslandOverlay(private val context: Context, private val events: E
     }
 
     private fun bindEnds(card: IslandCard) {
-        val glyph = card.icon is android.graphics.drawable.VectorDrawable
-        val size = iconPx(glyph || card.kind == HyperIsland.Kind.NAV)
+        val size = iconPx(card.symbol || card.kind == HyperIsland.Kind.NAV)
         endIcon.setImageDrawable(card.icon?.let { if (look.match) normalized(it, size) else it })
         if (endIcon.layoutParams?.width != size) endIcon.layoutParams = LinearLayout.LayoutParams(size, size)
         val player = card.player
@@ -753,7 +877,10 @@ internal class IslandOverlay(private val context: Context, private val events: E
     private fun short(card: IslandCard): String = when {
         card.pill.isNotEmpty() -> card.pill.first()
         card.finished -> "✓"
+        card.figure.length in 1..8 -> card.figure
         card.level >= 0 -> "${card.level}%"
+        card.kind == HyperIsland.Kind.PROGRESS && card.eta.isNotEmpty() -> card.eta
+        card.stages > 1 -> "${(card.stages * card.fraction).roundToInt()}/${card.stages}" // a stage is no share of the way
         card.percent >= 0 && card.distance.isEmpty() -> "${card.percent}%"
         card.distance.isNotEmpty() -> card.distance
         card.eta.isNotEmpty() -> card.eta
@@ -762,27 +889,52 @@ internal class IslandOverlay(private val context: Context, private val events: E
         else -> card.title.substringBefore(' ').takeIf { it.length in 3..10 }.orEmpty()
     }
 
-    private fun bindCard(card: IslandCard) {
+    /** [words] in [view]; when they change in front of the person ([seen]) the new ones rise into place. */
+    private fun say(view: TextView, words: String, seen: Boolean) {
+        if (view.text.toString() == words) return
+        view.text = words
+        if (!seen || still) return
+        view.animate().cancel()
+        view.alpha = 0f; view.translationY = dpf(6f)
+        view.animate().alpha(1f).translationY(0f).setDuration(260).setInterpolator(DecelerateInterpolator()).start()
+    }
+
+    private fun bindCard(card: IslandCard, seen: Boolean) {
         icon.setImageDrawable(card.icon)
-        title.text = card.title
+        // An app's picture fills its square; a symbol of ours stands in one of its card's colour.
+        icon.imageTintList = if (card.symbol) ColorStateList.valueOf(card.accent) else null
+        icon.setBackgroundColor(if (card.symbol) faint(card.accent) else Color.TRANSPARENT)
+        dp(if (card.symbol) 10 else 0).let { icon.setPadding(it, it, it, it) }
+        say(title, card.title, seen)
+        // An order's status and a turn are sentences: two lines, not cut short. A file's name keeps both its ends.
+        val file = card.kind == HyperIsland.Kind.PROGRESS && card.stages <= 1 && card.percent >= 0
+        val long = !file && (card.kind == HyperIsland.Kind.PROGRESS || card.kind == HyperIsland.Kind.NAV)
+        if (long == title.isSingleLine) { title.isSingleLine = !long; if (long) title.maxLines = 2 }
+        title.ellipsize = if (file) TextUtils.TruncateAt.MIDDLE else TextUtils.TruncateAt.END
+        sub.maxLines = if (card.kind == HyperIsland.Kind.MESSAGE) 5 else 2
         source.text = if (card.app.isEmpty()) "" else card.app + if (card.time > 0) " · " + android.text.format.DateUtils.getRelativeTimeSpanString(
             card.time, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS, android.text.format.DateUtils.FORMAT_ABBREV_RELATIVE) else ""
         source.visibility = if (card.app.isEmpty()) View.GONE else View.VISIBLE
-        stages.visibility = if (card.stages > 1) View.VISIBLE else View.GONE
-        stages.count = card.stages; stages.color = card.accent
-        stages.done = (card.stages * card.fraction.coerceIn(0f, 1f)).roundToInt() - 1; stages.invalidate()
+        track.visibility = if (card.part() >= 0 && card.player == null) View.VISIBLE else View.GONE
+        track.steps = card.stages; track.color = card.accent; track.glyph = if (card.finished) check else card.glyph
+        track.contentDescription = if (card.stages > 1) "Step ${(card.stages * card.fraction).roundToInt()} of ${card.stages}" else null
+        if (track.layoutParams.height != track.tall) { track.layoutParams.height = track.tall; track.requestLayout() }
+        track.invalidate()
         val timed = card.since > 0 || card.until > 0
         // One large figure at the right of each kind's card: how full, how much, how far, or the time running.
         val nav = card.kind == HyperIsland.Kind.NAV
         val bigClock = timed && card.kind == HyperIsland.Kind.TIMER
         val big = when {
+            card.figure.isNotEmpty() -> card.figure
             card.level >= 0 -> "${card.level}%"
             card.finished -> ""
             nav -> card.distance
+            card.kind == HyperIsland.Kind.PROGRESS && card.eta.isNotEmpty() -> card.eta
             card.kind == HyperIsland.Kind.PROGRESS && card.percent >= 0 && card.stages <= 1 -> "${card.percent}%"
             else -> ""
         }
         clock(figure, card, big, timed = bigClock)
+        figure.textSize = if (big.length > 6 && !bigClock) 20f else 28f // "12.4 MB/s" leaves room for its title
         figure.setTextColor(card.accent)
         figure.visibility = if (bigClock || big.isNotEmpty()) View.VISIBLE else View.GONE
         clock(sub, card, when {
@@ -791,26 +943,25 @@ internal class IslandOverlay(private val context: Context, private val events: E
             else -> listOf(card.sub, card.more).filter { it.isNotBlank() }.joinToString(" · ")
         }, timed = !bigClock)
         sub.visibility = if ((timed && !bigClock) || sub.text.isNotBlank()) View.VISIBLE else View.GONE
-        meter.fraction = if (card.finished || card.stages > 1) -1f else card.fraction
-        meter.color = card.accent
-        meter.visibility = if (meter.fraction >= 0) View.VISIBLE else View.GONE
-        meter.invalidate()
         // The buttons are made again only when they are others: a tick of the song must not take one from under a finger.
-        val shape = card.key + card.buttons.joinToString { it.label } + (card.player?.seek != null) + (card.player?.duration ?: 0) + (card.reply != null)
+        val shape = card.key + card.accent + card.buttons.joinToString { it.label } + (card.player?.seek != null) + (card.player?.duration ?: 0) + (card.reply != null)
         if (shape != bound) { bound = shape; build(card) } else current = card
         card.player?.let { p ->
             if (!dragging) { bar?.progress = p.position.toInt(); elapsed?.text = time(p.position) }
             total?.text = time(p.duration)
-            bar?.progressTintList = ColorStateList.valueOf(card.accent)
+            played?.run { fraction = p.position.toFloat() / p.duration.coerceAtLeast(1); invalidate() }
         }
     }
 
     private var current: IslandCard? = null
+    private val check = context.getDrawable(R.drawable.ic_set_check)
+    /** [color] as the ground of a symbol or a button in that colour. */
+    private fun faint(color: Int) = color and 0xFFFFFF or 0x38000000
 
     private fun build(card: IslandCard) {
         current = card
         inline.removeAllViews(); extra.removeAllViews()
-        bar = null; elapsed = null; total = null; dragging = false
+        bar = null; played = null; elapsed = null; total = null; dragging = false
         val player = card.player
         // The round buttons of a player carry room of their own.
         opened.setPadding(dp(16), dp(16), dp(16), dp(if (player != null) 8 else 16))
@@ -832,25 +983,40 @@ internal class IslandOverlay(private val context: Context, private val events: E
             return
         }
         // Four to a line at most, so each stays wide enough to hit.
-        val all = card.buttons.mapIndexed { i, b -> b to i } + listOfNotNull(card.reply?.let { IslandButton("Reply", GREY) { writeReply() } to -1 })
+        val all = listOfNotNull(card.reply?.let { IslandButton("Reply", GREY) { writeReply() } to -1 }) + card.buttons.mapIndexed { i, b -> b to i }
+        val pictures = all.isNotEmpty() && all[0].first.icon != 0
+        val inset = if (pictures) INSET_PICTURE else INSET
         all.chunked(4).forEachIndexed { row, line ->
             extra.addView(LinearLayout(context).apply {
-                line.forEach { (b, i) -> addView(button(b, i), LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = if (childCount > 0) dp(8) else 0 }) }
-            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(if (row == 0) 12 else 8) })
+                // Pictures stand in columns; words are as wide as they are, and share the line only when they need all of it.
+                val views = line.map { (b, i) -> button(b, i, main = b === all[0].first) }
+                val share = pictures || views.sumOf { it.measure(0, 0); it.measuredWidth + dp(8) } - dp(8) > width() - dp(32)
+                // At the right, under the figure and by the thumb, the main one last: at the left they crowd the words.
+                gravity = Gravity.END
+                (if (share) views else views.reversed()).forEach { addView(it, LinearLayout.LayoutParams(if (share) 0 else -2, dp(48), if (share) 1f else 0f).apply { marginStart = if (childCount > 0 && !pictures) dp(8) else 0 }) }
+                if (pictures && row > 0) repeat(4 - line.size) { addView(View(context), LinearLayout.LayoutParams(0, 1, 1f)) }
+            }, LinearLayout.LayoutParams(-1, -2).apply {
+                topMargin = dp(if (row == 0) 12 - inset else 0); bottomMargin = if (row == all.lastIndex / 4) -dp(inset) else 0
+                if (pictures) { marginStart = -dp(inset); marginEnd = -dp(inset) }
+            })
         }
     }
 
     private fun times(player: IslandPlayer) = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
         elapsed = label(12f, SOFT).also { addView(it) }
-        bar = SeekBar(context).apply {
+        val color = current?.accent ?: Color.WHITE
+        if (player.seek == null) played = Track().also { it.color = color; addView(it, LinearLayout.LayoutParams(0, dp(16), 1f).apply { marginStart = dp(12); marginEnd = dp(12) }) }
+        else bar = SeekBar(context).apply {
             max = player.duration.toInt()
             setPadding(dp(12), 0, dp(12), 0)
-            thumbTintList = ColorStateList.valueOf(Color.WHITE)
-            progressBackgroundTintList = ColorStateList.valueOf(Color.WHITE)
+            // The same line and knob as [Track].
+            fun line(c: Int) = GradientDrawable().apply { cornerRadius = dpf(2f); setColor(c) }
+            progressDrawable = android.graphics.drawable.LayerDrawable(arrayOf(line(IslandTokens.TRACK), android.graphics.drawable.ClipDrawable(line(color), Gravity.START, android.graphics.drawable.ClipDrawable.HORIZONTAL)))
+                .apply { setId(0, android.R.id.background); setId(1, android.R.id.progress) }
+            maxHeight = dp(4)
+            thumb = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color); setSize(dp(12), dp(12)) }
             contentDescription = "Position"
-            isEnabled = player.seek != null
-            if (player.seek == null) thumb = null
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(view: SeekBar, value: Int, user: Boolean) { if (user) elapsed?.text = time(value.toLong()) }
                 override fun onStartTrackingTouch(view: SeekBar) { dragging = true }
@@ -866,14 +1032,24 @@ internal class IslandOverlay(private val context: Context, private val events: E
     }
 
     /** [index] finds the button again in the card shown when pressed, whose action is the newest; -1 runs [b] itself. */
-    private fun button(b: IslandButton, index: Int): View {
+    /** [main]: the one most likely meant, in the card's colour. */
+    private fun button(b: IslandButton, index: Int, main: Boolean = false): View {
+        val tinted = main && b.icon == 0 && b.color == GREY
+        val accent = current?.accent ?: Color.WHITE
         val view: View = if (b.icon != 0) ImageView(context).apply {
             // A filled one (a quick action) holds a smaller picture than a player's bare one.
             val pad = dp(if (Color.alpha(b.color) > 0) 12 else 9)
             setImageResource(b.icon); setColorFilter(Color.WHITE); setPadding(dp(11), pad, dp(11), pad); contentDescription = b.label
-        } else label(14f, Color.WHITE, bold = true).apply { text = b.label; gravity = Gravity.CENTER; setPadding(dp(16), 0, dp(16), 0) }
+        } else label(13f, if (tinted) accent else Color.WHITE, bold = true).apply { text = b.label; gravity = Gravity.CENTER; minWidth = dp(64); setPadding(dp(16), 0, dp(16), 0) }
         fun round(color: Int) = GradientDrawable().apply { cornerRadius = dpf(24f); setColor(color) }
-        view.background = RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), round(b.color), round(Color.WHITE))
+        // Drawn smaller than the 48 dp a finger needs: 36 dp for words, 40 for a picture.
+        val shape = RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), round(if (tinted) faint(accent) else if (b.color == GREY) IslandTokens.CONTROL else b.color), round(Color.WHITE))
+        val (x, y) = view.paddingLeft to view.paddingTop
+        view.background = if (b.icon != 0) android.graphics.drawable.InsetDrawable(shape, dp(INSET_PICTURE)) else android.graphics.drawable.InsetDrawable(shape, 0, dp(INSET), 0, dp(INSET))
+        view.setPadding(x, y, x, y) // an inset background sets its own
+        fun size(to: Float, ms: Long) = android.animation.ObjectAnimator.ofPropertyValuesHolder(view, android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, to),
+            android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, to)).apply { duration = ms; interpolator = DecelerateInterpolator() }
+        view.stateListAnimator = android.animation.StateListAnimator().apply { addState(intArrayOf(android.R.attr.state_pressed), size(0.93f, 90)); addState(intArrayOf(), size(1f, 240)) }
         view.accessibilityDelegate = object : View.AccessibilityDelegate() {
             override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {
                 super.onInitializeAccessibilityNodeInfo(host, info)
@@ -898,11 +1074,11 @@ internal class IslandOverlay(private val context: Context, private val events: E
             }
         }.apply {
             hint = "Reply to ${card.title}"; setHintTextColor(SOFT); setTextColor(Color.WHITE); textSize = 15f; maxLines = 4
-            background = GradientDrawable().apply { cornerRadius = dpf(22f); setColor(GREY) }
+            background = GradientDrawable().apply { cornerRadius = dpf(22f); setColor(IslandTokens.CONTROL) }
             setPadding(dp(16), dp(10), dp(16), dp(10))
             inputType = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_FLAG_MULTI_LINE or EditorInfo.TYPE_TEXT_FLAG_CAP_SENTENCES
             imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
-            addOnLayoutChangeListener { _, _, t, _, b, _, ot, _, ob -> if (b - t != ob - ot) main.post { if (composing) layout(false) } }
+            addOnLayoutChangeListener { _, _, t, _, b, _, ot, _, ob -> if (b - t != ob - ot) main.post { if (composing) layout() } }
         }
         extra.addView(LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -916,7 +1092,7 @@ internal class IslandOverlay(private val context: Context, private val events: E
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
         params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
         runCatching { wm.updateViewLayout(root, params) }
-        layout(false)
+        layout()
         field.requestFocus()
     }
 
@@ -938,55 +1114,37 @@ internal class IslandOverlay(private val context: Context, private val events: E
     private fun width() = minOf(dp(372), context.resources.displayMetrics.widthPixels - dp(20))
 
     /** Where the shape goes for what is in it now, and the fade between the pill's ends and the card. */
-    private fun layout(another: Boolean) {
-        val w: Int
-        val h: Int
-        body.setBackgroundColor(if (open) IslandTokens.EXPANDED else IslandTokens.ISLAND)
+    private fun layout() {
+        // The closed pill even when it opens at once: the open card's picture comes from where the pill has it.
+        val any = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        // Kept to the room between the bar's clock and its icons (POCO X8 Pro: the right icons start 238 px from
+        // the camera's middle): words that would not fit go, not cut short; clocks always fit (9:59:59).
+        endText.maxWidth = dp(if (camera > 0) 42 else 120)
+        val ticking = shown?.let { it.until > 0 || it.since > 0 } == true
+        if (!ticking && endText.paint.measureText(endText.text.toString()) > endText.maxWidth)
+            endText.text = shown?.pill.orEmpty().firstOrNull { endText.paint.measureText(it) <= endText.maxWidth }.orEmpty()
+        // Three zones: both ends as wide as the wider's content (a figure at its widest form), each centred in
+        // its own, the camera's room between; the same outer padding at both ends.
+        leftGroup.measure(any, any)
+        val right = maxOf(
+            if (endText.visibility == View.VISIBLE) { endText.measure(any, any); maxOf(endText.measuredWidth, steadyWidth(endText.text).coerceAtMost(endText.maxWidth)) } else 0,
+            if (endBars.visibility == View.VISIBLE) endBars.layoutParams.width else 0)
+        val pad = padPx()
+        val side = pad + maxOf(dp(tune.side) - pad, leftGroup.measuredWidth, right)
+        val gap = if (camera > 0) camera + 2 * clearPx() else dp(16)
+        var h = tall()
+        var w = side * 2 + gap
+        leftEnd.setPadding(pad, 0, 0, 0)
+        rightEnd.setPadding(0, 0, pad, 0)
+        leftEnd.layoutParams = LinearLayout.LayoutParams(side, -1)
+        closed.getChildAt(1).layoutParams = LinearLayout.LayoutParams(gap, 1)
+        rightEnd.layoutParams = LinearLayout.LayoutParams(side, -1)
+        closed.layoutParams = FrameLayout.LayoutParams(w, h, Gravity.TOP or Gravity.CENTER_HORIZONTAL)
         if (open) {
             w = width()
             opened.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
             h = opened.measuredHeight
             opened.layoutParams = FrameLayout.LayoutParams(w, h, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = drop }
-        } else {
-            val any = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-            // Kept to the room between the bar's clock and its icons (POCO X8 Pro: the right icons start 238 px from
-            // the camera's middle): words that would not fit go, not cut short; clocks always fit (9:59:59).
-            endText.maxWidth = dp(if (camera > 0) 42 else 120)
-            val ticking = shown?.let { it.until > 0 || it.since > 0 } == true
-            if (!ticking && endText.paint.measureText(endText.text.toString()) > endText.maxWidth)
-                endText.text = shown?.pill.orEmpty().firstOrNull { endText.paint.measureText(it) <= endText.maxWidth }.orEmpty()
-            // Three zones: both ends as wide as the wider's content (a figure at its widest form), each centred in
-            // its own, the camera's room between; the same outer padding at both ends.
-            leftGroup.measure(any, any)
-            val right = maxOf(
-                if (endText.visibility == View.VISIBLE) { endText.measure(any, any); maxOf(endText.measuredWidth, steadyWidth(endText.text).coerceAtMost(endText.maxWidth)) } else 0,
-                if (endBars.visibility == View.VISIBLE) endBars.layoutParams.width else 0)
-            val pad = padPx()
-            val side = pad + maxOf(dp(tune.side) - pad, leftGroup.measuredWidth, right)
-            val gap = if (camera > 0) camera + 2 * clearPx() else dp(16)
-            h = tall()
-            w = side * 2 + gap
-            leftEnd.setPadding(pad, 0, 0, 0)
-            rightEnd.setPadding(0, 0, pad, 0)
-            leftEnd.layoutParams = LinearLayout.LayoutParams(side, -1)
-            closed.getChildAt(1).layoutParams = LinearLayout.LayoutParams(gap, 1)
-            rightEnd.layoutParams = LinearLayout.LayoutParams(side, -1)
-            closed.layoutParams = FrameLayout.LayoutParams(w, h, Gravity.TOP or Gravity.CENTER_HORIZONTAL)
-        }
-        if (another) {
-            val on = if (open) opened else closed
-            val off = if (open) closed else opened
-            off.animate().cancel(); off.animate().alpha(0f).setStartDelay(0).setDuration(if (still) 0 else 90).withEndAction { off.visibility = View.GONE }.start()
-            on.animate().cancel(); on.visibility = View.VISIBLE
-            if (still) { on.alpha = 1f; on.scaleX = 1f; on.scaleY = 1f }
-            else if (!open) { // shrinking to a pill or changing pills: no delay and no pulse, or it looks like starting over
-                on.scaleX = 1f; on.scaleY = 1f; on.alpha = 0f
-                on.animate().alpha(1f).setStartDelay(0).setDuration(120).setInterpolator(DecelerateInterpolator()).withEndAction(null).start()
-            } else {
-                // Only faded in: the pill's shape grows on its own springs, and its content is never scaled with it.
-                on.alpha = 0f; on.scaleX = 1f; on.scaleY = 1f
-                on.animate().alpha(1f).setStartDelay(80).setDuration(220).setInterpolator(DecelerateInterpolator()).withEndAction(null).start()
-            }
         }
         moveBubble()
         target(w, h, if (open) drop else 0)
@@ -1009,7 +1167,7 @@ internal class IslandOverlay(private val context: Context, private val events: E
         val moving = pillW.value != pillW.target || pillH.value != pillH.target || pillY.value != pillY.target
         // The window first, as big as either shape; it shows nothing but the pill.
         if (moving) fit(maxOf(w + beside, params.width), maxOf(h + y, params.height))
-        if (still) { pillW.snap(); pillH.snap(); pillY.snap() }
+        if (still) springs.forEach { it.snap() }
         Choreographer.getInstance().removeFrameCallback(frame)
         Choreographer.getInstance().postFrameCallback(frame)
     }
@@ -1022,7 +1180,59 @@ internal class IslandOverlay(private val context: Context, private val events: E
         if (!attached || (w == params.width && h == params.height)) return
         if (w > params.width || h > params.height) wait = 2
         params.width = w; params.height = h
+        if (Build.VERSION.SDK_INT >= 31) glass?.fit(params)
         runCatching { wm.updateViewLayout(root, params) }
+    }
+
+    private val springs = listOf(pillW, pillH, pillY, mix, fresh, far)
+    /** The open card's parts in the order they come in, each a little after the one before. */
+    private val parts = listOf(words to 0, figure to 0, inline to 0, track to 1, extra to 2, next to 3)
+
+    /** The middle of [v] as it is laid out in the window, whatever moves it now. */
+    private fun middle(v: View): Pair<Float, Float> {
+        var x = v.width / 2f; var y = v.height / 2f; var at = v
+        while (at !== body) { x += at.left; y += at.top; at = at.parent as? View ?: break }
+        return x to y
+    }
+
+    /** Everything where the springs have it now. */
+    private fun pose() {
+        val p = mix.value / 1000
+        val f = ((fresh.value - 150) / 500).coerceIn(0f, 1f) // the next thing is there before the shape has settled
+        ghost.translationY = pillY.value - ghost.top0
+        ghost.alpha = minOf(ghost.alpha, (1 - fresh.value / 450).coerceIn(0f, 1f))
+        body.invalidateOutline(); surface.invalidateSelf()
+        closed.translationY = pillY.value
+        closed.alpha = (1 - 3 * p).coerceIn(0f, 1f) * f
+        closed.visibility = if (closed.alpha > 0f) View.VISIBLE else View.INVISIBLE
+        // Leaving for something else it keeps its own words, and goes with the shape alone.
+        val same = held == shown?.key
+        opened.visibility = if (p > 0.01f) View.VISIBLE else View.INVISIBLE
+        val here = if (same || shown == null) f else 1f
+        for ((v, i) in parts) {
+            val a = ((p - 0.5f - 0.05f * i) / 0.3f).coerceIn(0f, 1f)
+            v.alpha = a * here
+            v.translationY = (1 - a) * dpf(12f) + (1 - here) * dpf(6f)
+        }
+        // All of it is as wide as the glass, whatever width that has now.
+        val s = if (opened.width > 0) (pillW.value / opened.width).coerceIn(0.05f, 1f) else 1f
+        opened.pivotX = opened.width / 2f; opened.pivotY = 0f; opened.scaleX = s; opened.scaleY = s
+        // The picture grows out of the closed pill's own, and shrinks back into it.
+        val small = endIcon.layoutParams.width.toFloat()
+        val (x0, yc) = middle(endIcon); val y0 = yc + lift; val (x1, y1) = middle(icon)
+        val cx = opened.left + opened.width / 2f; val top = opened.top
+        icon.translationX = cx + (x0 + (x1 - x0) * p - cx) / s - x1
+        icon.translationY = top + (y0 + (y1 - y0) * p - top) / s - y1
+        val k = small / (icon.layoutParams.width - 2 * icon.paddingLeft)
+        icon.scaleX = (k + (1 - k) * p) / s; icon.scaleY = icon.scaleX
+        // The pill's own goes the same way, so that one fades into the other and never two are seen.
+        val along = if (same) p else 0f
+        endIcon.translationX = (x1 - x0) * along; endIcon.translationY = lift + if (same) (y1 - y0) * p - pillY.value else 0f
+        endIcon.scaleX = 1 + (1 / k - 1) * along; endIcon.scaleY = endIcon.scaleX
+        icon.background?.alpha = (255 * p.coerceIn(0f, 1f)).roundToInt()
+        icon.alpha = (if (same) 4 * p else (p - 0.3f) * 2).coerceIn(0f, 1f) * here
+        if (track.fraction != far.value / 1000) { track.fraction = far.value / 1000; track.invalidate() }
+        if (Build.VERSION.SDK_INT >= 31) glass?.move(frosted && p > 0.01f && attached, pillY.value, pillW.value, pillH.value, radius(pillH.value))
     }
 
     private fun step(now: Long) {
@@ -1030,9 +1240,8 @@ internal class IslandOverlay(private val context: Context, private val events: E
         // Capped: a long gap (the screen was off) would otherwise throw the spring.
         val dt = if (lastFrame == 0L) 1 / 120f else ((now - lastFrame) / 1e9f).coerceAtMost(1 / 30f)
         lastFrame = now
-        val moving = if (wait > 0) { wait--; true } else pillW.step(dt) or pillH.step(dt) or pillY.step(dt)
-        body.invalidateOutline()
-        closed.translationY = pillY.value
+        val moving = if (wait > 0) { wait--; true } else springs.fold(false) { any, it -> it.step(dt) or any }
+        pose()
         bubble.translationX = (root.width + pillW.value) / 2 + dp(GAP)
         bubble.translationY = 0f
         root.invalidate()

@@ -127,8 +127,13 @@ internal class IslandSources(
         }
     }
 
-    fun speedCard(rx: Long, tx: Long, sample: Boolean = false) = IslandCard("speed", service.getDrawable(R.drawable.ic_island_speed), s(R.string.feat_speed),
-        line(sample, s(R.string.isl_speed_sub, Sources.rate(rx), Sources.rate(tx))), pill = Sources.pill(rx, tx), accent = IslandTokens.INFO)
+    /** The faster way as the large figure, the other under it. */
+    fun speedCard(rx: Long, tx: Long, sample: Boolean = false): IslandCard {
+        val up = tx > rx
+        val names = listOf(s(R.string.isl_download), s(R.string.isl_upload)).let { if (up) it.reversed() else it }
+        return IslandCard("speed", service.getDrawable(R.drawable.ic_island_speed), names[0], line(sample, "${names[1]} ${Sources.rate(minOf(rx, tx))}"),
+            app = s(R.string.feat_speed), figure = Sources.rate(maxOf(rx, tx)), pill = Sources.pill(rx, tx), accent = IslandTokens.INFO)
+    }
 
     // MARK: Volume
 
@@ -154,7 +159,7 @@ internal class IslandSources(
     }
 
     fun volumeCard(ring: Boolean, percent: Int, sample: Boolean = false) = IslandCard("volume", service.getDrawable(R.drawable.ic_island_volume),
-        s(if (ring) R.string.isl_volume_ring else R.string.isl_volume_media), line(sample, "$percent%"), percent = percent, fraction = percent / 100f,
+        s(if (ring) R.string.isl_volume_ring else R.string.isl_volume_media), line(sample), app = s(R.string.feat_volume), figure = "$percent%", percent = percent, fraction = percent / 100f,
         accent = IslandTokens.ACCENT)
 
     // MARK: Screenshots
@@ -255,7 +260,7 @@ internal class IslandSources(
         // The privacy profile shows no titles, as it shows no notification's words.
         val title = if (settings.profile.hideContent) "" else e.title
         return IslandCard("meeting:${e.id}:${e.begin}", service.getDrawable(R.drawable.ic_island_calendar), title.ifBlank { s(R.string.isl_event) },
-            line(sample, s(R.string.isl_starts_at, at)), until = e.begin, kind = HyperIsland.Kind.TIMER, persistent = true, accent = IslandTokens.WARNING,
+            line(sample, s(R.string.isl_starts_at, at)), app = s(R.string.feat_calendar), from = e.begin - Sources.LEAD, until = e.begin, kind = HyperIsland.Kind.TIMER, persistent = true, accent = IslandTokens.WARNING,
             buttons = if (e.link == null) emptyList() else listOf(button(R.string.isl_join, join)))
     }
 }

@@ -18,6 +18,7 @@ Where the code lives, under `android/app/src/main/java/dev/niro/phone/`:
 |---|---|
 | `Island.kt` | What to show and when: notifications, media sessions, calls, system broadcasts, the order of activities. |
 | `IslandOverlay.kt` | Niro's window: shape, spring, gestures, compact and opened layouts. |
+| `IslandGlass.kt` | The blurred window under an open card (Android 12 and later, when the system blurs). |
 | `HyperIsland.kt` | The HyperOS focus notification. |
 | `IslandSources.kt` | What the phone itself says, each off until turned on: network speed, volume, screenshots, the next meeting. |
 | `IslandWellness.kt` | Prayer times, water and stand-up reminders, Health Connect steps: when each is due, and its cards. |
@@ -48,7 +49,7 @@ on a phone. **Not done**. **Not possible** (class 6). **In progress**.
 | Picture-in-picture and split screen of other apps as their own states | 6 | Not possible: no public signal. Usage events say only which activities resumed; a window's mode is told to its own app, and otherwise only to an accessibility service that reads windows, which Niro does not ask for |
 | Screen recording or sharing by other apps | 6 | Not possible |
 | Spring motion, interruptible, still when system animations are off | 1 | Seen |
-| Gestures: tap, long press, double tap, swipes, outside tap | 1 | Seen |
+| Gestures: tap (answered at once, unless a song is on the pill), double tap (pauses that song), long press, swipes, outside tap | 1 | Seen |
 | Haptics (long press, swipe, focus timer end, charge reminder), switch to turn off | 1 | Built |
 | Music: cover, artist and album, seek, previous/play/next, cover colour, bars | 2 | Seen (controls shown only if the session says it can) |
 | Messages: preview, quick reply (RemoteInput), smart buttons | 2, 3 | Seen |
@@ -58,8 +59,9 @@ on a phone. **Not done**. **Not possible** (class 6). **In progress**.
 | Codes masked, banks off until turned on, sums masked | 2 | Seen (codes); bank apps not seen |
 | Calls: answer, decline, hang up from the call notification | 2, 3 | Built (no real call seen) |
 | Navigation: next turn, distance, ETA, arrows (English, Indonesian) | 2, 3 | Seen with the sample; real Maps not seen |
-| Delivery stages (Gojek, Grab, Shopee, Tokopedia, Lazada), promos off | 2, 3 | Seen with the sample |
-| Delivery plate, picture and minutes to arrival, when the app's words and picture carry them | 3 | Built and unit-tested (plate, minutes); not yet seen with a real order. The driver's name is not read: apps word it too many ways |
+| Orders by stage (Gojek, Grab, Shopee, Tokopedia, Lazada, Kopi Kenangan), offers off: the app's words, the arrival time large, a line of steps with the picture of the one it is at; closed, the time and the ring | 2, 3 | Grab: seen with a real food order on the POCO X8 Pro while the shop was preparing it; the other stages with samples. Other apps, a Grab ride, and Kopi Kenangan: unit tests only, their words not seen yet |
+| Delivery plate, picture and arrival (minutes or a time), when the app's words and picture carry them | 3 | Arrival seen with a real Grab order; plate unit-tested. The driver's name is not read: apps word it too many ways |
+| Orders an app draws itself (`Drawn.kt`): Grab sends no title or text, only its own layout, which is built off screen, its visible words read once and dropped; its offers under the order are left out. Words with no known stage still show, without the line of steps | 3 | Seen with the same Grab order |
 | Downloads and progress, completion tick | 2, 3 | Seen with the sample |
 | Network speed (off by default): download or upload over about 200 KB/s for 4 s, from the phone's byte counters every 2 s while the screen is on, gone 6 s after it slows; the pill says "↓ 1.2 MB/s", or "↓1.2M" or "1.2M" where that does not fit | 1 | Seen in the emulator with a test download (1.5 and 12.4 MB/s, sampling stops with the screen off); the short forms beside a centred camera not seen |
 | Timers and stopwatches of other apps | 2, 3 | Seen with the sample |
@@ -95,7 +97,9 @@ on a phone. **Not done**. **Not possible** (class 6). **In progress**.
 | Status bar matching (§37): system font at the clock's size and weight, icons at status icon size, offsets, sliders with a live sample beside the clock | 1 | Seen: figures as tall as the clock's (33 px, rows 70 to 102 like the clock's), same stroke (5 px) |
 | Closed pill geometry: centred on the camera, two side zones as wide as the wider's content, the camera's room between, figures centred by their outline, symbols normalized to what shows of them, figures in tabular widths | 1 | Seen, measured from screenshots: pill centre on the camera's (634 px), side zones and paddings equal to the pixel, pill 33 to 142 px like HyperOS's own island, symbols and figures centred within 1 px of the pill's middle, 1 % to 100 % and 00:01 to 59:59 without the pill moving |
 | Geometry guides (debug builds): `adb shell am broadcast -a dev.niro.phone.dev.SAMPLE --ez guides true` | 1 | Seen |
-| Open cards by kind: one large figure at the right (battery level, download share, route distance, a timer's or a call's time), a thin line for progress (the closed pill keeps the ring), order stages as points, round answer and decline buttons, a notification's app and time | 1 | Seen with samples: timer, call, route, download, charging, order; real calls and routes not yet |
+| Open cards, one layout for every kind: where it comes from, title and words, one large figure at the right (level, share, distance, arrival, speed, time), and one line that fills up to where it is, marked by the app's own symbol, an order's stage or a knob (`Track`); symbols of Niro's own stand in a square of the card's colour, the likeliest button takes that colour; buttons stand at the right, under the figure, the likeliest last, drawn 36 dp high but taking touches on 48; a song's stand in the middle | 1 | Seen with samples on the POCO X8 Pro: song, charging, order, download, route, timer, message, volume, meeting, call. A timer of another app has no line: its notification does not say how long it was set for |
+| Frosted glass: an open card is a dark tint (`IslandTokens.GLASS`) over the system's own window blur, with a lit top and rim; the closed pill stays the camera's black. Solid when the system does not blur (before Android 12, blurs turned off, power saving). Words keep at least 4.5:1 over a white app (worked out from the colours, not measured on one) | 1 | Seen on HyperOS, with blurs on and off |
+| Motion: one spring moves the shape, the glass, the words, the picture (which goes between pill and card) and the line, so a change halfway turns back from where it is; the last card fades out as the next comes in; all at once when the system's animations are off | 1 | Seen on HyperOS, frame by frame; under 0.5% late frames at 120 Hz while recording the screen; no frame drawn while a card stands still, unless it has a clock or a song's bars |
 | A second activity under an open card, a tap brings it to the front | 1 | Built; to be seen with the two-at-once sample |
 | Icon stroke width at run time | 6 | Not possible: a vector drawable's stroke cannot be changed through a public API |
 | Taps on the pill inside the status bar without the accessibility layer | 6 | Not possible: the status bar takes them |
@@ -193,6 +197,7 @@ steps).
 - Activities: order by weight and newest, a swiped-to one leads but never over a call, swiping goes round.
 - Profiles: none silences calls, each quiets what it says.
 - Delivery: a stage from the words, offers told from orders, an order ranks between a timer and music.
+- Orders drawn by their app: status, arrival and shop from Grab's views, offers left out; a shop's own app (picking up, "received" is not "delivered"); channels that carry only offers.
 - Charging: what a charge gave, the reminder says it once from below.
 - Prayer times (`WellnessTest.kt`): Makassar on 21 June and 21 December 2024 within 2 minutes of Kemenag's published times
   (they match to the minute), Umm al-Qura's Isha, after Isha comes tomorrow's Fajr, no Fajr where the sun never sinks that far.

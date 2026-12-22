@@ -128,6 +128,36 @@ class BridgeTest {
         assertEquals(Profile.SLEEP, Profile.named("SLEEP"))
     }
 
+    @Test fun anOrderDrawnByItsAppIsReadFromItsLines() {
+        // Grab's views and words as a phone showed them; the shop and the times are made up.
+        val order = Delivery.drawn(listOf("tv_live_activity_top_right_mex_name" to "Sample Kitchen", "tv_live_activity_content_title" to "18:05 - 18:20",
+            "tv_live_activity_content_text" to "On time · Restaurant's preparing your order",
+            "tv_live_activity_cross_sell_countdown_title" to "Order from another store, pay less", "chronometer_live_activity_cross_sell_countdown" to "09:30"))!!
+        assertEquals(Delivery.Stage.PREPARING, Delivery.stage(order.status))
+        assertEquals(listOf("Restaurant's preparing your order", "18:20", "18:05 - 18:20", "Sample Kitchen"), listOf(order.status, order.arrival, order.window, order.place))
+        assertEquals(listOf("On time"), order.about)
+        // Words it does not know are still shown, without a stage; a ride under way is not "on the way to you".
+        val ride = Delivery.drawn(listOf("tv_live_activity_content_title" to "8 min", "tv_live_activity_content_text" to "You're on your way to the office"))!!
+        assertEquals("8 min", ride.arrival); assertNull(Delivery.stage(ride.status))
+        assertEquals("You're on your way to the office", ride.status)
+        assertNull(Delivery.drawn(listOf("x_cross_sell_title" to "Order again")))
+        assertNull(Delivery.drawn(emptyList()))
+    }
+
+    @Test fun aShopsOwnAppIsReadForPickingUp() {
+        val shop = Delivery.SHOPS.first()
+        assertTrue(shop in Delivery.APPS)
+        assertEquals(Delivery.Stage.PREPARING, Delivery.stage("Pesananmu sedang dibuat", shop))
+        assertEquals(Delivery.Stage.READY, Delivery.stage("Pesananmu siap diambil!", shop))
+        assertEquals(Delivery.Stage.READY, Delivery.stage("Your order is ready for pickup", shop))
+        assertNull(Delivery.stage("Pesanan kamu telah diterima", shop)) // by the shop: not over, only begun
+        assertEquals(Delivery.Stage.PREPARING, Delivery.stage("Pesanan telah diterima dan sedang disiapkan", shop))
+        assertEquals(Delivery.Stage.ARRIVED.fraction, Delivery.Stage.READY.fraction, 0f)
+        assertEquals(5 / 6f, Delivery.Stage.READY.fraction, 0f)
+        assertTrue(Delivery.offers("moe_default_channel") && Delivery.offers("Offers From Grab"))
+        assertTrue(!Delivery.offers("channel_coffe") && !Delivery.offers("live_activity_channel_01") && !Delivery.offers("Transaction") && !Delivery.offers(null))
+    }
+
     @Test fun anOrdersStageIsReadFromItsWords() {
         mapOf("Mencari driver untuk pesananmu" to Delivery.Stage.FINDING, "Driver menuju restoran" to Delivery.Stage.ACCEPTED,
             "Your driver is heading to the restaurant" to Delivery.Stage.ACCEPTED, "Pesanan sedang disiapkan" to Delivery.Stage.PREPARING,

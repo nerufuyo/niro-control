@@ -10,10 +10,19 @@ object IslandTokens {
     // The island, always dark whatever the phone's theme: it continues the camera.
     const val ISLAND = 0xFF000000.toInt()
     const val EXPANDED = 0xFF0C0C0E.toInt()
+    /** An open card over blurred glass: how much of [EXPANDED] lies on it (enough for white words over a white app). */
+    const val GLASS = 0.78f
+    /** Words on an open card, lighter than [TEXT_2] and [TEXT_3]: what is behind the glass may be bright. */
+    const val GLASS_TEXT_2 = 0xFFD2D2D8.toInt()
+    const val GLASS_TEXT_3 = 0xFFC4C4CC.toInt()
+    /** A button or a row on the glass. */
+    const val CONTROL = 0x24FFFFFF
     const val ELEVATED = 0xFF18181B.toInt()
     const val TEXT = 0xFFFFFFFF.toInt()
     const val TEXT_2 = 0xFFA1A1AA.toInt()
     const val TEXT_3 = 0xFF71717A.toInt()
+    /** What is left of a line that fills up. */
+    const val TRACK = 0x2EFFFFFF
     const val DIVIDER = 0x14FFFFFF
     const val SUCCESS = 0xFF30D158.toInt()
     const val WARNING = 0xFFFF9F0A.toInt()
@@ -21,6 +30,14 @@ object IslandTokens {
     const val INFO = 0xFF64A8FF.toInt()
     /** The one accent, where a thing needs one and has none of its own (a cover's colour, a charge's green). */
     const val ACCENT = 0xFF6C9CFF.toInt()
+
+    /** An app's own colour, light enough to read on the black island; [none] when it has none. */
+    fun onDark(color: Int, none: Int): Int {
+        if (color == 0) return none
+        val hsv = FloatArray(3).also { android.graphics.Color.colorToHSV(color, it) }
+        hsv[1] = hsv[1].coerceAtMost(0.75f); hsv[2] = hsv[2].coerceAtLeast(0.85f)
+        return android.graphics.Color.HSVToColor(hsv)
+    }
 
     /** The settings screens, following the phone's dark or light theme. */
     class Theme(val background: Int, val surface: Int, val elevated: Int, val text: Int, val text2: Int, val divider: Int)
