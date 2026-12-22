@@ -6,7 +6,7 @@
 rounded corners, a tiling window manager (layout manager), an emoji picker, and a control panel that sets them all from one place. One repository, one package.
 
 Runs on **Fedora 45 (GNOME Shell 51)** and **Ubuntu 24.04 (GNOME Shell 46)**, on Wayland. The extensions declare GNOME Shell 46 to 51.
-Packages: `.rpm` for Fedora, `.deb` for Ubuntu and Debian. Both are built from the same tree. Current version: **1.17.0** ([releases](https://github.com/nerufuyo/niro-control/releases)).
+Packages: `.rpm` for Fedora, `.deb` for Ubuntu and Debian. Both are built from the same tree. Current version: **1.18.0** ([releases](https://github.com/nerufuyo/niro-control/releases)).
 
 Jump to: [Install](#install) · [Screenshots](#screenshots) · [What you get](#what-you-get) · [Updating](#updating)
 
@@ -45,9 +45,9 @@ It costs nothing when it is not in view: no frames and no timers while the islan
 
 The island alone at the top (GNOME's top bar is taken away; maximized windows start under the island), with the dock below:
 
-![The Niro island on the top bar and the dock below it on a GNOME desktop](docs/images/island-active.png)
+![The Niro island open on a song, with a timer in a circle beside it, and the dock below](docs/images/island-active.png)
 
-Taken from a headless GNOME Shell with the installed package (`scripts/screenshots.sh` regenerates them).
+Taken from a headless GNOME Shell with an empty account and the default settings (`scripts/screenshots.sh` regenerates them).
 
 | The first page | Profiles |
 |---|---|
@@ -56,6 +56,8 @@ Taken from a headless GNOME Shell with the installed package (`scripts/screensho
 | ![Control panel, every setting of Look](docs/images/panel-look.png) | ![Super+Space search finding a Niro setting](docs/images/search-settings.png) |
 | **Search: calculator** | **Search: profiles** |
 | ![Super+Space search showing a calculator result](docs/images/search-calculator.png) | ![Super+Space search listing profiles](docs/images/search-profiles.png) |
+| **Search: before anything is typed** | **The island chosen on the desk** |
+| ![Super+Space search with its quick actions](docs/images/search-open.png) | ![Control panel, the island chosen and its four most used settings](docs/images/panel-island.png) |
 
 ## Universal Appearance
 
