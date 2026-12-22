@@ -502,7 +502,30 @@ fn page_wait(last: Option<ClaudeError>) -> Option<Duration> {
 
 /// Whether Codex is signed in, so its logs may yet bring limits worth a look each minute.
 fn codex_signed_in() -> bool {
-    crate::assistant::codex_home().join("auth.json").exists()
+    newest_sign_in(&codex_homes()).is_some()
+}
+
+/// Where Codex keeps its sign-in and logs: the user's own home, and the one Orca gives each account. A Codex started
+/// in Orca's terminals renews its sign-in only there, and the one in the user's home runs out.
+fn codex_homes() -> Vec<PathBuf> {
+    let accounts = dirs::config_dir().unwrap_or_default().join("orca/codex-accounts");
+    let orca = std::fs::read_dir(accounts).into_iter().flatten().flatten();
+    std::iter::once(crate::assistant::codex_home())
+        .chain(orca.map(|account| account.path().join("home")))
+        .collect()
+}
+
+/// The `auth.json` written last in `homes`, and when.
+// shortcut: of several accounts in Orca this is the one renewed last, not the one picked there; ask Orca if that matters.
+fn newest_sign_in(homes: &[PathBuf]) -> Option<(PathBuf, std::time::SystemTime)> {
+    homes
+        .iter()
+        .filter_map(|home| {
+            let file = home.join("auth.json");
+            let written = std::fs::metadata(&file).and_then(|file| file.modified()).ok()?;
+            Some((file, written))
+        })
+        .max_by_key(|(_, written)| *written)
 }
 
 /// Stores and signals new numbers; the same ones again send nothing.
@@ -1192,16 +1215,15 @@ impl CodexReader {
     /// upgrade shows at once); `None` without Codex. `forced`: the page opened; `paused`: the screen is locked.
     fn read(&mut self, forced: bool, paused: bool) -> Option<Provider> {
         let due = |every| self.asked.is_none_or(|at: Instant| at.elapsed() >= every);
-        let sign_in = std::fs::metadata(crate::assistant::codex_home().join("auth.json"))
-            .and_then(|file| file.modified())
-            .ok();
+        let homes = codex_homes();
+        let (file, sign_in) = newest_sign_in(&homes).unzip();
         // Opening the page still asks: the sign-in may work again.
         if (forced && due(CLAUDE_AT_MOST))
             || (!paused && due(CLAUDE_EVERY) && !still_refused(self.refused, sign_in))
         {
             self.asked = Some(Instant::now());
             // Failed (offline, signed out), the last answer stands and the logs fill in.
-            match read_codex_live() {
+            match file.ok_or(false).and_then(|file| read_codex_live(&file)) {
                 Ok(fresh) => {
                     // Another plan than the assistant knows: it looks at the models again.
                     crate::assistant::plan_seen("codex", &fresh.plan);
@@ -1212,7 +1234,7 @@ impl CodexReader {
                 Err(false) => {}
             }
         }
-        let logged = self.read_logs();
+        let logged = self.read_logs(&homes);
         self.shown = match (self.live.clone(), logged) {
             (Some(live), Some(logged)) if logged.updated_ms > live.updated_ms => Some(Provider {
                 plan: live.plan,
@@ -1224,16 +1246,14 @@ impl CodexReader {
         self.shown.clone()
     }
 
-    /// The limits in Codex's newest logs. Both the user's Codex and Island's are looked at.
-    fn read_logs(&mut self) -> Option<Provider> {
+    /// The limits in Codex's newest logs. Both the user's Codex (`homes`) and Island's are looked at.
+    fn read_logs(&mut self, homes: &[PathBuf]) -> Option<Provider> {
         // Each folder's newest, so a long history of the user's own never hides Island's fresh ones.
         let mut files = Vec::new();
-        for sessions in [
-            crate::assistant::codex_home().join("sessions"),
-            crate::store::data_dir().join("codex/sessions"),
-        ] {
+        let island = crate::store::data_dir().join("codex");
+        for home in homes.iter().chain([&island]) {
             let mut newest = Vec::new();
-            newest_logs(&sessions, &mut newest);
+            newest_logs(&home.join("sessions"), &mut newest);
             files.extend(newest);
         }
         let modified = |file: &PathBuf| std::fs::metadata(file).and_then(|m| m.modified()).ok();
@@ -1253,10 +1273,10 @@ impl CodexReader {
     }
 }
 
-/// ChatGPT's plan and limits now, with Codex's sign-in (read, never refreshed: that is Codex's to do);
+/// ChatGPT's plan and limits now, with Codex's sign-in in `file` (read, never refreshed: that is Codex's to do);
 /// `Err` when signed out, offline or refused: `Err(true)` when ChatGPT refused the sign-in itself.
-fn read_codex_live() -> Result<Provider, bool> {
-    let text = std::fs::read_to_string(crate::assistant::codex_home().join("auth.json")).map_err(|_| false)?;
+fn read_codex_live(file: &Path) -> Result<Provider, bool> {
+    let text = std::fs::read_to_string(file).map_err(|_| false)?;
     let sign_in: Value = serde_json::from_str(&text).map_err(|_| false)?;
     let token = sign_in["tokens"]["access_token"].as_str().ok_or(false)?;
     let mut request = crate::http::get(CODEX_USAGE, CLAUDE_TIMEOUT)
@@ -1706,6 +1726,22 @@ mod tests {
     }
 
     #[test]
+    fn the_sign_in_codex_renewed_last_is_used() {
+        let root = std::env::temp_dir().join(format!("island-codex-homes-{}", std::process::id()));
+        let homes = [root.join("own"), root.join("orca"), root.join("signed-out")];
+        for (home, written) in homes.iter().zip([1_000, 2_000]) {
+            std::fs::create_dir_all(home).unwrap();
+            let file = std::fs::File::create(home.join("auth.json")).unwrap();
+            file.set_modified(std::time::UNIX_EPOCH + Duration::from_secs(written)).unwrap();
+        }
+        let newest = |homes: &[PathBuf]| newest_sign_in(homes).map(|(file, _)| file);
+        assert_eq!(newest(&homes), Some(homes[1].join("auth.json")));
+        assert_eq!(newest(&homes[..1]), Some(homes[0].join("auth.json")));
+        assert_eq!(newest(&homes[2..]), None);
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
     fn opening_the_page_asks_claude_at_most_every_two_minutes() {
         assert_eq!(page_wait(None), Some(CLAUDE_AT_MOST));
         assert_eq!(page_wait(Some(ClaudeError::SignIn)), Some(CLAUDE_AT_MOST));
@@ -1909,6 +1945,13 @@ mod tests {
         };
         settle(&mut provider, 2_000);
         assert_eq!(provider.windows[0].percent, 0.0);
+    }
+
+    #[test]
+    #[ignore = "asks ChatGPT's server with this computer's sign-in"]
+    fn reads_the_real_chatgpt_usage() {
+        let sign_in = newest_sign_in(&codex_homes()).map(|(file, _)| file);
+        println!("chatgpt: {:?}", sign_in.map(|file| read_codex_live(&file)));
     }
 
     #[test]
