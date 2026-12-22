@@ -21,7 +21,7 @@
     const join = boxes => boxes.length ? [0, 1, 2, 3].map(i => (i < 2 ? Math.min : Math.max)(...boxes.map(b => b[i]))) : null;
     const inside = a => join(a.get_children().map(ink).filter(Boolean));
     const ink = a => {
-        if (!seen(a))
+        if (!seen(a) || a instanceof St.ScrollBar)   // (it stands in the room at the side)
             return null;
         if (a instanceof Clutter.Text) {
             const [, l] = a.get_layout().get_pixel_extents(), [ox, oy] = a.get_layout_offsets(), [x, y] = a.get_transformed_position();
