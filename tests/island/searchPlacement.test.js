@@ -18,6 +18,11 @@ test('no island: Search stays at its anchor with the full results height', () =>
     assert.deepEqual(r, {offset: 0, maxResults: 300, collides: false});
 });
 
+test('a low screen without an island: the list stops at the work area (1920x1080 at 200%, a dock below)', () => {
+    const r = placeSearch({work: {x: 0, y: 0, width: 960, height: 474}, panelX: 140, panelWidth: 680, defaultY: 86, fixedHeight: 130, wantedResults: 270, island: null});
+    assert.deepEqual(r, {offset: 0, maxResults: 258, collides: false});
+});
+
 test('compact island does not touch Search: no move', () => {
     const r = placeSearch(base(1920, 1080, {island: island(1920, {height: 44})}));
     assert.equal(r.offset, 0); assert.equal(r.collides, false);

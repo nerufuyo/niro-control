@@ -41,8 +41,8 @@ interface AppData {
 
 interface MinItem {
   win: Meta.Window;
+  app: Shell.App;
   actor: IconActor;
-  width: number;
 }
 
 export type Rect = { x: number; y: number; width: number; height: number };
@@ -309,7 +309,15 @@ export class IconManager {
         this._iconSize,
       );
     }
+    for (const item of this._minItems.values()) {
+      item.actor.destroy_all_children();
+      this._fillMinItem(item.actor, item.win, item.app);
+    }
     this._syncOverviewIcons();
+  }
+
+  get iconSize(): number {
+    return this._iconSize;
   }
 
   setQuality(quality: number): void {
@@ -1992,9 +2000,9 @@ export class IconManager {
   }
 
   /** Total length of the stacks along the dock, separator included, for the dock's size. */
-  getStackExtent(): number {
+  getStackExtent(iconSize = this._iconSize): number {
     if (this._stackActors.length === 0) return 0;
-    return 9 + this._spacing + this._stackActors.length * (this._iconSize + 12 + this._spacing);
+    return 9 + this._spacing + this._stackActors.length * (iconSize + 12 + this._spacing);
   }
 
   /** The stacks, put at the very end (after the minimized windows). */
@@ -2404,10 +2412,11 @@ export class IconManager {
   }
 
   /** Total length of the minimized section along the dock, separator included, for the dock's size. */
-  getMinimizedExtent(): number {
+  getMinimizedExtent(iconSize = this._iconSize): number {
     if (this._minItems.size === 0) return 0;
     let extent = 9 + this._spacing;
-    for (const item of this._minItems.values()) extent += item.width + this._spacing;
+    for (const { win } of this._minItems.values())
+      extent += this._thumbSize(win, iconSize).width + 12 + this._spacing;
     return extent;
   }
 
@@ -2423,13 +2432,10 @@ export class IconManager {
   }
 
   /** The thumbnail's size: as tall as an icon, as wide as the window's shape asks within reason. */
-  private _thumbSize(win: Meta.Window): { width: number; height: number } {
+  private _thumbSize(win: Meta.Window, height = this._iconSize): { width: number; height: number } {
     const frame = win.get_frame_rect();
     const aspect = frame.height > 0 ? frame.width / frame.height : 1;
-    const height = this._iconSize;
-    const width = Math.round(
-      Math.max(this._iconSize * 0.9, Math.min(this._iconSize * 1.8, this._iconSize * aspect)),
-    );
+    const width = Math.round(Math.max(height * 0.9, Math.min(height * 1.8, height * aspect)));
     return { width, height };
   }
 
@@ -2455,23 +2461,11 @@ export class IconManager {
     }
   }
 
-  /** `delay` ms before it shows (the genie is on its way); -1 for at once without the pop. */
-  private _addMinItem(win: Meta.Window, delay: number): void {
+  /** The picture in a thumbnail's slot, at the size the icons have now. */
+  private _fillMinItem(actor: IconActor, win: Meta.Window, app: Shell.App): void {
     const windowActor = win.get_compositor_private() as Clutter.Actor | null;
-    const tracker = Shell.WindowTracker.get_default();
-    const app = tracker.get_window_app(win);
-    if (!windowActor || !app) return;
     const { width, height } = this._thumbSize(win);
-    const actor = new St.BoxLayout({
-      style_class: "dock-icon dock-minimized",
-      reactive: true,
-      track_hover: true,
-      ...box(true),
-      x_align: Clutter.ActorAlign.CENTER,
-      y_align: Clutter.ActorAlign.FILL,
-    }) as IconActor;
-    actor.set_size(width + 12, this._iconSize + 12 - 4);
-
+    actor.set_size(width + 12, height + 12 - 4);
     const thumb = new St.Widget({
       style_class: "dock-minimized-thumb",
       layout_manager: new Clutter.FixedLayout(),
@@ -2480,8 +2474,8 @@ export class IconManager {
       height,
       clip_to_allocation: true,
     });
-    const [aw, ah] = windowActor.get_size();
-    if (aw > 0 && ah > 0) {
+    const [aw, ah] = windowActor?.get_size() ?? [0, 0];
+    if (windowActor && aw > 0 && ah > 0) {
       const clone = new Clutter.Clone({ source: windowActor, reactive: false });
       const scale = Math.min(width / aw, height / ah);
       clone.set_scale(scale, scale);
@@ -2497,6 +2491,23 @@ export class IconManager {
     badge.set_position(width - badgeSize + 2, height - badgeSize + 2);
     thumb.add_child(badge);
     actor.add_child(thumb);
+  }
+
+  /** `delay` ms before it shows (the genie is on its way); -1 for at once without the pop. */
+  private _addMinItem(win: Meta.Window, delay: number): void {
+    const windowActor = win.get_compositor_private() as Clutter.Actor | null;
+    const tracker = Shell.WindowTracker.get_default();
+    const app = tracker.get_window_app(win);
+    if (!windowActor || !app) return;
+    const actor = new St.BoxLayout({
+      style_class: "dock-icon dock-minimized",
+      reactive: true,
+      track_hover: true,
+      ...box(true),
+      x_align: Clutter.ActorAlign.CENTER,
+      y_align: Clutter.ActorAlign.FILL,
+    }) as IconActor;
+    this._fillMinItem(actor, win, app);
     (actor as unknown as Record<string, unknown>)._minimizedWindow = win;
 
     this._signals.connectActor(actor, "button-release-event", (_a, event) => {
@@ -2518,7 +2529,7 @@ export class IconManager {
       this._container.get_n_children() - this._stackChildCount(),
     );
     this._positionAppButton();
-    this._minItems.set(win.get_id(), { win, actor, width: width + 12 });
+    this._minItems.set(win.get_id(), { win, app, actor });
 
     if (delay >= 0) {
       actor.opacity = 0;

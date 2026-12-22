@@ -90,7 +90,7 @@ export function buildWindow(app) {
     Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_USER + 50);
 
     const overlay = new Adw.ToastOverlay();
-    const window = new Adw.ApplicationWindow({application: app, title: 'Niro Control', default_width: 1060, default_height: 740, css_classes: ['niro-window']});
+    const window = new Adw.ApplicationWindow({application: app, title: 'Niro Control', default_width: 920, default_height: 600, css_classes: ['niro-window']});
     // collapsed, the widest pages (Home's overview, the Look studio's buttons) need 603 px: a narrower window cuts them off on the right
     window.set_size_request(610, 420);
     const size = (GLib.getenv('NIRO_SIZE') ?? '').match(/^(\d+)x(\d+)$/); // to look at the panel at another size

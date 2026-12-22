@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    nextDockState, DOCK_TABLE, isDockActive, edgeDistance, pointerOnMonitor, edgeThresholds, springTimeScale, riseAbove, pointerNearDock,
+    nextDockState, DOCK_TABLE, isDockActive, edgeDistance, pointerOnMonitor, edgeThresholds, springTimeScale, riseAbove, pointerNearDock, fittingIconSize, magnifiedGrowth,
 } from '../../shell/dock/src/lib/dockLogic.ts';
 import {Spring, gaussianScale, magnifyRow, edgeHysteresis, springFor} from '../../shell/shared/motionEngine.js';
 
@@ -152,4 +152,21 @@ test('actor picks are only worth it near the dock', () => {
     assert.equal(pointerNearDock(b, 20, 800, 990), true);
     assert.equal(pointerNearDock(b, 20, 800, 500), false);
     assert.equal(pointerNearDock(b, 20, 100, 1040), false);
+});
+
+test('a full dock takes smaller icons, one with room keeps the chosen size', () => {
+    const length = apps => size => apps * (size + 18) + 20;
+    assert.equal(fittingIconSize(38, 1264, length(10)), 38);
+    assert.equal(fittingIconSize(38, 1264, length(24)), 33);
+    assert.ok(length(24)(33) <= 1264 && length(24)(34) > 1264);
+    assert.equal(fittingIconSize(38, 1264, length(200)), 16);      // never smaller than the settings allow
+    assert.equal(fittingIconSize(24, 1264, length(1)), 24);
+});
+
+test('the growth kept free for a pointed dock is what the bell adds up to', () => {
+    const [cell, pitch, max, falloff] = [50, 56, 1.4, 100], sigma = falloff * 0.62;
+    let sum = 0;
+    for (let i = -20; i <= 20; i++) sum += (max - 1) * cell * Math.exp(-((i * pitch) ** 2) / (2 * sigma * sigma));
+    assert.ok(Math.abs(magnifiedGrowth(cell, pitch, max, falloff) - sum) < 1);
+    assert.equal(magnifiedGrowth(cell, pitch, 1, falloff), 0);
 });

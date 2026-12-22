@@ -13,7 +13,7 @@ import {qrMatrix, qrPng} from '../../shell/search/build/qrmatrix.js';
 import {habitLog, habitQuery, habitStats, markDone, noteLine, noteText, openTodos, recentNotes, todoLine, todoQuery} from '../../shell/search/build/notes.js';
 import {describe as weatherLines, forecastUrl, geocodeUrl, parseCities, parsePlace, weatherQuery, worldQuery} from '../../shell/search/build/weather.js';
 import {entities, haQuery, serviceFor, validBase, validEntity} from '../../shell/search/build/homeAssistant.js';
-import {columnsFor, move} from '../../shell/search/build/switcherRules.js';
+import {move, perRow, rowOf, rowsFor} from '../../shell/search/build/switcherRules.js';
 import {BUILT_IN_RULES, matches, QUIET_MS, suggest} from '../../shell/search/build/adaptive.js';
 import {agendaQuery, parseEvents, upcoming} from '../../shell/search/build/agenda.js';
 import {layoutQuery, planMoves} from '../../shell/search/build/layouts.js';
@@ -356,20 +356,22 @@ test('agenda: the coming events with the time left', () => {
     assert.deepEqual(parseEvents('nonsense'), []);
 });
 
-test('window switcher: the grid and moving about it', () => {
-    assert.deepEqual([1, 3, 4, 5, 8, 9, 20].map(columnsFor), [1, 3, 4, 4, 4, 5, 5]);
-    assert.equal(move(0, 5, 4, 'right'), 1);
-    assert.equal(move(4, 5, 4, 'right'), 0);              // past the last: round to the first
-    assert.equal(move(0, 5, 4, 'left'), 4);
-    assert.equal(move(2, 5, 4, 'next'), 3);
-    assert.equal(move(0, 5, 4, 'prev'), 4);
-    assert.equal(move(1, 7, 4, 'down'), 5);
-    assert.equal(move(5, 7, 4, 'down'), 1);               // from the last row back to the top of the column
-    assert.equal(move(5, 7, 4, 'up'), 1);
-    assert.equal(move(2, 7, 4, 'up'), 6);                 // from the top of column 2 to its bottom (index 6)
-    assert.equal(move(3, 7, 4, 'up'), 3);                 // column 3 has one row: stays
-    assert.equal(move(1, 7, 4, 'up'), 5);                 // from the top to the bottom of the column
-    assert.equal(move(0, 0, 1, 'next'), 0);
+test('window switcher: the rows and moving about them', () => {
+    assert.deepEqual([1280, 1366, 1920, 2560, 3440, 200].map(perRow), [5, 5, 7, 8, 8, 1]);
+    assert.deepEqual([[3, 7], [7, 5], [8, 7], [12, 5], [12, 8], [11, 5], [1, 5]].map(a => rowsFor(...a)), [[3], [4, 3], [4, 4], [4, 4, 4], [6, 6], [4, 4, 3], [1]]);
+    assert.deepEqual([0, 3, 4, 6].map(i => rowOf(i, [4, 3])), [[0, 0], [0, 3], [1, 0], [1, 2]]);
+    const rows = [4, 3];
+    assert.equal(move(0, rows, 'right'), 1);
+    assert.equal(move(6, rows, 'right'), 0);              // past the last: round to the first
+    assert.equal(move(0, rows, 'left'), 6);
+    assert.equal(move(2, rows, 'next'), 3);
+    assert.equal(move(0, rows, 'prev'), 6);
+    assert.equal(move(1, rows, 'down'), 5);
+    assert.equal(move(3, rows, 'down'), 6);               // the row below is shorter: its last
+    assert.equal(move(5, rows, 'down'), 1);               // from the last row: back to the top
+    assert.equal(move(1, rows, 'up'), 5);
+    assert.equal(move(0, [1], 'down'), 0);
+    assert.equal(move(0, [], 'next'), 0);
 });
 
 test('adjustments: cities, language, forecast days, protected processes', () => {
