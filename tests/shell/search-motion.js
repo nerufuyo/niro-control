@@ -31,6 +31,9 @@ global.__searchMotion = 'running';
     const origDraw = s._drawMotion.bind(s);
     const origTick = s._motion.tick.bind(s._motion);
     s._motion.tick = function (ms) { if (on) rec.push(snap('tick')); return origTick(ms); };      // one per frame-clock step
+    let drawn = 0;                                         // when the list for the last typed key was built; one that is built again after it counts against the pacing
+    const origRefresh = s._refresh.bind(s);
+    s._refresh = () => { origRefresh(); if (!drawn && s._entry.get_text() === 'ace') drawn = now() - t0; };
     t0 = now(); on = true;
     s._open();
     const focusAtOnce = global.stage.key_focus === s._entry.clutter_text;
@@ -52,7 +55,7 @@ global.__searchMotion = 'running';
     const histogram = {};
     per.forEach(c => { histogram[c] = (histogram[c] ?? 0) + 1; });
     check('one motion step per painted frame (frame clock, no beating; keys typed mid-open may stall a frame)', per.length > 10 && per.every(c => c === 1), JSON.stringify(histogram));
-    const quiet = paints.filter(p => p.t > 250);          // after the typed keys (each one rebuilds the list, about 10 ms)
+    const quiet = paints.filter(p => p.t > Math.max(250, drawn));          // after the typed keys (each one rebuilds the list, 20 to 50 ms here)
     const gaps = quiet.slice(1).map((p, i) => p.t - quiet[i].t);
     check('frame pacing steady once nothing else is happening (max paint gap < 40 ms)', Math.max(...gaps) < 40, 'max ' + Math.max(...gaps).toFixed(1) + ' ms, mean ' + (gaps.reduce((a, b) => a + b, 0) / gaps.length).toFixed(2));
     check('frame source stops when idle', !s._frames && !s._motion.animator.active, 'timeline ' + Boolean(s._frames));
@@ -165,6 +168,7 @@ global.__searchMotion = 'running';
     s._wakeFrames = origWake;
     ifs.set_boolean('enable-animations', true); await sleep(200);
     s._motion.tick = origTick;
+    delete s._refresh;
     global.stage.disconnect(paintId);
 
     // ---- disable / enable x5, with instrumentation on GLib sources and signal handlers of shell objects

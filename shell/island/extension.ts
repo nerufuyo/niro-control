@@ -18,6 +18,24 @@ export default class IslandExtension extends Extension {
         this._controller = new Controller(this);
     }
 
+    /** For Search: whether the assistant is on. */
+    get canAsk() {
+        return Boolean(this._controller?._voiceBound);
+    }
+
+    /** For Search: opens the assistant ready to type, or asks `text`. False when it is still at work on another request, which it shows instead. */
+    ask(text = '') {
+        const controller = this._controller;
+        if (!this.canAsk || controller._voiceWorking) {
+            controller?._reopenVoice();
+            return false;
+        }
+        controller._openVoice({typing: true});
+        if (text)
+            controller._ask(text);
+        return true;
+    }
+
     /** Takes the island down; GNOME also calls this when the screen locks. */
     disable() {
         this._controller?.destroy();

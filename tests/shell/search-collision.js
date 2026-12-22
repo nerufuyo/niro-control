@@ -103,11 +103,11 @@ global.__searchCollision = 'running';
     check('tall list with the island expanded: panel bottom inside the work area', bb.b <= wa + 0.5, 'bottom ' + bb.b.toFixed(1) + ' work bottom ' + wa);
     check('tall list: entry visible inside the monitor and below the island', ext(s._entry).y >= ext(isl).b + GAP - EPS && ext(s._entry).b <= monH, 'entry ' + ext(s._entry).y.toFixed(1) + '..' + ext(s._entry).b.toFixed(1));
     check('tall list: results list is shorter than its content (it scrolls)', ext(s._scroll).h < s._list.get_preferred_height(680)[1] - 1, 'scroll ' + ext(s._scroll).h.toFixed(1) + ' content ' + s._list.get_preferred_height(680)[1].toFixed(1));
-    const shrunk = s._scrollMax < Math.round(monH * 0.5);
-    if (monH <= 640) check('small monitor: the results list was shrunk to fit under the island (cap ' + s._scrollMax + ' < ' + Math.round(monH * 0.5) + ')', shrunk && bb.b <= wa + 0.5 && bb.b >= wa - 3, 'bottom ' + bb.b.toFixed(1));
+    const shrunk = s._scrollMax < s._listCap;
+    if (monH <= 640) check('small monitor: the results list was shrunk to fit under the island (cap ' + s._scrollMax + ' < ' + s._listCap + ')', shrunk && bb.b <= wa + 0.5 && bb.b >= wa - 3, 'bottom ' + bb.b.toFixed(1));
     await collapse();
     bb = ext(s._box);
-    check('tall list, island collapsed: normal anchor, the list cap is back to the usual 50% of the monitor', Math.abs(bb.y - s._defaultY) < EPS && s._scrollMax === Math.round(monH * 0.5) && bb.b <= wa + 0.5, 'top ' + bb.y.toFixed(1) + ' cap ' + s._scrollMax + ' bottom ' + bb.b.toFixed(1) + ' (list had been shrunk: ' + shrunk + ')');
+    check('tall list, island collapsed: normal anchor, the list cap is back to the usual one for this screen', Math.abs(bb.y - s._defaultY) < EPS && s._scrollMax === s._listCap && bb.b <= wa + 0.5, 'top ' + bb.y.toFixed(1) + ' cap ' + s._scrollMax + ' bottom ' + bb.b.toFixed(1) + ' (list had been shrunk: ' + shrunk + ')');
     s._close(); await sleep(700);
 
     // ---- 6. rapid expand/collapse while Search is open, 20 cycles, both end states

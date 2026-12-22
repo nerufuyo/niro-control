@@ -1,36 +1,88 @@
-/* Search: the panel's colour and selection come from org.niro.control (set in code). */
+/* Search: the panel's colour comes from org.niro.control, what is lit from the accent (both set in code).
+   One grid, the same on both sides: 6 px at each edge of the panel and between its parts, 8 px at both ends of everything in it. */
 .niro-search {
   border-radius: 28px;
   border: 1px solid rgba(255, 255, 255, 0.16);
-  padding: 16px;
+  padding: 5px;
+  spacing: 6px;
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
   font-family: "Inter Variable", Inter, sans-serif;
+  color: #ffffff;
 }
+.niro-search-field { height: 36px; padding: 0 8px; spacing: 10px; }
+.niro-search-glyph { width: 26px; }
+.niro-search-field StIcon { color: rgba(255, 255, 255, 0.8); }
 .niro-search-entry {
   font-size: 15px;
   font-weight: 600;
   color: #ffffff;
-  caret-color: #ffffff;
+  caret-size: 2px;
   background-color: transparent;
   border: none;
   box-shadow: none;
-  padding: 0 12px;
-  min-height: 28px;
+  padding: 0;
 }
 .niro-search-entry StLabel.hint-text { color: rgba(255, 255, 255, 0.7); }
-.niro-search-list { padding-top: 6px; spacing: 2px; }
-.niro-search-row { border-radius: 12px; padding: 8px 10px; }
-.niro-search-row:hover { background-color: rgba(255, 255, 255, 0.07); }
-.niro-search-row:focus { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.5); }
-.niro-search-icon { margin-right: 12px; }
-.niro-search-name { color: #ffffff; font-size: 13px; font-weight: 600; }
-.niro-search-description { color: rgba(255, 255, 255, 0.7); font-size: 12px; }
-.niro-search-scroll { padding-top: 4px; }
-.niro-search-section { color: rgba(255, 255, 255, 0.7); font-size: 12px; font-weight: 600; padding: 8px 10px 2px 10px; }
-.niro-search-status { color: rgba(255, 255, 255, 0.7); font-size: 13px; padding: 14px 12px; }
-.niro-search-icon-symbolic { color: #c7c7cc; }
+.niro-search-key:hover { background-color: rgba(255, 255, 255, 0.17); }
+.niro-search-key { background-color: rgba(255, 255, 255, 0.09); border-radius: 8px; height: 16px; padding: 2px 7px; font-size: 12px; font-weight: 600; color: rgba(255, 255, 255, 0.7); }
+.niro-search-scroll { -st-vfade-offset: 20px; }
+.niro-search-head { height: 16px; margin-bottom: 6px; padding: 0 8px; font-size: 12px; font-weight: 600; color: rgba(255, 255, 255, 0.7); }
+.niro-search-note { padding: 5px 8px; font-size: 12px; color: rgba(255, 255, 255, 0.7); }
+.niro-search-status { padding: 5px 8px; font-size: 12px; color: rgba(255, 255, 255, 0.8); }
+.niro-search-title { font-size: 15px; font-weight: 600; }
+
+/* A result */
+.niro-search-row { height: 40px; border-radius: 12px; padding: 0 8px; }
+.niro-search-row:hover, .niro-search-emoji:hover { background-color: rgba(255, 255, 255, 0.05); }
+.niro-search-line { spacing: 10px; }
+.niro-search-picture { width: 26px; height: 26px; border-radius: 8px; background-color: rgba(255, 255, 255, 0.17); color: #ffffff; }
+.niro-search-picture-tinted { color: #101114; }
+.niro-search-name { font-size: 13px; font-weight: 600; color: #ffffff; }
+.niro-search-description { font-size: 12px; font-weight: 400; color: rgba(255, 255, 255, 0.8); }
+.niro-search-end { font-size: 12px; font-weight: 400; color: rgba(255, 255, 255, 0.8); }
+
+/* Things to do at once, and emoji */
+.niro-search-tiles { height: 74px; margin-bottom: 6px; }
+.niro-search-tiles:last-child, .niro-search-emojis:last-child { margin-bottom: 0; }
+.niro-search-tile-body { spacing: 5px; }
+.niro-search-disc { width: 40px; height: 40px; border-radius: 999px; background-color: rgba(255, 255, 255, 0.17); color: #ffffff; }
+.niro-search-tile:hover .niro-search-disc { background-color: rgba(255, 255, 255, 0.26); }
+.niro-search-tile-name { font-size: 12px; font-weight: 500; color: rgba(255, 255, 255, 0.8); }
+.niro-search-emojis { height: 40px; margin-bottom: 4px; }
+.niro-search-emoji { height: 40px; border-radius: 12px; font-size: 22px; }
+
+/* An answer */
+.niro-search-answer { height: 56px; border-radius: 12px; padding: 0 8px; }
+.niro-search-number { font-size: 22px; font-weight: 700; color: #ffffff; }
+
+/* Buttons and what changes a setting: all 28 px high */
+.niro-search-button { height: 24px; border: 2px solid transparent; border-radius: 999px; padding: 0 10px; background-color: rgba(255, 255, 255, 0.17); font-size: 12px; font-weight: 600; color: #ffffff; }
+.niro-search-button:hover { background-color: rgba(255, 255, 255, 0.26); }
+.niro-search-main, .niro-search-main:hover { background-color: #ffffff; color: #15161a; }
+.niro-search-pill { height: 28px; border-radius: 999px; background-color: rgba(255, 255, 255, 0.09); }
+.niro-search-step { width: 28px; height: 28px; border-radius: 999px; color: #ffffff; }
+.niro-search-step:hover { background-color: rgba(255, 255, 255, 0.17); }
+.niro-search-value { font-size: 13px; font-weight: 600; color: #ffffff; text-align: center; }
+.niro-search-segments { padding: 0 2px; }
+.niro-search-segment { height: 24px; border-radius: 999px; font-size: 12px; font-weight: 600; color: rgba(255, 255, 255, 0.8); }
+.niro-search-segment:checked { background-color: #ffffff; color: #15161a; }
+.niro-search-switch { width: 36px; height: 20px; border-radius: 999px; background-color: rgba(255, 255, 255, 0.24); }
+.niro-search-knob { width: 16px; height: 16px; border-radius: 999px; margin: 0 2px; background-color: #ffffff; }
+
+/* A question */
+.niro-search-question { border-radius: 12px; padding: 8px; background-color: rgba(255, 255, 255, 0.09); }
+.niro-search-question-text { font-size: 12px; color: rgba(255, 255, 255, 0.8); }
+.niro-search-choices { spacing: 8px; padding-top: 8px; }
+
+/* Waiting */
+.niro-search-wait { padding: 0 8px; spacing: 6px; }
+.niro-search-wait-line { height: 4px; border-radius: 2px; background-color: rgba(255, 255, 255, 0.18); }
+.niro-search-wait-run { width: 120px; height: 4px; border-radius: 2px; }
+.niro-search-bones { height: 26px; }
+.niro-search-bone-lines { spacing: 7px; }
+.niro-search-bone { height: 7px; border-radius: 4px; background-color: rgba(255, 255, 255, 0.13); }
+
 .niro-confirm-title { font-size: 15px; font-weight: 600; padding-bottom: 6px; }
 .niro-confirm-body { font-size: 13px; }
-.niro-search-hint { color: rgba(255, 255, 255, 0.7); font-size: 12px; padding: 8px 12px 0 12px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
 /* The window switcher's panel: solid without blur, glass with it (the Blur extension's stylesheet). */
 .niro-switcher { background-color: rgba(28, 28, 32, 0.92); }

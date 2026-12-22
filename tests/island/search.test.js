@@ -173,7 +173,7 @@ test('files: only with the trigger; no shell, no globs from the person; nearer a
     assert.equal(fileNeedle('cari skripsi'), 'skripsi');
     assert.equal(fileNeedle('firefox'), null);
     assert.equal(fileNeedle('f'), null);
-    const args = findArgs('/home/u', 'a*b [x]');
+    const args = findArgs(['/home/u'], 'a*b [x]');
     assert.ok(args.includes('*a\\*b*') && args.includes('*\\[x\\]*'));
     assert.equal(args[0], '/home/u');
     const found = rankFiles(['/home/u/a/b/c/invoice.pdf', '/home/u/old-invoice.txt', '/home/u/Documents/invoice-2026.pdf', ''], 'invoice', '/home/u');
