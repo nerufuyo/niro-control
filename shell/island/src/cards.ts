@@ -224,11 +224,10 @@ export const CardsView = GObject.registerClass({
         this._parts = null;
         this._tick = this._soon = 0;
         this._changedId = daemon.connect('changed', () => this._refreshSoon());
-        this._pageId = expanded.connect('page-changed', () => this._active && this.refresh());
+        expanded.connectObject('page-changed', () => this._active && this.refresh(), this);   // either may be destroyed first
         this.connect('destroy', () => {
             this._stop();
             daemon.disconnect(this._changedId);
-            expanded.disconnect(this._pageId);
         });
     }
 

@@ -11,7 +11,7 @@ Exits 1 on a failure. With `off` motion the surface itself jumps, so only NO CUT
 import json, sys
 
 VISIBLE = 64          # of 255 (a quarter): below this a piece is a ghost of itself, not content the eye reads
-PAGE_INSET = 20       # px: a page's content is inset from its box by the header's side padding
+PAGE_INSET = 16       # px: a page's content is inset from its box by the header's side padding
 CLIP_SLACK = 3        # px, rounding of the stage's whole-pixel edges
 JUMP_SLACK = 4        # px beyond the stage's own edge movement in one frame (rounding, the 1 px spring step)
 MAX_GAP_MS = 60       # a later frame is a dropped one
