@@ -18,6 +18,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -26,13 +27,14 @@ import java.util.function.Consumer
 /** What the app's screens share: the light and dark colours, and the few views they're built of. */
 abstract class NiroScreen : Activity() {
     protected val dark get() = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-    protected val pageColor get() = if (dark) 0xFF121214.toInt() else 0xFFF2F2F4.toInt()
+    private val colours get() = if (dark) IslandTokens.DARK else IslandTokens.LIGHT
+    protected val pageColor get() = colours.background
     /** Glass: a light veil over the page, so what is behind (the frosted window, or the plain page) shows through. */
-    protected val surface get() = if (dark) 0x14FFFFFF else 0x99FFFFFF.toInt()
-    private val edge get() = if (dark) 0x1FFFFFFF else 0x14000000
-    protected val ink get() = if (dark) 0xFFF2F2F4.toInt() else 0xFF1C1C1F.toInt()
-    protected val soft get() = if (dark) 0xFF9E9EA6.toInt() else 0xFF5D5F66.toInt()
-    protected val divider get() = if (dark) 0xFF2E2E34.toInt() else 0xFFE4E5E8.toInt()
+    protected val surface get() = if (dark) 0x1FFFFFFF else 0xB3FFFFFF.toInt()
+    private val edge get() = if (dark) 0x14FFFFFF else 0x14000000
+    protected val ink get() = colours.text
+    protected val soft get() = colours.text2
+    protected val divider get() = colours.divider
 
     /** Whether the theme lets what is behind the window show through (a [Theme.Niro.Glass] screen). */
     private val translucent by lazy {
@@ -94,16 +96,31 @@ abstract class NiroScreen : Activity() {
     protected fun ripple(base: Drawable, radiusDp: Int): Drawable =
         RippleDrawable(ColorStateList.valueOf(if (dark) 0x33FFFFFF else 0x22000000), base, rounded(Color.WHITE, radiusDp))
 
-    /** A button: [brick] for the main thing to do, [quiet] (an outline in red) for undoing one. */
-    protected fun pill(label: String, brick: Boolean = false, quiet: Boolean = false, onClick: () -> Unit) = text(14f, bold = true).apply {
+    /** A screen's top: back, its [title], and a line under it that is filled in later. */
+    protected fun top(title: TextView, under: TextView) = LinearLayout(this).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(16), dp(12), dp(16), dp(12))
+        addView(ImageView(context).apply {
+            setImageResource(R.drawable.ic_set_back); imageTintList = ColorStateList.valueOf(ink)
+            setPadding(dp(10), dp(10), dp(10), dp(10)); background = ripple(rounded(control, 99), 99)
+            contentDescription = getString(R.string.set_back); isClickable = true; isFocusable = true
+            setOnClickListener { finish() }
+        }, LinearLayout.LayoutParams(dp(44), dp(44)))
+        addView(LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, 0, 0)
+            addView(title); addView(under)
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+    }
+
+    /** A button's grey. */
+    protected val control get() = if (dark) 0x24FFFFFF else 0x14000000
+
+    /** A button: [main] (filled in the words' colour) for the one thing to do, [quiet] (red words) for undoing one. */
+    protected fun pill(label: String, main: Boolean = false, quiet: Boolean = false, onClick: () -> Unit) = text(13f, bold = true).apply {
         text = label
         gravity = Gravity.CENTER
-        setTextColor(when { quiet -> 0xFFE5484D.toInt(); brick || !dark -> Color.WHITE; else -> 0xFF141417.toInt() })
-        background = ripple(when {
-            quiet -> rounded(Color.TRANSPARENT, 99).apply { setStroke(dp(1), divider) }
-            brick -> rounded(Brand.BRICK, 99)
-            else -> rounded(if (dark) 0xFFF2F2F4.toInt() else 0xFF1C1C1F.toInt(), 99)
-        }, 99)
+        setTextColor(when { quiet -> if (dark) IslandTokens.ERROR else 0xFFC62828.toInt(); main -> colours.background; else -> ink })
+        background = ripple(rounded(if (main) ink else control, 99), 99)
         setPadding(dp(16), dp(8), dp(16), dp(8))
         minHeight = dp(40)
         isClickable = true

@@ -146,7 +146,8 @@ class Island(private val service: NotificationMirror) {
             collapse()
             card.tap?.invoke() ?: card.open?.let { service.launch(it) }
         }
-        override fun tapSecond() { second?.let { chosen = it; expand() } }
+        /** The circle's card comes to the front at once: what was only said gives way to it. */
+        override fun tapSecond() { second?.let { chosen = it; main.removeCallbacks(clearAlert); stack.clear(); expand() } }
         override fun expand() = if (shown == null) quick() else holdOpen()
         override fun collapse() { main.removeCallbacks(clearAlert); stack.clear(); openUntil = 0; update() }
         override fun outside() { if (alert?.key == QUICK) unquick() else if (alert == null && openUntil > 0) collapse() }
@@ -1154,7 +1155,8 @@ class Island(private val service: NotificationMirror) {
         // The system's island has the camera now: Niro shows only what is opened (an alert, a ringing call, a long press).
         if (systemIsland() && mode(service) == Mode.OVERLAY && !opened()) return show(null, null)
         sampleNow()?.let { (first, second) -> return show(first, second?.let { Activities.Item(it.key, Activities.Weight.TIMER, 0, it) }) }
-        val first = call ?: said ?: items.firstOrNull()?.card ?: previewCard()
+        // A call that is only going on gives way to what the person chose over it.
+        val first = call?.takeIf { it.ringing || said != null || chosen == null } ?: said ?: items.firstOrNull()?.card ?: previewCard()
         show(first, items.firstOrNull { it.card.key != first?.key }) // the first other thing going on, never the same one twice
     }
 
@@ -1196,6 +1198,7 @@ class Island(private val service: NotificationMirror) {
         overlay.tune = settings.calibration.safe()
         overlay.look = settings.look.safe()
         overlay.haptics = settings.haptics
+        overlay.calm = settings.calm
         overlay.show(card, next?.card, opened())
         val counts = card.from > 0 || (next?.card?.from ?: 0) > 0 // its line and ring move with the time
         if (opened() && (card.player?.playing == true || counts)) main.postDelayed(tick, 1000) else if (counts) main.postDelayed(tick, 10_000)

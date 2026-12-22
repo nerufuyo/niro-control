@@ -62,6 +62,8 @@ class MainActivity : NiroScreen() {
     private var shownServers = ""
     private lateinit var agentsRow: LinearLayout
     private lateinit var meetingRow: LinearLayout
+    /** The card of the two rows above, gone when both are. */
+    private lateinit var doors: LinearLayout
     private lateinit var footer: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -70,7 +72,7 @@ class MainActivity : NiroScreen() {
 
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(20), dp(20), dp(28))
+            setPadding(dp(16), dp(16), dp(16), dp(28))
         }
         column.addView(header())
         connection = LinearLayout(this).apply {
@@ -80,59 +82,35 @@ class MainActivity : NiroScreen() {
             background = rounded(surface, 28)
         }
         slime = Slime(this)
-        connection.addView(slime, LinearLayout.LayoutParams(dp(156), dp(156)))
+        connection.addView(slime, LinearLayout.LayoutParams(dp(128), dp(128)))
         connectionTitle = text(22f, bold = true).apply { gravity = Gravity.CENTER }
-        connectionDetail = text(15f).apply { gravity = Gravity.CENTER; setTextColor(soft); setPadding(0, dp(6), 0, 0) }
+        connectionDetail = text(13f).apply { gravity = Gravity.CENTER; setTextColor(soft); setPadding(0, dp(6), 0, 0) }
         connection.addView(connectionTitle)
         connection.addView(connectionDetail)
-        primary = pill("Scan the code", brick = true) { scan() }.apply { setPadding(dp(24), dp(12), dp(24), dp(12)) }
+        primary = pill("Scan the code", main = true) { scan() }.apply { setPadding(dp(24), dp(12), dp(24), dp(12)) }
         connection.addView(primary, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             .apply { topMargin = dp(18) })
         column.addView(connection, block(top = 20))
-        computersTitle = text(15f, bold = true).apply { text = "Your computer"; setTextColor(soft); setPadding(dp(6), 0, 0, dp(8)) }
-        column.addView(computersTitle, block(top = 28))
-        computerList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = rounded(surface, 22) }
+        computersTitle = text(13f, bold = true).apply { text = "Your computer"; setTextColor(soft); setPadding(dp(16), 0, 0, dp(8)) }
+        column.addView(computersTitle, block(top = 20))
+        computerList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = rounded(surface, 20) }
         column.addView(computerList, block())
-        agentsRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = rounded(surface, 22)
-            setPadding(dp(18), dp(12), dp(16), dp(12))
-            visibility = View.GONE
-            addView(LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(text(16f, bold = true).apply { text = "Agents" })
-                addView(text(13.5f).apply { text = "Orca on your computer"; setTextColor(soft) })
-            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            addView(pill("Open") { startActivity(Intent(this@MainActivity, AgentsActivity::class.java)) })
-        }
-        column.addView(agentsRow, block(top = 28))
-        meetingRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = rounded(surface, 22)
-            setPadding(dp(18), dp(12), dp(16), dp(12))
-            visibility = View.GONE
-            addView(LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(text(16f, bold = true).apply { text = "Meeting" })
-                addView(text(13.5f).apply { text = "Transcript, answers and notes from your computer"; setTextColor(soft) })
-            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            addView(pill("Open") { startActivity(Intent(this@MainActivity, MeetingActivity::class.java)) })
-        }
-        column.addView(meetingRow, block(top = 12))
-        serversTitle = text(15f, bold = true).apply { text = "Servers"; setTextColor(soft); setPadding(dp(6), 0, 0, dp(8)); visibility = View.GONE }
-        column.addView(serversTitle, block(top = 28))
-        serverList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = rounded(surface, 22); visibility = View.GONE }
+        agentsRow = door("Agents", "Orca on your computer", AgentsActivity::class.java)
+        meetingRow = door("Meeting", "Transcript, answers and notes from your computer", MeetingActivity::class.java)
+        doors = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = rounded(surface, 20); clipToOutline = true; addView(agentsRow); addView(meetingRow) }
+        column.addView(doors, block(top = 12))
+        serversTitle = text(13f, bold = true).apply { text = "Servers"; setTextColor(soft); setPadding(dp(16), 0, 0, dp(8)); visibility = View.GONE }
+        column.addView(serversTitle, block(top = 20))
+        serverList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = rounded(surface, 20); visibility = View.GONE }
         column.addView(serverList, block())
-        setupTitle = text(15f, bold = true).apply { text = "Setup"; setTextColor(soft); setPadding(dp(6), 0, 0, dp(8)) }
-        column.addView(setupTitle, block(top = 28))
+        setupTitle = text(13f, bold = true).apply { text = "Setup"; setTextColor(soft); setPadding(dp(16), 0, 0, dp(8)) }
+        column.addView(setupTitle, block(top = 20))
         checklist = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = rounded(surface, 22)
+            background = rounded(surface, 20)
         }
         column.addView(checklist, block())
-        column.addView(text(15f, bold = true).apply { text = "Help"; setTextColor(soft); setPadding(dp(6), 0, 0, dp(8)) }, block(top = 28))
+        column.addView(text(13f, bold = true).apply { text = "Help"; setTextColor(soft); setPadding(dp(16), 0, 0, dp(8)) }, block(top = 20))
         column.addView(help(), block())
         footer = text(13f).apply { setTextColor(soft); setPadding(dp(6), 0, dp(6), 0) }
         column.addView(footer, block(top = 20))
@@ -158,6 +136,22 @@ class MainActivity : NiroScreen() {
         super.onPause()
     }
 
+    /** A row that opens another of Niro's screens. */
+    private fun door(title: String, about: String, screen: Class<*>) = LinearLayout(this).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(16), dp(12), dp(12), dp(12))
+        background = ripple(rounded(0, 0), 0)
+        isClickable = true; isFocusable = true; visibility = View.GONE
+        contentDescription = "$title. $about"
+        setOnClickListener { startActivity(Intent(this@MainActivity, screen)) }
+        addView(LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(text(15f, bold = true).apply { text = title })
+            addView(text(13f).apply { text = about; setTextColor(soft) })
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        addView(ImageView(context).apply { setImageResource(R.drawable.ic_set_chevron); imageTintList = android.content.res.ColorStateList.valueOf(soft) }, LinearLayout.LayoutParams(dp(20), dp(20)))
+    }
+
     private fun header() = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
@@ -172,8 +166,8 @@ class MainActivity : NiroScreen() {
         addView(LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), 0, 0, 0)
-            addView(text(20f, bold = true).apply { text = applicationInfo.loadLabel(packageManager) })
-            addView(text(13.5f).apply { text = "Your phone, on your computer"; setTextColor(soft) })
+            addView(text(22f, bold = true).apply { text = applicationInfo.loadLabel(packageManager) })
+            addView(text(13f).apply { text = "Your phone, on your computer"; setTextColor(soft) })
         })
     }
 
@@ -184,6 +178,7 @@ class MainActivity : NiroScreen() {
         showServers()
         agentsRow.visibility = if (dev.niro.phone.direct.DirectAgents.available && dev.niro.phone.direct.DirectAgents.reachable(this)) View.VISIBLE else View.GONE
         meetingRow.visibility = if (dev.niro.phone.direct.DirectMeeting.live && dev.niro.phone.direct.DirectAgents.reachable(this)) View.VISIBLE else View.GONE
+        doors.visibility = if (agentsRow.visibility == View.VISIBLE || meetingRow.visibility == View.VISIBLE) View.VISIBLE else View.GONE
         // A pairing link opened while a computer is connected waits behind it: what's connected comes first.
         val pairing = PendingPairing.current?.takeUnless { it.expired }
         val paired = DirectKeys.paired(this)
@@ -270,14 +265,14 @@ class MainActivity : NiroScreen() {
     /** Niro's issues, not Nearside's: problems with this fork go to its own repository. */
     private fun help() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = rounded(surface, 22)
-        setPadding(dp(18), dp(12), dp(16), dp(12))
+        background = rounded(surface, 20)
+        setPadding(dp(16), dp(12), dp(16), dp(12))
         isClickable = true
         isFocusable = true
         contentDescription = "Report a problem. Open an issue for Niro Control on GitHub. Opens in your browser."
         setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/nerufuyo/niro-control/issues"))) }
         addView(text(15f, bold = true).apply { text = "Report a problem" })
-        addView(text(13.5f).apply { text = "Open an issue for Niro Control on GitHub."; setTextColor(soft) })
+        addView(text(13f).apply { text = "Open an issue for Niro Control on GitHub."; setTextColor(soft) })
     }
 
     /** Each server: a dot (green fine, amber nearly full, red unreachable), its name and its reading. */
@@ -293,7 +288,7 @@ class MainActivity : NiroScreen() {
             val colour = when { !server.optBoolean("ok") -> 0xFFFF453A.toInt(); server.optBoolean("warn") -> 0xFFFF9F0A.toInt(); else -> 0xFF30D158.toInt() }
             val line = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
-                setPadding(dp(18), dp(12), dp(16), dp(12))
+                setPadding(dp(16), dp(12), dp(16), dp(12))
                 contentDescription = "${server.optString("name")}: ${server.optString("line")}"
             }
             line.addView(View(this).apply { background = rounded(colour, 5) }, LinearLayout.LayoutParams(dp(10), dp(10)).apply { topMargin = dp(6) })
@@ -301,11 +296,11 @@ class MainActivity : NiroScreen() {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(14), 0, dp(8), 0)
                 addView(text(15f, bold = true).apply { text = server.optString("name") })
-                addView(text(13.5f).apply { text = server.optString("line"); setTextColor(soft) })
+                addView(text(13f).apply { text = server.optString("line"); setTextColor(soft) })
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             serverList.addView(line)
             if (i < list.length() - 1) serverList.addView(View(this).apply { setBackgroundColor(divider) },
-                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply { marginStart = dp(42) })
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply { marginStart = dp(40) })
         }
     }
 
@@ -325,7 +320,7 @@ class MainActivity : NiroScreen() {
             val line = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(18), dp(12), dp(16), dp(12))
+                setPadding(dp(16), dp(12), dp(16), dp(12))
                 contentDescription = "${computer.name}, ${setup.lowercase()}, ${if (computer.connected) "connected" else "not connected right now"}"
             }
             line.addView(ImageView(this).apply { setImageResource(if (computer.connected) R.drawable.ic_status_ok else R.drawable.ic_status_off) },
@@ -334,7 +329,7 @@ class MainActivity : NiroScreen() {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(14), 0, dp(8), 0)
                 addView(text(15f, bold = true).apply { text = if (computer.owner) "${computer.name} · Owner" else computer.name })
-                addView(text(13.5f).apply {
+                addView(text(13f).apply {
                     text = if (computer.connected) setup else "$setup. Not connected right now."
                     setTextColor(soft)
                 })
@@ -343,7 +338,7 @@ class MainActivity : NiroScreen() {
             // What can be done with it: its screen, if it shares it, and unpairing.
             val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(54), 0, dp(16), dp(14)) }
             computer.screen?.let { port ->
-                actions.addView(pill("Open screen", brick = true) { openScreen(port) }.apply { contentDescription = "Open ${computer.name}'s screen" },
+                actions.addView(pill("Open screen", main = true) { openScreen(port) }.apply { contentDescription = "Open ${computer.name}'s screen" },
                     LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(10) })
             }
             actions.addView(pill("Unpair", quiet = true) { unpair(computer.fingerprint, computer.name) })
@@ -422,8 +417,8 @@ class MainActivity : NiroScreen() {
         line.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), 0, dp(8), 0)
-            addView(text(16f, bold = true).apply { text = title; if (quiet) setTextColor(soft) })
-            if (!quiet) addView(text(14f).apply { text = if (ok) okText else todoText; setTextColor(soft); setPadding(0, dp(2), 0, 0) })
+            addView(text(15f, bold = true).apply { text = title; if (quiet) setTextColor(soft) })
+            if (!quiet) addView(text(13f).apply { text = if (ok) okText else todoText; setTextColor(soft); setPadding(0, dp(2), 0, 0) })
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         if ((!ok || keepAction) && action != null) line.addView(pill(action.first, onClick = action.second))
         lines += ok to line

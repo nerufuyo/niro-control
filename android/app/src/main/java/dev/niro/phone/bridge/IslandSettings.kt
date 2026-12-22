@@ -42,7 +42,14 @@ class IslandSettings(context: Context) {
         get() = Profile.named(prefs.getString("profile", null))
         set(value) = prefs.edit().putString("profile", value.name).apply()
 
-    fun on(feature: Feature) = feature !in profile.off && chosen(feature)
+    /** Calls and timers only from 22:00 to 06:00. shortcut: takes hold at the next thing shown or screen turned on, an alarm if that is too late. */
+    var quietNights: Boolean
+        get() = prefs.getBoolean("quiet-nights", false)
+        set(value) = prefs.edit().putBoolean("quiet-nights", value).apply()
+    /** The profile that counts now: [profile], or sleep's in a quiet night. */
+    val current get() = Profile.at(java.time.LocalTime.now().hour, quietNights, profile)
+
+    fun on(feature: Feature) = feature !in current.off && chosen(feature)
     /** The person's own switch, whatever the profile says. */
     fun chosen(feature: Feature) = prefs.getBoolean(feature.key, feature.default)
     fun set(feature: Feature, value: Boolean) = prefs.edit().putBoolean(feature.key, value).apply()
@@ -58,7 +65,7 @@ class IslandSettings(context: Context) {
         set(value) = prefs.edit().putBoolean("always", value).apply()
 
     /** Whether the empty pill stays now: the person's switch, and the profile. */
-    fun idle() = always && profile.idle
+    fun idle() = always && current.idle
 
     /** Whether sign-in codes are masked now. */
     fun masksCodes() = hideCode || profile.hideContent
@@ -67,6 +74,11 @@ class IslandSettings(context: Context) {
     var below: Boolean
         get() = prefs.getBoolean("below", false)
         set(value) = prefs.edit().putBoolean("below", value).apply()
+
+    /** Nothing grows, slides or dances: each change is there at once. */
+    var calm: Boolean
+        get() = prefs.getBoolean("calm", false)
+        set(value) = prefs.edit().putBoolean("calm", value).apply()
 
     /** A small tap felt on a long press, a swipe to another activity, and a finished timer. */
     var haptics: Boolean
