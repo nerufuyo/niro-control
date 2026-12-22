@@ -35,7 +35,7 @@ Adapters (each separate, each with its own off switch):
 - **Solid when it must be**: surfaces are fully opaque in safe mode and the Solid preset; with GNOME high contrast the stylesheet is unloaded and GNOME's own look is left alone; reduced motion needs nothing because the stylesheet has no motion.
 - **Accent and tint**: the Look accent colours the checked toggles, the focused menu item and sliders; the Look tint is the dark surface colour when it is dark.
 - Verified in a headless shell with the stock Yaru shell, light and dark (`scripts/shell-shots.sh`, `reports/ui/shell`, `reports/ui/shell-dark`) and by `tests/shell/niroSync.sh`. **Not verified**: your own shell theme (MacTahoe-Dark), the date menu and the app grid in the screenshots beyond a look, workspace thumbnails beyond the radius, other extensions' surfaces.
-- Island, dock and search already follow the shared opacity, tint and accent; their corner radii and shadows were not changed here.
+- Island, dock and search follow the shared opacity, tint and accent. Every surface takes its text sizes (12, 13, 15, 22 px) and corners (28 a surface, 20 a panel, 12 a card, 8 inside a card) from one set; `tests/island/designTokens.test.js` keeps the stylesheets on it.
 
 ## 2.1 additions
 

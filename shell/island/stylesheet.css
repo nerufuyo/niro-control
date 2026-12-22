@@ -2,7 +2,9 @@
 /* Copyright (C) 2026 zickrian */
 
 /* Island. island.js draws the island black; this styles what sits on it (see docs/product-spec.md).
- * A dark palette: surfaces #1c1c1e #2c2c2e #3a3a3c; accents #30d158 #ff453a #E8472B #ff9f0a #5e5ce6. */
+ * One set of values (tests/island/designTokens.test.js holds it): text 12, 13, 15 or 22 px; corners 12 (a card), 8 (inside one) or round;
+ * surfaces #1c1c1e #2c2c2e #3a3a3c #48484a; white text at 100, 70, 55 and 46% on black, 100, 80, 70 and 64% on glass. The accent
+ * #E8472B marks what is on, chosen or in progress; #30d158 #ff453a #ff9f0a are signals only. */
 
 /* ── Shared ───────────────────────────────────────────── */
 
@@ -29,7 +31,7 @@
 }
 
 .island-button:hover { background-color: rgba(255, 255, 255, 0.12); }
-.island-button:active { background-color: rgba(255, 255, 255, 0.2); }
+.island-button:active { background-color: rgba(255, 255, 255, 0.22); }
 .island-button:focus { color: #ffffff; }
 
 .island-button-flat { background-color: transparent; }
@@ -57,18 +59,14 @@
 .island-pill-small:hover { background-color: #3a3a3c; }
 .island-pill-small:active { background-color: #48484a; }
 
-/* An alert's one thing to do now (Join), in the accent colour. */
-.island-pill-accent { background-color: #E8472B; }
-.island-pill-accent:hover { background-color: #F2603F; }
-.island-pill-accent:active { background-color: #C93A20; }
 
 .island-art { background-color: #2c2c2e; }
-.island-art-placeholder { color: rgba(255, 255, 255, 0.4); }
+.island-art-placeholder { color: rgba(255, 255, 255, 0.46); }
 
 .island-level {
   height: 5px;
   border-radius: 3px;
-  background-color: rgba(255, 255, 255, 0.18);
+  background-color: rgba(255, 255, 255, 0.16);
 }
 
 .island-level-fill { border-radius: 3px; background-color: #ffffff; }
@@ -77,9 +75,9 @@
 .island-bar { width: 3px; border-radius: 2px; background-color: #ffffff; }
 
 .island-empty { spacing: 4px; }
-.island-empty-icon { color: rgba(255, 255, 255, 0.35); padding-bottom: 4px; }
+.island-empty-icon { color: rgba(255, 255, 255, 0.46); padding-bottom: 4px; }
 .island-empty-title { font-size: 15px; font-weight: 600; letter-spacing: -0.1px; }
-.island-empty-hint { font-size: 12px; color: rgba(255, 255, 255, 0.5); }
+.island-empty-hint { font-size: 12px; color: rgba(255, 255, 255, 0.55); }
 
 .island-entry {
   color: #ffffff;
@@ -89,12 +87,12 @@
   border: none;
   background-color: #1c1c1e;
   caret-color: #E8472B;
-  selection-background-color: rgba(10, 132, 255, 0.5);
+  selection-background-color: rgba(255, 255, 255, 0.28);
   selected-color: #ffffff;
 }
 
 .island-entry:focus { background-color: #2c2c2e; }
-.island-entry StLabel.hint-text { color: rgba(255, 255, 255, 0.45); }
+.island-entry StLabel.hint-text { color: rgba(255, 255, 255, 0.46); }
 
 /* Blur my Shell restyles every entry in the shell from an ancestor, with
  * !important (light entries on a black island); the island's keep theirs. */
@@ -103,7 +101,7 @@
   background-color: #2c2c2e !important;
   box-shadow: none !important;
 }
-#islandIsland .island-entry StLabel.hint-text { color: rgba(255, 255, 255, 0.45) !important; }
+#islandIsland .island-entry StLabel.hint-text { color: rgba(255, 255, 255, 0.46) !important; }
 
 /* ── Top bar ──────────────────────────────────────────── */
 
@@ -165,13 +163,13 @@
 .island-compact-start { padding-right: 44px; }
 .island-compact-end { padding-left: 44px; }
 
-.island-compact-clock { font-size: 17px; font-weight: 600; letter-spacing: -0.2px; }
+.island-compact-clock { font-size: 15px; font-weight: 600; letter-spacing: -0.2px; }
 .island-compact-clock-box { spacing: 6px; }
 /* AM or PM after the time with a 12-hour clock: 80% of its size, a little dimmer, a space's width from it. */
 .island-compact-clock-row { spacing: 4px; }
-.island-compact-meridiem { font-size: 13.6px; font-weight: 600; color: rgba(255, 255, 255, 0.72); }
+.island-compact-meridiem { font-size: 12px; font-weight: 600; color: rgba(255, 255, 255, 0.7); }
 /* The day before the time (Settings): as large, quieter, a little further from it than AM or PM. */
-.island-compact-date { font-size: 17px; font-weight: 500; letter-spacing: -0.2px; margin-right: 2px; color: rgba(255, 255, 255, 0.7); }
+.island-compact-date { font-size: 15px; font-weight: 500; letter-spacing: -0.2px; margin-right: 2px; color: rgba(255, 255, 255, 0.7); }
 
 /* Inside the top bar everything is sized like the bar's own text. */
 .island-compact-in-bar .island-compact-start { padding-right: 28px; }
@@ -219,7 +217,7 @@
 /* The closed island's right side: its sign, then the privacy dots. */
 .island-compact-trail { spacing: 6px; }
 /* As large as the clock and on its line: the two times read as one row. */
-.island-compact-second-time { font-size: 17px; font-weight: 600; letter-spacing: -0.2px; }
+.island-compact-second-time { font-size: 15px; font-weight: 600; letter-spacing: -0.2px; }
 .island-compact-in-bar .island-compact-second-time { font-size: 15px; letter-spacing: -0.1px; }
 
 /* ── Alerts (peek) ────────────────────────────────────── */
@@ -254,16 +252,16 @@
   padding: 3px 10px;
   border-radius: 999px;
 }
-.island-peek-title { font-size: 14px; font-weight: 600; }
-.island-peek-subtitle { font-size: 12px; color: rgba(255, 255, 255, 0.5); }
+.island-peek-title { font-size: 13px; font-weight: 600; }
+.island-peek-subtitle { font-size: 12px; color: rgba(255, 255, 255, 0.55); }
 .island-peek-code {
     font-family: monospace;
     font-size: 12px;
-    color: rgba(255, 255, 255, 0.9);
+    color: #ffffff;
     margin-top: 6px;
     padding: 5px 9px;
     border-radius: 8px;
-    background-color: rgba(255, 255, 255, 0.08);
+    background-color: rgba(255, 255, 255, 0.07);
 }
 /* Its buttons; the space between them is ACTIONS_SPACING in peek.js. */
 .island-peek-actions { padding-top: 10px; }
@@ -272,18 +270,18 @@
   padding: 0;
   width: 18px;
   height: 18px;
-  color: rgba(255, 255, 255, 0.85);
+  color: #ffffff;
   background-color: #3a3a3c;
   border: 1px solid rgba(255, 255, 255, 0.14);
 }
 .island-corner-close-centred { width: 22px; height: 22px; }
-.island-corner-close:hover { color: #ffffff; background-color: #4a4a4e; }
-.island-corner-close:active { background-color: #5a5a5e; }
+.island-corner-close:hover { color: #ffffff; background-color: #48484a; }
+.island-corner-close:active { background-color: #48484a; }
 .island-peek-answered { spacing: 6px; padding-top: 9px; }
 .island-peek-answered-text { font-size: 12px; font-weight: 600; }
 .island-peek-allowed { color: #30d158; }
 .island-peek-denied { color: #ff453a; }
-.island-peek-value { font-size: 20px; font-weight: 600; letter-spacing: -0.5px; }
+.island-peek-value { font-size: 22px; font-weight: 600; letter-spacing: -0.5px; }
 .island-peek-level-box { spacing: 8px; }
 .island-peek-level-text { font-size: 12px; font-weight: 600; min-width: 30px; text-align: right; }
 /* A notice: one line as tall as the closed island (peek.js). */
@@ -295,27 +293,27 @@
 .island-peek-row-line .island-peek-value { font-size: 13px; letter-spacing: 0; }
 .island-peek-row-line .island-peek-status { padding: 1px 8px; }
 .island-peek-row-line .island-peek-actions { padding-top: 0; }
-.island-peek-row-line .island-pill-small { font-size: 11px; padding: 4px 12px; }
+.island-peek-row-line .island-pill-small { font-size: 12px; padding: 4px 12px; }
 
 /* ── Voice assistant ──────────────────────────────────── */
 
 /* The orb on the left, then what was heard above the answer (voice.js sizes them to match). */
 .island-voice-row { padding: 14px 16px 20px 16px; spacing: 12px; }
 .island-voice-orb { border-radius: 999px; }
-.island-voice-heard { font-size: 12px; color: rgba(255, 255, 255, 0.5); padding-bottom: 2px; }
+.island-voice-heard { font-size: 12px; color: rgba(255, 255, 255, 0.55); padding-bottom: 2px; }
 .island-voice-text { font-size: 15px; font-weight: 500; letter-spacing: -0.1px; }
-.island-voice-text-dim { color: rgba(255, 255, 255, 0.6); }
-.island-voice-text-long { font-size: 14px; font-weight: 400; color: rgba(255, 255, 255, 0.92); }
-.island-voice-hint { font-size: 12px; color: rgba(255, 255, 255, 0.5); padding-top: 4px; }
+.island-voice-text-dim { color: rgba(255, 255, 255, 0.55); }
+.island-voice-text-long { font-size: 13px; font-weight: 400; color: #ffffff; }
+.island-voice-hint { font-size: 12px; color: rgba(255, 255, 255, 0.55); padding-top: 4px; }
 .island-voice-steps { spacing: 3px; padding-top: 5px; }
 .island-voice-step { spacing: 6px; }
-.island-voice-step-tick { color: rgba(255, 255, 255, 0.45); }
-.island-voice-step-text { font-size: 12px; color: rgba(255, 255, 255, 0.5); }
+.island-voice-step-tick { color: rgba(255, 255, 255, 0.46); }
+.island-voice-step-text { font-size: 12px; color: rgba(255, 255, 255, 0.55); }
 .island-voice-sign-in { margin-top: 10px; }
 .island-voice-heard-row { spacing: 4px; }
-.island-voice-heard-button { padding: 0; border-radius: 6px; }
-.island-voice-heard-button:hover .island-voice-heard { color: rgba(255, 255, 255, 0.75); }
-.island-voice-earlier { color: rgba(255, 255, 255, 0.5); }
+.island-voice-heard-button { padding: 0; border-radius: 8px; }
+.island-voice-heard-button:hover .island-voice-heard { color: rgba(255, 255, 255, 0.7); }
+.island-voice-earlier { color: rgba(255, 255, 255, 0.55); }
 .island-voice-still { font-size: 12px; color: rgba(255, 255, 255, 0.46); padding-top: 4px; }
 .island-voice-undo { spacing: 8px; padding-bottom: 6px; }
 .island-voice-ideas { spacing: 6px; padding-top: 8px; }
@@ -324,12 +322,12 @@
     font-weight: 600;
     padding: 4px 11px;
     border-radius: 999px;
-    color: rgba(255, 255, 255, 0.8);
-    background-color: rgba(255, 255, 255, 0.09);
+    color: #ffffff;
+    background-color: rgba(255, 255, 255, 0.07);
     border: 1px solid transparent;
 }
-.island-voice-idea:hover { color: #ffffff; background-color: rgba(255, 255, 255, 0.13); }
-.island-voice-undo-text { font-size: 12px; color: rgba(255, 255, 255, 0.6); }
+.island-voice-idea:hover { color: #ffffff; background-color: rgba(255, 255, 255, 0.12); }
+.island-voice-undo-text { font-size: 12px; color: rgba(255, 255, 255, 0.55); }
 .island-voice-undo-button { font-size: 12px; padding: 3px 10px; }
 
 /* The command card, set straight on the pill (no box of its own): what it is for, the command coloured as a
@@ -338,14 +336,14 @@
 .island-card-ended { spacing: 5px; }
 .island-card-head { spacing: 8px; }
 .island-card-title { font-size: 13px; font-weight: 600; }
-.island-card-subtitle { font-size: 12px; color: rgba(255, 255, 255, 0.5); font-feature-settings: "tnum"; }
-.island-card-terminal { padding: 8px 11px; spacing: 4px; border-radius: 10px; background-color: rgba(255, 255, 255, 0.07); }
-.island-card-ended .island-card-terminal { padding: 5px 10px; background-color: rgba(255, 255, 255, 0.05); }
+.island-card-subtitle { font-size: 12px; color: rgba(255, 255, 255, 0.55); font-feature-settings: "tnum"; }
+.island-card-terminal { padding: 8px 11px; spacing: 4px; border-radius: 8px; background-color: rgba(255, 255, 255, 0.07); }
+.island-card-ended .island-card-terminal { padding: 5px 10px; background-color: rgba(255, 255, 255, 0.07); }
 .island-card-line { spacing: 10px; }
 .island-copy-button { padding: 0; border-radius: 4px; }
 .island-copy-button:hover .island-card-command, .island-copy-button:hover .island-chat-command-text { color: #ffffff; }
 .island-card-command { font-family: monospace; font-size: 12px; }
-.island-card-output { font-family: monospace; font-size: 11px; color: rgba(255, 255, 255, 0.46); }
+.island-card-output { font-family: monospace; font-size: 12px; color: rgba(255, 255, 255, 0.46); }
 .island-card-output-failed { color: #ff6961; }
 .island-card-sweep { margin-top: 2px; }
 .island-card-foot { spacing: 8px; }
@@ -357,71 +355,65 @@
 .island-card-button-plain { padding: 5px 14px; }
 .island-card-button-box { spacing: 8px; }
 .island-card-button-label { font-size: 12px; font-weight: 600; }
-.island-card-key { font-size: 11px; font-weight: 500; padding: 0 1px; }
+.island-card-key { font-size: 12px; font-weight: 500; padding: 0 1px; }
 .island-card-ghost { color: #ffffff; }
 .island-card-ghost .island-card-key { color: rgba(255, 255, 255, 0.46); }
-.island-card-run, .island-pill-white { color: #000000; background-color: #ffffff; }
-.island-card-run:hover, .island-pill-white:hover { background-color: rgba(255, 255, 255, 0.86); }
-.island-card-run:active, .island-pill-white:active { background-color: rgba(255, 255, 255, 0.72); }
-.island-card-run .island-card-key { color: rgba(0, 0, 0, 0.45); }
 .island-card-status { spacing: 5px; }
-.island-card-status-text { font-size: 11px; font-weight: 600; font-feature-settings: "tnum"; }
+.island-card-status-text { font-size: 12px; font-weight: 600; font-feature-settings: "tnum"; }
 .island-card-done { color: #30d158; }
 .island-card-failed { color: #ff453a; }
-.island-card-denied { color: rgba(255, 255, 255, 0.5); }
+.island-card-denied { color: rgba(255, 255, 255, 0.55); }
 
 /* The conversation, above the pill. */
 .island-chat { padding: 10px 16px 0 16px; spacing: 8px; }
 .island-chat-header { spacing: 6px; }
 .island-chat-title { font-size: 12px; font-weight: 600; color: rgba(255, 255, 255, 0.46); }
 .island-chat-copied, .island-card-copied { color: #30d158; }
-.island-chat-new { padding: 5px; color: rgba(255, 255, 255, 0.75); background-color: rgba(255, 255, 255, 0.08); }
+.island-chat-new { padding: 5px; color: rgba(255, 255, 255, 0.7); background-color: rgba(255, 255, 255, 0.07); }
 .island-chat-new:hover { color: #ffffff; background-color: rgba(255, 255, 255, 0.16); }
 .island-chat-list { spacing: 10px; padding-top: 6px; padding-bottom: 4px; }
 .island-chat-scroll { -st-vfade-offset: 28px; }
-.island-chat-user { padding: 6px 12px; spacing: 5px; border-radius: 15px; background-color: rgba(255, 255, 255, 0.12); }
+.island-chat-user { padding: 6px 12px; spacing: 5px; border-radius: 12px; background-color: rgba(255, 255, 255, 0.12); }
 .island-chat-user-text { font-size: 13px; }
-.island-chat-reply { font-size: 13px; color: rgba(255, 255, 255, 0.9); }
+.island-chat-reply { font-size: 13px; color: #ffffff; }
 .island-chat-reply-row { spacing: 8px; }
-.island-chat-time { font-size: 11px; font-weight: 600; color: rgba(255, 255, 255, 0.46); font-feature-settings: "tnum"; }
+.island-chat-time { font-size: 12px; font-weight: 600; color: rgba(255, 255, 255, 0.46); font-feature-settings: "tnum"; }
 .island-chat-command { spacing: 8px; }
-.island-chat-command-text { font-family: monospace; font-size: 11px; padding: 5px 9px; border-radius: 8px; background-color: rgba(255, 255, 255, 0.06); }
+.island-chat-command-text { font-family: monospace; font-size: 12px; padding: 5px 9px; border-radius: 8px; background-color: rgba(255, 255, 255, 0.07); }
 /* As wide whatever it says, so the command beside it keeps its width. */
 .island-chat-command-status { min-width: 56px; }
-.island-chat-command-status .island-card-status-text { font-size: 11px; }
+.island-chat-command-status .island-card-status-text { font-size: 12px; }
 
 /* The round button at the row's end: 32 px with any of its icons (see ACTION_SIZE in voice.js). */
-.island-voice-action { padding: 8px; color: rgba(255, 255, 255, 0.7); background-color: rgba(255, 255, 255, 0.08); }
-.island-voice-action:hover { color: #ffffff; background-color: rgba(255, 255, 255, 0.15); }
+.island-voice-action { padding: 8px; color: rgba(255, 255, 255, 0.7); background-color: rgba(255, 255, 255, 0.07); }
+.island-voice-action:hover { color: #ffffff; background-color: rgba(255, 255, 255, 0.16); }
 .island-voice-action:active { background-color: rgba(255, 255, 255, 0.22); }
-.island-voice-stop { padding: 10px; color: #ffffff; background-color: rgba(255, 255, 255, 0.14); }
+.island-voice-stop { padding: 10px; color: #ffffff; background-color: rgba(255, 255, 255, 0.16); }
 .island-voice-send { padding: 7px; border-radius: 999px; color: #000000; background-color: #ffffff; transition-duration: 150ms; }
-.island-voice-send-mic { color: #ffffff; background-color: rgba(255, 255, 255, 0.14); }
-.island-voice-send-mic:hover { background-color: rgba(255, 255, 255, 0.24); }
 
 /* The typed request: a quiet field, no accent ring (GNOME's and Blur my Shell's, with !important). */
 #islandIsland .island-voice-entry,
 #islandIsland .island-voice-entry:hover,
 #islandIsland .island-voice-entry:focus,
 #islandIsland .island-voice-entry:focus:hover {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   min-height: 0;
   padding: 4px 4px 4px 16px;
   border-radius: 999px;
   color: #ffffff !important;
-  background-color: rgba(255, 255, 255, 0.09) !important;
+  background-color: rgba(255, 255, 255, 0.12) !important;
   border: 1px solid transparent !important;
   box-shadow: none !important;
   caret-color: #ffffff;
-  selection-background-color: rgba(255, 255, 255, 0.28);
+  selection-background-color: rgba(255, 255, 255, 0.3);
   selected-color: #ffffff;
 }
 #islandIsland .island-voice-entry:focus,
 #islandIsland .island-voice-entry:focus:hover { border: 1px solid rgba(255, 255, 255, 0.16) !important; }
-#islandIsland .island-voice-entry StLabel.hint-text { color: rgba(255, 255, 255, 0.45) !important; }
+#islandIsland .island-voice-entry StLabel.hint-text { color: rgba(255, 255, 255, 0.46) !important; }
 .island-compact-warning { color: #ff453a; }
-.island-header-mic { padding: 4px; color: rgba(255, 255, 255, 0.6); }
+.island-header-mic { padding: 4px; color: rgba(255, 255, 255, 0.55); }
 .island-header-mic:hover { color: #ffffff; }
 
 /* ── Expanded: frame ──────────────────────────────────── */
@@ -442,8 +434,8 @@
 
 /* The open tab sits on a dark grey pill; no outlines. */
 .island-tab:hover,
-.island-tab:focus { background-color: rgba(255, 255, 255, 0.05); color: #ffffff; }
-.island-tab:checked { background-color: rgba(255, 255, 255, 0.09); }
+.island-tab:focus { background-color: rgba(255, 255, 255, 0.07); color: #ffffff; }
+.island-tab:checked { background-color: rgba(255, 255, 255, 0.07); }
 .island-tab-box { spacing: 0; min-height: 18px; }
 /* The gap from the icon is the name's own margin, so a closed name takes no room (expanded.js). Its 17 px
  * line plus 1: every tab an even 26 px, centred to the pixel in the bar, the name on the clock's line. */
@@ -454,14 +446,14 @@
   width: 6px;
   height: 6px;
   border-radius: 3px;
-  background-color: #ff453a;
+  background-color: #E8472B;
 }
-.island-header-date { font-size: 13px; color: rgba(255, 255, 255, 0.9); }
+.island-header-date { font-size: 13px; color: #ffffff; }
 .island-header-time { font-size: 13px; font-weight: 600; }
 .island-header-time-box { spacing: 3px; }
-.island-header-meridiem { font-size: 10.4px; font-weight: 600; color: rgba(255, 255, 255, 0.72); }
-.island-header-settings { padding: 4px; color: rgba(255, 255, 255, 0.6); }
-.island-header-settings:hover { color: #ffffff; background-color: rgba(255, 255, 255, 0.1); }
+.island-header-meridiem { font-size: 12px; font-weight: 600; color: rgba(255, 255, 255, 0.7); }
+.island-header-settings { padding: 4px; color: rgba(255, 255, 255, 0.55); }
+.island-header-settings:hover { color: #ffffff; background-color: rgba(255, 255, 255, 0.12); }
 .island-header-status { spacing: 10px; }
 
 .island-recording-pill {
@@ -482,16 +474,16 @@
 .island-player { spacing: 4px; }
 .island-player-side { spacing: 4px; }
 .island-player-volume { spacing: 6px; width: 170px; }
-.island-player-volume .island-button { padding: 3px; color: rgba(255, 255, 255, 0.75); }
+.island-player-volume .island-button { padding: 3px; color: rgba(255, 255, 255, 0.7); }
 .island-player-lines { padding-top: 2px; }
-.island-player-line { font-size: 14px; font-weight: 700; color: #ffffff; }
+.island-player-line { font-size: 13px; font-weight: 700; color: #ffffff; }
 .island-player-line.next { font-size: 12px; font-weight: 500; color: rgba(255, 255, 255, 0.55); }
 .island-wave { color: #ffffff; }
 .island-player-modes { spacing: 2px; }
-.island-player-modes .island-button { padding: 5px; color: rgba(255, 255, 255, 0.75); }
+.island-player-modes .island-button { padding: 5px; color: rgba(255, 255, 255, 0.7); }
 .island-player-top { spacing: 14px; }
 .island-player-texts { spacing: 1px; }
-.island-track-title { font-size: 17px; font-weight: 600; letter-spacing: -0.2px; }
+.island-track-title { font-size: 15px; font-weight: 600; letter-spacing: -0.2px; }
 .island-track-subtitle { font-size: 13px; color: rgba(255, 255, 255, 0.55); }
 /* The playing app's icon on the cover's corner, ringed in black. */
 .island-app-badge {
@@ -506,26 +498,25 @@
   font-size: 12px;
   font-weight: 500;
   min-width: 34px;
-  color: rgba(255, 255, 255, 0.6);
+  color: rgba(255, 255, 255, 0.55);
 }
 
 .island-time-end { text-align: right; }
 
 .island-slider { height: 16px; }
-.island-slider-track { border-radius: 2px; background-color: rgba(255, 255, 255, 0.2); }
+.island-slider-track { border-radius: 2px; background-color: rgba(255, 255, 255, 0.22); }
 .island-slider-fill { border-radius: 2px; background-color: #ffffff; }
-.island-slider-knob { border-radius: 6px; background-color: #ffffff; }
+.island-slider-knob { border-radius: 8px; background-color: #ffffff; }
 
 .island-transport { spacing: 20px; }
 .island-play { padding: 6px; }
-.island-mode-toggle.on { background-color: rgba(255, 255, 255, 0.16); }
 
 /* Volume and outputs */
 
 .island-audio-layout { spacing: 8px; padding-top: 2px; }
 /* Its speaker over the outputs' icons, the slider from where their names start (.island-output-button). */
 .island-volume-row { spacing: 6px; padding-left: 6px; }
-.island-volume-text { font-size: 12px; font-weight: 600; min-width: 46px; text-align: right; color: rgba(255, 255, 255, 0.85); }
+.island-volume-text { font-size: 12px; font-weight: 600; min-width: 46px; text-align: right; color: #ffffff; }
 .island-output-list { spacing: 4px; }
 
 .island-output-button {
@@ -536,10 +527,9 @@
 }
 
 .island-output-button:hover { background-color: #1c1c1e; }
-.island-output-button.active { background-color: #1c1c1e; }
 .island-output-row { spacing: 12px; }
 .island-output-name { font-size: 13px; font-weight: 600; }
-.island-output-detail { font-size: 12px; color: rgba(255, 255, 255, 0.5); }
+.island-output-detail { font-size: 12px; color: rgba(255, 255, 255, 0.55); }
 
 /* Lyrics: the player in a column beside the words. */
 
@@ -549,9 +539,9 @@
 .island-lyrics-side .island-player-progress { padding-top: 2px; }
 .island-lyrics-controls { spacing: 4px; }
 .island-lyrics-controls .island-transport { spacing: 14px; }
-.island-lyrics-controls .island-mode-toggle { color: rgba(255, 255, 255, 0.75); }
+.island-lyrics-controls .island-mode-toggle { color: rgba(255, 255, 255, 0.7); }
 .island-side-title { font-size: 15px; font-weight: 700; letter-spacing: -0.2px; }
-.island-side-artist { font-size: 12px; color: rgba(255, 255, 255, 0.6); }
+.island-side-artist { font-size: 12px; color: rgba(255, 255, 255, 0.55); }
 .island-side-bars { padding-top: 5px; }
 
 /* Lines fade at the edges as they scroll; room below lets the last ones
@@ -570,10 +560,10 @@
 }
 
 .island-lyric-line.plain {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   letter-spacing: 0;
-  color: rgba(255, 255, 255, 0.85);
+  color: #ffffff;
 }
 
 /* A pause in the singing. */
@@ -582,20 +572,20 @@
 
 /* No lines: loading, not found, instrumental, or the service unreachable. */
 .island-lyrics-state { spacing: 3px; }
-.island-lyrics-state-icon { color: rgba(255, 255, 255, 0.4); padding-bottom: 5px; }
+.island-lyrics-state-icon { color: rgba(255, 255, 255, 0.46); padding-bottom: 5px; }
 .island-lyrics-state-dots { padding: 4px 0 8px 0; }
 .island-lyrics-state-dots .island-lyric-dot { background-color: rgba(255, 255, 255, 0.6); }
-.island-lyrics-state-title { font-size: 14px; font-weight: 600; color: rgba(255, 255, 255, 0.85); }
+.island-lyrics-state-title { font-size: 13px; font-weight: 600; color: #ffffff; }
 .island-lyrics-state-hint { font-size: 12px; color: rgba(255, 255, 255, 0.55); }
 
 /* ── Call ─────────────────────────────────────────────── */
 
 /* The call's window; call.js rounds its corners and draws a hairline edge. */
-.island-call-preview { background-color: #1c1c1e; border-radius: 14px; }
-.island-call-preview-button { border-radius: 14px; }
+.island-call-preview { background-color: #1c1c1e; border-radius: 12px; }
+.island-call-preview-button { border-radius: 12px; }
 .island-call-preview-button:focus { color: #ffffff; }
 .island-call-placeholder { spacing: 8px; }
-.island-call-hint { font-size: 11px; font-weight: 500; color: rgba(255, 255, 255, 0.5); }
+.island-call-hint { font-size: 12px; font-weight: 500; color: rgba(255, 255, 255, 0.55); }
 
 /* Over the preview under the pointer: where a click goes. */
 .island-call-preview-hover {
@@ -607,7 +597,7 @@
 
 .island-call-side { spacing: 2px; }
 .island-call-head { spacing: 8px; }
-.island-call-name { font-size: 17px; font-weight: 600; letter-spacing: -0.2px; }
+.island-call-name { font-size: 15px; font-weight: 600; letter-spacing: -0.2px; }
 .island-call-status { spacing: 5px; padding-left: 1px; }
 .island-call-kind { font-size: 13px; color: rgba(255, 255, 255, 0.55); }
 .island-call-duration { font-size: 13px; font-weight: 600; color: #30d158; }
@@ -627,9 +617,7 @@
 
 .island-call-control:hover { background-color: #3a3a3c; }
 .island-call-control:focus { color: #ffffff; }
-.island-call-control:checked { color: #000000; background-color: #ffffff; }
-.island-call-control:checked:hover { background-color: #e6e6e6; }
-.island-call-control-label { font-size: 11px; font-weight: 500; color: rgba(255, 255, 255, 0.6); }
+.island-call-control-label { font-size: 12px; font-weight: 500; color: rgba(255, 255, 255, 0.55); }
 
 /* The Call tab's phone is green, like the call itself. */
 .island-tab-call StIcon { color: #30d158; }
@@ -637,12 +625,12 @@
 /* ── Focus ────────────────────────────────────────────── */
 
 /* The Focus page (timer.js): a ring with the time and the phase, steppers for the lengths, and Start. */
-.island-timer-time { font-size: 24px; font-weight: 600; letter-spacing: -0.5px; }
+.island-timer-time { font-size: 22px; font-weight: 600; letter-spacing: -0.5px; }
 .island-timer-phase { font-size: 12px; font-weight: 500; color: rgba(255, 255, 255, 0.55); }
 
 /* "Work  25  −  +", as a pill. */
-.island-steppers { spacing: 6px; padding: 10px 12px; border-radius: 16px; background-color: rgba(255, 255, 255, 0.07); }
-.island-stepper { padding: 3px 4px 3px 12px; spacing: 4px; border-radius: 999px; background-color: rgba(255, 255, 255, 0.08); }
+.island-steppers { spacing: 6px; padding: 10px 12px; border-radius: 12px; background-color: rgba(255, 255, 255, 0.07); }
+.island-stepper { padding: 3px 4px 3px 12px; spacing: 4px; border-radius: 999px; background-color: rgba(255, 255, 255, 0.07); }
 .island-stepper-name { font-size: 12px; font-weight: 500; color: rgba(255, 255, 255, 0.55); width: 40px; }
 .island-stepper-value { font-size: 15px; font-weight: 600; letter-spacing: -0.1px; width: 26px; text-align: right; padding-right: 6px; }
 /* The length is a field as well: quiet until the pointer is on it or it is being typed in. */
@@ -655,28 +643,26 @@
   min-height: 0;
   padding: 0 6px 0 0;
   border: none !important;
-  border-radius: 6px;
+  border-radius: 8px;
   color: #ffffff !important;
   background-color: transparent !important;
   box-shadow: none !important;
   caret-color: #ffffff;
-  selection-background-color: rgba(255, 255, 255, 0.28);
+  selection-background-color: rgba(255, 255, 255, 0.3);
   selected-color: #ffffff;
 }
-#islandIsland .island-stepper-entry:hover { background-color: rgba(255, 255, 255, 0.08) !important; }
+#islandIsland .island-stepper-entry:hover { background-color: rgba(255, 255, 255, 0.07) !important; }
 #islandIsland .island-stepper-entry:focus,
 #islandIsland .island-stepper-entry:focus:hover { background-color: rgba(255, 255, 255, 0.16) !important; }
-.island-stepper-button { padding: 8px; border-radius: 999px; color: rgba(255, 255, 255, 0.8); }
-.island-stepper-button:hover { color: #ffffff; background-color: rgba(255, 255, 255, 0.1); }
+.island-stepper-button { padding: 8px; border-radius: 999px; color: #ffffff; }
+.island-stepper-button:hover { color: #ffffff; background-color: rgba(255, 255, 255, 0.12); }
 /* While a session runs the lengths are locked (timer.js): each reads on in grey, its − / + faint. */
-#islandIsland .island-stepper-locked .island-stepper-entry { color: rgba(255, 255, 255, 0.6) !important; }
+#islandIsland .island-stepper-locked .island-stepper-entry { color: rgba(255, 255, 255, 0.55) !important; }
 
 /* Reset as tall as Start beside it. */
 .island-timer-controls { spacing: 8px; }
 .island-timer-controls .island-button-round { padding: 12px; }
-.island-start-pill { padding: 11px 24px; border-radius: 999px; color: #ffffff; background-color: #E8472B; }
-.island-start-pill:hover { background-color: #F2603F; }
-.island-start-pill:active { background-color: #C93A20; }
+.island-start-pill { padding: 11px 24px; border-radius: 999px; }
 .island-start-pill-box { spacing: 7px; }
 .island-start-pill-label { font-size: 15px; font-weight: 600; }
 
@@ -685,30 +671,29 @@
 .island-meeting-stage { spacing: 6px; }
 .island-meeting-head { spacing: 6px; height: 24px; }
 .island-meeting-body { spacing: 12px; }
-.island-meeting-dot { width: 8px; height: 8px; border-radius: 99px; background-color: #E8472B; margin-right: 2px; }
+.island-meeting-dot { width: 8px; height: 8px; border-radius: 999px; background-color: #E8472B; margin-right: 2px; }
 .island-meeting-time { font-size: 12px; font-weight: 600; color: rgba(255, 255, 255, 0.7); }
-.island-meeting-button { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; color: rgba(255, 255, 255, 0.7); }
-.island-meeting-button:hover { background-color: rgba(255, 255, 255, 0.1); color: #ffffff; }
-.island-meeting-button:checked { background-color: rgba(255, 255, 255, 0.16); color: #ffffff; }
-.island-meeting-stop { padding: 3px 11px; border-radius: 999px; font-size: 11px; font-weight: 600; color: #ffffff; background-color: #E8472B; }
-.island-meeting-stop:hover { background-color: #F2603F; }
+.island-meeting-button { padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: rgba(255, 255, 255, 0.7); }
+.island-meeting-button:hover { background-color: rgba(255, 255, 255, 0.12); color: #ffffff; }
+.island-meeting-stop { padding: 3px 11px; border-radius: 999px; font-size: 12px; font-weight: 600; background-color: #2c2c2e; }
+.island-meeting-stop:hover { background-color: #3a3a3c; }
 .island-meeting-lines, .island-meeting-notes, .island-meeting-answer-list { spacing: 5px; }
 .island-meeting-line { spacing: 6px; }
-.island-meeting-tag { font-size: 10px; font-weight: 700; color: rgba(255, 255, 255, 0.45); min-width: 30px; padding-top: 2px; }
+.island-meeting-tag { font-size: 12px; font-weight: 700; color: rgba(255, 255, 255, 0.46); min-width: 30px; padding-top: 2px; }
 .island-meeting-tag-me { color: #8DB8FF; }
-.island-meeting-text, .island-meeting-answer { font-size: 12px; color: rgba(255, 255, 255, 0.92); }
+.island-meeting-text, .island-meeting-answer { font-size: 12px; color: #ffffff; }
 .island-meeting-card { spacing: 4px; padding: 8px 10px; border-radius: 12px; background-color: rgba(255, 255, 255, 0.07); }
-.island-meeting-question, .island-meeting-section { font-size: 10px; font-weight: 700; color: rgba(255, 255, 255, 0.5); }
+.island-meeting-question, .island-meeting-section { font-size: 12px; font-weight: 700; color: rgba(255, 255, 255, 0.55); }
 #islandIsland.island-translucent .island-meeting-card { background-color: rgba(255, 255, 255, 0.1); }
 #islandIsland.island-translucent .island-meeting-question,
 #islandIsland.island-translucent .island-meeting-section,
-#islandIsland.island-translucent .island-meeting-time { color: rgba(255, 255, 255, 0.62); }
+#islandIsland.island-translucent .island-meeting-time { color: rgba(255, 255, 255, 0.64); }
 
 /* ── Lists (notifications, calendar) ──────────────────── */
 
 /* Lists fade out at an edge that scrolls on, instead of being cut. */
 .island-task-scroll { padding: 6px 0; -st-vfade-offset: 18px; }
-.island-task-add-icon { color: rgba(255, 255, 255, 0.5); padding-right: 4px; }
+.island-task-add-icon { color: rgba(255, 255, 255, 0.55); padding-right: 4px; }
 .island-task-remove { padding: 3px; color: rgba(255, 255, 255, 0.7); }
 
 /* ── Reminders ────────────────────────────────────────── */
@@ -716,10 +701,9 @@
 /* Reminders: an orange title and count (as large as the timer's caption beside it), rows of a ring and a title
  * over a hairline. A 24 px header and 24 px rows fit five whole rows in the 144 px page. */
 .island-reminders-header { height: 25px; padding: 0; spacing: 8px; }
-.island-reminders-title { font-size: 17px; font-weight: 700; color: #ffffff; letter-spacing: -0.2px; }
-.island-reminders-count { font-size: 12px; font-weight: 700; color: #ff9f0a; background-color: rgba(255, 159, 10, 0.18); padding: 1px 9px; border-radius: 99px; }
-.island-reminders-add { background-color: #ff9f0a; color: #ffffff; padding: 7px; }
-.island-reminders-add:hover { background-color: #ffb340; }
+.island-reminders-title { font-size: 15px; font-weight: 700; color: #ffffff; letter-spacing: -0.2px; }
+.island-reminders-count { font-size: 12px; font-weight: 700; color: #ffffff; background-color: rgba(232, 71, 43, 0.4); padding: 1px 9px; border-radius: 999px; }
+.island-reminders-add { padding: 7px; }
 .island-reminder-new { background-color: rgba(255, 255, 255, 0.07); border-radius: 12px; padding: 5px 10px; }
 .island-reminder-new .island-reminder-line { height: 0; background-color: transparent; }
 
@@ -736,29 +720,29 @@
   width: 10px;
   height: 10px;
   padding: 2.5px;
-  border-radius: 99px;
+  border-radius: 999px;
   border: 1.5px solid rgba(255, 255, 255, 0.32);
   transition-duration: 160ms;
 }
 
 .island-reminder-check:hover { border-color: rgba(255, 255, 255, 0.6); }
-.island-reminder-check:checked { border-color: #ff9f0a; }
+.island-reminder-check:checked { border-color: #E8472B; }
 .island-reminder-check.faint { border-color: rgba(255, 255, 255, 0.14); }
-.island-reminder-dot { border-radius: 99px; background-color: #ff9f0a; }
+.island-reminder-dot { border-radius: 999px; background-color: #E8472B; }
 
 .island-reminder-content { spacing: 6px; padding-right: 2px; }
 /* The hairline runs under the text, from the title to the edge. */
-.island-reminder-line { height: 1px; background-color: rgba(255, 255, 255, 0.1); }
+.island-reminder-line { height: 1px; background-color: rgba(255, 255, 255, 0.12); }
 .island-reminder-title { font-size: 13px; color: #ffffff; transition-duration: 200ms; }
-.island-reminder-title.done { color: rgba(255, 255, 255, 0.38); }
+.island-reminder-title.done { color: rgba(255, 255, 255, 0.46); }
 .island-reminder-strike { height: 1.5px; background-color: rgba(255, 255, 255, 0.45); }
-.island-reminder-remove { padding: 3px; border-radius: 99px; color: rgba(255, 255, 255, 0.5); }
-.island-reminder-remove:hover { color: #ffffff; background-color: rgba(255, 255, 255, 0.1); }
+.island-reminder-remove { padding: 3px; border-radius: 999px; color: rgba(255, 255, 255, 0.55); }
+.island-reminder-remove:hover { color: #ffffff; background-color: rgba(255, 255, 255, 0.12); }
 
 .island-reminders-none { spacing: 4px; padding-top: 14px; }
-.island-reminders-none-icon { color: rgba(255, 255, 255, 0.4); }
-.island-reminders-empty { font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, 0.6); }
-.island-reminders-hint { font-size: 11px; color: rgba(255, 255, 255, 0.45); }
+.island-reminders-none-icon { color: rgba(255, 255, 255, 0.46); }
+.island-reminders-empty { font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, 0.55); }
+.island-reminders-hint { font-size: 12px; color: rgba(255, 255, 255, 0.46); }
 
 /* Plain text fields, inside the row (Blur my Shell restyles entries with !important). */
 #islandIsland .island-reminder-field,
@@ -771,13 +755,13 @@
   box-shadow: none !important;
   caret-color: #ffffff;
   /* Not the theme's accent (orange on Ubuntu): a quiet selection, as the assistant's field has. */
-  selection-background-color: rgba(255, 255, 255, 0.28);
+  selection-background-color: rgba(255, 255, 255, 0.3);
   selected-color: #ffffff;
 }
 
 /* GNOME indents the placeholder (more since 49); here it lines up with the titles above. In the other
  * fields it starts just past the cursor, which would cross its first letter. */
-#islandIsland .island-reminder-field StLabel.hint-text { color: rgba(255, 255, 255, 0.45); margin-left: 0; padding-left: 0; }
+#islandIsland .island-reminder-field StLabel.hint-text { color: rgba(255, 255, 255, 0.46); margin-left: 0; padding-left: 0; }
 #islandIsland .island-entry StLabel.hint-text, #islandIsland .island-voice-entry StLabel.hint-text { margin-left: 6px; padding-left: 0; }
 /* The Calendar's on the events' titles below it, as the Reminders' field is. */
 #islandIsland .island-cal-add StLabel.hint-text { margin-left: 0; }
@@ -787,24 +771,24 @@
 /* The month, as a calendar widget shows it. */
 .island-cal-month { width: 196px; spacing: 2px; }
 .island-cal-month-header { spacing: 0; padding-bottom: 2px; }
-.island-cal-month-title { padding: 1px 4px; border-radius: 6px; }
-.island-cal-month-title:hover { background-color: rgba(255, 255, 255, 0.06); }
+.island-cal-month-title { padding: 1px 4px; border-radius: 8px; }
+.island-cal-month-title:hover { background-color: rgba(255, 255, 255, 0.07); }
 .island-cal-month-title-box { spacing: 5px; }
 /* No letter-spacing: St rounds it to whole pixels (none at 100%, 1px at 200%), and Pango then cut the
  * name at the width St measured for it ("OCTOB…"). */
-.island-cal-month-name { font-size: 12px; font-weight: 700; color: #ff453a; }
-.island-cal-year { font-size: 12px; font-weight: 600; color: rgba(255, 255, 255, 0.5); }
-.island-cal-arrow { padding: 4px; color: rgba(255, 255, 255, 0.75); }
+.island-cal-month-name { font-size: 12px; font-weight: 700; color: #ffffff; }
+.island-cal-year { font-size: 12px; font-weight: 600; color: rgba(255, 255, 255, 0.55); }
+.island-cal-arrow { padding: 4px; color: rgba(255, 255, 255, 0.7); }
 
 .island-cal-weekdays { padding-bottom: 1px; }
 .island-cal-weekday {
   width: 28px;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   text-align: center;
   color: rgba(255, 255, 255, 0.55);
 }
-.island-cal-weekday.weekend { color: rgba(255, 255, 255, 0.5); }
+.island-cal-weekday.weekend { color: rgba(255, 255, 255, 0.55); }
 
 .island-cal-cell { width: 28px; }
 
@@ -812,18 +796,17 @@
   width: 19px;
   height: 19px;
   border-radius: 10px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: #ffffff;
   transition-duration: 120ms;
 }
 
 .island-cal-day:hover { background-color: rgba(255, 255, 255, 0.12); }
-.island-cal-day:focus { background-color: rgba(255, 255, 255, 0.1); color: #ffffff; }
+.island-cal-day:focus { background-color: rgba(255, 255, 255, 0.12); color: #ffffff; }
 .island-cal-day.weekend { color: rgba(255, 255, 255, 0.55); }
 .island-cal-day.selected { background-color: rgba(255, 255, 255, 0.22); }
-.island-cal-day.today { background-color: #ff453a; font-weight: 700; }
-.island-cal-day.today:hover { background-color: #ff5f55; }
+.island-cal-day.today, .island-cal-day.today:hover { background-color: #E8472B; font-weight: 700; }
 /* Six weeks in a month have 17 px rows: smaller days, still round. */
 .island-cal-six-weeks .island-cal-day { width: 17px; height: 17px; border-radius: 9px; }
 /* A taller page (Settings → Size: Large): larger days, as many weeks in its rows. */
@@ -846,10 +829,10 @@
 /* The day's events. */
 .island-cal-agenda { spacing: 5px; }
 .island-cal-day-header { spacing: 8px; }
-.island-cal-day-name { font-size: 14px; font-weight: 600; letter-spacing: -0.1px; }
+.island-cal-day-name { font-size: 13px; font-weight: 600; letter-spacing: -0.1px; }
 
 .island-cal-today {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   padding: 2px 9px;
   border-radius: 999px;
@@ -865,14 +848,14 @@
 /* The end of the add field: when the line takes place, then the calendar chip. */
 .island-cal-field-end { spacing: 8px; }
 .island-cal-preview { font-size: 12px; font-weight: 500; color: rgba(255, 255, 255, 0.55); font-feature-settings: "tnum"; }
-.island-cal-target { spacing: 5px; padding: 2px 7px 2px 6px; border-radius: 999px; background-color: rgba(255, 255, 255, 0.08); }
+.island-cal-target { spacing: 5px; padding: 2px 7px 2px 6px; border-radius: 999px; background-color: rgba(255, 255, 255, 0.07); }
 .island-cal-target:hover, .island-cal-target:checked { background-color: rgba(255, 255, 255, 0.16); }
 .island-cal-target-dot { width: 7px; height: 7px; border-radius: 4px; }
-.island-cal-target-name { font-size: 11px; font-weight: 600; color: rgba(255, 255, 255, 0.8); max-width: 96px; }
+.island-cal-target-name { font-size: 12px; font-weight: 600; color: #ffffff; max-width: 96px; }
 .island-cal-target-arrow { color: rgba(255, 255, 255, 0.55); }
 /* The calendars to pick from, a row each: colour, name, its account in grey, a tick. */
 .island-cal-target-row { border-radius: 8px; padding: 5px 10px; }
-.island-cal-target-row:hover { background-color: rgba(255, 255, 255, 0.06); }
+.island-cal-target-row:hover { background-color: rgba(255, 255, 255, 0.07); }
 .island-cal-target-row-box { spacing: 8px; }
 .island-cal-target-row-name { font-size: 13px; font-weight: 600; }
 .island-cal-target-row-account { font-size: 12px; color: rgba(255, 255, 255, 0.46); max-width: 190px; }
@@ -886,7 +869,7 @@
   spacing: 8px;
   padding: 0 8px 0 10px;
   min-height: 26px;
-  border-radius: 7px;
+  border-radius: 8px;
   background-color: rgba(255, 255, 255, 0.07);
 }
 
@@ -895,58 +878,55 @@
 /* Kept in Island until its calendar is in reach: a ring of that one's colour. */
 .island-cal-event-dot.waiting { width: 4px; height: 4px; border: 1.5px solid transparent; background-color: transparent; }
 .island-cal-event-title { font-size: 13px; font-weight: 600; }
-.island-cal-event-time { font-size: 11px; font-weight: 500; color: rgba(255, 255, 255, 0.65); }
+.island-cal-event-time { font-size: 12px; font-weight: 500; color: rgba(255, 255, 255, 0.7); }
 /* World clocks, in place of the events: as their rows, untinted. */
 .island-cal-world-toggle { padding: 4px; border-radius: 999px; transition-duration: 120ms; }
-.island-cal-world-toggle:hover { background-color: rgba(255, 255, 255, 0.1); }
-.island-cal-world-toggle:checked { background-color: rgba(255, 255, 255, 0.18); }
+.island-cal-world-toggle:hover { background-color: rgba(255, 255, 255, 0.12); }
 .island-cal-world-row {
   spacing: 8px;
   padding: 0 10px;
   min-height: 26px;
-  border-radius: 7px;
+  border-radius: 8px;
   background-color: rgba(255, 255, 255, 0.07);
 }
-.island-cal-world-icon { icon-size: 16px; color: rgba(255, 255, 255, 0.9); }
+.island-cal-world-icon { icon-size: 16px; color: #ffffff; }
 .island-cal-world-city { font-size: 13px; font-weight: 600; }
-.island-cal-world-meta { font-size: 11px; font-weight: 500; color: rgba(255, 255, 255, 0.55); }
+.island-cal-world-meta { font-size: 12px; font-weight: 500; color: rgba(255, 255, 255, 0.55); }
 .island-cal-world-time { font-size: 13px; font-weight: 600; font-feature-settings: "tnum"; }
 .island-cal-world-strip {
   padding: 3px 2px 0 2px;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
   transition-duration: 120ms;
 }
-.island-cal-world-strip:hover .island-cal-world-chip-city { color: rgba(255, 255, 255, 0.8); }
+.island-cal-world-strip:hover .island-cal-world-chip-city { color: #ffffff; }
 .island-cal-world-strip-box { spacing: 14px; }
 .island-cal-world-chip { spacing: 5px; }
-.island-cal-world-chip-city { font-size: 11px; font-weight: 500; color: rgba(255, 255, 255, 0.55); }
-.island-cal-world-chip-time { font-size: 11px; font-weight: 600; font-feature-settings: "tnum"; }
+.island-cal-world-chip-city { font-size: 12px; font-weight: 500; color: rgba(255, 255, 255, 0.55); }
+.island-cal-world-chip-time { font-size: 12px; font-weight: 600; font-feature-settings: "tnum"; }
 .island-cal-empty { font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, 0.55); }
-.island-cal-accounts { font-size: 12px; color: rgba(10, 132, 255, 1); padding: 4px 8px; border-radius: 8px; }
-.island-cal-accounts:hover { background-color: rgba(255, 255, 255, 0.08); }
+.island-cal-accounts { font-size: 12px; color: rgba(255, 255, 255, 0.7); padding: 4px 8px; border-radius: 8px; }
+.island-cal-accounts:hover { background-color: rgba(255, 255, 255, 0.07); }
 .island-cal-accounts:focus { color: #ffffff; }
 
 /* ── Notifications ────────────────────────────────────── */
 
 /* As the rows' insides: the heading over their icons, Clear over their times. */
 .island-notifications-bar { spacing: 6px; padding: 0 10px 6px 10px; }
-.island-notifications-heading { font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, 0.6); }
+.island-notifications-heading { font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, 0.55); }
 .island-notifications-clear { font-size: 12px; font-weight: 600; padding: 5px 12px; }
-.island-dnd-toggle:checked { color: #ffffff; background-color: #5e5ce6; }
-.island-dnd-toggle:checked:hover { background-color: #6e6cf0; }
 .island-notifications-dnd-note { spacing: 6px; padding: 0 10px 8px 10px; }
-.island-notifications-dnd-text { font-size: 12px; color: rgba(255, 255, 255, 0.5); }
+.island-notifications-dnd-text { font-size: 12px; color: rgba(255, 255, 255, 0.55); }
 .island-notification-list { spacing: 6px; padding-bottom: 8px; }
 
 /* A card each, apart from the next: the app's icon, who in white and what in grey under it, then when;
  * its buttons under them. */
 .island-notification-row {
   border-radius: 12px;
-  background-color: rgba(255, 255, 255, 0.05);
+  background-color: rgba(255, 255, 255, 0.07);
   transition-duration: 120ms;
 }
 
-.island-notification-row:hover { background-color: rgba(255, 255, 255, 0.09); }
+.island-notification-row:hover { background-color: rgba(255, 255, 255, 0.12); }
 .island-notification { spacing: 10px; padding: 8px 10px; }
 .island-notification-texts { spacing: 2px; }
 .island-notification-title { font-size: 13px; font-weight: 600; }
@@ -954,20 +934,20 @@
 .island-notification-tools { spacing: 6px; }
 /* A notification's buttons, under its line, from where the title starts. */
 .island-notification-actions { padding-top: 6px; }
-.island-notification-action { font-size: 11px; padding: 3px 10px; }
+.island-notification-action { font-size: 12px; padding: 3px 10px; }
 .island-notification-dismiss { padding: 4px; border-radius: 999px; color: rgba(255, 255, 255, 0.7); background-color: #3a3a3c; }
 
 /* A system notification's symbolic icon, on a tile the size of an app icon. */
 .island-notification-glyph {
   width: 20px;
   height: 20px;
-  border-radius: 6px;
+  border-radius: 8px;
   background-color: #2c2c2e;
   color: #ffffff;
 }
 .island-notification-time { font-size: 12px; color: rgba(255, 255, 255, 0.46); padding-left: 8px; }
 
-.island-dnd-moon { color: rgba(255, 255, 255, 0.85); }
+.island-dnd-moon { color: #ffffff; }
 
 /* ── Shelf ────────────────────────────────────────────── */
 
@@ -990,17 +970,14 @@
   font-weight: 600;
   padding: 3px 10px;
   border-radius: 999px;
-  color: rgba(255, 255, 255, 0.6);
+  color: rgba(255, 255, 255, 0.55);
   transition-duration: 120ms;
 }
 
-.island-segment:hover { color: #ffffff; background-color: rgba(255, 255, 255, 0.05); }
+.island-segment:hover { color: #ffffff; background-color: rgba(255, 255, 255, 0.07); }
 .island-segment:checked {
   color: #ffffff;
-  background-gradient-direction: vertical;
-  background-gradient-start: #4a4a4d;
-  background-gradient-end: #3a3a3c;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+  background-color: #3a3a3c;
 }
 /* Icons in segments as tall as the text ones (13 + 5 + 5 = 23): the filters and the tabs line up at 29. */
 .island-segmented-icons .island-segment { padding: 5px 7px; }
@@ -1027,19 +1004,19 @@
   color: #ffffff;
 }
 
-.island-clip:hover { background-color: #242426; }
+.island-clip:hover { background-color: #2c2c2e; }
 /* The keyboard's choice, for Enter to paste. */
-.island-clip:selected { border-color: #ffffff; }
+.island-clip:selected { border-color: #E8472B; }
 
 .island-clip-header { padding: 7px 9px; spacing: 5px; }
-.island-clip-age { font-size: 12px; color: rgba(255, 255, 255, 0.5); }
+.island-clip-age { font-size: 12px; color: rgba(255, 255, 255, 0.55); }
 .island-clip-body { padding: 28px 10px 8px 10px; spacing: 2px; }
 .island-clip-text { font-size: 12px; }
 .island-clip-code { font-family: monospace; font-size: 12px; }
 .island-clip-host { font-size: 13px; font-weight: 700; }
 .island-clip-url { font-size: 12px; color: rgba(255, 255, 255, 0.55); }
 .island-clip-file-name { font-size: 12px; font-weight: 600; padding-top: 4px; }
-.island-clip-subtle { font-size: 12px; color: rgba(255, 255, 255, 0.5); }
+.island-clip-subtle { font-size: 12px; color: rgba(255, 255, 255, 0.55); }
 
 /* Images fill the card; header and size sit on dark pills over them. */
 .island-clip-thumb { border-radius: 12px; background-size: cover; background-color: #2c2c2e; }
@@ -1051,11 +1028,11 @@
 }
 
 .island-clip-badge { margin: 5px; padding: 2px 6px; border-radius: 999px; background-color: rgba(0, 0, 0, 0.6); }
-.island-clip-badge-label { font-size: 11px; font-weight: 600; }
+.island-clip-badge-label { font-size: 12px; font-weight: 600; }
 
 .island-clip-actions { padding: 5px; spacing: 4px; }
 .island-clip-action { padding: 4px; background-color: #3a3a3c; }
-.island-clip-action:hover { background-color: #4a4a4c; }
+.island-clip-action:hover { background-color: #48484a; }
 
 .island-clip-feedback { border-radius: 12px; background-color: rgba(28, 28, 30, 0.95); }
 .island-clip-feedback-label { font-size: 12px; font-weight: 700; padding-top: 4px; }
@@ -1064,7 +1041,7 @@
  * style.css mirrors these sizes and colours so the two look the same. */
 
 /* While a file is on its way, a dashed outline (drawn in files.js) marks it as one rounded area. */
-.island-shelf-files { border-radius: 16px; }
+.island-shelf-files { border-radius: 12px; }
 
 /* In 1 px at the sides, as the helper's row inside its drop area's 1 px border (crates/island-shelf/src/style.css): the
  * window's tiles land on these exactly. */
@@ -1072,13 +1049,13 @@
 
 .island-shelf-tile {
   padding: 6px 0;
-  border-radius: 14px;
+  border-radius: 12px;
   color: #ffffff;
   transition-duration: 120ms;
 }
 
 .island-shelf-tile:hover { background-color: #1c1c1e; }
-.island-shelf-tile:focus { background-color: rgba(255, 255, 255, 0.1); }
+.island-shelf-tile:focus { background-color: rgba(255, 255, 255, 0.12); }
 .island-shelf-tile-box { spacing: 4px; }
 /* Two lines high, a shorter name in the middle, as the drag-and-drop helper's (crates/island-shelf). */
 .island-shelf-name { font-size: 12px; text-align: center; }
@@ -1094,12 +1071,12 @@
 /* Always there, so a file can always be taken off the shelf. */
 .island-shelf-remove {
   padding: 0;
-  border-radius: 9px;
+  border-radius: 8px;
   color: #ffffff;
   background-color: #3a3a3c;
 }
 
-.island-shelf-remove:hover { background-color: #5a5a5e; }
+.island-shelf-remove:hover { background-color: #48484a; }
 
 /* ── Shelf: sharing with a phone ─────────────────────── */
 
@@ -1111,17 +1088,17 @@
 .island-phone-title { font-size: 15px; font-weight: 600; letter-spacing: -0.1px; padding-bottom: 6px; }
 .island-phone-steps { spacing: 2px; padding-bottom: 6px; }
 .island-phone-step { spacing: 8px; }
-.island-phone-step-number { width: 16px; height: 16px; border-radius: 8px; background-color: rgba(255, 255, 255, 0.14); }
+.island-phone-step-number { width: 16px; height: 16px; border-radius: 8px; background-color: rgba(255, 255, 255, 0.16); }
 /* A pixel over the digit: the font's line keeps room below it that digits never use. */
-.island-phone-step-digit { font-size: 10px; font-weight: 700; font-feature-settings: "tnum"; padding-top: 1px; }
-.island-phone-step-text { font-size: 12px; color: rgba(255, 255, 255, 0.82); }
+.island-phone-step-digit { font-size: 12px; font-weight: 700; font-feature-settings: "tnum"; padding-top: 1px; }
+.island-phone-step-text { font-size: 12px; color: #ffffff; }
 .island-phone-warning { color: #ff9f0a; }
 .island-phone-hint,
 .island-phone-copy-text { font-size: 12px; color: rgba(255, 255, 255, 0.55); }
 .island-phone-rows { spacing: 0; }
 .island-phone-row { padding-bottom: 6px; }
 .island-phone-status { spacing: 8px; }
-.island-phone-dot { width: 7px; height: 7px; border-radius: 4px; background-color: rgba(255, 255, 255, 0.35); }
+.island-phone-dot { width: 7px; height: 7px; border-radius: 4px; background-color: rgba(255, 255, 255, 0.3); }
 .island-phone-dot.on { background-color: #30d158; }
 .island-phone-status-text { font-size: 12px; font-weight: 600; }
 .island-phone-leaving .island-phone-status-text,
@@ -1140,7 +1117,7 @@
 #islandIsland.island-translucent .island-phone-copy-text,
 #islandIsland.island-translucent .island-phone-leaving .island-phone-status-text,
 #islandIsland.island-translucent .island-phone-away .island-phone-status-text { color: rgba(255, 255, 255, 0.7); }
-#islandIsland.island-translucent .island-phone-step-text { color: rgba(255, 255, 255, 0.9); }
+#islandIsland.island-translucent .island-phone-step-text { color: #ffffff; }
 #islandIsland.island-translucent .island-phone-step-number { background-color: rgba(255, 255, 255, 0.2); }
 /* Signal colours a quarter towards white on glass. */
 #islandIsland.island-translucent .island-phone-dot.on { background-color: rgb(100, 220, 130); }
@@ -1152,45 +1129,45 @@
 
 /* One provider at a time (usage.js): its mark, name and plan, then a line and a bar per limit;
  * dots on the right move between providers, as in a widget stack. */
-.island-usage-col { spacing: 6px; padding: 8px 12px; border-radius: 16px; background-color: rgba(255, 255, 255, 0.07); }
+.island-usage-col { spacing: 6px; padding: 8px 12px; border-radius: 12px; background-color: rgba(255, 255, 255, 0.07); }
 .island-usage-head { spacing: 7px; }
 .island-usage-mark { width: 9px; height: 9px; border-radius: 5px; }
-.island-usage-name { font-size: 14px; font-weight: 700; letter-spacing: -0.2px; }
+.island-usage-name { font-size: 13px; font-weight: 700; letter-spacing: -0.2px; }
 .island-usage-plan {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   padding: 1px 7px;
-  border-radius: 99px;
+  border-radius: 999px;
   color: rgba(255, 255, 255, 0.7);
-  background-color: rgba(255, 255, 255, 0.1);
+  background-color: rgba(255, 255, 255, 0.12);
 }
-.island-usage-stamp { font-size: 10px; color: rgba(255, 255, 255, 0.5); }
-.island-usage-stamp.warning { color: rgba(255, 255, 255, 0.85); }
+.island-usage-stamp { font-size: 12px; color: rgba(255, 255, 255, 0.55); }
+.island-usage-stamp.warning { color: #ffffff; }
 .island-usage-limits { spacing: 7px; padding-top: 4px; }
 .island-usage-limit { spacing: 3px; }
 .island-usage-line { spacing: 6px; }
-.island-usage-window { font-size: 12px; font-weight: 600; color: rgba(255, 255, 255, 0.9); }
-.island-usage-reset { font-size: 10px; color: rgba(255, 255, 255, 0.5); }
+.island-usage-window { font-size: 12px; font-weight: 600; color: #ffffff; }
+.island-usage-reset { font-size: 12px; color: rgba(255, 255, 255, 0.55); }
 .island-usage-percent { font-size: 12px; font-weight: 700; text-align: right; }
 .island-usage-percent.critical { color: #ff453a; }
-.island-usage-track { height: 5px; border-radius: 3px; background-color: rgba(255, 255, 255, 0.1); }
-.island-usage-fill { height: 5px; border-radius: 3px; }
+.island-usage-track { height: 5px; border-radius: 3px; background-color: rgba(255, 255, 255, 0.12); }
+.island-usage-fill { height: 5px; border-radius: 3px; background-color: #E8472B; }
 .island-usage-fill.critical { background-color: #ff453a; }
-.island-usage-empty { font-size: 12px; color: rgba(255, 255, 255, 0.6); }
+.island-usage-empty { font-size: 12px; color: rgba(255, 255, 255, 0.55); }
 
 /* Apps: time in each application, today or over the last seven days */
 
 /* On the page's edges, as the rows below: the heading over their icons, the periods over their times. */
 .island-apps-bar { spacing: 10px; padding: 0 0 6px 0; }
-.island-apps-heading { font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, 0.6); }
-.island-apps-total { font-size: 11px; color: rgba(255, 255, 255, 0.46); }
+.island-apps-heading { font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, 0.55); }
+.island-apps-total { font-size: 12px; color: rgba(255, 255, 255, 0.46); }
 .island-apps-scroll { padding: 2px 0 6px 0; -st-vfade-offset: 16px; }
 .island-apps-list { spacing: 8px; }
 .island-apps-row { spacing: 10px; }
-.island-apps-name { font-size: 13px; color: rgba(255, 255, 255, 0.92); }
-.island-apps-track { width: 120px; height: 4px; border-radius: 2px; background-color: rgba(255, 255, 255, 0.1); }
-.island-apps-fill { height: 4px; border-radius: 2px; background-color: rgba(255, 255, 255, 0.8); }
-.island-apps-time { font-size: 12px; color: rgba(255, 255, 255, 0.6); min-width: 44px; text-align: right; }
+.island-apps-name { font-size: 13px; color: #ffffff; }
+.island-apps-track { width: 120px; height: 4px; border-radius: 2px; background-color: rgba(255, 255, 255, 0.12); }
+.island-apps-fill { height: 4px; border-radius: 2px; background-color: #E8472B; }
+.island-apps-time { font-size: 12px; color: rgba(255, 255, 255, 0.55); min-width: 44px; text-align: right; }
 
 /* ── Devices ──────────────────────────────────────────── */
 
@@ -1201,10 +1178,10 @@
  * tall, the tile 10 px from the card's edge (its 8 px corners within the card's 12); three rows to the page take
  * 42 px, a touch denser (`island-devices-dense`). How the cards sit is devices.js's. */
 .island-device-card { spacing: 12px; padding: 0 14px 0 10px; border-radius: 12px; background-color: rgba(255, 255, 255, 0.07); }
-.island-device-tile { width: 32px; height: 32px; border-radius: 8px; background-color: rgba(255, 255, 255, 0.14); }
+.island-device-tile { width: 32px; height: 32px; border-radius: 8px; background-color: rgba(255, 255, 255, 0.16); }
 .island-device-icon { icon-size: 16px; color: #ffffff; }
 .island-device-texts { spacing: 2px; }
-.island-device-name { font-size: 14px; font-weight: 600; color: #ffffff; }
+.island-device-name { font-size: 13px; font-weight: 600; color: #ffffff; }
 .island-device-status { spacing: 6px; font-size: 12px; }
 .island-device-dot { width: 6px; height: 6px; border-radius: 3px; background-color: #30d158; }
 .island-device-connected, .island-device-none { color: rgba(255, 255, 255, 0.55); }
@@ -1228,11 +1205,11 @@
 
 /* Three rows to the page: 42 px cards, the tile 7 px from the edge. */
 .island-devices-dense .island-device-card { spacing: 10px; padding: 0 12px 0 7px; }
-.island-devices-dense .island-device-tile { width: 28px; height: 28px; border-radius: 7px; }
+.island-devices-dense .island-device-tile { width: 28px; height: 28px; border-radius: 8px; }
 .island-devices-dense .island-device-icon { icon-size: 14px; }
 .island-devices-dense .island-device-texts { spacing: 0; }
 .island-devices-dense .island-device-name { font-size: 13px; }
-.island-devices-dense .island-device-status, .island-devices-dense .island-device-none { font-size: 11px; }
+.island-devices-dense .island-device-status, .island-devices-dense .island-device-none { font-size: 12px; }
 .island-devices-dense .island-device-level { min-width: 32px; font-size: 12px; }
 .island-devices-scroll { -st-vfade-offset: 16px; }
 
@@ -1250,86 +1227,86 @@
 
 /* Text, generated from the rules above (each grey, and the states of the same elements, in their order). */
 #islandIsland.island-translucent .island-button:focus { color: #ffffff; }
-#islandIsland.island-translucent .island-art-placeholder { color: rgba(255, 255, 255, 0.6); }
-#islandIsland.island-translucent .island-empty-icon { color: rgba(255, 255, 255, 0.56); }
+#islandIsland.island-translucent .island-art-placeholder { color: rgba(255, 255, 255, 0.64); }
+#islandIsland.island-translucent .island-empty-icon { color: rgba(255, 255, 255, 0.64); }
 #islandIsland.island-translucent .island-empty-hint,
 #islandIsland.island-translucent .island-peek-subtitle,
-#islandIsland.island-translucent .island-voice-heard { color: rgba(255, 255, 255, 0.67); }
-#islandIsland.island-translucent .island-voice-text-dim { color: rgba(255, 255, 255, 0.73); }
-#islandIsland.island-translucent .island-voice-hint { color: rgba(255, 255, 255, 0.67); }
-#islandIsland.island-translucent .island-voice-step-tick { color: rgba(255, 255, 255, 0.63); }
-#islandIsland.island-translucent .island-voice-step-text { color: rgba(255, 255, 255, 0.67); }
-#islandIsland.island-translucent .island-voice-heard-button:hover .island-voice-heard { color: rgba(255, 255, 255, 0.83); }
-#islandIsland.island-translucent .island-voice-earlier { color: rgba(255, 255, 255, 0.67); }
+#islandIsland.island-translucent .island-voice-heard { color: rgba(255, 255, 255, 0.7); }
+#islandIsland.island-translucent .island-voice-text-dim { color: rgba(255, 255, 255, 0.7); }
+#islandIsland.island-translucent .island-voice-hint { color: rgba(255, 255, 255, 0.7); }
+#islandIsland.island-translucent .island-voice-step-tick { color: rgba(255, 255, 255, 0.64); }
+#islandIsland.island-translucent .island-voice-step-text { color: rgba(255, 255, 255, 0.7); }
+#islandIsland.island-translucent .island-voice-heard-button:hover .island-voice-heard { color: rgba(255, 255, 255, 0.8); }
+#islandIsland.island-translucent .island-voice-earlier { color: rgba(255, 255, 255, 0.7); }
 #islandIsland.island-translucent .island-voice-still { color: rgba(255, 255, 255, 0.64); }
-#islandIsland.island-translucent .island-voice-undo-text { color: rgba(255, 255, 255, 0.73); }
-#islandIsland.island-translucent .island-card-subtitle { color: rgba(255, 255, 255, 0.67); }
+#islandIsland.island-translucent .island-voice-undo-text { color: rgba(255, 255, 255, 0.7); }
+#islandIsland.island-translucent .island-card-subtitle { color: rgba(255, 255, 255, 0.7); }
 #islandIsland.island-translucent .island-card-output,
 #islandIsland.island-translucent .island-card-ghost .island-card-key { color: rgba(255, 255, 255, 0.64); }
-#islandIsland.island-translucent .island-card-denied { color: rgba(255, 255, 255, 0.67); }
+#islandIsland.island-translucent .island-card-denied { color: rgba(255, 255, 255, 0.7); }
 #islandIsland.island-translucent .island-chat-title { color: rgba(255, 255, 255, 0.64); }
-#islandIsland.island-translucent .island-chat-new { color: rgba(255, 255, 255, 0.83); }
+#islandIsland.island-translucent .island-chat-new { color: rgba(255, 255, 255, 0.8); }
 #islandIsland.island-translucent .island-chat-new:hover { color: #ffffff; }
 #islandIsland.island-translucent .island-chat-time { color: rgba(255, 255, 255, 0.64); }
 #islandIsland.island-translucent .island-voice-action { color: rgba(255, 255, 255, 0.8); }
 #islandIsland.island-translucent .island-voice-action:hover { color: #ffffff; }
-#islandIsland.island-translucent .island-header-mic { color: rgba(255, 255, 255, 0.73); }
+#islandIsland.island-translucent .island-header-mic { color: rgba(255, 255, 255, 0.7); }
 #islandIsland.island-translucent .island-header-mic:hover { color: #ffffff; }
-#islandIsland.island-translucent .island-header-settings { color: rgba(255, 255, 255, 0.73); }
+#islandIsland.island-translucent .island-header-settings { color: rgba(255, 255, 255, 0.7); }
 #islandIsland.island-translucent .island-header-settings:hover { color: #ffffff; }
-#islandIsland.island-translucent .island-player-modes .island-button { color: rgba(255, 255, 255, 0.83); }
+#islandIsland.island-translucent .island-player-modes .island-button { color: rgba(255, 255, 255, 0.8); }
 #islandIsland.island-translucent .island-track-subtitle { color: rgba(255, 255, 255, 0.7); }
-#islandIsland.island-translucent .island-time { color: rgba(255, 255, 255, 0.73); }
-#islandIsland.island-translucent .island-output-detail { color: rgba(255, 255, 255, 0.67); }
-#islandIsland.island-translucent .island-lyrics-controls .island-mode-toggle { color: rgba(255, 255, 255, 0.83); }
-#islandIsland.island-translucent .island-side-artist { color: rgba(255, 255, 255, 0.73); }
-#islandIsland.island-translucent .island-lyrics-state-icon { color: rgba(255, 255, 255, 0.6); }
+#islandIsland.island-translucent .island-time { color: rgba(255, 255, 255, 0.7); }
+#islandIsland.island-translucent .island-output-detail { color: rgba(255, 255, 255, 0.7); }
+#islandIsland.island-translucent .island-lyrics-controls .island-mode-toggle { color: rgba(255, 255, 255, 0.8); }
+#islandIsland.island-translucent .island-side-artist { color: rgba(255, 255, 255, 0.7); }
+#islandIsland.island-translucent .island-lyrics-state-icon { color: rgba(255, 255, 255, 0.64); }
 #islandIsland.island-translucent .island-lyrics-state-hint { color: rgba(255, 255, 255, 0.7); }
-#islandIsland.island-translucent .island-call-hint { color: rgba(255, 255, 255, 0.67); }
+#islandIsland.island-translucent .island-call-hint { color: rgba(255, 255, 255, 0.7); }
 #islandIsland.island-translucent .island-call-kind { color: rgba(255, 255, 255, 0.7); }
-#islandIsland.island-translucent .island-call-control-label { color: rgba(255, 255, 255, 0.73); }
+#islandIsland.island-translucent .island-call-control-label { color: rgba(255, 255, 255, 0.7); }
 #islandIsland.island-translucent .island-timer-phase,
 #islandIsland.island-translucent .island-stepper-name { color: rgba(255, 255, 255, 0.7); }
-#islandIsland.island-translucent .island-task-add-icon { color: rgba(255, 255, 255, 0.67); }
+#islandIsland.island-translucent .island-task-add-icon { color: rgba(255, 255, 255, 0.7); }
 #islandIsland.island-translucent .island-task-remove { color: rgba(255, 255, 255, 0.8); }
-#islandIsland.island-translucent .island-reminder-title.done { color: rgba(255, 255, 255, 0.58); }
-#islandIsland.island-translucent .island-reminder-remove { color: rgba(255, 255, 255, 0.67); }
+#islandIsland.island-translucent .island-reminder-title.done { color: rgba(255, 255, 255, 0.64); }
+#islandIsland.island-translucent .island-reminder-remove { color: rgba(255, 255, 255, 0.7); }
 #islandIsland.island-translucent .island-reminder-remove:hover { color: #ffffff; }
 #islandIsland.island-translucent .island-reminders-empty { color: rgba(255, 255, 255, 0.7); }
-#islandIsland.island-translucent .island-cal-year { color: rgba(255, 255, 255, 0.67); }
-#islandIsland.island-translucent .island-cal-arrow { color: rgba(255, 255, 255, 0.83); }
+#islandIsland.island-translucent .island-cal-year { color: rgba(255, 255, 255, 0.7); }
+#islandIsland.island-translucent .island-cal-arrow { color: rgba(255, 255, 255, 0.8); }
 #islandIsland.island-translucent .island-cal-weekday { color: rgba(255, 255, 255, 0.7); }
-#islandIsland.island-translucent .island-cal-weekday.weekend { color: rgba(255, 255, 255, 0.67); }
+#islandIsland.island-translucent .island-cal-weekday.weekend { color: rgba(255, 255, 255, 0.7); }
 #islandIsland.island-translucent .island-cal-day.weekend,
 #islandIsland.island-translucent .island-cal-preview,
 #islandIsland.island-translucent .island-cal-target-arrow { color: rgba(255, 255, 255, 0.7); }
 #islandIsland.island-translucent .island-cal-target-row-account { color: rgba(255, 255, 255, 0.64); }
-#islandIsland.island-translucent .island-cal-event-time { color: rgba(255, 255, 255, 0.77); }
+#islandIsland.island-translucent .island-cal-event-time { color: rgba(255, 255, 255, 0.8); }
 #islandIsland.island-translucent .island-compact-date { color: rgba(255, 255, 255, 0.8); }
 #islandIsland.island-translucent .island-cal-world-meta,
 #islandIsland.island-translucent .island-cal-world-chip-city,
 #islandIsland.island-translucent .island-cal-empty { color: rgba(255, 255, 255, 0.7); }
-#islandIsland.island-translucent .island-notifications-heading { color: rgba(255, 255, 255, 0.73); }
-#islandIsland.island-translucent .island-notifications-dnd-text { color: rgba(255, 255, 255, 0.67); }
+#islandIsland.island-translucent .island-notifications-heading { color: rgba(255, 255, 255, 0.7); }
+#islandIsland.island-translucent .island-notifications-dnd-text { color: rgba(255, 255, 255, 0.7); }
 #islandIsland.island-translucent .island-notification-body { color: rgba(255, 255, 255, 0.7); }
 #islandIsland.island-translucent .island-notification-dismiss { color: rgba(255, 255, 255, 0.8); }
 #islandIsland.island-translucent .island-notification-time { color: rgba(255, 255, 255, 0.64); }
-#islandIsland.island-translucent .island-segment { color: rgba(255, 255, 255, 0.73); }
+#islandIsland.island-translucent .island-segment { color: rgba(255, 255, 255, 0.7); }
 #islandIsland.island-translucent .island-segment:hover,
 #islandIsland.island-translucent .island-segment:checked { color: #ffffff; }
 #islandIsland.island-translucent .island-shelf-hint { color: rgba(255, 255, 255, 0.7); }
 #islandIsland.island-translucent .island-shelf-hint.active { color: #ffffff; }
-#islandIsland.island-translucent .island-clip-age { color: rgba(255, 255, 255, 0.67); }
+#islandIsland.island-translucent .island-clip-age { color: rgba(255, 255, 255, 0.7); }
 #islandIsland.island-translucent .island-clip-url { color: rgba(255, 255, 255, 0.7); }
-#islandIsland.island-translucent .island-clip-subtle { color: rgba(255, 255, 255, 0.67); }
+#islandIsland.island-translucent .island-clip-subtle { color: rgba(255, 255, 255, 0.7); }
 #islandIsland.island-translucent .island-usage-plan { color: rgba(255, 255, 255, 0.8); }
 #islandIsland.island-translucent .island-usage-stamp { color: rgba(255, 255, 255, 0.7); }
 #islandIsland.island-translucent .island-usage-stamp.warning { color: rgba(255, 255, 255, 0.8); }
 #islandIsland.island-translucent .island-usage-reset,
 #islandIsland.island-translucent .island-usage-empty { color: rgba(255, 255, 255, 0.7); }
-#islandIsland.island-translucent .island-apps-heading { color: rgba(255, 255, 255, 0.73); }
+#islandIsland.island-translucent .island-apps-heading { color: rgba(255, 255, 255, 0.7); }
 #islandIsland.island-translucent .island-apps-total { color: rgba(255, 255, 255, 0.64); }
-#islandIsland.island-translucent .island-apps-time { color: rgba(255, 255, 255, 0.73); }
+#islandIsland.island-translucent .island-apps-time { color: rgba(255, 255, 255, 0.7); }
 #islandIsland.island-translucent .island-device-card { background-color: rgba(255, 255, 255, 0.08); }
 /* Niro Devices page: the code to scan, and the paired phones, a card each. */
 .island-nd { spacing: 8px; }
@@ -1341,11 +1318,11 @@
 .island-nd-card { spacing: 4px; padding: 10px 14px; border-radius: 12px; background-color: rgba(255, 255, 255, 0.07); }
 .island-nd-pair { spacing: 14px; padding: 10px; }
 .island-nd-steps { spacing: 8px; }
-.island-nd-hint { font-size: 11px; color: rgba(255, 255, 255, 0.6); }
+.island-nd-hint { font-size: 12px; color: rgba(255, 255, 255, 0.55); }
 .island-nd-name { font-size: 13px; font-weight: 600; }
 .island-nd-note { font-size: 12px; color: rgba(255, 255, 255, 0.7); }
-.island-nd-note-line { font-size: 11px; color: rgba(255, 255, 255, 0.85); }
-.island-nd-error { font-size: 11px; color: #ff968d; }
+.island-nd-note-line { font-size: 12px; color: #ffffff; }
+.island-nd-error { font-size: 12px; color: #ff968d; }
 .island-nd-words { spacing: 2px; }
 .island-nd-buttons { spacing: 6px; }
 .island-nd-row { spacing: 10px; padding: 8px 8px 8px 12px; border-radius: 12px; background-color: rgba(255, 255, 255, 0.07); }
@@ -1420,8 +1397,7 @@
 #islandIsland.island-translucent .island-notification-row,
 #islandIsland.island-translucent .island-cal-event,
 #islandIsland.island-translucent .island-cal-world-row,
-#islandIsland.island-translucent .island-clip,
-#islandIsland.island-translucent .island-output-button.active {
+#islandIsland.island-translucent .island-clip {
   background-color: rgba(255, 255, 255, 0.08);
 }
 #islandIsland.island-translucent .island-notification-row:hover,
@@ -1430,11 +1406,10 @@
 #islandIsland.island-translucent .island-shelf-tile:hover,
 #islandIsland.island-translucent .island-cal-target-row:hover,
 #islandIsland.island-translucent .island-cal-month-title:hover { background-color: rgba(255, 255, 255, 0.1); }
-#islandIsland.island-translucent .island-output-button.active:hover { background-color: rgba(255, 255, 255, 0.12); }
 #islandIsland.island-translucent .island-shelf-tile:focus { background-color: rgba(255, 255, 255, 0.14); }
 #islandIsland.island-translucent .island-chat-user { background-color: rgba(255, 255, 255, 0.15); }
 #islandIsland.island-translucent .island-voice-idea {
-  color: rgba(255, 255, 255, 0.86);
+  color: #ffffff;
   background-color: rgba(255, 255, 255, 0.1);
   border-color: transparent;
 }
@@ -1476,7 +1451,6 @@
 #islandIsland.island-translucent .island-stepper { background-color: rgba(255, 255, 255, 0.08); }
 #islandIsland.island-translucent .island-segment:hover { background-color: rgba(255, 255, 255, 0.08); }
 #islandIsland.island-translucent .island-segment:checked {
-  background-gradient-direction: none;
   background-color: rgba(255, 255, 255, 0.24);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
@@ -1485,7 +1459,7 @@
 #islandIsland.island-translucent .island-entry { background-color: rgba(255, 255, 255, 0.1) !important; }
 #islandIsland.island-translucent .island-entry:focus {
   background-color: rgba(255, 255, 255, 0.14) !important;
-  box-shadow: inset 0 0 0 2px rgba(53, 132, 228, 0.7) !important;
+  box-shadow: inset 0 0 0 2px rgba(232, 71, 43, 0.7) !important;
 }
 #islandIsland.island-translucent .island-voice-entry,
 #islandIsland.island-translucent .island-voice-entry:hover {
@@ -1503,7 +1477,7 @@
 #islandIsland.island-translucent .island-stepper-entry:focus:hover { background-color: rgba(255, 255, 255, 0.2) !important; }
 #islandIsland.island-translucent .island-entry StLabel.hint-text,
 #islandIsland.island-translucent .island-voice-entry StLabel.hint-text,
-#islandIsland.island-translucent .island-reminder-field StLabel.hint-text { color: rgba(255, 255, 255, 0.72) !important; }
+#islandIsland.island-translucent .island-reminder-field StLabel.hint-text { color: rgba(255, 255, 255, 0.7) !important; }
 
 /* Lines, tracks and rings a step brighter, to hold on lighter glass. */
 #islandIsland.island-translucent .island-reminder-line { background-color: rgba(255, 255, 255, 0.16); }
@@ -1511,7 +1485,7 @@
 #islandIsland.island-translucent .island-reminder-strike { background-color: rgba(255, 255, 255, 0.6); }
 #islandIsland.island-translucent .island-reminder-check { border-color: rgba(255, 255, 255, 0.46); }
 #islandIsland.island-translucent .island-reminder-check:hover { border-color: rgba(255, 255, 255, 0.7); }
-#islandIsland.island-translucent .island-reminder-check:checked { border-color: #ff9f0a; }
+#islandIsland.island-translucent .island-reminder-check:checked { border-color: #E8472B; }
 #islandIsland.island-translucent .island-reminder-check.faint { border-color: rgba(255, 255, 255, 0.22); }
 #islandIsland.island-translucent .island-level { background-color: rgba(255, 255, 255, 0.22); }
 #islandIsland.island-translucent .island-slider-track { background-color: rgba(255, 255, 255, 0.24); }
@@ -1524,8 +1498,7 @@
 #islandIsland.island-translucent .island-cal-dot.on-today { background-color: #ffffff; }
 #islandIsland.island-translucent .island-cal-day:hover { background-color: rgba(255, 255, 255, 0.16); }
 #islandIsland.island-translucent .island-cal-day.selected { background-color: rgba(255, 255, 255, 0.26); }
-#islandIsland.island-translucent .island-cal-day.today { background-color: #ff453a; }
-#islandIsland.island-translucent .island-cal-day.today:hover { background-color: #ff5f55; }
+#islandIsland.island-translucent .island-cal-day.today, #islandIsland.island-translucent .island-cal-day.today:hover { background-color: #E8472B; }
 
 /* Signal colours lifted for the lighter grey, so they read without glaring: red, green, orange text and icons, links. */
 #islandIsland.island-translucent .island-recording-time,
@@ -1535,7 +1508,6 @@
 #islandIsland.island-translucent .island-card-failed,
 #islandIsland.island-translucent .island-call-muted,
 #islandIsland.island-translucent .island-compact-warning,
-#islandIsland.island-translucent .island-cal-month-name,
 #islandIsland.island-translucent .island-usage-percent.critical { color: #ff968d; }
 #islandIsland.island-translucent .island-call-icon,
 #islandIsland.island-translucent .island-call-duration,
@@ -1544,21 +1516,17 @@
 #islandIsland.island-translucent .island-card-done,
 #islandIsland.island-translucent .island-chat-copied,
 #islandIsland.island-translucent .island-card-copied { color: #64dc82; }
-#islandIsland.island-translucent .island-reminders-title,
-#islandIsland.island-translucent .island-reminders-count { color: #ffb340; }
-#islandIsland.island-translucent .island-cal-accounts { color: #8cc4ff; }
 /* The closed island's dots, lifted a quarter towards white as the alerts' signs (Theme.semantic). */
 #islandIsland.island-translucent .island-recording-dot { background-color: #ff7369; }
 #islandIsland.island-translucent .island-privacy-dot.camera { background-color: #67d582; }
 #islandIsland.island-translucent .island-privacy-dot.microphone { background-color: #ffb748; }
-#islandIsland.island-translucent .island-privacy-dot.screenShare { background-color: #47a3ff; }
 #islandIsland.island-translucent .island-privacy-dot.phone { background-color: #cf83f5; }
 /* A locked length a step brighter than on black, as all the greys here. */
-#islandIsland.island-translucent .island-stepper-locked .island-stepper-entry { color: rgba(255, 255, 255, 0.72) !important; }
+#islandIsland.island-translucent .island-stepper-locked .island-stepper-entry { color: rgba(255, 255, 255, 0.7) !important; }
 /* Text picked in a field: the accent, as in GNOME's own fields. */
 #islandIsland.island-translucent .island-voice-entry,
 #islandIsland.island-translucent .island-voice-entry:focus:hover,
-#islandIsland.island-translucent .island-reminder-field { selection-background-color: rgba(53, 132, 228, 0.6); }
+#islandIsland.island-translucent .island-reminder-field { selection-background-color: rgba(255, 255, 255, 0.28); }
 
 /* Darker tints (controller.js adds the class by Settings' tint): the controls settle into GNOME Shell's own dark
  * menus — flat, in its lighter greys — so on the dark glass nothing looks pasted on. Middle tint first, then dark. */
@@ -1617,8 +1585,7 @@
 #islandIsland.island-glass-dark .island-notification-row,
 #islandIsland.island-glass-dark .island-cal-event,
 #islandIsland.island-glass-dark .island-cal-world-row,
-#islandIsland.island-glass-dark .island-clip,
-#islandIsland.island-glass-dark .island-output-button.active { background-color: rgba(255, 255, 255, 0.1); }
+#islandIsland.island-glass-dark .island-clip { background-color: rgba(255, 255, 255, 0.1); }
 #islandIsland.island-glass-dark .island-notification-row:hover,
 #islandIsland.island-glass-dark .island-clip:hover { background-color: rgba(255, 255, 255, 0.15); }
 #islandIsland.island-glass-dark .island-chat-user,
@@ -1650,117 +1617,91 @@
 #islandIsland.island-glass-dark .island-reminder-line { background-color: rgba(255, 255, 255, 0.12); }
 #islandIsland.island-glass-dark .island-cal-world-strip { border-top-color: rgba(255, 255, 255, 0.12); }
 
-/* An OK stays the white pill it is on black, its text black. */
-#islandIsland.island-translucent .island-pill-white { background-color: #ffffff; box-shadow: none; }
-#islandIsland.island-translucent .island-pill-white:hover { background-color: rgba(255, 255, 255, 0.86); }
-#islandIsland.island-translucent .island-pill-white:active { background-color: rgba(255, 255, 255, 0.72); }
-
-/* GNOME's accent: an answer (Allow, Run, Join), a toggle that is on, the scrubber, the caret; an OK stays white. */
-#islandIsland.island-translucent .island-pill-accent,
-#islandIsland.island-translucent .island-card-run,
-#islandIsland.island-translucent .island-pill-decision,
-#islandIsland.island-translucent .island-voice-send,
-#islandIsland.island-translucent .island-call-control:checked,
-#islandIsland.island-translucent .island-mode-toggle.on,
-#islandIsland.island-translucent .island-cal-world-toggle:checked,
-#islandIsland.island-translucent .island-dnd-toggle:checked {
-  color: #ffffff;
-  background-color: #3584e4;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
-}
-#islandIsland.island-translucent .island-pill-accent:hover,
-#islandIsland.island-translucent .island-card-run:hover,
-#islandIsland.island-translucent .island-pill-decision:hover,
-#islandIsland.island-translucent .island-voice-send:hover,
-#islandIsland.island-translucent .island-call-control:checked:hover,
-#islandIsland.island-translucent .island-mode-toggle.on:hover,
-#islandIsland.island-translucent .island-cal-world-toggle:checked:hover,
-#islandIsland.island-translucent .island-dnd-toggle:checked:hover { background-color: #4a90e8; }
-#islandIsland.island-translucent .island-pill-accent:active,
-#islandIsland.island-translucent .island-card-run:active,
-#islandIsland.island-translucent .island-pill-decision:active,
-#islandIsland.island-translucent .island-mode-toggle.on:active { background-color: #2a76d3; }
-#islandIsland.island-translucent .island-card-run .island-card-key { color: rgba(255, 255, 255, 0.7); }
-#islandIsland.island-translucent .island-slider-fill { background-color: #3584e4; }
-#islandIsland.island-translucent .island-entry,
-#islandIsland.island-translucent .island-stepper-entry { caret-color: #3584e4; selection-background-color: #3584e4; }
-
-/* GNOME 47 and later: the accent the user picked in Settings → Appearance (controller.js adds the class). */
-#islandIsland.island-accent-system .island-pill-accent,
-#islandIsland.island-accent-system .island-card-run,
-#islandIsland.island-accent-system .island-pill-decision,
-#islandIsland.island-accent-system .island-voice-send,
-#islandIsland.island-accent-system .island-call-control:checked,
-#islandIsland.island-accent-system .island-mode-toggle.on,
-#islandIsland.island-accent-system .island-cal-world-toggle:checked,
-#islandIsland.island-accent-system .island-dnd-toggle:checked,
-#islandIsland.island-accent-system .island-slider-fill { color: -st-accent-fg-color; background-color: -st-accent-color; }
-#islandIsland.island-accent-system .island-pill-accent:hover,
-#islandIsland.island-accent-system .island-card-run:hover,
-#islandIsland.island-accent-system .island-pill-decision:hover,
-#islandIsland.island-accent-system .island-voice-send:hover,
-#islandIsland.island-accent-system .island-call-control:checked:hover,
-#islandIsland.island-accent-system .island-mode-toggle.on:hover,
-#islandIsland.island-accent-system .island-cal-world-toggle:checked:hover,
-#islandIsland.island-accent-system .island-dnd-toggle:checked:hover { background-color: st-lighten(-st-accent-color, 5%); }
-#islandIsland.island-accent-system .island-pill-accent:active,
-#islandIsland.island-accent-system .island-card-run:active,
-#islandIsland.island-accent-system .island-pill-decision:active,
-#islandIsland.island-accent-system .island-mode-toggle.on:active { background-color: st-darken(-st-accent-color, 5%); }
-#islandIsland.island-accent-system .island-entry,
-#islandIsland.island-accent-system .island-stepper-entry { caret-color: -st-accent-color; selection-background-color: -st-accent-color; }
-#islandIsland.island-accent-system .island-entry:focus { box-shadow: inset 0 0 0 2px st-transparentize(-st-accent-color, 0.3) !important; }
-#islandIsland.island-accent-system .island-voice-entry,
-#islandIsland.island-accent-system .island-voice-entry:focus:hover,
-#islandIsland.island-accent-system .island-reminder-field { selection-background-color: st-transparentize(-st-accent-color, 0.4); }
-#islandIsland.island-accent-system .island-cal-accounts { color: st-lighten(-st-accent-color, 25%); }
-
-/* Dark tint: the accent flat, as GNOME's own toggles. */
-#islandIsland.island-glass-dark .island-pill-accent,
-#islandIsland.island-glass-dark .island-card-run,
-#islandIsland.island-glass-dark .island-pill-decision,
-#islandIsland.island-glass-dark .island-voice-send,
-#islandIsland.island-glass-dark .island-call-control:checked,
-#islandIsland.island-glass-dark .island-mode-toggle.on,
-#islandIsland.island-glass-dark .island-cal-world-toggle:checked,
-#islandIsland.island-glass-dark .island-dnd-toggle:checked { box-shadow: none; }
+/* ── What a colour means ───────────────────────────────────
+ * The same on black and on glass, so these beat the glass's own fills. On or chosen: the accent's tint (niroSync.ts puts the user's
+ * accent in). White: the one main action. Red text: ends or deletes something. */
+#islandIsland .island-power-on,
+#islandIsland .island-power-segment-on,
+#islandIsland .island-power-tile-on,
+#islandIsland .island-ctl-row-active,
+#islandIsland .island-output-button.active,
+#islandIsland .island-mode-toggle.on,
+#islandIsland .island-dnd-toggle:checked,
+#islandIsland .island-cal-world-toggle:checked,
+#islandIsland .island-call-control:checked,
+#islandIsland .island-meeting-button:checked { color: #ffffff !important; background-color: rgba(232, 71, 43, 0.4) !important; }
+#islandIsland .island-power-on:hover,
+#islandIsland .island-power-segment-on:hover,
+#islandIsland .island-power-tile-on:hover,
+#islandIsland .island-ctl-row-active:hover,
+#islandIsland .island-output-button.active:hover,
+#islandIsland .island-mode-toggle.on:hover,
+#islandIsland .island-dnd-toggle:checked:hover,
+#islandIsland .island-cal-world-toggle:checked:hover,
+#islandIsland .island-call-control:checked:hover,
+#islandIsland .island-meeting-button:checked:hover { background-color: rgba(232, 71, 43, 0.52) !important; }
+#islandIsland .island-start-pill,
+#islandIsland .island-pill-accent,
+#islandIsland .island-pill-white,
+#islandIsland .island-card-run,
+#islandIsland .island-voice-send,
+#islandIsland .island-reminders-add { color: #000000 !important; background-color: #ffffff !important; box-shadow: none; }
+#islandIsland .island-start-pill:hover,
+#islandIsland .island-pill-accent:hover,
+#islandIsland .island-pill-white:hover,
+#islandIsland .island-card-run:hover,
+#islandIsland .island-voice-send:hover,
+#islandIsland .island-reminders-add:hover { background-color: rgba(255, 255, 255, 0.86) !important; }
+#islandIsland .island-start-pill:active,
+#islandIsland .island-pill-accent:active,
+#islandIsland .island-pill-white:active,
+#islandIsland .island-card-run:active,
+#islandIsland .island-voice-send:active,
+#islandIsland .island-reminders-add:active { background-color: rgba(255, 255, 255, 0.72) !important; }
+#islandIsland .island-card-run .island-card-key { color: rgba(0, 0, 0, 0.55); }
+#islandIsland .island-voice-send-mic { color: #ffffff !important; background-color: rgba(255, 255, 255, 0.16) !important; }
+#islandIsland .island-voice-send-mic:hover { background-color: rgba(255, 255, 255, 0.22) !important; }
+#islandIsland .island-power-danger,
+#islandIsland .island-meeting-stop { color: #ff6961 !important; }
+#islandIsland.island-translucent .island-power-danger,
+#islandIsland.island-translucent .island-meeting-stop { color: #ff968d !important; }
 
 /* ── Quick settings, simple Island look ─────────────────────── */
-.quick-settings, .popup-menu-content.quick-settings, StBoxLayout.quick-settings { background: #000000 !important; background-color: #000000 !important; border: 1px solid rgba(255,255,255,0.08) !important; border-radius: 22px !important; padding: 12px !important; box-shadow: none !important; -arrow-background-color: #000000; -arrow-border-color: rgba(255,255,255,0.08); -arrow-border-width: 1px; -arrow-border-radius: 22px; -arrow-base: 0px; -arrow-rise: 0px; }
+.quick-settings, .popup-menu-content.quick-settings, StBoxLayout.quick-settings { background: #000000 !important; background-color: #000000 !important; border: 1px solid rgba(255,255,255,0.08) !important; border-radius: 20px !important; padding: 12px !important; box-shadow: none !important; -arrow-background-color: #000000; -arrow-border-color: rgba(255,255,255,0.08); -arrow-border-width: 1px; -arrow-border-radius: 22px; -arrow-base: 0px; -arrow-rise: 0px; }
 .quick-settings-grid { spacing-rows: 8px; spacing-columns: 8px; }
 /* the outer wrapper of toggles with a submenu draws a capsule: remove it */
 .quick-settings .quick-menu-toggle { background: none !important; background-color: transparent !important; box-shadow: none !important; border: none !important; }
 /* every toggle: quiet dark tile, dim text */
-.quick-settings .quick-toggle, .quick-settings .quick-menu-toggle .quick-toggle, .quick-settings StButton.quick-toggle { background: #1c1c1e !important; background-color: #1c1c1e !important; color: #8e8e93; border-radius: 14px !important; box-shadow: none !important; }
+.quick-settings .quick-toggle, .quick-settings .quick-menu-toggle .quick-toggle, .quick-settings StButton.quick-toggle { background: #1c1c1e !important; background-color: #1c1c1e !important; color: #8e8e93; border-radius: 12px !important; box-shadow: none !important; }
 .quick-settings .quick-toggle:hover, .quick-settings .quick-menu-toggle .quick-toggle:hover { background: #2c2c2e !important; background-color: #2c2c2e !important; }
 /* on: slightly lighter tile, white text, accent icon (Island keeps its accent for the icon, not the whole tile) */
 .quick-settings .quick-toggle:checked, .quick-settings .quick-menu-toggle .quick-toggle:checked, .quick-settings StButton.quick-toggle:checked { background: #2c2c2e !important; background-color: #2c2c2e !important; color: #ffffff; }
 .quick-settings .quick-toggle:checked .quick-toggle-icon, .quick-settings .quick-menu-toggle .quick-toggle:checked .quick-toggle-icon { color: #E8472B !important; background-color: transparent !important; }
 .quick-settings .quick-toggle .quick-toggle-icon { background-color: transparent !important; min-width: 0 !important; min-height: 0 !important; }
-.quick-settings .quick-menu-toggle .quick-toggle:ltr, .quick-settings .quick-menu-toggle .quick-toggle:ltr:last-child { border-radius: 14px 0 0 14px !important; }
-.quick-settings .quick-menu-toggle .quick-toggle-arrow, .quick-settings .quick-menu-toggle .quick-toggle-arrow:ltr { background: #1c1c1e !important; background-color: #1c1c1e !important; color: #8e8e93; border-radius: 0 14px 14px 0 !important; box-shadow: none !important; margin: 0 0 0 1px !important; }
+.quick-settings .quick-menu-toggle .quick-toggle:ltr, .quick-settings .quick-menu-toggle .quick-toggle:ltr:last-child { border-radius: 12px 0 0 12px !important; }
+.quick-settings .quick-menu-toggle .quick-toggle-arrow, .quick-settings .quick-menu-toggle .quick-toggle-arrow:ltr { background: #1c1c1e !important; background-color: #1c1c1e !important; color: #8e8e93; border-radius: 0 12px 12px 0 !important; box-shadow: none !important; margin: 0 0 0 1px !important; }
 .quick-settings .quick-menu-toggle .quick-toggle-arrow:checked { background: #2c2c2e !important; background-color: #2c2c2e !important; color: #ffffff; }
-.quick-settings .quick-slider { background: #1c1c1e !important; background-color: #1c1c1e !important; border-radius: 14px !important; box-shadow: none !important; }
+.quick-settings .quick-slider { background: #1c1c1e !important; background-color: #1c1c1e !important; border-radius: 12px !important; box-shadow: none !important; }
 .quick-settings .icon-button { background: #1c1c1e !important; background-color: #1c1c1e !important; border-radius: 12px !important; box-shadow: none !important; }
 /* shared popup surface: same black card everywhere */
-.popup-menu-content, .popup-menu-boxpointer .popup-menu-content { background: #000000 !important; background-color: #000000 !important; border: 1px solid rgba(255,255,255,0.08) !important; border-radius: 22px !important; box-shadow: none !important; }
+.popup-menu-content, .popup-menu-boxpointer .popup-menu-content { background: #000000 !important; background-color: #000000 !important; border: 1px solid rgba(255,255,255,0.08) !important; border-radius: 20px !important; box-shadow: none !important; }
 /* quick settings card background lives on the popup's boxpointer */
-.popup-menu-boxpointer { -arrow-background-color: #000000; -arrow-border-color: rgba(255,255,255,0.08); -arrow-border-width: 1px; -arrow-border-radius: 22px; -arrow-rise: 0px; }
+.popup-menu-boxpointer { -arrow-background-color: #000000; -arrow-border-color: rgba(255,255,255,0.08); -arrow-border-width: 1px; -arrow-border-radius: 20px; -arrow-rise: 0px; }
 .quick-settings, StBoxLayout.quick-settings { margin: 0 !important; }
 /* ── Quick settings: minimal and compact ─────────────────── */
-.quick-settings, StBoxLayout.quick-settings { padding: 8px !important; margin: 0 !important; border-radius: 18px !important; }
-.popup-menu-boxpointer { -arrow-border-radius: 18px; }
+.quick-settings, StBoxLayout.quick-settings { padding: 8px !important; margin: 0 !important; border-radius: 20px !important; }
+.popup-menu-boxpointer { -arrow-border-radius: 20px; }
 .quick-settings-grid { spacing-rows: 5px; spacing-columns: 5px; }
-.quick-settings .quick-toggle, .quick-settings .quick-menu-toggle .quick-toggle { min-height: 0 !important; padding: 6px 8px !important; border-radius: 11px !important; }
-.quick-settings .quick-menu-toggle .quick-toggle { min-width: 0 !important; max-width: none !important; border-radius: 11px 0 0 11px !important; }
-.quick-settings .quick-menu-toggle .quick-toggle-arrow, .quick-settings .quick-menu-toggle .quick-toggle-arrow:ltr { padding: 0 4px; min-width: 0 !important; border-radius: 0 11px 11px 0 !important; }
+.quick-settings .quick-toggle, .quick-settings .quick-menu-toggle .quick-toggle { min-height: 0 !important; padding: 6px 8px !important; border-radius: 12px !important; }
+.quick-settings .quick-menu-toggle .quick-toggle { min-width: 0 !important; max-width: none !important; border-radius: 12px 0 0 12px !important; }
+.quick-settings .quick-menu-toggle .quick-toggle-arrow, .quick-settings .quick-menu-toggle .quick-toggle-arrow:ltr { padding: 0 4px; min-width: 0 !important; border-radius: 0 12px 12px 0 !important; }
 .quick-settings .quick-toggle > StBoxLayout { spacing: 6px; padding: 0 !important; }
 .quick-settings .quick-toggle .quick-toggle-icon { icon-size: 13px !important; }
 .quick-settings .quick-toggle .quick-toggle-title { font-size: 12px; font-weight: 600; }
-.quick-settings .quick-toggle StBoxLayout > .quick-toggle-subtitle { font-size: 10px; }
-.quick-settings .quick-slider { padding: 0.35em 0.5em !important; border-radius: 11px !important; }
+.quick-settings .quick-toggle StBoxLayout > .quick-toggle-subtitle { font-size: 12px; }
+.quick-settings .quick-slider { padding: 0.35em 0.5em !important; border-radius: 12px !important; }
 .quick-settings .quick-slider .slider { -barlevel-height: 4px; }
-.quick-settings .icon-button { padding: 5px !important; border-radius: 10px !important; }
+.quick-settings .icon-button { padding: 5px !important; border-radius: 12px !important; }
 .quick-settings .icon-button StIcon { icon-size: 14px !important; }
 /* fixed pixel width so the card shrinks to fit (em units were ignored by the theme) */
 .quick-settings, StBoxLayout.quick-settings { width: 288px !important; min-width: 0 !important; max-width: 288px !important; }
@@ -1804,15 +1745,15 @@
 #panel.island-panel .panel-button#panelActivities, #panel.island-panel .panel-button#panelActivities:hover, #panel.island-panel .panel-button#panelActivities:active { background-color: transparent !important; box-shadow: none !important; }
 
 /* ── System page (local addition) ─────────────────────────── */
-.island-sys-card { border-radius: 16px; background-color: rgba(255, 255, 255, 0.07); padding: 10px 12px; spacing: 4px; }
-.island-sys-name { font-size: 11px; color: rgba(255, 255, 255, 0.6); }
+.island-sys-card { border-radius: 12px; background-color: rgba(255, 255, 255, 0.07); padding: 10px 12px; spacing: 4px; }
+.island-sys-name { font-size: 12px; color: rgba(255, 255, 255, 0.55); }
 .island-sys-value { font-size: 22px; font-weight: 700; color: #ffffff; letter-spacing: -0.4px; }
-.island-sys-detail { font-size: 10px; color: rgba(255, 255, 255, 0.5); }
+.island-sys-detail { font-size: 12px; color: rgba(255, 255, 255, 0.55); }
 .island-sys-track { height: 5px; border-radius: 3px; background-color: rgba(255, 255, 255, 0.12); }
 .island-sys-fill { height: 5px; border-radius: 3px; background-color: #E8472B; }
-.island-sys-network { border-radius: 16px; background-color: rgba(255, 255, 255, 0.07); padding: 8px 16px; spacing: 12px; }
+.island-sys-network { border-radius: 12px; background-color: rgba(255, 255, 255, 0.07); padding: 8px 16px; spacing: 12px; }
 .island-sys-flow { spacing: 10px; }
-.island-sys-arrow { font-size: 18px; font-weight: 700; color: #E8472B; }
+.island-sys-arrow { font-size: 15px; font-weight: 700; color: #E8472B; }
 .island-sys-speed { font-size: 15px; font-weight: 700; color: #ffffff; }
 .island-sys-divider { width: 1px; background-color: rgba(255, 255, 255, 0.12); }
 
@@ -1822,88 +1763,82 @@
 
 /* ── Power page: the battery, the power mode and the session's actions ───────────────── */
 .island-power-top { spacing: 10px; padding-bottom: 8px; }
-.island-power-card { border-radius: 16px; background-color: rgba(255, 255, 255, 0.08); padding: 10px 14px; }
+.island-power-card { border-radius: 12px; background-color: rgba(255, 255, 255, 0.07); padding: 10px 14px; }
 .island-power-battery { spacing: 8px; }
 .island-power-head { spacing: 12px; }
-.island-power-percent { font-size: 30px; font-weight: 700; color: #ffffff; }
+.island-power-percent { font-size: 22px; font-weight: 700; color: #ffffff; }
 .island-power-low { color: #ff453a; }
 .island-power-title { font-size: 13px; font-weight: 600; color: #ffffff; }
-.island-power-detail { font-size: 11px; color: rgba(255, 255, 255, 0.68); }
-.island-power-facts { font-size: 11px; color: rgba(255, 255, 255, 0.55); }
+.island-power-detail { font-size: 12px; color: rgba(255, 255, 255, 0.7); }
+.island-power-facts { font-size: 12px; color: rgba(255, 255, 255, 0.55); }
 .island-level { height: 8px; }
 .island-level-track { border-radius: 4px; background-color: rgba(255, 255, 255, 0.16); }
 .island-level-fill { border-radius: 4px; background-color: #ffffff; }
 .island-level-charging { background-color: #30d158; }
 .island-level-low { background-color: #ff453a; }
 .island-power-modes { spacing: 8px; min-width: 176px; }
-.island-power-label { font-size: 11px; color: rgba(255, 255, 255, 0.6); }
+.island-power-label { font-size: 12px; color: rgba(255, 255, 255, 0.55); }
 .island-power-segments { spacing: 4px; }
 .island-power-segments-row { spacing: 8px; }
-.island-power-tile { border-radius: 14px; padding: 10px 12px; background-color: rgba(255, 255, 255, 0.08); color: #ffffff; }
+.island-power-tile { border-radius: 12px; padding: 10px 12px; background-color: rgba(255, 255, 255, 0.07); color: #ffffff; }
 .island-power-tile:hover, .island-power-tile:focus { background-color: rgba(255, 255, 255, 0.16); }
-.island-power-tile-on, .island-power-tile-on:hover { background-color: #E8472B; color: #ffffff; }
 .island-power-tile-title { font-size: 13px; font-weight: 700; }
-.island-power-tile-note { font-size: 10px; color: rgba(255, 255, 255, 0.7); }
-.island-power-segment { padding: 5px 10px; border-radius: 10px; background-color: rgba(255, 255, 255, 0.08); font-size: 12px;
+.island-power-tile-note { font-size: 12px; color: rgba(255, 255, 255, 0.7); }
+.island-power-segment { padding: 5px 10px; border-radius: 8px; background-color: rgba(255, 255, 255, 0.07); font-size: 12px;
   font-weight: 600; text-align: center; color: #ffffff; }
-.island-power-segment:hover, .island-power-segment:focus { background-color: rgba(255, 255, 255, 0.18); }
-.island-power-segment-on, .island-power-segment-on:hover { background-color: #E8472B; color: #ffffff; }
+.island-power-segment:hover, .island-power-segment:focus { background-color: rgba(255, 255, 255, 0.16); }
 .island-power-actions { spacing: 8px; }
-.island-power-action { border-radius: 14px; padding: 8px 6px; text-align: center; }
-.island-power-action-text { font-size: 11px; font-weight: 600; padding-top: 3px; }
-.island-power-danger { color: #E8472B; }
-.island-power-on { background-color: #E8472B; color: #ffffff; }
+.island-power-action { border-radius: 12px; padding: 8px 6px; text-align: center; }
+.island-power-action-text { font-size: 12px; font-weight: 600; padding-top: 3px; }
 
 /* ── Controls page: sliders, switch tiles, and the Wi-Fi, Bluetooth and Sound lists ───── */
 .island-ctl-tabs { spacing: 6px; padding: 0 0 8px 0; }
 .island-ctl-tab { padding: 5px 16px; }
 .island-ctl-quick { spacing: 12px; }
 .island-ctl-sliders { spacing: 8px; }
-.island-ctl-card { border-radius: 14px; background-color: rgba(255, 255, 255, 0.08); padding: 6px 12px 6px 6px; spacing: 0; }
+.island-ctl-card { border-radius: 12px; background-color: rgba(255, 255, 255, 0.07); padding: 6px 12px 6px 6px; spacing: 0; }
 .island-ctl-slider-row { spacing: 8px; }
 .island-ctl-round { padding: 7px; border-radius: 999px; background-color: rgba(255, 255, 255, 0.12); }
 .island-ctl-round:hover { background-color: rgba(255, 255, 255, 0.22); }
 .island-ctl-percent { font-size: 12px; font-weight: 600; min-width: 44px; text-align: right; color: #ffffff; }
 .island-ctl-device { padding: 0 0 0 8px; }
-.island-ctl-device-text { font-size: 11px; color: rgba(255, 255, 255, 0.6); }
+.island-ctl-device-text { font-size: 12px; color: rgba(255, 255, 255, 0.55); }
 .island-ctl-device:hover .island-ctl-device-text, .island-ctl-device:focus .island-ctl-device-text { color: #ffffff; }
 .island-slider-thick { height: 30px; }
 .island-ctl-grid { spacing: 8px; min-width: 288px; }
 .island-ctl-grid-row { spacing: 8px; }
-.island-ctl-tile { border-radius: 16px; padding: 9px 10px; text-align: left; }
+.island-ctl-tile { border-radius: 12px; padding: 7px 10px; text-align: left; }
 .island-ctl-tile-title { font-size: 12px; font-weight: 600; }
-.island-ctl-tile-detail { font-size: 10px; font-weight: 500; color: rgba(255, 255, 255, 0.66); max-width: 78px; }
-.island-ctl-tile.island-power-on .island-ctl-tile-detail { color: rgba(255, 255, 255, 0.85); }
+.island-ctl-tile-detail { font-size: 12px; font-weight: 500; color: rgba(255, 255, 255, 0.7); max-width: 78px; }
+.island-ctl-tile.island-power-on .island-ctl-tile-detail { color: #ffffff; }
 .island-ctl-more { padding: 5px; margin: 5px 5px 0 0; border-radius: 999px; }
 .island-ctl-view { spacing: 8px; }
 .island-ctl-head { spacing: 8px; }
 .island-ctl-switch { padding: 5px 16px; }
 .island-ctl-sound { spacing: 14px; }
 .island-ctl-column { spacing: 6px; }
-.island-ctl-heading { font-size: 11px; font-weight: 600; color: rgba(255, 255, 255, 0.6); padding-left: 4px; }
+.island-ctl-heading { font-size: 12px; font-weight: 600; color: rgba(255, 255, 255, 0.55); padding-left: 4px; }
 .island-ctl-list { min-height: 60px; }
-.island-ctl-row { border-radius: 12px; background-color: rgba(255, 255, 255, 0.08); margin-bottom: 3px; spacing: 6px; padding-right: 8px; }
-.island-ctl-row:hover { background-color: rgba(255, 255, 255, 0.15); }
-.island-ctl-row-active { background-color: rgba(255, 255, 255, 0.2); }
-.island-ctl-row-active:hover { background-color: rgba(255, 255, 255, 0.26); }
+.island-ctl-row { border-radius: 12px; background-color: rgba(255, 255, 255, 0.07); margin-bottom: 3px; spacing: 6px; padding-right: 8px; }
+.island-ctl-row:hover { background-color: rgba(255, 255, 255, 0.16); }
 .island-ctl-row-body { padding: 4px 4px 4px 10px; border-radius: 12px; }
 .island-ctl-row-line { spacing: 8px; }
 .island-ctl-row-text { font-size: 13px; font-weight: 600; color: #ffffff; }
-.island-ctl-row-detail { font-size: 10px; color: rgba(255, 255, 255, 0.66); }
-.island-ctl-row-active .island-ctl-row-detail { color: rgba(255, 255, 255, 0.8); }
+.island-ctl-row-detail { font-size: 12px; color: rgba(255, 255, 255, 0.7); }
+.island-ctl-row-active .island-ctl-row-detail { color: #ffffff; }
 .island-ctl-bad { color: #ff8a80; }
 .island-ctl-row-meta { spacing: 6px; }
 .island-ctl-signal { padding-left: 2px; }
 .island-ctl-row-action { padding: 3px 12px; margin: 4px 0; }
 .island-ctl-none { spacing: 6px; padding: 10px 0; }
-.island-ctl-none-icon { color: rgba(255, 255, 255, 0.45); }
-.island-ctl-empty { font-size: 12px; color: rgba(255, 255, 255, 0.6); }
-.island-ctl-prompt { border-radius: 14px; background-color: rgba(255, 255, 255, 0.1); padding: 6px 8px; spacing: 4px; }
+.island-ctl-none-icon { color: rgba(255, 255, 255, 0.46); }
+.island-ctl-empty { font-size: 12px; color: rgba(255, 255, 255, 0.55); }
+.island-ctl-prompt { border-radius: 12px; background-color: rgba(255, 255, 255, 0.12); padding: 6px 8px; spacing: 4px; }
 .island-ctl-prompt-row { spacing: 8px; }
-.island-ctl-entry { border-radius: 10px; padding: 5px 10px; font-size: 13px; color: #ffffff; background-color: rgba(0, 0, 0, 0.35);
-  caret-color: #ffffff; selection-background-color: rgba(255, 255, 255, 0.35); border: 1px solid rgba(255, 255, 255, 0.18); }
+.island-ctl-entry { border-radius: 8px; padding: 5px 10px; font-size: 13px; color: #ffffff; background-color: rgba(0, 0, 0, 0.35);
+  caret-color: #ffffff; selection-background-color: rgba(255, 255, 255, 0.3); border: 1px solid rgba(255, 255, 255, 0.18); }
 .island-ctl-entry:focus { border-color: rgba(255, 255, 255, 0.6); }
-.island-ctl-prompt-error { font-size: 11px; color: #ff8a80; }
+.island-ctl-prompt-error { font-size: 12px; color: #ff8a80; }
 
 /* ── Glass ─────────────────────────────────────────────────
  * The Blur extension puts .bms-popup-* on uiGroup while its popup blur is on: the black cards above are then frosted

@@ -109,10 +109,10 @@ window.niro-window:not(.maximized):not(.fullscreen):not(.tiled), window.niro-win
 .niro-subnav { background-color: @niro_sidebar; }
 .niro-subnav row { border-radius: 8px; margin: 1px 6px; }
 .niro-preview { border-radius: 12px; background-color: @niro_elevated; border: 1px solid @niro_border; }
-.niro-card { border-radius: 14px; background-color: @niro_group; border: 1px solid @niro_border; }
-.niro-card-active { background-color: alpha(@accent_bg_color, 0.22); border-radius: 14px; }
-.niro-preset { padding: 6px 10px; border-radius: 9px; }
-.niro-sidebar row.activatable { border-radius: 9px; margin: 1px 6px; }
+.niro-card { border-radius: 12px; background-color: @niro_group; border: 1px solid @niro_border; }
+.niro-card-active { background-color: alpha(@accent_bg_color, 0.22); border-radius: 12px; }
+.niro-preset { padding: 6px 10px; border-radius: 8px; }
+.niro-sidebar row.activatable { border-radius: 8px; margin: 1px 6px; }
 .niro-window row.activatable:hover:not(:selected) { background-color: @niro_hover; }
 /* 3. the foreground: set on the containers too, so no libadwaita palette lookup decides it
    (and libadwaita dims secondary text with opacity, which also dims it over the glass: use a colour instead) */
@@ -133,7 +133,7 @@ window.niro-window:not(.maximized):not(.fullscreen):not(.tiled), window.niro-win
  * the radii, the border and the shadow. Island and Dock keep their own radius settings and are not forced into it.
  */
 export const EDGE = {
-    radiusCard: 16, radiusPopup: 18, radiusSheet: 28,
+    radiusCard: 12, radiusPopup: 20, radiusSheet: 28,
     borderDark: 'rgba(255, 255, 255, 0.16)', borderLight: 'rgba(0, 0, 0, 0.10)',
     shadowDark: '0 8px 28px rgba(0, 0, 0, 0.45)', shadowLight: '0 8px 28px rgba(0, 0, 0, 0.25)',
 };

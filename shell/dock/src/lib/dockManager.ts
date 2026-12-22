@@ -7,7 +7,7 @@ import Shell from "gi://Shell";
 import St from "gi://St";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import { box, inhibitScanout, isWayland, setVertical } from "./compat.js";
-import { fittingIconSize, magnifiedGrowth } from "./dockLogic.js";
+import { CELL_ROOM, fittingIconSize, magnifiedGrowth } from "./dockLogic.js";
 import { DockVisibility } from "./dockVisibility.js";
 import { genie, stopGenies } from "./genie.js";
 import { IconManager, type MediaAction, type StackFolder } from "./iconManager.js";
@@ -70,7 +70,6 @@ export class DockManager {
   private _customCss = "";
 
   private static readonly MARGIN_BOTTOM = 12;
-  private static readonly MIN_DOCK_WIDTH = 300;
   private static readonly EDGE_GAP = 8; // left free at each end of a full dock
 
   constructor() {
@@ -84,7 +83,7 @@ export class DockManager {
 
   // shortcut: the taskbar caps icons at Windows 11's 24px; give it its own size key if someone wants them bigger
   private _chosenIconSize(): number {
-    const size = this._settings?.get_int("icon-size") ?? 38;
+    const size = this._settings?.get_int("icon-size") ?? 40;
     return this._taskbar ? Math.min(size, 24) : size;
   }
 
@@ -96,14 +95,14 @@ export class DockManager {
   /** The dock's length along its edge, at rest, with icons of `iconSize`. */
   private _axisSize(iconSize: number): number {
     const icons = this._iconManager;
-    if (!icons) return DockManager.MIN_DOCK_WIDTH;
-    const cell = iconSize + 12;
+    if (!icons) return 0;
+    const cell = iconSize + CELL_ROOM;
     const spacing = this._iconSpacing();
     const cells = icons.getIconCount() + (icons.hasAppButton() ? 1 : 0);
     const separator = icons.getIconCount() > 0 && icons.hasSeparator() ? 9 + spacing : 0; // 1px and 4px on each side
     const content = cells > 0 ? cells * (cell + spacing) - spacing + separator : 0;
     const ends = icons.getMinimizedExtent(iconSize) + icons.getStackExtent(iconSize);
-    return Math.max(content + ends + 2 * this._sidePadding(), DockManager.MIN_DOCK_WIDTH);
+    return content + ends + 2 * this._sidePadding();
   }
 
   /** Smaller icons when the dock, grown under the pointer, would run off a screen `edge` px long; the chosen size again once it fits. */
@@ -119,7 +118,8 @@ export class DockManager {
       this._chosenIconSize(),
       edge - 2 * DockManager.EDGE_GAP,
       (s) =>
-        this._axisSize(s) + (grows ? magnifiedGrowth(s + 12, s + 12 + spacing, scale, falloff) : 0),
+        this._axisSize(s) +
+        (grows ? magnifiedGrowth(s + CELL_ROOM, s + CELL_ROOM + spacing, scale, falloff) : 0),
     );
     if (size !== icons.iconSize) icons.setIconSize(size);
   }
@@ -134,21 +134,22 @@ export class DockManager {
 
   private get _dockHeight(): number {
     const iconSize = this._iconSize();
-    const iconActorHeight = iconSize + 8;
-    return iconActorHeight + 2 * this._verticalPadding();
+    return iconSize + CELL_ROOM + 2 * this._verticalPadding();
   }
 
-  /** The dock's side padding (Settings), and from it the room above and below the icons: 4px at the default 10. */
+  /** The room between the dock's edge and its icons (Settings), the same on every side, less what the cell already gives. */
   private _sidePadding(): number {
-    return this._settings?.get_int("dock-padding") ?? 10;
+    return Math.max(0, (this._settings?.get_int("dock-padding") ?? 8) - CELL_ROOM / 2);
   }
 
   private _verticalPadding(): number {
-    return Math.max(2, Math.round(this._sidePadding() * 0.4));
+    // the taskbar is as low as Windows 11's: less above and below than at its ends
+    if (this._taskbar) return Math.round((this._settings?.get_int("dock-padding") ?? 8) * 0.4);
+    return this._sidePadding();
   }
 
   private _iconSpacing(): number {
-    return this._settings?.get_int("icon-spacing") ?? 6;
+    return this._settings?.get_int("icon-spacing") ?? 0;
   }
 
   enable(settings: Gio.Settings): void {

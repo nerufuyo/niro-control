@@ -16,6 +16,9 @@ LOOK="(function(){ const d = $T.dm(), b = d._bg, c = d._container, m = Main.layo
 WIDTH=$(E "Main.layoutManager.primaryMonitor.width")
 MAC=$(E "$LOOK"); shot mac
 read -r X W GAP ICON CENTRED MAG <<< "$MAC"
+# the room between the dock's edge and its icons: left, right, above and below
+EVEN=$(E "(function(){ const b = $T.dm()._bg, box = a => { const [x, y] = a.get_transformed_position(); return [x, y, a.width, a.height]; }; const cells = $T.dm()._container.get_children().filter(c => c.visible && c.width > 20).map(box), f = cells[0], l = cells[cells.length - 1]; const [x, y, W, H] = box(b); return [f[0] - x, x + W - l[0] - l[2], f[1] - y, y + H - f[1] - f[3]].map(Math.round).join(' '); })()")
+ok "macOS: the same room on every side of the icons" "$([ "$(tr ' ' '\\n' <<< "$EVEN" | sort -u | wc -l)" = 1 ] && echo 1 || echo 0)" "$EVEN"
 ok "macOS: a floating dock that magnifies" "$([ "$W" -lt "$WIDTH" ] && [ "$GAP" = 12 ] && [ "$MAG" = true ] && echo 1 || echo 0)" "$MAC"
 
 E "$DS.set_int('dock-position', 1); $DS.set_int('dock-style', 1); 1" > /dev/null; sleep 2
@@ -33,7 +36,7 @@ ok "Windows 11: the focused app's icon is marked" "$([ "$FOCUS" = 1 ] && echo 1 
 E "$DS.set_int('dock-position', 0); $DS.set_int('dock-style', 0); 1" > /dev/null; sleep 2
 BACK=$(E "$LOOK")
 read -r X W GAP ICON CENTRED MAG <<< "$BACK"
-ok "back to macOS: floating, magnifying, its own icon size" "$([ "$W" -lt "$WIDTH" ] && [ "$GAP" = 12 ] && [ "$ICON" = 38 ] && [ "$MAG" = true ] && echo 1 || echo 0)" "$BACK"
+ok "back to macOS: floating, magnifying, its own icon size" "$([ "$W" -lt "$WIDTH" ] && [ "$GAP" = 12 ] && [ "$ICON" = 40 ] && [ "$MAG" = true ] && echo 1 || echo 0)" "$BACK"
 ERRORS=$(grep -c "JS ERROR" "$WORK/shell.log")
 ok "no error in the shell's log" "$([ "$ERRORS" = 0 ] && echo 1 || echo 0)" "$ERRORS"
 echo "DOCK_STYLE_FAILS $FAILS"

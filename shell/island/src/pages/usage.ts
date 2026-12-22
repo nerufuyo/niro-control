@@ -49,14 +49,11 @@ const Bar = GObject.registerClass({
     },
 }, class Bar extends St.Widget {
     /** `level` is 'normal', 'warn' or 'critical'. */
-    _init(share, level, accent) {
+    _init(share, level) {
         super._init({style_class: 'island-usage-track', x_expand: true});
         this._share = share;
         this._sweep = 1;
         this._fill = new St.Widget({style_class: `island-usage-fill ${level}`});
-        // In the plan's colour until nearly used up, then red.
-        if (level !== 'critical')
-            this._fill.style = `background-color: ${css(accent)};`;
         this.add_child(this._fill);
     }
 
@@ -218,7 +215,6 @@ class UsagePage extends Page {
     /** One provider's column: its logo, name and plan, up to three limits (each a name and share, a bar, and when it
      * starts over), and at the foot how fresh the numbers are, or what is wrong. */
     _column(provider) {
-        const accent = ACCENTS[provider.id] ?? FALLBACK;
         const column = new St.BoxLayout({...VERTICAL, style_class: 'island-usage-col', x_expand: true, y_expand: true});
 
         const head = new St.BoxLayout({style_class: 'island-usage-head'});
@@ -238,7 +234,7 @@ class UsagePage extends Page {
 
         const limits = new St.BoxLayout({...VERTICAL, style_class: 'island-usage-limits', y_expand: true});
         for (const window of provider.windows.slice(0, MAX_LIMITS))
-            limits.add_child(this._limit(window, accent));
+            limits.add_child(this._limit(window));
         if (provider.windows.length === 0) {
             const note = label(provider.empty || 'No limits reported yet', 'island-usage-empty');
             // A balance in two currencies, or where to put the key, is longer than the column is wide.
@@ -260,7 +256,7 @@ class UsagePage extends Page {
     }
 
     // A limit: its name, when it starts over and its share on a line, and the bar under it.
-    _limit({label: name, percent, resets_at_ms: resetsAt}, accent) {
+    _limit({label: name, percent, resets_at_ms: resetsAt}) {
         const used = Math.max(0, Math.min(100, percent));
         // Its colour from the number shown: "80%" is never left white for a 79.6.
         const shown = Math.round(used);
@@ -278,7 +274,7 @@ class UsagePage extends Page {
         line.add_child(label(`${shown}%`, `island-usage-percent ${level}`));
         limit.add_child(line);
 
-        const bar = new Bar(used / 100, level, accent);
+        const bar = new Bar(used / 100, level);
         this._bars.push(bar);
         limit.add_child(bar);
         return limit;

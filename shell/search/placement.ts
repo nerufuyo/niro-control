@@ -10,7 +10,7 @@ export type Rect = {x: number; y: number; width: number; height: number};
 export type PlacementInput = {
     /** The part of the monitor Search is on that is usable (below the top bar, above any dock strut). */
     work: Rect;
-    /** Search's left edge and width on the stage, and the y it normally opens at (16% of the monitor). */
+    /** Search's left edge and width on the stage, and the y it normally opens at (a sixth of the monitor, less on a short one). */
     panelX: number;
     panelWidth: number;
     defaultY: number;

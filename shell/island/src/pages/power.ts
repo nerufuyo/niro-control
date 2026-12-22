@@ -167,6 +167,7 @@ class PowerPage extends Page {
         this._modes = new St.BoxLayout({...VERTICAL, style_class: 'island-power-segments'});
         this._modesRow = new St.BoxLayout({style_class: 'island-power-segments island-power-segments-row', x_expand: true, y_expand: true,
             y_align: Clutter.ActorAlign.CENTER, visible: false});
+        this._modesRow.layout_manager.homogeneous = true;
         card.add_child(this._modes);
         card.add_child(this._modesRow);
         this._modeCard = card;
@@ -222,6 +223,7 @@ class PowerPage extends Page {
 
     _buildActions() {
         const row = new St.BoxLayout({style_class: 'island-power-actions', x_expand: true});
+        row.layout_manager.homogeneous = true;
         for (const [text, iconName, command, danger] of ACTIONS) {
             const button = new St.Button({style_class: `island-pill island-pill-small island-power-action${danger ? ' island-power-danger' : ''}`,
                 can_focus: true, x_expand: true, accessible_name: text});

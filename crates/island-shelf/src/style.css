@@ -26,7 +26,7 @@ window.island-shelf :drop(active) {
  * nothing at all to draw GTK draws no frame, and the last one stayed up (a removed tile), or, on a first
  * show, none came (a black window). */
 .drop-area {
-  border-radius: 16px;
+  border-radius: 12px;
   border: 1px solid alpha(#ffffff, 0.003);
   transition: border-color 200ms ease-out;
 }
@@ -41,11 +41,11 @@ window.island-shelf :drop(active) {
 
 .empty-icon { margin-bottom: 2px; }
 .empty-title { font-size: 15px; font-weight: 600; }
-.empty-hint { font-size: 12px; color: alpha(#ffffff, 0.5); }
+.empty-hint { font-size: 12px; color: alpha(#ffffff, 0.55); }
 
 .tile {
   padding: 6px 0;
-  border-radius: 14px;
+  border-radius: 12px;
   transition: background-color 120ms;
 }
 
@@ -97,8 +97,7 @@ window.island-shelf :drop(active) {
 
 .tile .remove > image { color: #ffffff; -gtk-icon-filter: none; }
 
-.tile .remove:hover { background-color: #5a5a5e; }
-.tile .remove:active { background-color: #6a6a6e; }
+.tile .remove:hover, .tile .remove:active { background-color: #48484a; }
 
 scrollbar { opacity: 0.4; }
 

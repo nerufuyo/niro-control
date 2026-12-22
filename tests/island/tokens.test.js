@@ -67,3 +67,19 @@ test('deriveAccent: not a colour gives null (callers keep what they had)', () =>
         assert.equal(deriveAccent(bad), null);
     assert.equal(deriveAccent('#E8472B', 'nonsense').indicator, '#E8472B');
 });
+
+import {readFileSync} from 'node:fs';
+import {accentRules} from '../../shell/shared/tokens.js';
+
+test('accentRules: the rules that name the accent, and only those, in the user\'s colour', () => {
+    const css = '/* #E8472B { } */\n.a, .b:hover { width: 3px; background-color: #E8472B; }\n.c { color: #E8472B !important; }\n.d { color: #ff453a; }\n.e { background-color: rgba(232, 71, 43, 0.4) !important; color: #ffffff; }';
+    assert.equal(accentRules(css, '#e8472b'), '');
+    assert.equal(accentRules(css, 'nonsense'), '');
+    assert.equal(accentRules(css, '#3584e4'),
+        '#uiGroup .a, #uiGroup .b:hover { background-color: #3584e4; color: #ffffff; }\n#uiGroup .c { color: #3584e4 !important; }\n#uiGroup .e { background-color: rgba(53, 132, 228, 0.4) !important; }');
+    assert.match(accentRules(css, '#ffee00'), /\.a, #uiGroup \.b:hover \{ background-color: #ffee00; color: #111111; \}/);
+    const island = accentRules(readFileSync(new URL('../../shell/island/stylesheet.css', import.meta.url), 'utf8'), '#3584e4');
+    for (const part of ['.island-power-on', '.island-sys-fill', '.island-cal-day.today', '.quick-toggle-icon'])
+        assert.ok(island.includes(part), part);
+    assert.doesNotMatch(island, /E8472B|232, 71, 43/i);
+});

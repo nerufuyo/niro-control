@@ -16,7 +16,9 @@ const CARD_W = 208, CARD_H = 164, PIC_W = 192, PIC_H = 120, GAP = 8;
 const CARD = 'padding: 6px; border-radius: 12px; spacing: 8px;';
 
 export class Switcher {
-    constructor() {
+    /** `accentOf`: the accent as [r, g, b], or null for Niro's own. */
+    constructor(accentOf) {
+        this._accentOf = accentOf;
         this._shade = null;
         this._grab = null;
         this._cards = [];
@@ -89,7 +91,8 @@ export class Switcher {
     }
 
     _paint() {
-        this._cards.forEach((c, i) => c.set_style(`${CARD} ${i === this._index ? 'background-color: rgba(232, 71, 43, 0.35); border: 2px solid rgba(232, 71, 43, 0.9);' : 'border: 2px solid transparent;'}`));
+        const accent = (this._accentOf() ?? [232, 71, 43]).join(', ');
+        this._cards.forEach((c, i) => c.set_style(`${CARD} ${i === this._index ? `background-color: rgba(${accent}, 0.4); border: 2px solid rgba(${accent}, 0.9);` : 'border: 2px solid transparent;'}`));
         const adj = this._scroll?.vadjustment ?? this._scroll?.get_vscroll_bar?.().adjustment;
         if (!adj) return;
         const top = rowOf(this._index, this._rows)[0] * (CARD_H + GAP);

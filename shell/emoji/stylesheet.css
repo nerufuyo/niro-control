@@ -4,7 +4,7 @@
   background-color: rgba(30, 30, 33, 0.8);
   border: 1px solid rgba(255, 255, 255, 0.16);
   color: #fff;
-  border-radius: 6px;
+  border-radius: 8px;
   padding: 4px 10px;
   font-size: 13px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
@@ -13,7 +13,7 @@
 
 .EmojisCategory {
   background-color: rgba(127, 127, 127, 0.2);
-  border-radius: 32px;
+  border-radius: 999px;
   padding: 12px;
   border: 1px solid rgba(127, 127, 127, 0.3);
 }
@@ -42,7 +42,7 @@
 .EmojisItemStyle:hover,
 .EmojisItemStyle:focus {
   background-color: rgba(127, 127, 127, 0.35);
-  border-radius: 6px;
+  border-radius: 8px;
 }
 
 .EmojisList {
@@ -80,5 +80,5 @@
 .EmojisGender:checked,
 .EmojisTone:active,
 .EmojisTone:checked {
-  border-radius: 6px;
+  border-radius: 8px;
 }

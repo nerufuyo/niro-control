@@ -139,3 +139,25 @@ export function buildPalette(accent, dark) {
     };
     return p;
 }
+
+/**
+ * The rules of a stylesheet that name Niro's default accent (#E8472B, or its tint as rgba(232, 71, 43, …)), rewritten in `accent`; '' for the default,
+ * which the stylesheet already shows. The stylesheet stays the one list of what wears the accent. A solid fill gets a text colour that reads on it.
+ * #uiGroup (the shell's root) makes each rule heavier: between equals St lets the stylesheet loaded first win.
+ */
+export function accentRules(css, accent, tint) {
+    const d = deriveAccent(accent, tint);
+    if (!d || accent.toUpperCase() === '#E8472B')
+        return '';
+    const soft = hex(d.onDark).join(', ');
+    const out = [];
+    for (const [, selector, body] of css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        const lines = body.split(';').map(l => l.trim()).filter(l => /#E8472B|232, 71, 43/i.test(l)).map(l => {
+            const fill = /^background(-color)?:.*#E8472B/i.test(l);
+            return `${l.replace(/#E8472B/gi, fill ? d.fill : d.onDark).replace(/232, 71, 43/g, soft)};${fill ? ` color: ${d.onFill};` : ''}`;
+        });
+        if (lines.length)
+            out.push(`${selector.split(',').map(s => `#uiGroup ${s.trim()}`).join(', ')} { ${lines.join(' ')} }`);
+    }
+    return out.join('\n');
+}

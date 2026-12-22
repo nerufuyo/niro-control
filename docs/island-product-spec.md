@@ -107,10 +107,11 @@ nothing shows outside it, and everything on it is made of the same material:
 buttons frosted (white at 14%, lit along the top), rows and cards a pane with
 a lit rim, commands and code sunk in darker wells, a call's preview with the
 glass round its corners, and greys a step brighter so text reads over bright
-windows. An answer (Allow, Run, Join), a toggle that is on (Do Not Disturb,
-Mute, lyrics, the output button, world clocks), the volume's fill and the
-caret take GNOME's accent colour (the user's, from GNOME 47; blue before); an
-OK stays white. The assistant's and the alerts' light follows the island's
+windows. A colour means the same on Black and Glass: what is on or chosen (Do
+Not Disturb, Mute, lyrics, the output button, world clocks, a power mode)
+wears a 40% tint of Niro's accent (Look → Accent), progress and today are the
+accent itself, the one main action (Allow, Run, Join, Start) is white, and
+what ends or deletes something has red text. The assistant's and the alerts' light follows the island's
 shape on Black and Glass alike; on Glass it keeps to the edge, each colour
 lit by its own lightness, so it never burns to white.
 
@@ -119,7 +120,7 @@ towards white, so they read on the lighter grey without glaring:
 alerts' badges and icons, the agent's tick and cross, the timer's glyph, ring
 and time, the recording and privacy dots and the service warning; red, green
 and orange text (a recording's length, a call's phone and length, Reminders'
-title, the calendar's month) and links likewise. Text picked in a field takes
+title) likewise. Text picked in a field takes
 the accent. Small times and captions (a notification's or a chat's time,
 a command's output) are white at 46% on Black, the least that reads at
 4.5:1, and 64% on Glass. A control that can't act is dimmed to 35% opacity

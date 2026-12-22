@@ -26,7 +26,7 @@ UNITS = {'icon-size': 'px', 'dock-border-radius': 'px', 'preview-scale': 'px', '
          'top-bar-opacity': '%', 'border-width': 'px', 'opacity': '%', 'blur-strength': '%', 'magnification-framerate': 'fps'}
 # Whole numbers that are really choices (the schema gives the meaning in its help text).
 ENUMS = {'dock-style': ['macOS', 'Windows 11'], 'dock-position': ['Bottom', 'Left', 'Right', 'Top'], 'dock-workspace-mode': ['All workspaces', 'Current workspace only'],
-         'running-indicator-style': ['Dots, one per window', 'Bar'], 'show-applications-button-position': ['Start', 'End']}
+         'running-indicator-style': ['Dots', 'Bar'], 'show-applications-button-position': ['Start', 'End']}
 RANGES = {'icon-size': (16, 128), 'icon-spacing': (0, 24), 'dock-padding': (2, 40), 'dock-border-radius': (0, 40), 'animation-duration': (0, 1000), 'magnification-falloff': (40, 300),
           'magnification-framerate': (15, 144), 'icon-quality': (0, 4), 'show-threshold': (0, 200), 'preview-scale': (100, 400),
           'magnification-scale': (1.0, 3.0), 'dock-opacity': (0, 100)}

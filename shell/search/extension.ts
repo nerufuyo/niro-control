@@ -42,7 +42,7 @@ import {connectFlowSources, createFlowEmitter} from './flowEvents.js';
 import {savedLayouts} from './actions.js';
 import {contentNeedle, defineQuery, definitions, grepArgs, historyMatches, historyNeedle, killName, matchProcesses, qrText, translateQuery, translated} from './lookups.js';
 
-const WIDTH = 680;
+const WIDTH = 600;
 const ISLAND_ACTOR = 'islandIsland';       // the Niro Island's actor name; see _findIsland
 /** JSON with the keys in order, so the same arguments written in another order are the same request. */
 const canon = (v) => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(k => [k, x[k]])) : x));
@@ -150,7 +150,7 @@ export default class NiroSearch extends Extension {
 
         Main.wm.addKeybinding('search-shortcut', this._look, Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
             Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW, () => this._toggle());
-        this._switcher = new Switcher();
+        this._switcher = new Switcher(() => this._accent);
         Main.wm.addKeybinding('switcher-shortcut', this._look, Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
             Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW, () => this._switcher.isOpen ? this._switcher.close() : this._switcher.open());
         Main.wm.addKeybinding('snip-shortcut', this._look, Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
@@ -424,7 +424,7 @@ export default class NiroSearch extends Extension {
         this._applyLook();
         const monitor = Main.layoutManager.currentMonitor;
         this._monitor = monitor;
-        this._defaultY = Math.round(monitor.y + monitor.height * 0.16);
+        this._defaultY = Math.round(monitor.y + monitor.height * (monitor.height < 900 ? 0.12 : 1 / 6));   // higher on a laptop's HD screen, for more rows
         this._box.set_position(Math.round(monitor.x + (monitor.width - WIDTH) / 2), this._defaultY);
         this._scrollMax = Math.round(monitor.height * 0.5);
         this._scroll.style = `max-height: ${this._scrollMax}px;`;

@@ -1527,7 +1527,7 @@ export const INDEX = [
   "menu": "Dock",
   "group": "Applications and Indicators",
   "title": "Running indicator style",
-  "help": "0 = dots per window (macOS style), 1 = horizontal bar",
+  "help": "0 = a dot, two for several windows (macOS style), 1 = horizontal bar.",
   "key": "running-indicator-style",
   "kind": "select",
   "managed": false
@@ -1557,7 +1557,7 @@ export const INDEX = [
   "menu": "Dock",
   "group": "Appearance",
   "title": "Space between icons",
-  "help": "The gap between two icons in the dock, in pixels (0-24)",
+  "help": "Room between two icons on top of the 8 pixels they always have (0-24)",
   "key": "icon-spacing",
   "kind": "slider",
   "managed": false
@@ -1567,7 +1567,7 @@ export const INDEX = [
   "menu": "Dock",
   "group": "Appearance",
   "title": "Dock padding",
-  "help": "The room between the dock's edge and its first and last icon, in pixels (2-40)",
+  "help": "The room between the dock's edge and its icons, in pixels (2-40)",
   "key": "dock-padding",
   "kind": "slider",
   "managed": false

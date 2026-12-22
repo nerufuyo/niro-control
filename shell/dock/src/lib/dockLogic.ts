@@ -1,5 +1,8 @@
 // Pure dock logic: no Clutter, no GLib, no imports, so `node --test` can load it as it is (tests/island/dock*.test.js).
 
+/** What a cell is wider and higher than its icon: 4px on every side, so two icons stand 8px apart and the dot fits under them. */
+export const CELL_ROOM = 8;
+
 export type DockState =
   | "hidden"
   | "revealing"

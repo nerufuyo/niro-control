@@ -67,7 +67,7 @@ export function shellStylesheet(look: ShellLook): string {
         !own.overview && `.search-entry { background-color: ${o.surface}; border: 1px solid ${o.border}; }`,
         !own.overview && `.app-folder-dialog { background-color: ${o.raised}; border: 1px solid ${o.border}; }`,
         !own.overview && `.switcher-list { background-color: ${o.raised}; border: 1px solid ${o.border}; border-radius: ${EDGE.radiusPopup}px; box-shadow: ${o.shadow}; }`,
-        !own.overview && `.workspace-thumbnails .workspace-thumbnail { border-radius: 10px; border: 1px solid ${o.border}; }`,
+        !own.overview && `.workspace-thumbnails .workspace-thumbnail { border-radius: 8px; border: 1px solid ${o.border}; }`,
         `.quick-toggle:checked, .quick-menu-toggle:checked { background-color: ${accentSolid}; }`,
         `.popup-menu-item:focus, .popup-menu-item:active { background-color: ${accentSoft}; }`,
         `.slider { -barlevel-active-background-color: ${accentSolid}; }`,
