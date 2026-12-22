@@ -40,9 +40,9 @@ All sizes are logical pixels.
 | Notice | fits its content, up to 440 wide (560 with buttons), as tall as the closed island | its ends round | 13 | One line: badge · title · words · value, level bar or button |
 | Message (a notification with words) | 300 to 440 wide (560 with buttons) × 48 | 24 | 13 | Round badge (32) · who over what it says · its buttons |
 | Asks (Allow or Deny) | 380 to 440 wide (560 with buttons), as tall as it needs; 12 px round the badge, 16 px round one lit along its edges | 28 | 13 | Badge · title/subtitle · code · small buttons under the words, on the right |
-| Card | 380 × 140 (All: 380 × 212), 440 wide on Large | 28 | 13 | One page at a glance: its mark and name, one big line, a bar, what is next and at most three buttons |
+| Card | 380 × 144 (All: 380 × 210), 440 wide on Large | 28 | 13 | One page at a glance: its mark and name, one big line, a bar, what is next and at most three buttons |
 | Circles | as tall as the closed island (32 beside the open one), 8 px from its ends | round | – | What else runs, each with its progress round it; open, All on the right |
-| Expanded | at least 600 × (P + 170) on every page; wider when its heading and status need room; 720 for lyrics. With Settings → Appearance → Size on Large, 720 wide (840 for lyrics) × (P + 230): every page 210 tall, each laid out for the room (the cover and the timer's ring 146 px, the month's days 24 px (22 with six weeks), more rows of notifications and reminders, the call's window copy larger), the type its usual size and the clipboard's cards theirs (107 px, from the top) | 28 | 22 | Header row (whose page it is) · page, 20 px in from the sides and the bottom |
+| Expanded | at least 600 × (P + 166) on every page; wider when its heading and status need room; 720 for lyrics. With Settings → Appearance → Size on Large, 720 wide (840 for lyrics) × (P + 230): every page 210 tall, each laid out for the room (the cover and the timer's ring 146 px, the month's days 24 px (22 with six weeks), more rows of notifications and reminders, the call's window copy larger), the type its usual size and the clipboard's cards theirs (107 px, from the top) | 28 | 22 | Header row (whose page it is) · page, 16 px in from the sides and the bottom |
 
 Every width is even, so the island sits centred on its display to the pixel.
 
@@ -55,7 +55,7 @@ clock and signs are the notch's: the bar's size inside it (a 15 px clock, a 22 p
 (17 px, 24 px). Closed, its ends are half its height round; an alert, the open island and the
 assistant grow down from where it sits, their corners as in the table on all four sides (no larger
 than half their height), the open island with a header of its own (32 px) 8 px down, its heading
-clear of its corners, its pages 20 px from the sides and the bottom as the notch's. It never blends into a
+clear of its corners, its pages 16 px from the sides and the bottom as the notch's. It never blends into a
 black bar, and a faint hairline (lit from above) sets it apart from what is behind it on black too.
 The island itself still starts at the top, so the room above a pill takes the pointer like the rest
 (auto-hide's band, hovering).
@@ -313,7 +313,7 @@ one with news. A shortcut, an alert or a card's heading opens the page in full.
 Every full page shares the header row inside the top bar. On the left the page's mark and name with a ‹: a click goes
 back to its card. On the right a red "● 0:42" pill while the screen records (click to stop), the privacy
 dots, the music bars, the assistant's sparkle, `[timer ring] Tue 20 Oct 12:26` and the gear. The heading, the gear's
-icon and the pages' contents share the same 20 px edges. The Call page only shows during a call, and the
+icon and the pages' contents share the same 16 px edges. The Call page only shows during a call, and the
 Devices page only while a Bluetooth device is connected. Scrolling or swiping over the header changes
 the page (see §3).
 
@@ -321,7 +321,7 @@ the page (see §3).
 what the island itself shows, in this order: call, recording, meeting, music, timer, a plan nearly used up,
 each with its progress as a ring. The pointer on one opens its card. Open, there is always one on each side.
 
-Pages sit 20 px in from the island's sides and from its bottom (cards' 12 px corners concentric with
+Pages sit 16 px in from the island's sides and from its bottom (cards' 12 px corners concentric with
 the island's 28); on each page rows and columns line up on shared edges, and buttons and switches
 come in one size each (text buttons 25 px tall, an alert's own included).
 
@@ -504,7 +504,7 @@ with a phone.
 - **Phone** (sharing with a phone): a **Phone** pill (a phone outline and
   "Phone") at the end of the Files tab's bar starts sharing and opens a Phone
   tab after Files, there only while sharing. On its right, its top on the
-  tab bar's and its right on the page's 20 px inset, a QR code: black on a
+  tab bar's and its right on the page's 16 px inset, a QR code: black on a
   white, rounded card, two modules of white round it, each module whole
   device pixels (4 px at 100%, 8 at 200%; 132 px square). On its left, one
   column from the top, under the tab bar and on the tabs' left edge, each

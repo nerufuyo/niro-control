@@ -32,7 +32,8 @@
 .tile-switcher-card-inner { spacing: 6px; }
 .tile-switcher-card-title { font-size: 12px; text-align: center; color: #ffffff; }
 .tile-switcher-empty { padding: 24px; color: rgba(255, 255, 255, 0.7); }
-.tile-switcher-preview { spacing: 18px; padding: 12px 6px 0 6px; border-top: 1px solid rgba(255, 255, 255, 0.10); }
+/* As far under its line as over the panel's end. */
+.tile-switcher-preview { spacing: 18px; padding: 15px 6px 0 6px; border-top: 1px solid rgba(255, 255, 255, 0.10); }
 .tile-switcher-preview-text { spacing: 4px; }
 .tile-switcher-preview-title { font-size: 15px; font-weight: 600; }
 .tile-switcher-preview-note { font-size: 13px; color: rgba(255, 255, 255, 0.7); max-width: 360px; }

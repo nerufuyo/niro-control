@@ -124,10 +124,6 @@ class PowerPage extends Page {
         this._sync();
     }
 
-    get minHeight() {
-        return POWER_HEIGHT;
-    }
-
     onActivate() {
         this._battery.readHealth();
         this._sync();

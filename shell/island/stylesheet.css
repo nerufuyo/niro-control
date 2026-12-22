@@ -296,13 +296,12 @@
 .island-peek-row-line .island-pill-small { font-size: 12px; padding: 4px 12px; }
 
 /* A message: who over what it says, 48 px tall (peek.js). */
-.island-peek-row-message { padding: 0 14px 0 8px; spacing: 10px; }
 .island-peek-row-message .island-peek-actions { padding-top: 0; }
 
 /* ── Voice assistant ──────────────────────────────────── */
 
 /* The orb on the left, then what was heard above the answer (voice.js sizes them to match). */
-.island-voice-row { padding: 14px 16px 20px 16px; spacing: 12px; }
+.island-voice-row { padding: 16px; spacing: 12px; }
 .island-voice-orb { border-radius: 999px; }
 .island-voice-heard { font-size: 12px; color: rgba(255, 255, 255, 0.55); padding-bottom: 2px; }
 .island-voice-text { font-size: 15px; font-weight: 500; letter-spacing: -0.1px; }
@@ -355,7 +354,7 @@
 .island-card-risk { spacing: 6px; color: #ffb340; }
 .island-card-risk-removes { color: #ff6961; }
 .island-card-risk-text { font-size: 12px; font-weight: 500; }
-.island-card-button { padding: 5px 8px 5px 14px; }
+.island-card-button { padding: 5px 12px; }
 .island-card-button-plain { padding: 5px 14px; }
 .island-card-button-box { spacing: 8px; }
 .island-card-button-label { font-size: 12px; font-weight: 600; }
@@ -422,13 +421,12 @@
 
 /* ── Expanded: frame ──────────────────────────────────── */
 
-/* What shows lines up with the pages' 20px edges: the open tab's pill on the left, the settings icon on the right. */
-/* The heading's own 8 px make up the rest: its words start where the page's content does. */
-.island-header { padding: 0 16px 0 12px; }
+/* What shows lines up with the pages' 16 px edges, the cards' own: the heading's 10 px and the settings icon's 4 make up the rest. */
+.island-header { padding: 0 12px 0 6px; }
 .island-header-clock { spacing: 8px; }
 
 /* Whose page it is, as on its card, and the way back to it. */
-.island-heading { padding: 4px 12px 4px 8px; border-radius: 999px; color: #ffffff; transition-duration: 150ms; }
+.island-heading { padding: 4px 10px; border-radius: 999px; color: #ffffff; transition-duration: 150ms; }
 .island-heading:hover, .island-heading:focus { background-color: rgba(255, 255, 255, 0.12); }
 .island-heading-box { spacing: 8px; }
 .island-heading-name { font-size: 13px; font-weight: 600; }
@@ -451,7 +449,7 @@
 .island-recording-time { font-size: 12px; font-weight: 700; color: #ff6961; }
 
 /* Pages line up with the header's edges, as far in as the room below them (BOTTOM_PADDING in expanded.js). */
-.island-page { padding: 6px 20px 0 20px; }
+.island-page { padding: 6px 16px 0 16px; }
 
 /* ── Music ────────────────────────────────────────────── */
 
@@ -824,12 +822,12 @@
 .island-cal-today:hover { background-color: #3a3a3c; }
 /* Its + over the rows' dots and icons, its text where their titles start (.island-cal-event-dot). */
 /* 30 px however its text measures, its text centred in it (as the Shelf's search field). */
-.island-cal-add { height: 30px; min-height: 0; padding: 0 12px 0 11px; font-size: 13px; }
+.island-cal-add { height: 30px; min-height: 0; padding: 0 11px; font-size: 13px; }
 /* Where a new event goes, inside the field: the calendar's colour, its name and a chevron. */
 /* The end of the add field: when the line takes place, then the calendar chip. */
 .island-cal-field-end { spacing: 8px; }
 .island-cal-preview { font-size: 12px; font-weight: 500; color: rgba(255, 255, 255, 0.55); font-feature-settings: "tnum"; }
-.island-cal-target { spacing: 5px; padding: 2px 7px 2px 6px; border-radius: 999px; background-color: rgba(255, 255, 255, 0.07); }
+.island-cal-target { spacing: 5px; padding: 2px 7px; border-radius: 999px; background-color: rgba(255, 255, 255, 0.07); }
 .island-cal-target:hover, .island-cal-target:checked { background-color: rgba(255, 255, 255, 0.16); }
 .island-cal-target-dot { width: 7px; height: 7px; border-radius: 4px; }
 .island-cal-target-name { font-size: 12px; font-weight: 600; color: #ffffff; max-width: 96px; }
@@ -1062,7 +1060,7 @@
 /* ── Shelf: sharing with a phone ─────────────────────── */
 
 .island-shelf-column { spacing: 8px; }
-.island-shelf-phone { padding: 5px 12px 5px 10px; }
+.island-shelf-phone { padding: 5px 12px; }
 .island-shelf-phone-box { spacing: 5px; }
 /* The Phone tab: one column from the top, every block 6 px under the one before (its own bottom padding). */
 .island-phone { spacing: 0; }
@@ -1185,7 +1183,7 @@
 .island-device-card.low .island-device-connected { color: #ff453a; }
 
 /* Three rows to the page: 42 px cards, the tile 7 px from the edge. */
-.island-devices-dense .island-device-card { spacing: 10px; padding: 0 12px 0 7px; }
+.island-devices-dense .island-device-card { spacing: 10px; padding: 0 10px; }
 .island-devices-dense .island-device-tile { width: 28px; height: 28px; border-radius: 8px; }
 .island-devices-dense .island-device-icon { icon-size: 14px; }
 .island-devices-dense .island-device-texts { spacing: 0; }
@@ -1306,7 +1304,7 @@
 .island-nd-error { font-size: 12px; color: #ff968d; }
 .island-nd-words { spacing: 2px; }
 .island-nd-buttons { spacing: 6px; }
-.island-nd-row { spacing: 10px; padding: 8px 8px 8px 12px; border-radius: 12px; background-color: rgba(255, 255, 255, 0.07); }
+.island-nd-row { spacing: 10px; padding: 8px 12px; border-radius: 12px; background-color: rgba(255, 255, 255, 0.07); }
 .island-nd-dot { width: 8px; height: 8px; margin-top: 5px; border-radius: 4px; background-color: rgba(255, 255, 255, 0.3); }
 .island-nd-row.online .island-nd-dot { background-color: #30d158; }
 .island-nd-row.warn .island-nd-dot { background-color: #ff9f0a; }
@@ -1677,7 +1675,7 @@
 .quick-settings .quick-menu-toggle .quick-toggle-arrow { min-height: 44px !important; height: 44px !important; padding: 0 6px; }
 .quick-settings .quick-toggle StBoxLayout > .quick-toggle-subtitle, .quick-settings .quick-toggle-subtitle { font-size: 0px; height: 0; min-height: 0; max-height: 0; margin: 0; padding: 0; }
 .quick-settings .quick-toggle > StBoxLayout { spacing: 7px; }
-.quick-settings .quick-toggle { padding-left: 10px !important; padding-right: 8px !important; }
+.quick-settings .quick-toggle { padding-left: 10px !important; padding-right: 10px !important; }
 .quick-settings .quick-menu-toggle { min-height: 44px !important; height: 44px !important; }
 .quick-settings .quick-toggle { min-height: 44px !important; height: 44px !important; }
 .quick-settings .quick-toggle, .quick-settings .quick-menu-toggle, .quick-settings .quick-menu-toggle .quick-toggle, .quick-settings .quick-menu-toggle .quick-toggle-arrow { max-height: 44px !important; min-height: 44px !important; height: 44px !important; }
@@ -1911,9 +1909,10 @@
 
 /* ── At a glance: one thing's card, and "All" (cards.ts); the circles beside the island (circles.ts) ── */
 
-.island-glance { padding: 14px 16px 12px 16px; spacing: 15px; }
-.island-glance-tight { spacing: 7px; padding: 13px 16px 12px 16px; }
-.island-glance-own { spacing: 10px; }
+/* The same room on every side of a card. */
+.island-glance { padding: 16px; spacing: 14px; }
+.island-glance-tight { spacing: 6px; }
+.island-glance-own { spacing: 9px; }
 .island-glance-head { height: 18px; border-radius: 8px; color: rgba(255, 255, 255, 0.7); }
 .island-glance-head-box { spacing: 7px; }
 .island-glance-mark { width: 18px; height: 18px; border-radius: 6px; color: #101114; }
@@ -1948,9 +1947,9 @@
 .island-glance-week { height: 48px; }
 .island-glance-day { height: 48px; border-radius: 12px; color: #ffffff; }
 .island-glance-day:hover { background-color: rgba(255, 255, 255, 0.1); }
-.island-glance-day-name { font-size: 12px; color: rgba(255, 255, 255, 0.55); padding-top: 3px; }
+.island-glance-day-name { font-size: 12px; color: rgba(255, 255, 255, 0.55); padding-top: 5px; }
 .island-glance-day-number { font-size: 13px; font-weight: 600; }
-.island-glance-day-dot { width: 4px; height: 4px; border-radius: 2px; margin-top: 2px; background-color: #E8472B; }
+.island-glance-day-dot { width: 4px; height: 4px; border-radius: 2px; margin-top: 1px; background-color: #E8472B; }
 #islandIsland .island-glance-day:checked { background-color: #E8472B; }
 .island-glance-day:checked .island-glance-day-name { color: #ffffff; }
 .island-glance-day:checked .island-glance-day-dot { background-color: #ffffff; }
@@ -1960,7 +1959,7 @@
 .island-glance-toggle:hover { background-color: rgba(255, 255, 255, 0.22); }
 #islandIsland .island-glance-toggle:checked { background-color: #E8472B; }
 .island-glance-toggle-name { font-size: 12px; color: rgba(255, 255, 255, 0.7); }
-.island-glance-sliders { spacing: 8px; height: 20px; }
+.island-glance-sliders { spacing: 8px; height: 20px; margin-top: 2px; }
 .island-glance-slider-icon { color: rgba(255, 255, 255, 0.7); }
 
 .island-glance-columns { spacing: 18px; height: 48px; }
@@ -1974,7 +1973,7 @@
 .island-glance-person { spacing: 9px; }
 .island-glance-letter { width: 32px; height: 32px; border-radius: 16px; font-size: 13px; font-weight: 600; }
 
-.island-glance-tiles { padding: 16px 14px 14px 14px; spacing: 8px; }
+.island-glance-tiles { padding: 14px; spacing: 8px; }
 .island-glance-tile { width: 70px; border-radius: 12px; color: #ffffff; }
 .island-glance-tile-box { spacing: 4px; }
 .island-glance-tile-icon { width: 36px; height: 36px; border-radius: 18px; background-color: rgba(255, 255, 255, 0.14); transition-duration: 150ms; }

@@ -80,7 +80,7 @@ class TimerPage extends Page {
         this.add_child(this._laps);
 
         // Reset only once started; then Start, Pause or Resume.
-        const controls = new St.BoxLayout({style_class: 'island-timer-controls', x_align: Clutter.ActorAlign.CENTER});
+        const controls = new St.BoxLayout({style_class: 'island-timer-controls'});
         this._reset = iconButton('island-reset', 'island-button-round',
             () => this._resetPressed(), {size: 14, accessibleName: 'Reset the timer'});
         this._reset.y_align = Clutter.ActorAlign.CENTER;
@@ -89,25 +89,25 @@ class TimerPage extends Page {
             accessible_name: 'Keep a lap'});
         this._lap.connect('clicked', () => { this._watch.lap(Format.nowMs()); this._update(); });
         controls.add_child(this._lap);
-        const pill = new St.BoxLayout({style_class: 'island-start-pill-box'});
+        const pill = new St.BoxLayout({style_class: 'island-start-pill-box', x_align: Clutter.ActorAlign.CENTER});
         this._playIcon = new St.Icon({gicon: icon('island-play-symbolic'), icon_size: 13, y_align: Clutter.ActorAlign.CENTER});
         this._playLabel = label('Start', 'island-start-pill-label');
         pill.add_child(this._playIcon);
         pill.add_child(this._playLabel);
-        this._play = new St.Button({style_class: 'island-start-pill', child: pill, can_focus: true, accessible_name: 'Start or pause'});
+        this._play = new St.Button({style_class: 'island-start-pill', child: pill, can_focus: true, x_expand: true, accessible_name: 'Start or pause'});
         this._play.connect('clicked', () => this._toggle());
         controls.add_child(this._play);
         // Timer or stopwatch, over its buttons.
-        const modes = new St.BoxLayout({style_class: 'island-segmented', x_align: Clutter.ActorAlign.CENTER});
+        const modes = new St.BoxLayout({style_class: 'island-segmented'});
         this._modes = new Map([['timer', 'Timer'], ['watch', 'Stopwatch']].map(([mode, text]) => {
-            const button = new St.Button({style_class: 'island-segment', label: text, can_focus: true, checked: mode === 'timer'});
+            const button = new St.Button({style_class: 'island-segment', label: text, can_focus: true, x_expand: true, checked: mode === 'timer'});
             button.connect('clicked', () => this._setMode(mode));
             modes.add_child(button);
             return [mode, button];
         }));
         const side = new St.BoxLayout({...VERTICAL, style_class: 'island-timer-side', x_expand: true, y_expand: true, x_align: Clutter.ActorAlign.END,
             y_align: Clutter.ActorAlign.CENTER});
-        // As wide whatever the buttons say, so Reset coming or going moves nothing else.
+        // As wide whatever the buttons say, so Reset coming or going moves nothing else; both rows fill it, to the page's edge.
         onUiScale(side, scale => (side.width = CONTROLS_WIDTH * scale));
         side.add_child(modes);
         side.add_child(controls);

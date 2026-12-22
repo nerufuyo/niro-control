@@ -17,8 +17,6 @@ export const Page = GObject.registerClass({
         'request-keyboard': {param_types: [GObject.TYPE_BOOLEAN]},
         // `preferredWidth` changed.
         'width-changed': {},
-        // `pageHeight` changed by the page itself.
-        'height-changed': {},
         // `tint` changed.
         'tint-changed': {},
         // A 'aura' tint moved: time (s), level (0..1); see `Island.setTintMotion`.
@@ -48,11 +46,6 @@ export const Page = GObject.registerClass({
         /** Whether it changed since last laid out out of sight (see `Expanded.warmPage`). */
         this.cold = true;
         this.connect('destroy', () => this._onPageDestroy());
-    }
-
-    /** The least height a page that needs more room than the usual ones keeps, whatever Settings → Size says; 0 for the rest. */
-    get minHeight() {
-        return 0;
     }
 
     /** Its height in CSS pixels: taller with Settings → Size on Large. */

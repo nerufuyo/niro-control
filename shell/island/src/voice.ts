@@ -24,6 +24,7 @@ import {isTerminal} from './clipboard.js';
 import {answerPlain} from './format.js';
 import {VERTICAL, eventActor, maximize, onUiScale, px, uiScale, unmaximize} from './compat.js';
 import {plainBody} from './notifications.js';
+import {styleNow} from './peek.js';
 import {cornerClose, icon, iconButton, pillButton, revealClose, wrapLines} from './widgets.js';
 
 
@@ -39,7 +40,7 @@ const ACTION_SIZE = 32;
 /** Row padding, the face, the action and the gaps between them (see stylesheet.css). */
 const TEXT_INSET = 16 + 16 + FACE_SIZE + 2 * 12 + ACTION_SIZE;
 /** The row's padding above and below the texts; below leaves room for the glow. */
-const ROW_PADDING = 14 + 20;
+const ROW_PADDING = 16 + 16;
 /** Always room for the whole face. */
 const MIN_HEIGHT = FACE_SIZE + ROW_PADDING;
 const MAX_HEIGHT = 230;
@@ -853,7 +854,9 @@ export const VoiceView = GObject.registerClass({
             this._hint, this._signIn, this._setUp];
         // Every step counted first: those a card hid last time may fit now (see `_fitCard`).
         this._stepsBox.get_children().forEach(step => step.show());
-        let natural = parts.filter(part => part.visible).reduce((sum, part) => sum + part.get_preferred_height(width)[1], 0);
+        const visible = parts.filter(part => part.visible);
+        visible.forEach(styleNow);
+        let natural = visible.reduce((sum, part) => sum + part.get_preferred_height(width)[1], 0);
         this._fadeInNew(parts);
         // A command card needs room for its buttons.
         let most = (this._card.visible ? CARD_MAX_HEIGHT : MAX_HEIGHT) * scale;

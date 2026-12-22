@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 zickrian
 
-// The open island at a glance: one card, 380 × 140, about one thing, always in the same four rows (whose it is, what it is, how far
+// The open island at a glance: one card, 380 × 144, about one thing, always in the same four rows (whose it is, what it is, how far
 // along, what to do about it), and "All", every page as a tile. What a card says comes from cardModels.ts; its full page opens from
 // its heading.
 
@@ -21,8 +21,8 @@ import {Art, Slider, icon, iconButton, label, pillButton} from './widgets.js';
 const WIDTH = 380;
 /** With Settings → Size on Large. */
 const WIDTH_LARGE = 440;
-const HEIGHT = 140;
-const HEIGHT_ALL = 212;
+const HEIGHT = 144;
+const HEIGHT_ALL = 210;
 const TICK_MS = 1000;
 /** What a press changed (a switch, a mode) shows once the system says so, about this soon. */
 const AFTER_PRESS_MS = 180;

@@ -60,7 +60,8 @@ function makeCard(name) {
     box.add_child(label(name, 'island-sys-name', {x_align: Clutter.ActorAlign.START}));
     const value = label('–', 'island-sys-value');
     const unit = label('', 'island-sys-unit', {y_align: Clutter.ActorAlign.END});
-    const reading = new St.BoxLayout({x_align: Clutter.ActorAlign.START});
+    // What the card has to spare goes round the reading, so the first and last lines stand as far from its edges.
+    const reading = new St.BoxLayout({x_align: Clutter.ActorAlign.START, y_expand: true, y_align: Clutter.ActorAlign.CENTER});
     reading.add_child(value);
     reading.add_child(unit);
     box.add_child(reading);
@@ -119,10 +120,6 @@ class SystemPage extends Page {
         layout.attach(network, 0, 1, 5, 1);
         this.add_child(grid);
         this._sample();
-    }
-
-    get minHeight() {
-        return SYSTEM_HEIGHT;
     }
 
     onActivate() {

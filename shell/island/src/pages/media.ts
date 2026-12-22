@@ -12,7 +12,7 @@ import St from 'gi://St';
 
 import {vividColorOfFile} from '../colors.js';
 import {VERTICAL, onUiScale, px} from '../compat.js';
-import {EXPANDED_WIDTH, LARGE_WIDTH, PAGE_HEIGHT} from '../expanded.js';
+import {EXPANDED_WIDTH, LARGE_PAGE_HEIGHT, LARGE_WIDTH, PAGE_HEIGHT} from '../expanded.js';
 import * as Format from '../format.js';
 import * as Playback from '../playback.js';
 import {Art, Bars, Slider, WaveSlider, fence, icon, iconButton, label, ownIcon, restsAt, setButtonIcon, setEnabled, slideBy, smallCover, coverKey} from '../widgets.js';
@@ -23,9 +23,6 @@ import {Page} from './page.js';
 
 /** The cover beside the player: as tall as its column. Sizes in CSS pixels (see `px`). */
 const ART_SIZE = 80;
-/** CSS px the player takes off the page's height without a line to show, and adds with one. */
-const PLAYER_SHORTER = 6;
-const PLAYER_TALLER = 26;
 /** The island widens to this while lyrics are shown. */
 const LYRICS_WIDTH = 720;
 /** The lyrics fade in over the last this many px the island widens to them (see `uncover`). */
@@ -72,8 +69,6 @@ class MediaPage extends Page {
             height,
         });
         this.name = 'music';
-        /** The height Settings → Size asks for; the player is shorter or taller than it (see `_fit`). */
-        this._base = height;
         this._audio = audio;
         /** 'player', 'lyrics' or 'audio' (volume and outputs). */
         this._mode = 'player';
@@ -131,30 +126,12 @@ class MediaPage extends Page {
 
     /** Lyrics' width: as much wider as the island is (Settings → Size). */
     get _lyricsWidth() {
-        return LYRICS_WIDTH + (this.pageHeight > PAGE_HEIGHT ? LARGE_WIDTH - EXPANDED_WIDTH : 0);
-    }
-
-    get pageHeight() {
-        return super.pageHeight;
-    }
-
-    set pageHeight(height) {
-        this._base = height;
-        this._fit();
-    }
-
-    /** The player's height follows whether there is a lyric line to show. */
-    _fit() {
-        const height = this._shown('player') ? this._base + (this._line.visible ? PLAYER_TALLER : -PLAYER_SHORTER) : this._base;
-        if (height === super.pageHeight)
-            return;
-        super.pageHeight = height;
-        this.emit('height-changed');
+        return LYRICS_WIDTH + (this.pageHeight >= LARGE_PAGE_HEIGHT ? LARGE_WIDTH - EXPANDED_WIDTH : 0);
     }
 
     /** Settings → Size: the cover as much larger as the page is taller, the lyrics as much wider as the island. */
     onPageHeight(height) {
-        this._playerArt?.resize(Math.round(ART_SIZE * this._base / PAGE_HEIGHT / 2) * 2, 16);
+        this._playerArt?.resize(Math.round(ART_SIZE * height / PAGE_HEIGHT / 2) * 2, 16);
         this.emit('width-changed');
     }
 
@@ -366,7 +343,6 @@ class MediaPage extends Page {
             if (wait !== null && this.active)
                 this.later('line', wait + 30, () => this._syncLine());
         }
-        this._fit();
     }
 
     /** The player in a column beside the lyrics. */
@@ -457,7 +433,6 @@ class MediaPage extends Page {
         this._mode = this._mode === mode ? 'player' : mode;
         this._syncWatching();
         this._update();
-        this._fit();
         this.emit('width-changed');
         this.emit('tint-changed');
     }
@@ -570,7 +545,6 @@ class MediaPage extends Page {
         }
         const hadTrack = this._hadTrack;
         if (!this._syncMode()) {
-            this._fit();
             this._hadTrack = false;
             return;
         }

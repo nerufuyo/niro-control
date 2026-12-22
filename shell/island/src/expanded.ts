@@ -24,14 +24,17 @@ import {Bars, PrivacyDots, RecordingDot, Ring, fence, icon, iconButton, label, s
 export const EXPANDED_WIDTH = 600;
 /** The least room between the heading and the status on the right. */
 const HEADER_GAP = 16;
+/** The height the pages' pictures (cover, ring, window copy) are drawn for: they grow with the page from here. */
 export const PAGE_HEIGHT = 150;
+/** Every page's height: what the fullest ones (Controls, System) take, the rest laid out for it too, so none leaves a gap below. */
+const STANDARD_PAGE_HEIGHT = 176;
 /** Settings → Appearance → Size: Large makes the open island wider and every page taller, each laying itself out for
  * the room (a larger cover, ring and month, more rows and cards); the type keeps its size. 210 holds the calendar's
  * five or six weeks whole. */
 export const LARGE_WIDTH = 720;
 export const LARGE_PAGE_HEIGHT = 210;
-/** Room below the page, as at its sides (.island-page): 20 px all round, cards' 12 px corners concentric with the 28. */
-export const BOTTOM_PADDING = 20;
+/** Room below the page, as at its sides (.island-page) and in a card (.island-glance): cards' 12 px corners concentric with the 28. */
+export const BOTTOM_PADDING = 16;
 
 /** The settings icon's, as bright as the sparkle's colour (0.6) beside it. */
 const SETTINGS_OPACITY = 153;
@@ -129,7 +132,6 @@ export const ExpandedView = GObject.registerClass({
                 if (page === this.page)
                     this._syncWidth();
             });
-            page.connect('height-changed', () => page === this.page && this.syncHeight());
             page.connect('tint-changed', () => {
                 if (page === this.page)
                     this.emit('tint-changed');
@@ -290,7 +292,7 @@ export const ExpandedView = GObject.registerClass({
             return;
         this._large = large;
         for (const page of this._pages)
-            page.pageHeight = Math.max(page.minHeight ?? 0, large ? LARGE_PAGE_HEIGHT : PAGE_HEIGHT);
+            page.pageHeight = large ? LARGE_PAGE_HEIGHT : STANDARD_PAGE_HEIGHT;
         this._syncWidth();
         this.syncHeight();
     }

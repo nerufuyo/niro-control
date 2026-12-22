@@ -92,7 +92,7 @@ function badgeStyle(rgb, neutral) {
 
 /** Styles `actor` and everything in it now: St styles only what is on screen, and a button not yet shown
  * measures in the default font, wider than it will be. */
-function styleNow(actor) {
+export function styleNow(actor) {
     if (actor instanceof St.Widget)
         actor.ensure_style();
     for (const child of actor.get_children())

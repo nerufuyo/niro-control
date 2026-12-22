@@ -117,10 +117,6 @@ class UsagePage extends Page {
         this._update();
     }
 
-    get minHeight() {
-        return USAGE_HEIGHT;
-    }
-
     /** As island-daemon last read them, in reading order. */
     _providers() {
         const rank = provider => {

@@ -17,6 +17,7 @@ one() {
     gnome-shell --headless --wayland --no-x11 --unsafe-mode --wayland-display=niro-screen --virtual-monitor "$SCREEN" > "$WORK/shell.log" 2>&1 & SP=$!
     ev() { gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell --method org.gnome.Shell.Eval "$1" 2>&1; }
     for i in $(seq 60); do sleep 0.5; ev "1" | grep -q true && break; done; sleep 3
+    ev "$(< "$ROOT/tests/shell/padding.js")" > /dev/null
     E=$(ev "$(< "$ROOT/tests/shell/screens.js")"); echo "$E" | grep -q "^(true" || { echo "FAIL $SCREEN: $E"; kill $SP; exit; }
     for i in $(seq 100); do sleep 1; R=$(ev "globalThis.__screens?.done ? __screens.text : null"); echo "$R" | grep -q "SCREEN" && break
         W=$(ev "globalThis.__screens?.want ?? null")

@@ -168,10 +168,6 @@ class ControlsPage extends Page {
         this._sync();
     }
 
-    get minHeight() {
-        return CONTROLS_HEIGHT;
-    }
-
     onActivate() {
         this._wifi.refresh();
         this._sync();

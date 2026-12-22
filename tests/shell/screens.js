@@ -17,6 +17,8 @@
         out.push(`${over.length ? 'FAIL' : 'ok  '} ${m.width}x${m.height} ${name}: ${r.w}x${r.h} at ${r.x},${r.y}${over.length ? ` past the ${over.join(', ')}` : ''}`);
         T.name = name.replace(/[^a-z]/g, ''); await ask('shot');
     };
+    // the room inside every box of the surface, left against right and top against bottom (padding.js)
+    const even = (name, a) => __pad(a).split(' ; ').filter(Boolean).forEach(line => out.push(`FAIL ${m.width}x${m.height} ${name}: ${line}`));
     const step = async (name, fn) => { T.at = name; try { await fn(); } catch (e) { out.push(`FAIL ${m.width}x${m.height} ${name}: ${e.message} ${String(e.stack).split(NL)[0]}`); } };
     const run = async () => {
         for (const e of ['island', 'dock', 'search', 'tile', 'emoji']) Main.extensionManager.enableExtension(`${e}@niro.local`);
@@ -26,7 +28,7 @@
             dock._settings.set_boolean('auto-hide', false); dock._settings.set_boolean('hide-when-maximized', false);
             const apps = imports.gi.Shell.AppSystem.get_default().get_installed().map(a => a.get_id()).slice(0, 24);
             global.settings.set_strv('favorite-apps', apps); await sleep(2500);
-            const r = rect(dock._container);
+            const r = rect(dock._container); even('dock', dock._container);
             await check(`dock with ${dock._iconManager.getIconCount()} apps`, r);
             // under the pointer the row grows: in the middle, and as much at its end
             const wide = () => dock._container.get_children().map(rect).reduce((b, k) => ({x: Math.min(b.x, k.x), y: Math.min(b.y, k.y), w: Math.max(b.x + b.w, k.x + k.w) - Math.min(b.x, k.x), h: b.h}), r);
@@ -51,7 +53,7 @@
         await ask('windows'); await sleep(4000);
         await step('switcher', async () => {
             const s = ext('search')._switcher; s.open(); await sleep(600);
-            await check(`switcher with ${s._windows.length} windows`, rect(find(s._shade, 'niro-switcher')));
+            await check(`switcher with ${s._windows.length} windows`, rect(find(s._shade, 'niro-switcher'))); even('switcher', s._shade);
             // real keys: down to the last row, which has to come into sight, and the pointer picks a card only once it moves
             const Clutter = imports.gi.Clutter, seat = Clutter.get_default_backend?.().get_default_seat() ?? global.stage.context.get_backend().get_default_seat();
             const keys = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE), pointer = seat.create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
@@ -68,13 +70,13 @@
         });
         await step('search', async () => {
             const s = ext('search'); s._open(); await sleep(500); await check('search opened', rect(s._box), dockTop());
-            s._entry.set_text('s'); await sleep(1500); await check('search results', rect(s._box), dockTop()); s._close(); await sleep(400);
+            s._entry.set_text('s'); await sleep(1500); even('search', s._box); await check('search results', rect(s._box), dockTop()); s._close(); await sleep(400);
         });
         await step('layouts', async () => {
-            ext('tile')._openSwitcher(); await sleep(600); await check('layouts', rect(ext('tile')._switcher._panel)); ext('tile')._closeSwitcher(); await sleep(200);
+            ext('tile')._openSwitcher(); await sleep(600); even('layouts', ext('tile')._switcher._panel); await check('layouts', rect(ext('tile')._switcher._panel)); ext('tile')._closeSwitcher(); await sleep(200);
         });
         await step('emoji', async () => {
-            const e = ext('emoji'); e.toggleMenu(); await sleep(900); await check('emoji', rect(e.super_btn?.menu.actor ?? e._indicator.super_btn.menu.actor)); (e.super_btn ?? e._indicator.super_btn).menu.close(); await sleep(300);
+            const e = ext('emoji'); e.toggleMenu(); await sleep(900); even('emoji', e.super_btn?.menu.actor ?? e._indicator.super_btn.menu.actor); await check('emoji', rect(e.super_btn?.menu.actor ?? e._indicator.super_btn.menu.actor)); (e.super_btn ?? e._indicator.super_btn).menu.close(); await sleep(300);
         });
         await step('island', async () => {
             const c = ext('island')._controller;

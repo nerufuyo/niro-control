@@ -18,7 +18,7 @@ MAX_GAP_MS = 40   # a later frame is a dropped one
 FADE = 60         # of 255 in one painted frame (a fade moves about 45)
 SLIDE = 12        # px in one painted frame (a slide moves about 9)
 LEAST = 30        # of 255: the least a page flipped back to shows while it is still on its way out
-TAB_INSET, STATUS_INSET = 12, -16   # px at rest: the heading from the left edge of the stage, the status's right edge from its right edge
+TAB_INSET, STATUS_INSET = 6, -12   # px at rest: the heading from the left edge of the stage, the status's right edge from its right edge
 
 rows = [r for r in json.load(open(sys.argv[1]))]
 by, order = {}, []
