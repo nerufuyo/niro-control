@@ -26,20 +26,27 @@
   width: 4px;
   height: 4px;
   border-radius: 2px;
-  background-color: rgba(255, 255, 255, 0.85);
+  background-color: rgba(255, 255, 255, 0.7);
 }
 
 .dock-indicator-bar {
   width: 16px;
   height: 3px;
   border-radius: 1.5px;
-  background-color: rgba(255, 255, 255, 0.85);
+  background-color: rgba(255, 255, 255, 0.7);
+}
+
+/* The app in use */
+.dock-icon:checked .dock-indicator-dot,
+.dock-icon:checked .dock-indicator-bar {
+  width: 16px;
+  background-color: #E8472B;
 }
 
 /* Windows 11 style: a highlight behind the icon, a short pill under a running app and a long one under the focused */
 .niro-dock-windows .dock-icon,
 .niro-dock-windows .dock-app-button {
-  border-radius: 6px;
+  border-radius: 8px;
 }
 
 .niro-dock-windows .dock-icon {
@@ -62,23 +69,27 @@
 
 /* Tooltip */
 .dock-tooltip {
-  background-color: rgba(30, 30, 30, 0.9);
+  background-color: rgba(28, 28, 32, 0.92);
   color: white;
-  border-radius: 6px;
+  border-radius: 999px;
   padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 /* Popup Menu */
 .dock-popup-menu {
-  background-color: rgb(40, 40, 40);
-  border-radius: 8px;
-  padding: 4px;
+  background-color: rgb(28, 28, 32);
+  border-radius: 20px;
+  padding: 8px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
 }
 
 .dock-popup-menu .popup-menu-item {
   spacing: 8px;
-  padding: 8px 16px;
+  padding: 7px 12px;
+  border-radius: 12px;
+  font-size: 13px;
   color: white;
 }
 
@@ -95,7 +106,7 @@
 
 /* Minimized windows at the dock's end */
 .dock-minimized-thumb {
-  border-radius: 7px;
+  border-radius: 8px;
   border: 1px solid rgba(255, 255, 255, 0.28);
   background-color: rgba(0, 0, 0, 0.35);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
@@ -117,8 +128,9 @@
 
 /* Window Preview Popup */
 .dock-preview-popup {
-  background-color: rgba(40, 40, 40, 0.95);
-  border-radius: 10px;
+  background-color: rgba(28, 28, 32, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 20px;
   padding: 8px;
   spacing: 8px;
 }
@@ -132,7 +144,7 @@
 }
 
 .dock-preview-thumb {
-  border-radius: 6px;
+  border-radius: 12px;
   padding: 4px;
   spacing: 4px;
 }
@@ -142,26 +154,26 @@
 }
 
 .dock-preview-focused {
-  border: 2px solid rgba(100, 149, 237, 0.8);
+  border: 2px solid #E8472B;
 }
 
 .dock-preview-close-btn {
-  background-color: rgba(255, 60, 60, 0.8);
-  border-radius: 8px;
-  width: 16px;
-  height: 16px;
+  background-color: rgba(255, 255, 255, 0.14);
+  border-radius: 9px;
+  width: 18px;
+  height: 18px;
   color: white;
-  font-size: 10px;
+  font-size: 12px;
   padding: 0;
 }
 
 .dock-preview-close-btn:hover {
-  background-color: rgba(255, 60, 60, 1.0);
+  background-color: rgba(255, 255, 255, 0.28);
 }
 
 .dock-preview-title {
   color: white;
-  font-size: 11px;
+  font-size: 12px;
   max-width: 160px;
 }
 
@@ -180,7 +192,7 @@
 }
 
 .dock-media-indicator-icon {
-  color: #8ec8ff;
+  color: white;
 }
 
 /* A stack's menu: long file names end in an ellipsis */
@@ -190,13 +202,13 @@
 
 /* Unread notifications on an icon */
 .dock-notification-badge {
-  min-width: 14px;
-  height: 14px;
+  min-width: 16px;
+  height: 16px;
   padding: 0 4px;
   border-radius: 8px;
-  background-color: rgba(235, 64, 52, 0.95);
+  background-color: #E8472B;
   color: white;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: bold;
   text-align: center;
   border: 1px solid rgba(255, 255, 255, 0.3);
@@ -210,4 +222,4 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
 }
 
-.dock-download-bar { background-color: rgba(235, 64, 52, 0.95); border-radius: 2px; }
+.dock-download-bar { background-color: #E8472B; border-radius: 2px; }

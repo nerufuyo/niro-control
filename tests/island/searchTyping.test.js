@@ -25,7 +25,7 @@ const Gio = {
 };
 const Soup = {Message: {new: (_m, url) => ({url, get_status: () => 200})}, Status: {OK: 200}};
 const deps = {GLib, Gio, Soup, Extension: class {}, Clutter: {Orientation: {}}, PACKAGE_VERSION: '51',
-    fileNeedle, findArgs, rankFiles, contentNeedle, grepArgs, historyMatches, moneyQuery, parseEvents: () => []};
+    fileNeedle, findArgs, plainNeedle: () => null, rankFiles, contentNeedle, grepArgs, historyMatches, moneyQuery, parseEvents: () => []};
 const js = readFileSync(new URL('../../shell/search/build/extension.js', import.meta.url), 'utf8').replace(/^import [^\n]*;$/gm, '').replace('export default class', 'return class');
 const Search = new Function(...Object.keys(deps), js)(...Object.values(deps));
 

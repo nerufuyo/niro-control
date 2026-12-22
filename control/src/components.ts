@@ -1,6 +1,6 @@
 // @ts-nocheck: GTK / libadwaita are untyped here
 // The panel's reusable pieces: SettingsRow, SettingsSection, SettingsSwitch, SettingsSlider, SettingsStepper,
-// SettingsSelect, ShortcutRecorder, ColorPicker, AdvancedDisclosure, SettingsSearch, PreviewPanel, ResetControl.
+// SettingsSelect, TonePicker, ShortcutRecorder, ColorPicker, SettingsSearch, PreviewPanel, ResetControl.
 import Adw from 'gi://Adw?version=1';
 import Gdk from 'gi://Gdk?version=4.0';
 import Gio from 'gi://Gio';
@@ -8,17 +8,19 @@ import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk?version=4.0';
 
 import type {ColorAdvice} from './appearanceLogic.js';
-import {canonicalAccel, findConflict, hasModifier} from './logic.js';
+import {brief, canonicalAccel, defaultText, findConflict, hasModifier} from './logic.js';
 import type {Binding} from './store.js';
 import type {Item} from './types.js';
 
 /** What the rows need from the window around them. */
 export interface Context {
-    toast(message: string, retry?: () => void): void;
+    toast(message: string, retry?: () => void, label?: string): void;
     openLook(): void;
     /** The shortcuts already taken, other than `except`'s own. */
-    takenShortcuts(except: Binding[]): {owner: string; accel: string}[];
+    takenShortcuts(except: Binding[]): {owner: string; accel: string; binding?: Binding}[];
     inhibitShortcuts(on: boolean): void;
+    /** Several writes as one step for Undo. */
+    together(title: string, act: () => void): void;
 }
 
 const guard = (ctx: Context, what: string, action: () => void) => {
@@ -29,11 +31,20 @@ const guard = (ctx: Context, what: string, action: () => void) => {
     }
 };
 
+// ---- What takes something away asks first
+/** `go` runs once the person agrees. (`ctx.confirm(title, body, verb, go)` answers in place of the dialog: the tests do.) */
+export function askFirst(ctx: any, title: string, body: string, verb: string, go: () => void) {
+    if (ctx.confirm) return ctx.confirm(title, body, verb, go);
+    const d = Adw.AlertDialog.new(title, body);
+    d.add_response('cancel', 'Cancel'); d.add_response('go', verb); d.set_response_appearance('go', Adw.ResponseAppearance.DESTRUCTIVE);
+    d.choose(ctx.window, null, (_d, r) => { if (d.choose_finish(r) === 'go') go(); });
+}
+
 // ---- ResetControl
-export function resetControl(binding: Binding, ctx: Context, title: string) {
-    const button = new Gtk.Button({icon_name: 'edit-undo-symbolic', valign: Gtk.Align.CENTER, css_classes: ['flat', 'circular'],
-        tooltip_text: 'Reset to default', visible: false});
-    button.update_property([Gtk.AccessibleProperty.LABEL], [`Reset ${title} to its default`]);
+export function resetControl(binding: Binding, ctx: Context, title: string, to = '') {
+    const button = new Gtk.Button({icon_name: 'edit-undo-symbolic', valign: Gtk.Align.CENTER, css_classes: ['niro-round', 'niro-quiet'],
+        tooltip_text: `Reset to ${to || 'its default'}`, visible: false});
+    button.update_property([Gtk.AccessibleProperty.LABEL], [`Reset ${title} to ${to || 'its default'}`]);
     button.connect('clicked', () => guard(ctx, title, () => binding.reset()));
     const sync = () => (button.visible = !binding.isDefault());
     sync();
@@ -57,9 +68,9 @@ export function settingsSwitch(item: Item, binding: Binding, ctx: Context) {
 }
 
 export function settingsSlider(item: Item, binding: Binding, ctx: Context) {
-    const box = new Gtk.Box({spacing: 10, valign: Gtk.Align.CENTER});
+    const box = new Gtk.Box({spacing: 8, valign: Gtk.Align.CENTER});
     const scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, item.min, item.max, item.step || 1);
-    scale.set_size_request(190, -1);
+    scale.set_size_request(150, -1);
     scale.set_draw_value(false);
     const text = new Gtk.Label({css_classes: ['dim-label', 'numeric'], width_chars: 5, xalign: 1});
     const show = v => text.set_label(`${Number(v).toFixed(item.digits ?? 0)}${item.unit ? ' ' + item.unit : ''}`);
@@ -76,17 +87,33 @@ export function settingsSlider(item: Item, binding: Binding, ctx: Context) {
     return {widget: box, focus: scale};
 }
 
+/** GTK puts both buttons after the number; the minus goes before it, so that it reads  - 34 + */
+function minusFirst(spin: any) {
+    const text = spin.get_first_child(), minus = text.get_next_sibling();
+    if (minus instanceof Gtk.Button) minus.insert_before(spin, text);
+}
+
+/** An Adw.SpinRow with the stepper of every other row. */
+export function spinRow(params: any) {
+    const row = new Adw.SpinRow(params);
+    const find = (w: any): any => w instanceof Gtk.SpinButton ? w : [...(function* () { for (let c = w.get_first_child(); c; c = c.get_next_sibling()) yield c; })()].reduce((got, c) => got ?? find(c), null);
+    const spin = find(row);
+    if (spin) { minusFirst(spin); spin.set_halign(Gtk.Align.END); spin.set_valign(Gtk.Align.CENTER); }
+    return row;
+}
+
 export function settingsStepper(item: Item, binding: Binding, ctx: Context) {
-    const box = new Gtk.Box({spacing: 6, valign: Gtk.Align.CENTER});
     const spin = new Gtk.SpinButton({adjustment: new Gtk.Adjustment({lower: item.min, upper: item.max, step_increment: item.step || 1,
-        page_increment: (item.step || 1) * 10}), digits: item.digits ?? 0, width_chars: 6, numeric: true});
+        page_increment: (item.step || 1) * 10}), digits: item.digits ?? 0, width_chars: Math.min(6, String(Math.round(item.max)).length + (item.digits ? item.digits + 1 : 0)), numeric: true,
+        valign: Gtk.Align.CENTER, xalign: 0.5});
+    minusFirst(spin);
     let busy = false;
     bound(binding, v => { busy = true; spin.set_value(Number(v)); busy = false; });
     spin.connect('value-changed', () => !busy && guard(ctx, item.title, () => binding.write(item.digits ? spin.get_value() : Math.round(spin.get_value()))));
-    spin.update_property([Gtk.AccessibleProperty.LABEL], [item.title]);
-    box.append(spin);
-    if (item.unit)
-        box.append(new Gtk.Label({label: item.unit, css_classes: ['dim-label']}));
+    spin.update_property([Gtk.AccessibleProperty.LABEL], [item.unit ? `${item.title}, in ${item.unit}` : item.title]);
+    if (!item.unit || item.unit === 'px') return {widget: spin, focus: spin};
+    const box = new Gtk.Box({spacing: 6, valign: Gtk.Align.CENTER});
+    box.append(new Gtk.Label({label: item.unit, css_classes: ['dim-label']})); box.append(spin);
     return {widget: box, focus: spin};
 }
 
@@ -121,6 +148,7 @@ export function settingsSelect(item: Item, binding: Binding, ctx: Context) {
         item = {...item, options: [...(item.options ?? []), ...live]};
     }
     const labels = item.options.map(o => o.label);
+    if (labels.length <= 4 && labels.join('').length <= 26 && !item.dynamic) return segments(item, binding, ctx);
     const drop = Gtk.DropDown.new_from_strings(labels);
     drop.set_valign(Gtk.Align.CENTER);
     let busy = false;
@@ -137,6 +165,21 @@ export function settingsSelect(item: Item, binding: Binding, ctx: Context) {
     });
     drop.update_property([Gtk.AccessibleProperty.LABEL], [item.title]);
     return {widget: drop, focus: drop};
+}
+
+/** A few short choices, all in sight: the chosen one is white. */
+function segments(item: Item, binding: Binding, ctx: Context) {
+    const box = new Gtk.Box({css_classes: ['niro-segments'], valign: Gtk.Align.CENTER, accessible_role: Gtk.AccessibleRole.RADIO_GROUP});
+    box.update_property([Gtk.AccessibleProperty.LABEL], [item.title]);
+    const buttons = item.options.map(o => new Gtk.ToggleButton({label: o.label}));
+    let busy = false;
+    buttons.forEach((b, i) => {
+        if (i) b.set_group(buttons[0]);
+        b.connect('toggled', () => { if (!busy && b.get_active()) guard(ctx, item.title, () => binding.write(item.options[i].value)); });
+        box.append(b);
+    });
+    bound(binding, v => { busy = true; buttons.forEach((b, i) => b.set_active(String(item.options[i].value) === String(v))); busy = false; });
+    return {widget: box, focus: buttons[0]};
 }
 
 const hexOf = rgba => '#' + [rgba.red, rgba.green, rgba.blue].map(c => Math.round(c * 255).toString(16).padStart(2, '0')).join('').toUpperCase();
@@ -167,7 +210,8 @@ function askUnreadable(ctx: Context, advice: ColorAdvice, offerSuggestion: boole
 
 export function colorPicker(item: Item, binding: Binding, ctx: Context, withHex = false, gate: ColorGate = {}) {
     const box = new Gtk.Box({spacing: 8, valign: Gtk.Align.CENTER});
-    const button = new Gtk.ColorDialogButton({dialog: new Gtk.ColorDialog(), valign: Gtk.Align.CENTER});
+    const button = new Gtk.ColorDialogButton({dialog: new Gtk.ColorDialog(), valign: Gtk.Align.CENTER, css_classes: ['niro-color'], tooltip_text: 'Another colour…'});
+    button.get_first_child()?.get_child?.()?.set_size_request(18, 18);   // a round swatch like the tones beside it, not GTK's wide one
     button.update_property([Gtk.AccessibleProperty.LABEL], [item.title]);
     const entry = new Gtk.Entry({max_length: 9, width_chars: 9, visible: withHex, css_classes: ['monospace']});
     let busy = false;
@@ -205,6 +249,29 @@ export function colorPicker(item: Item, binding: Binding, ctx: Context, withHex 
     return {widget: box, focus: button, commit, entry};
 }
 
+/** The tones as dots (an accent with the tint that goes with it), then the way to a colour of one's own. */
+export function tonePicker(item: Item, tones: string[][], current: () => string, use: (accent: string, tint: string) => void, own: any, binding: Binding) {
+    const box = new Gtk.Box({valign: Gtk.Align.CENTER, spacing: 4, accessible_role: Gtk.AccessibleRole.RADIO_GROUP});
+    box.update_property([Gtk.AccessibleProperty.LABEL], [item.title]);
+    const dots = tones.map(([name, accent, tint]) => {
+        const dot = new Gtk.DrawingArea({content_width: 26, content_height: 26});
+        const button = new Gtk.ToggleButton({child: dot, css_classes: ['niro-dot'], tooltip_text: `${name}: its accent and its tint`});
+        button.update_property([Gtk.AccessibleProperty.LABEL], [`The ${name} tone`]);
+        dot.set_draw_func((_a, cr, w, h) => {
+            Gdk.cairo_set_source_rgba(cr, rgbaOf(accent)); cr.arc(w / 2, h / 2, 9, 0, 6.3); cr.fill();
+            if (button.get_active()) { Gdk.cairo_set_source_rgba(cr, button.get_color()); cr.setLineWidth(2); cr.arc(w / 2, h / 2, 12, 0, 6.3); cr.stroke(); }
+            cr.$dispose?.();
+        });
+        button.connect('clicked', () => { use(accent, tint); show(); });
+        box.append(button);
+        return {button, dot, accent};
+    });
+    const show = () => dots.forEach(d => { d.button.set_active(d.accent === String(current()).toUpperCase()); d.dot.queue_draw(); });
+    show(); binding.subscribe(show);
+    box.append(own);
+    return {widget: box};
+}
+
 export function settingsText(item: Item, binding: Binding, ctx: Context, list = false) {
     const entry = new Gtk.Entry({width_chars: list ? 26 : 22, valign: Gtk.Align.CENTER, hexpand: false,
         placeholder_text: list ? 'comma-separated' : ''});
@@ -230,22 +297,33 @@ const MODIFIER_KEYS = new Set([Gdk.KEY_Shift_L, Gdk.KEY_Shift_R, Gdk.KEY_Control
 /** Records a key combination; refuses one another shortcut already uses. Backspace clears, Esc cancels. */
 export function shortcutRecorder(title: string, binding: Binding, ctx: Context, siblings: Binding[] = [binding]) {
     const box = new Gtk.Box({spacing: 4, valign: Gtk.Align.CENTER});
-    const button = new Gtk.Button({css_classes: ['flat'], can_focus: true});
-    const shown = new Gtk.ShortcutLabel({disabled_text: 'Disabled'});
+    const button = new Gtk.Button({css_classes: ['flat', 'niro-keys'], can_focus: true});
+    const shown = new Gtk.Box({spacing: 4});
     const hint = new Gtk.Label({label: 'Press the new shortcut…', css_classes: ['dim-label']});
-    const stack = new Gtk.Stack(); stack.add_named(shown, 'shown'); stack.add_named(hint, 'hint');
+    const stack = new Gtk.Stack({hhomogeneous: false, interpolate_size: true}); stack.add_named(shown, 'shown'); stack.add_named(hint, 'hint');
     button.set_child(stack);
     button.set_tooltip_text('Click, then press the shortcut. Backspace clears; Esc cancels.');
     button.update_property([Gtk.AccessibleProperty.LABEL], [`${title}: shortcut`]);
     let recording = false;
-    const show = () => { const [first] = binding.read(); shown.set_accelerator(first ?? ''); };
+    const show = () => {
+        const [first] = binding.read(), [ok, key, mods] = Gtk.accelerator_parse(first ?? '');
+        const caps = first && ok && key ? [...Gtk.accelerator_get_label(0, mods).split('+'), Gtk.accelerator_get_label(key, 0)].filter(Boolean) : ['Set a key'];
+        for (let c = shown.get_first_child(); c; c = shown.get_first_child()) shown.remove(c);
+        for (const cap of caps) shown.append(new Gtk.Label({label: cap, css_classes: ['niro-key']}));
+        button.update_property([Gtk.AccessibleProperty.DESCRIPTION], [caps.join(' ')]);
+    };
     show(); binding.subscribe(show);
 
     const stop = () => { recording = false; stack.set_visible_child_name('shown'); ctx.inhibitShortcuts(false); };
     const commit = accel => {
         if (accel && !hasModifier(accel)) { ctx.toast('Use at least one modifier key (Super, Alt, Ctrl) with it'); return; }
         const clash = accel && findConflict(accel, ctx.takenShortcuts(siblings));
-        if (clash) { ctx.toast(`Already used by ${clash.owner}`); return; }
+        if (clash) {
+            // one of ours gives its key up when asked to; GNOME's own are left alone
+            const take = clash.binding && (() => guard(ctx, title, () => ctx.together(title, () => { clash.binding.write([]); stop(); binding.write([canonicalAccel(accel)]); })));
+            ctx.toast(`Already used by ${clash.owner}`, take || undefined, 'Use it here');
+            return;
+        }
         stop();
         guard(ctx, title, () => binding.write(accel ? [canonicalAccel(accel)] : []));
     };
@@ -270,7 +348,7 @@ export function shortcutRecorder(title: string, binding: Binding, ctx: Context, 
     button.add_controller(focus);
 
     // Where the system keeps the key from the app (Super+…), a typed shortcut does the same job.
-    const type = new Gtk.MenuButton({icon_name: 'document-edit-symbolic', css_classes: ['flat', 'circular'], valign: Gtk.Align.CENTER,
+    const type = new Gtk.MenuButton({icon_name: 'document-edit-symbolic', css_classes: ['niro-round', 'niro-quiet'], valign: Gtk.Align.CENTER,
         tooltip_text: 'Type the shortcut, as <Super>space'});
     type.update_property([Gtk.AccessibleProperty.LABEL], [`Type the shortcut for ${title}`]);
     const pop = new Gtk.Popover();
@@ -283,59 +361,57 @@ export function shortcutRecorder(title: string, binding: Binding, ctx: Context, 
     });
     pop.set_child(entry); type.set_popover(pop);
     box.append(button); box.append(type);
-    return {widget: box, focus: button, press, click: () => button.emit('clicked')};
+    return {widget: box, focus: button, press, click: () => button.emit('clicked'), type};
 }
 
-// ---- SettingsRow: title, then the description below it, then the control and the reset button
-export function settingsRow(item: Item, control: {widget: any; activatable?: any; focus?: any}, binding: Binding | null, ctx: Context) {
-    const row = new Adw.ActionRow({title: GLib.markup_escape_text(item.title, -1), subtitle: GLib.markup_escape_text(item.help, -1),
-        subtitle_lines: 0, title_lines: 0});
+// ---- SettingsRow: what it is on the left, what it does under it, the control on the right. `short`: one line, for the first page
+export const titleOf = (item: Item) => item.label ?? item.title;
+export function settingsRow(item: Item, control: {widget: any; activatable?: any; focus?: any}, binding: Binding | null, ctx: Context, short = false) {
+    const row = new Adw.ActionRow({title: GLib.markup_escape_text(titleOf(item), -1), subtitle: short ? '' : GLib.markup_escape_text(brief(item.help), -1),
+        subtitle_lines: 2, title_lines: 2});
     row.set_name(item.id);
     if (item.detail && item.detail !== item.help)
         row.set_tooltip_text(item.detail);
-    if (binding)
-        row.add_suffix(resetControl(binding, ctx, item.title));
+    if (binding && !short)
+        row.add_suffix(resetControl(binding, ctx, titleOf(item), defaultText(item)));
     row.add_suffix(control.widget);
+    row._control = control.widget;
     if (control.activatable)
         row.set_activatable_widget(control.activatable);
-    else if (control.focus)
+    else if (control.focus && !(control.focus instanceof Gtk.ToggleButton))   // (a click on the row would press the first of the choices)
         row.set_activatable_widget(control.focus);
     return row;
 }
 
 /** A setting Look writes: its current value, and the way to Look. Never a second place to change it. */
 export function managedRow(item: Item, value: string, ctx: Context) {
-    const row = new Adw.ActionRow({title: GLib.markup_escape_text(item.title, -1), subtitle: GLib.markup_escape_text(item.help || 'Set in Look.', -1),
-        subtitle_lines: 0});
+    const row = new Adw.ActionRow({title: GLib.markup_escape_text(item.title, -1), subtitle: GLib.markup_escape_text(brief(item.help) || 'Set in Look', -1),
+        subtitle_lines: 2});
     row.set_name(item.id);
-    row.add_suffix(new Gtk.Label({label: value, css_classes: ['dim-label', 'numeric']}));
-    const open = new Gtk.Button({label: 'Change in Look', css_classes: ['flat'], valign: Gtk.Align.CENTER});
+    row._value = new Gtk.Label({label: value, css_classes: ['dim-label', 'numeric']});
+    row.add_suffix(row._value);
+    const open = new Gtk.Button({label: 'Change in Look', valign: Gtk.Align.CENTER});
     open.connect('clicked', () => ctx.openLook());
     row.add_suffix(open);
     return row;
 }
 
-// ---- SettingsSection / AdvancedDisclosure
+// ---- SettingsSection
 export function settingsSection(title: string, description = '', onReset?: () => void) {
     const group = new Adw.PreferencesGroup({title: GLib.markup_escape_text(title, -1), description: GLib.markup_escape_text(description, -1)});
     if (onReset) {
-        const reset = new Gtk.Button({label: 'Reset section', css_classes: ['flat']});
+        const reset = new Gtk.Button({label: 'Reset', valign: Gtk.Align.CENTER});
         reset.connect('clicked', onReset);
         group.set_header_suffix(reset);
     }
     return group;
 }
 
-export function advancedDisclosure() {
-    return new Adw.ExpanderRow({title: 'Advanced', subtitle: 'Rarely changed', icon_name: 'preferences-other-symbolic'});
-}
-
-// ---- SettingsSearch
-export function settingsSearch(onChange: (query: string) => void, onStop: () => void) {
-    const entry = new Gtk.SearchEntry({placeholder_text: 'Search settings', hexpand: true});
+// ---- The search over every setting
+export function settingsSearch(onChange: (query: string) => void, count: number) {
+    const entry = new Gtk.SearchEntry({placeholder_text: `Search ${count} settings`, width_request: 220, valign: Gtk.Align.CENTER, search_delay: 80});
     entry.update_property([Gtk.AccessibleProperty.LABEL], ['Search all settings']);
     entry.connect('search-changed', () => onChange(entry.get_text()));
-    entry.connect('stop-search', () => { entry.set_text(''); onStop(); });
     return entry;
 }
 
@@ -347,7 +423,7 @@ export function previewPanel(caption: string, drawFn: (cr: any, w: number, h: nu
     area.set_draw_func((a, cr, w, h) => { drawFn(cr, w, h, a); cr.$dispose?.(); });
     area.update_property([Gtk.AccessibleProperty.LABEL], [`${caption} (a drawing)`]);
     box.append(area);
-    box.append(new Gtk.Label({label: caption, css_classes: ['dim-label', 'caption'], margin_top: 6, margin_bottom: 8}));
+    box.append(new Gtk.Label({label: caption, css_classes: ['dim-label', 'caption'], margin_top: 8, margin_bottom: 8}));
     frame.set_child(box);
     return {frame, area};
 }

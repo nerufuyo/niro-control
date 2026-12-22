@@ -239,6 +239,19 @@ impl Pomodoro {
         }
     }
 
+    /// Makes the phase under way `minutes` longer, running or paused; nothing while idle.
+    pub fn extend(&mut self, minutes: u32) {
+        if self.phase == Phase::Idle {
+            return;
+        }
+        let more = i64::from(minutes) * MINUTE_MS;
+        self.duration_ms += more;
+        match &mut self.ends_at {
+            Some(ends_at) => *ends_at += more,
+            None => self.remaining_ms += more,
+        }
+    }
+
     /// Abandons the cycle and returns to idle.
     pub fn stop(&mut self) {
         *self = Self::new(self.config.clone());
@@ -340,6 +353,20 @@ mod tests {
             auto_start_breaks: true,
             auto_start_focus: true,
         })
+    }
+
+    #[test]
+    fn extending_moves_the_end_and_the_length_alike() {
+        let mut timer = quick();
+        timer.extend(5);
+        assert_eq!(timer.view(0).phase, Phase::Idle, "idle, there is nothing to extend");
+        timer.start(0);
+        timer.extend(5);
+        assert_eq!(timer.view(0).ends_at_ms, Some(7 * MINUTE_MS));
+        assert_eq!(timer.view(0).duration_ms, 7 * MINUTE_MS);
+        timer.pause(MINUTE_MS);
+        timer.extend(5);
+        assert_eq!(timer.view(MINUTE_MS).remaining_ms, 11 * MINUTE_MS);
     }
 
     #[test]

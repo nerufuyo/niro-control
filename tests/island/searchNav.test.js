@@ -2,37 +2,31 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
-import {hint, keyIntent, move, Once} from '../../shell/search/build/nav.js';
+import {keyIntent, Once, verb} from '../../shell/search/build/nav.js';
 
 test('keys: Esc closes, arrows/Tab/Ctrl+N/P move, Enter activates, Ctrl+1-9 pick, letters pass through', () => {
     assert.deepEqual(keyIntent(0xff1b, false), {type: 'close'});
-    assert.deepEqual(keyIntent(0xff54, false), {type: 'next'});
+    assert.deepEqual(keyIntent(0xff54, false), {type: 'down'});
     assert.deepEqual(keyIntent(0xff09, false), {type: 'next'});
     assert.deepEqual(keyIntent(0x6e, true), {type: 'next'});
-    assert.deepEqual(keyIntent(0xff52, false), {type: 'previous'});
-    assert.deepEqual(keyIntent(0xfe20, false), {type: 'previous'});
+    assert.deepEqual(keyIntent(0xff52, false), {type: 'up'});
+    assert.deepEqual(keyIntent(0xfe20, false), {type: 'prev'});
     assert.deepEqual(keyIntent(0xff0d, false), {type: 'activate'});
     assert.deepEqual(keyIntent(0xff8d, false), {type: 'activate'});
     assert.deepEqual(keyIntent(0x33, true), {type: 'quick', index: 2});
     assert.equal(keyIntent(0x33, false), null);   // a plain 3 is text
     assert.equal(keyIntent(0x6e, false), null);   // so is a plain n
-    assert.equal(keyIntent(0xff51, false), null); // Left/Right belong to the text field
+    assert.deepEqual(keyIntent(0xff51, false), {type: 'left'});
+    assert.equal(keyIntent(0xff51, true), null);  // Ctrl+Left goes a word back in the text
+    assert.deepEqual(keyIntent(0x7a, true), {type: 'undo'});
 });
 
-test('selection wraps at both ends and survives an empty list', () => {
-    assert.equal(move(0, 1, 3), 1);
-    assert.equal(move(2, 1, 3), 0);
-    assert.equal(move(0, -1, 3), 2);
-    assert.equal(move(-1, 1, 3), 0);
-    assert.equal(move(-1, -1, 3), 2);
-    assert.equal(move(0, 1, 0), -1);
-    assert.equal(move(0, 1, 1), 0);
-});
-
-test('the hint says Enter confirms for protected actions', () => {
-    assert.match(hint({title: 'Restart', permission: 'confirm'}), /^Enter asks to confirm/);
-    assert.match(hint({title: 'Files', permission: 'none'}), /^Enter opens/);
-    assert.match(hint(undefined), /Esc close/);
+test('a row says what Enter does, and that a protected action asks first', () => {
+    assert.equal(verb({action: 'system.restart', permission: 'confirm'}), 'Asks first');
+    assert.equal(verb({action: 'window.activate', permission: 'none'}), 'Go there');
+    assert.equal(verb({action: 'system.mute.toggle', permission: 'none'}), 'Switch');
+    assert.equal(verb({action: 'system.snip', permission: 'none'}), 'Run');
+    assert.equal(verb({}), '');
 });
 
 test('Once refuses a second activation until the first ends', () => {

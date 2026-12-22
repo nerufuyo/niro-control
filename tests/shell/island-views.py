@@ -18,7 +18,7 @@ MAX_GAP_MS = 40   # a later frame is a dropped one
 FADE = 60         # of 255 in one painted frame (a fade moves about 45)
 SLIDE = 12        # px in one painted frame (a slide moves about 9)
 LEAST = 30        # of 255: the least a page flipped back to shows while it is still on its way out
-TAB_INSET, STATUS_INSET = 20, -16   # px at rest: the tab from the left edge of the stage, the status's right edge from its right edge
+TAB_INSET, STATUS_INSET = 6, -12   # px at rest: the heading from the left edge of the stage, the status's right edge from its right edge
 
 rows = [r for r in json.load(open(sys.argv[1]))]
 by, order = {}, []
@@ -38,7 +38,7 @@ for label in order:
             bad.append(f"blank at {ms - frames[0][0]:.0f} ms (header {header[5]}, page {pager[5]})")
         tabs.append((ms, tab[1] - stage[1]))
         statuses.append((ms, status[1] + status[3] - (stage[1] + stage[3])))
-    for name, series, rest in (('tab', tabs, TAB_INSET), ('status', statuses, STATUS_INSET)):
+    for name, series, rest in (('heading', tabs, TAB_INSET), ('status', statuses, STATUS_INSET)):
         worst = max(abs(v - rest) for _, v in series)
         step = max([abs(b - a) for (ta, a), (tb, b) in zip(series, series[1:]) if tb - ta < MAX_GAP_MS] or [0])
         if worst > PIN:

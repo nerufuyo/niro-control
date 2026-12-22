@@ -28,8 +28,8 @@ object IslandTokens {
     const val WARNING = 0xFFFF9F0A.toInt()
     const val ERROR = 0xFFFF453A.toInt()
     const val INFO = 0xFF64A8FF.toInt()
-    /** The one accent, where a thing needs one and has none of its own (a cover's colour, a charge's green). */
-    const val ACCENT = 0xFF6C9CFF.toInt()
+    /** Niro's red, light enough to be read on black: where a thing needs a colour and has none of its own (a cover's, a charge's green). */
+    const val ACCENT = 0xFFFF6B47.toInt()
 
     /** An app's own colour, light enough to read on the black island; [none] when it has none. */
     fun onDark(color: Int, none: Int): Int {
@@ -41,8 +41,8 @@ object IslandTokens {
 
     /** The settings screens, following the phone's dark or light theme. */
     class Theme(val background: Int, val surface: Int, val elevated: Int, val text: Int, val text2: Int, val divider: Int)
-    val DARK = Theme(0xFF000000.toInt(), 0xFF111113.toInt(), 0xFF1B1B1E.toInt(), 0xFFF5F5F7.toInt(), 0xFF929297.toInt(), 0x1FFFFFFF)
-    val LIGHT = Theme(0xFFF5F5F7.toInt(), 0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt(), 0xFF171719.toInt(), 0xFF737378.toInt(), 0x1F000000)
+    val DARK = Theme(0xFF141418.toInt(), 0xFF2A2A2E.toInt(), 0xFF3A3A3F.toInt(), 0xFFFFFFFF.toInt(), 0xFFA8A8AE.toInt(), 0x14FFFFFF)
+    val LIGHT = Theme(0xFFF5F5F7.toInt(), 0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt(), 0xFF171719.toInt(), 0xFF66666B.toInt(), 0x14000000)
 
     // Corners.
     const val RADIUS_CONTROL = 12

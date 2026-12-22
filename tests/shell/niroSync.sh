@@ -8,6 +8,7 @@ WORK=$(mktemp -d); RUNTIME=$(mktemp -d); chmod 700 "$RUNTIME"; trap 'rm -rf "$WO
 EXTS="$WORK/share/gnome-shell/extensions"; mkdir -p "$EXTS" "$WORK/config"
 for u in island blur; do cp -r ${NIRO_EXT_ROOT:-/usr/share/gnome-shell/extensions}/$u@niro.local "$EXTS/"; chmod -R u+w "$EXTS/$u@niro.local"; done
 cp shell/island/build/src/{niroSync,appearance,appearanceTokens,gtkAdapter,shellTheme}.js "$EXTS/island@niro.local/src/"
+cp shell/island/stylesheet.css "$EXTS/island@niro.local/"; cp shell/shared/tokens.js "$EXTS/island@niro.local/src/shared/"
 cp shell/blur/components/applications/index.js "$EXTS/blur@niro.local/components/applications/index.js"
 SCHEMAS="$WORK/schemas"; mkdir "$SCHEMAS"; cp control/org.niro.control.gschema.xml "$SCHEMAS/"; glib-compile-schemas "$SCHEMAS"
 cat > "$WORK/install.js" <<J

@@ -48,7 +48,6 @@ class NotificationsPage extends Page {
         this._center = center;
 
         this.add_child(this._buildBar());
-        this.add_child(this._buildDndNote());
         this.add_child(this._buildList());
 
         this._centerHandlers = [
@@ -80,7 +79,9 @@ class NotificationsPage extends Page {
     /** How many there are, then Do Not Disturb and Clear All as small round buttons. */
     _buildBar() {
         const bar = new St.BoxLayout({style_class: 'island-notifications-bar'});
-        bar.add_child(label('Notifications', 'island-notifications-heading', {x_expand: true, y_align: Clutter.ActorAlign.CENTER}));
+        this._heading = label('', 'island-notifications-heading', {x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+        bar.add_child(this._heading);
+        bar.add_child(this._buildDndNote());
         this._dndButton = iconButton('island-bell', 'island-button-round island-button-small island-dnd-toggle', () => {
             this._center.dnd = !this._center.dnd;
         }, {size: 13, accessibleName: 'Do Not Disturb'});
@@ -92,9 +93,9 @@ class NotificationsPage extends Page {
         return bar;
     }
 
-    /** While Do Not Disturb is on, what it does: a moon and a line under the heading. */
+    /** While Do Not Disturb is on, what it does: a moon and a line in place of the count. */
     _buildDndNote() {
-        this._dndNote = new St.BoxLayout({style_class: 'island-notifications-dnd-note', visible: false});
+        this._dndNote = new St.BoxLayout({style_class: 'island-notifications-dnd-note', visible: false, x_expand: true});
         // Dimmed as the line beside it: the moon is drawn white, so its colour can't be set.
         this._dndNote.add_child(new St.Icon({gicon: icon('island-moon'), icon_size: 10, opacity: 130, y_align: Clutter.ActorAlign.CENTER}));
         const text = label('Do Not Disturb: new ones wait here; urgent ones still show', 'island-notifications-dnd-text',
@@ -145,6 +146,7 @@ class NotificationsPage extends Page {
         this._times = [];
         const notifications = this._center.notifications;
         this._clearButton.visible = notifications.length > 0;
+        this._heading.text = notifications.length ? `${notifications.length} waiting` : '';
 
         // Newest first, one row each, as a list to scroll.
         this._list.destroy_all_children();
@@ -167,6 +169,7 @@ class NotificationsPage extends Page {
             this._dndButton.remove_style_pseudo_class('checked');
         setButtonIcon(this._dndButton, on ? 'island-moon' : 'island-bell');
         this._dndNote.visible = on;
+        this._heading.visible = !on;
     }
 
     /** A row: the app's icon, who, what under it on up to three lines, its buttons, and when; × under the pointer. */

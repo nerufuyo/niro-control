@@ -2,7 +2,8 @@
 # Search's motion against a real GNOME Shell (headless, its own D-Bus session, HOME and settings): opening/closing springs (no overshoot, one step per
 # painted frame, frame source stops at rest), typing during the opening animation, late results that keep the selected row where it is, rapid toggles,
 # Escape/Enter afterwards, activation not waiting for the fade, reduced motion, and disable/enable x5 without leaks. Builds nothing: run `npm run build` first.
-# usage: tests/shell/search-motion.sh        (exit 0 when every check passes and the shell log holds no errors from the extension)
+# usage: tests/shell/search-motion.sh [search-rows]   (exit 0 when every check passes and the shell log holds no errors from the extension)
+# With search-rows: the checks of tests/shell/search-rows.js instead (what the list's rows change, ask and open).
 set -u
 cd "$(dirname "$0")/../.."
 SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/sm.XXXXXX")
@@ -16,7 +17,7 @@ for _ in $(seq 60); do [ -s "$WORK/env" ] && grep -q SHELL_PID "$WORK/env" && br
 . "$WORK/env"
 sleep 20
 ev() { gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell --method org.gnome.Shell.Eval "$1" 2>&1; }
-ev "$(< tests/shell/search-motion.js)" > /dev/null
+ev "$(< "tests/shell/${1:-search-motion}.js")" > /dev/null
 RESULT=""
 for _ in $(seq 120); do
   R=$(ev "global.__searchMotion")

@@ -73,21 +73,9 @@ class AgentsActivity : NiroScreen() {
                 insets
             }
         }
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(12), dp(16), dp(8))
-            addView(pill("‹") { finish() }.apply { contentDescription = "Back"; textSize = 20f })
-            addView(LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(12), 0, 0, 0)
-                title = text(18f, bold = true).apply { text = "Agents"; maxLines = 1 }
-                subtitle = text(13f).apply { maxLines = 2; visibility = View.GONE }
-                addView(title)
-                addView(subtitle)
-            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        }
-        root.addView(header)
+        title = text(22f, bold = true).apply { text = "Agents"; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
+        subtitle = text(13f).apply { maxLines = 2; visibility = View.GONE }
+        root.addView(top(title, subtitle))
 
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -95,9 +83,9 @@ class AgentsActivity : NiroScreen() {
         }
         notice = text(15f).apply { setTextColor(soft); setPadding(dp(6), dp(12), dp(6), dp(12)) }
         rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        asked = card(14f).apply { setTextColor(soft) }
+        asked = card(13f).apply { setTextColor(soft) }
         reply = card(15f)
-        terminal = card(11f).apply { typeface = Typeface.MONOSPACE }
+        terminal = card(12f).apply { typeface = Typeface.MONOSPACE }
         for (view in listOf(notice, rows)) column.addView(view, block())
         for (view in listOf(asked, reply, terminal)) column.addView(view, block(top = 10))
         scroll = ScrollView(this).apply { addView(column) }
@@ -105,8 +93,7 @@ class AgentsActivity : NiroScreen() {
 
         bar = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(surface)
-            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setPadding(dp(16), dp(12), dp(16), dp(12))
             visibility = View.GONE
         }
         val keys = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -124,13 +111,13 @@ class AgentsActivity : NiroScreen() {
             textSize = 15f
             setTextColor(ink)
             setHintTextColor(soft)
-            background = rounded(pageColor, 20)
+            background = rounded(surface, 20)
             setPadding(dp(14), dp(10), dp(14), dp(10))
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             maxLines = 5
         }
         prompt.addView(input, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        prompt.addView(pill("Send", brick = true) { input.text.toString().takeIf { it.isNotBlank() }?.let { send("text", it) } },
+        prompt.addView(pill("Send", main = true) { input.text.toString().takeIf { it.isNotBlank() }?.let { send("text", it) } },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8) })
         bar.addView(prompt)
         root.addView(bar)
@@ -210,7 +197,7 @@ class AgentsActivity : NiroScreen() {
             val about = listOf(agent.optString("project"), agent.optString("branch")).filter { it.isNotEmpty() }.joinToString(" · ")
             val line = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                background = rounded(surface, 18)
+                background = rounded(surface, 20)
                 setPadding(dp(16), dp(12), dp(16), dp(12))
                 isClickable = true
                 isFocusable = true
@@ -253,7 +240,7 @@ class AgentsActivity : NiroScreen() {
     }
 
     private fun card(size: Float) = text(size).apply {
-        background = rounded(surface, 18)
+        background = rounded(surface, 20)
         setPadding(dp(14), dp(12), dp(14), dp(12))
         setTextIsSelectable(true)
         visibility = View.GONE

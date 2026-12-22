@@ -7,12 +7,19 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk?version=4.0';
 
+import {askFirst, spinRow} from './components.js';
 import {CATALOG} from './catalog.js';
 import {page} from './pages.js';
 import {parseRules} from './tile/config.js';
 import {arrange, LAYOUTS, LAYOUT_IDS} from './tile/layouts.js';
 import {profileDir, TileBackend} from './tileBackend.js';
 
+/** A card for what a button finds: not there while it is empty. */
+const results = () => {
+    const list = new Gtk.ListBox({selection_mode: Gtk.SelectionMode.NONE, css_classes: ['boxed-list'], visible: false});
+    list._rows = list.observe_children(); list._rows.connect('items-changed', () => list.set_visible(list._rows.get_n_items() > 0));
+    return list;
+};
 const SECTIONS = ['Overview', 'Layouts', 'Workspaces', 'Window Rules', 'Advanced Rules', 'Appearance', 'Shortcuts', 'Monitors', 'Groups', 'Snapshots', 'Profiles', 'Advanced'];
 const TITLES = Object.fromEntries(LAYOUTS.map(([id, title]) => [id, title]));
 const group = (title, description = '') => new Adw.PreferencesGroup({title, description});
@@ -49,6 +56,7 @@ export function tilingPage(model, ctx) {
     const backend = new TileBackend(model.stores);
     const toast = m => ctx.toast(m);
     const attempt = (what, fn) => { try { return fn(); } catch (e) { toast(`${what}: ${e.message}`); return null; } };
+    const ask = (...a) => askFirst(ctx, ...a);
     const refreshers = [];
     let state = null;
     const live = () => { state = attempt('Could not read the tiling', () => backend.state()); return state; };
@@ -108,14 +116,14 @@ export function tilingPage(model, ctx) {
         scopeRow.set_model(Gtk.StringList.new(shown));
         scopeRow.connect('notify::selected', () => { scope = scopeRow.selected; });
         g.add(scopeRow);
-        const flow = new Gtk.FlowBox({selection_mode: Gtk.SelectionMode.NONE, max_children_per_line: 5, min_children_per_line: 1, homogeneous: true, column_spacing: 12, row_spacing: 12, margin_top: 6});
+        const flow = new Gtk.FlowBox({selection_mode: Gtk.SelectionMode.NONE, max_children_per_line: 5, min_children_per_line: 1, homogeneous: true, column_spacing: 12, row_spacing: 12});
         const buttons = new Map();
         for (const [id, title, description] of LAYOUTS) {
-            const card = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 6, margin_top: 10, margin_bottom: 10, margin_start: 10, margin_end: 10, css_classes: ['card']});
+            const card = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 6, margin_top: 12, margin_bottom: 12, margin_start: 12, margin_end: 12});
             card.append(diagram(id));
             card.append(new Gtk.Label({label: title, css_classes: ['heading'], wrap: true, margin_top: 4}));
             card.append(new Gtk.Label({label: description, css_classes: ['caption', 'dim-label'], wrap: true, max_width_chars: 22, lines: 4, ellipsize: 3, vexpand: true, xalign: 0.5, justify: Gtk.Justification.CENTER}));
-            const apply = new Gtk.Button({label: 'Apply', margin_start: 10, margin_end: 10, margin_bottom: 10, css_classes: ['pill']});
+            const apply = new Gtk.Button({label: 'Apply'});
             apply.update_property([Gtk.AccessibleProperty.LABEL], [`Apply the ${title} layout`]);
             apply.connect('clicked', () => {
                 const target = scope === 0 ? {} : scope === 1 ? {workspace: (state?.workspaces.find(w => w.active)?.index) ?? 1} : {monitor: scope - 2};
@@ -124,7 +132,7 @@ export function tilingPage(model, ctx) {
             });
             card.append(apply);
             buttons.set(id, apply);
-            flow.append(card);
+            flow.append(new Gtk.Frame({child: card, css_classes: ['niro-card']}));
         }
         const mark = () => {
             const s = state ?? backend.settingsState();
@@ -200,9 +208,9 @@ export function tilingPage(model, ctx) {
             else if (!all.length) list.append(new Adw.ActionRow({title: 'No rules yet', subtitle: 'Add one below, or pick from the windows open now.', css_classes: ['dim-label']}));
             all.forEach(r => {
                 const row = new Adw.ActionRow({title: GLib.markup_escape_text(r.match, -1), subtitle: [r.action === 'float' ? 'Floats' : r.action === 'tile' ? 'Always tiled' : '', r.workspace ? `Opens on workspace ${r.workspace}` : ''].filter(Boolean).join(' · ')});
-                const del = new Gtk.Button({icon_name: 'user-trash-symbolic', valign: Gtk.Align.CENTER, css_classes: ['flat']});
+                const del = new Gtk.Button({icon_name: 'user-trash-symbolic', valign: Gtk.Align.CENTER, css_classes: ['niro-round', 'niro-quiet']});
                 del.update_property([Gtk.AccessibleProperty.LABEL], [`Remove the rule for ${r.match}`]);
-                del.connect('clicked', () => { save(read().filter(x => JSON.stringify(x) !== JSON.stringify(r))); draw(); });
+                del.connect('clicked', () => ask(`Remove the rule for ${r.match}?`, 'Its windows are tiled like the others from then on.', 'Remove', () => { save(read().filter(x => JSON.stringify(x) !== JSON.stringify(r))); draw(); }));
                 row.add_suffix(del);
                 list.append(row);
             });
@@ -210,8 +218,8 @@ export function tilingPage(model, ctx) {
         const add = group('Add a rule');
         const match = new Adw.EntryRow({title: 'Application (window class)'});
         const action = new Adw.ComboRow({title: 'Tiling', model: Gtk.StringList.new(['Leave as it is', 'Float (never tiled)', 'Tile (always)'])});
-        const ws = new Adw.SpinRow({title: 'Open on workspace', subtitle: '0: where it opens', adjustment: new Gtk.Adjustment({lower: 0, upper: 36, step_increment: 1, value: 0})});
-        const open = new Gtk.MenuButton({icon_name: 'view-list-symbolic', valign: Gtk.Align.CENTER, css_classes: ['flat'], tooltip_text: 'Pick from the open windows'});
+        const ws = spinRow({title: 'Open on workspace', subtitle: '0: where it opens', adjustment: new Gtk.Adjustment({lower: 0, upper: 36, step_increment: 1, value: 0})});
+        const open = new Gtk.MenuButton({icon_name: 'view-list-symbolic', valign: Gtk.Align.CENTER, css_classes: ['niro-round', 'niro-quiet'], tooltip_text: 'Pick from the open windows'});
         const pop = new Gtk.Popover(); const picks = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 2});
         pop.set_child(picks); open.set_popover(pop); match.add_suffix(open);
         open.connect('notify::active', () => {
@@ -220,7 +228,7 @@ export function tilingPage(model, ctx) {
             if (!classes.length) picks.append(new Gtk.Label({label: 'No windows known (the extension is not running)', css_classes: ['dim-label']}));
             classes.forEach(k => { const b = new Gtk.Button({label: k, css_classes: ['flat']}); b.connect('clicked', () => { match.set_text(k); pop.popdown(); }); picks.append(b); });
         });
-        const addButton = new Gtk.Button({label: 'Add the rule', halign: Gtk.Align.END, css_classes: ['suggested-action'], margin_top: 6});
+        const addButton = new Gtk.Button({label: 'Add the rule', halign: Gtk.Align.END, css_classes: ['suggested-action'], margin_top: 12});
         addButton.connect('clicked', () => {
             const name = match.get_text().trim();
             if (!name) { toast('Give the application\'s window class first'); return; }
@@ -232,19 +240,13 @@ export function tilingPage(model, ctx) {
         add.add(addButton);
         draw();
         refreshers.push(() => { if (backend.settings.get_string('window-rules') !== drawn) draw(); });
-        const wrap = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 12});
-        wrap.append(g); wrap.append(list);
-        return [wrap, add];
+        g.add(list);
+        return [g, add];
     };
 
     // ---- Advanced Rules: the rules engine (conditions, priority, stop), its conflicts and a dry run that applies nothing
     const advancedRules = () => {
         const esc = t => GLib.markup_escape_text(String(t), -1);
-        const confirm = ctx.confirm ?? ((title, body, label, done) => {
-            const d = Adw.AlertDialog.new(title, body);
-            d.add_response('cancel', 'Cancel'); d.add_response('go', label); d.set_response_appearance('go', Adw.ResponseAppearance.DESTRUCTIVE);
-            d.choose(ctx.window, null, (_d, r) => { if (d.choose_finish(r) === 'go') done(); });
-        });
         const intro = group('Advanced rules', 'Rules with conditions (application, title, workspace, monitor, type, time), a priority and an optional stop. They run once when a window first appears, in priority order; the first rule to set an action wins it. Off by default. The simple rules in Window Rules keep working either way.');
         const engine = new Adw.SwitchRow({title: 'Use the advanced rules', subtitle: 'Windows already open are only changed when you press Apply to open windows below.'});
         engine.update_property([Gtk.AccessibleProperty.LABEL], ['Use the advanced window rules']);
@@ -259,7 +261,7 @@ export function tilingPage(model, ctx) {
         // the rule list
         const list = new Gtk.ListBox({selection_mode: Gtk.SelectionMode.NONE, css_classes: ['boxed-list']});
         list.update_property([Gtk.AccessibleProperty.LABEL], ['Advanced window rules']);
-        const status = new Gtk.Label({xalign: 0, wrap: true, css_classes: ['dim-label'], margin_top: 4});
+        const status = new Gtk.Label({xalign: 0, wrap: true, css_classes: ['dim-label']});
         const stored = () => { try { return backend.advancedRules(); } catch (e) { return {error: e.message}; } };
         const writeRules = (next, done) => {
             const r = attempt('Rules not saved', () => backend.saveAdvancedRules(next));
@@ -295,12 +297,12 @@ export function tilingPage(model, ctx) {
                     const on = new Gtk.Switch({active: r?.enabled !== false, valign: Gtk.Align.CENTER});
                     on.update_property([Gtk.AccessibleProperty.LABEL], [`Rule ${r?.id}: enabled`]);
                     on.connect('state-set', (_s, v) => { writeRules(stored().map((x, k) => k === i ? {...x, enabled: v} : x), `Rule ${r.id} ${v ? 'on' : 'off'}`); return false; });
-                    const edit = new Gtk.Button({icon_name: 'document-edit-symbolic', valign: Gtk.Align.CENTER, css_classes: ['flat'], tooltip_text: 'Edit the rule'});
+                    const edit = new Gtk.Button({icon_name: 'document-edit-symbolic', valign: Gtk.Align.CENTER, css_classes: ['niro-round', 'niro-quiet'], tooltip_text: 'Edit the rule'});
                     edit.update_property([Gtk.AccessibleProperty.LABEL], [`Edit the rule ${r?.id}`]);
                     edit.connect('clicked', () => loadForm(i));
-                    const del = new Gtk.Button({icon_name: 'user-trash-symbolic', valign: Gtk.Align.CENTER, css_classes: ['flat'], tooltip_text: 'Remove the rule'});
+                    const del = new Gtk.Button({icon_name: 'user-trash-symbolic', valign: Gtk.Align.CENTER, css_classes: ['niro-round', 'niro-quiet'], tooltip_text: 'Remove the rule'});
                     del.update_property([Gtk.AccessibleProperty.LABEL], [`Remove the rule ${r?.id}`]);
-                    del.connect('clicked', () => confirm(`Remove the rule "${r?.id}"?`, 'It stops applying to new windows. Undo in Profiles brings it back.', 'Remove', () => { writeRules(stored().filter((_x, k) => k !== i), `Removed ${r?.id}`); if (editing === r?.id) resetForm(); }));
+                    del.connect('clicked', () => ask(`Remove the rule "${r?.id}"?`, 'It stops applying to new windows. Undo in Profiles brings it back.', 'Remove', () => { writeRules(stored().filter((_x, k) => k !== i), `Removed ${r?.id}`); if (editing === r?.id) resetForm(); }));
                     row.add_prefix(on); row.add_suffix(edit); row.add_suffix(del);
                     list.append(row);
                 });
@@ -318,7 +320,7 @@ export function tilingPage(model, ctx) {
 
         // the form: add a rule, or change the one being edited
         const form = group('Add or edit a rule', 'Conditions must all hold. An empty condition is ignored; a rule needs at least one condition and one action.');
-        const spin = (title, subtitle, lower, upper, step = 1, digits = 0) => new Adw.SpinRow({title, subtitle, digits, adjustment: new Gtk.Adjustment({lower, upper, step_increment: step, value: lower})});
+        const spin = (title, subtitle, lower, upper, step = 1, digits = 0) => spinRow({title, subtitle, digits, adjustment: new Gtk.Adjustment({lower, upper, step_increment: step, value: lower})});
         const id = new Adw.EntryRow({title: 'Rule name (letters, digits, dot, dash)'});
         const priority = spin('Priority', 'Higher runs first', -100, 100);
         priority.set_value(0);
@@ -339,8 +341,8 @@ export function tilingPage(model, ctx) {
         const aFullscreen = new Adw.SwitchRow({title: 'Action: make full screen'});
         const aOpacity = spin('Action: opacity', '0: leave. Not applied on this system', 0, 1, 0.05, 2);
         for (const r of [id, enabled, priority, stop, cApp, cTitle, cWs, cMon, cType, cFrom, cTo, aWs, aMon, aTile, aAbove, aFullscreen, aOpacity]) form.add(r);
-        const submit = new Gtk.Button({label: 'Add the advanced rule', css_classes: ['suggested-action'], halign: Gtk.Align.END, margin_top: 6});
-        const cancel = new Gtk.Button({label: 'Cancel editing', css_classes: ['flat'], halign: Gtk.Align.END, margin_top: 6, visible: false});
+        const submit = new Gtk.Button({label: 'Add the advanced rule', css_classes: ['suggested-action'], halign: Gtk.Align.END, margin_top: 12});
+        const cancel = new Gtk.Button({label: 'Cancel editing', halign: Gtk.Align.END, margin_top: 12, visible: false});
         const resetForm = () => {
             editing = null; original = null; submit.set_label('Add the advanced rule'); cancel.set_visible(false);
             for (const e of [id, cApp, cTitle, cFrom, cTo]) e.set_text('');
@@ -397,9 +399,9 @@ export function tilingPage(model, ctx) {
         const dWs = spin('Dry run: workspace', '0: not given', 0, 36);
         const dMon = spin('Dry run: monitor', '-1: not given', -1, 15); dMon.set_value(-1);
         const dType = new Adw.ComboRow({title: 'Dry run: window type', model: Gtk.StringList.new(['Normal', 'Dialog', 'Utility'])});
-        const run = new Gtk.Button({label: 'Run the dry run', css_classes: ['suggested-action'], halign: Gtk.Align.END, margin_top: 6});
+        const run = new Gtk.Button({label: 'Run the dry run', css_classes: ['suggested-action'], halign: Gtk.Align.END});
         for (const r of [dApp, dTitle, dWs, dMon, dType]) dry.add(r);
-        const out = new Gtk.ListBox({selection_mode: Gtk.SelectionMode.NONE, css_classes: ['boxed-list']});
+        const out = results();
         out.update_property([Gtk.AccessibleProperty.LABEL], ['Dry run result']);
         const WHY = {appId: 'application', title: 'title', workspace: 'workspace', monitor: 'monitor', type: 'type', time: 'time of day', profile: 'profile (not known to the tiling yet, so it does not match)'};
         const showDry = () => {
@@ -413,7 +415,7 @@ export function tilingPage(model, ctx) {
             for (const t of r.trace)
                 row(`${t.id}: ${t.matched ? 'matched' : t.skipped ? 'skipped' : 'did not match'}`,
                     t.skipped ? t.skipped : t.why.map(w => `${WHY[w.key] ?? w.key} ${w.ok ? 'fits' : 'does not fit'}`).join('; '),
-                    t.matched ? 'emblem-ok-symbolic' : 'window-close-symbolic', t.matched ? 'success' : 'dim-label');
+                    t.matched ? 'object-select-symbolic' : 'window-close-symbolic', t.matched ? 'success' : 'dim-label');
             const acts = Object.entries(r.actions);
             row(acts.length ? 'Would do' : 'Would do nothing', acts.filter(([k]) => !r.unsupported.includes(k)).map(([k, v]) => `${k} ${v} (from ${r.from[k]})`).join('; ') || (acts.length ? 'Nothing this system can apply.' : 'No rule matched this window.'), null);
             for (const k of r.unsupported) row(`${k}: not applied on this system`, `A rule asks for ${k} ${r.actions[k]} (from ${r.from[k]}); the shell leaves it alone.`, 'dialog-warning-symbolic', 'warning');
@@ -423,8 +425,8 @@ export function tilingPage(model, ctx) {
 
         // apply to the windows already open: a preview of what would change first, then a confirmation; the shell does it once
         const applyG = group('Apply to open windows', 'The rules above only act on a window when it first appears. This runs them once over the windows that are open now: it lists what would change, and changes it only after you confirm. The engine must be on. Pressing it again changes nothing more.');
-        const applyBtn = new Gtk.Button({label: 'Apply to open windows', css_classes: ['suggested-action'], halign: Gtk.Align.END, margin_top: 6});
-        const applyOut = new Gtk.ListBox({selection_mode: Gtk.SelectionMode.NONE, css_classes: ['boxed-list']});
+        const applyBtn = new Gtk.Button({label: 'Apply to open windows', css_classes: ['suggested-action'], halign: Gtk.Align.END});
+        const applyOut = results();
         applyOut.update_property([Gtk.AccessibleProperty.LABEL], ['Windows the rules would change']);
         const clearApply = () => { let c; while ((c = applyOut.get_first_child())) applyOut.remove(c); };
         const line = (w, bare) => `${w.appId || 'window'} "${w.title}": ${Object.entries(w.actions).map(([k, v]) => `${k} ${v}`).join(', ')}${bare ? '' : ` (rule ${[...new Set(Object.values(w.from ?? {}))].join(', ')})`}`;
@@ -436,24 +438,23 @@ export function tilingPage(model, ctx) {
             for (const w of r.applied) add(line(w, true), `from ${[...new Set(Object.values(w.from ?? {}))].join(', ')}`);
             for (const w of r.skipped) add(`Left alone: ${w.appId || 'window'} ${w.key ?? ''}`.trim(), w.reason, 'dim-label');
             if (!r.applied.length) { toast('Nothing to change: the open windows already match the rules'); return; }
-            confirm(`Apply the rules to ${r.applied.length} open window${r.applied.length === 1 ? '' : 's'}?`, r.applied.map(w => line(w)).join('\n'), 'Apply', () => {
+            ask(`Apply the rules to ${r.applied.length} open window${r.applied.length === 1 ? '' : 's'}?`, r.applied.map(w => line(w)).join('\n'), 'Apply', () => {
                 const done = attempt('The rules were not applied', () => backend.applyRules(true));
                 if (!done) return;
                 toast(`Applied to ${done.applied.length} window${done.applied.length === 1 ? '' : 's'}`);
                 clearApply();
             });
         });
-        applyG.add(applyOut);
+        applyOut.set_margin_top(12); applyG.add(applyBtn); applyG.add(applyOut);
 
         draw(true);
         refreshers.push(() => draw(false));
         const top = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 12});
         top.append(intro); top.append(list); top.append(status);
-        const formBox = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 6}); formBox.append(form);
+        const formBox = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL}); formBox.append(form);
         const buttons = new Gtk.Box({orientation: Gtk.Orientation.HORIZONTAL, spacing: 6, halign: Gtk.Align.END}); buttons.append(cancel); buttons.append(submit); formBox.append(buttons);
         const dryBox = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 12}); dryBox.append(dry); dryBox.append(run); dryBox.append(out);
-        const applyBox = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 12}); applyBox.append(applyG); applyBox.append(applyBtn);
-        return [top, formBox, conflictsGroup, applyBox, dryBox];
+        return [top, formBox, conflictsGroup, applyG, dryBox];
     };
 
     // ---- Appearance, Shortcuts: the settings, as in the Windows page
@@ -524,7 +525,7 @@ export function tilingPage(model, ctx) {
             if (!all.length) list.append(new Adw.ActionRow({title: 'No profiles yet', subtitle: 'Save the current setup below.', css_classes: ['dim-label']}));
             for (const p of all) {
                 const row = new Adw.ActionRow({title: GLib.markup_escape_text(p.name, -1), subtitle: `${TITLES[p.layout] ?? p.layout}  ${p.saved.slice(0, 10)}`});
-                const mk = (icon, tip, fn) => { const b = new Gtk.Button({icon_name: icon, valign: Gtk.Align.CENTER, css_classes: ['flat'], tooltip_text: tip}); b.update_property([Gtk.AccessibleProperty.LABEL], [`${tip}: ${p.name}`]); b.connect('clicked', fn); row.add_suffix(b); };
+                const mk = (icon, tip, fn) => { const b = new Gtk.Button({icon_name: icon, valign: Gtk.Align.CENTER, css_classes: ['niro-round', 'niro-quiet'], tooltip_text: tip}); b.update_property([Gtk.AccessibleProperty.LABEL], [`${tip}: ${p.name}`]); b.connect('clicked', fn); row.add_suffix(b); };
                 mk('document-open-symbolic', 'Load', () => { const c2 = attempt('Could not load the profile', () => backend.loadProfile(p.name)); if (c2) { toast(c2.length ? `"${p.name}" loaded` : `"${p.name}": nothing differs`); live(); refreshers.forEach(f => f()); } });
                 mk('document-save-as-symbolic', 'Export', () => picker(true, p.name, path => attempt('Could not export', () => { backend.exportProfile(p.name, path); toast(`Written ${path}`); })));
                 mk('user-trash-symbolic', 'Delete', () => ask(`Delete the profile "${p.name}"?`, 'The saved setup is removed for good. The current layout is not changed.', 'Delete', () => { attempt('Could not delete', () => backend.deleteProfile(p.name)); draw(); }));
@@ -546,27 +547,19 @@ export function tilingPage(model, ctx) {
         const reset = new Adw.ActionRow({title: 'Reset the layout settings', subtitle: 'Layout, gaps, sizes, rules and the floating list back at their defaults (can be undone)'});
         const resetB = new Gtk.Button({label: 'Reset', valign: Gtk.Align.CENTER, css_classes: ['destructive-action']});
         resetB.connect('clicked', () => {
-            const d = Adw.AlertDialog.new('Reset the layout settings?', 'The layout, gaps, sizes, rules and the list of floating apps go back to their defaults. You can undo it.');
-            d.add_response('cancel', 'Cancel'); d.add_response('reset', 'Reset'); d.set_response_appearance('reset', Adw.ResponseAppearance.DESTRUCTIVE);
-            d.choose(ctx.window, null, (_d, r) => { if (d.choose_finish(r) !== 'reset') return; const c2 = attempt('Could not reset', () => backend.reset()); if (c2) { toast(c2.length ? 'Reset' : 'Already at the defaults'); live(); refreshers.forEach(f => f()); } });
+            ask('Reset the layout settings?', 'The layout, gaps, sizes, rules and the list of floating apps go back to their defaults. You can undo it.', 'Reset', () => { const c2 = attempt('Could not reset', () => backend.reset()); if (c2) { toast(c2.length ? 'Reset' : 'Already at the defaults'); live(); refreshers.forEach(f => f()); } });
         });
         reset.add_suffix(resetB); more.add(reset);
         draw();
-        const wrap = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 12});
-        wrap.append(g); wrap.append(list);
+        g.add(list);
         const save = group(''); save.add(name);
-        return [wrap, save, more];
+        return [g, save, more];
     };
 
 
     // ---- Groups and Snapshots: what the shell remembers about windows (org.niro.Tile GroupsCall / SnapshotsCall)
     const esc2 = s => GLib.markup_escape_text(String(s ?? ''), -1);
-    const ask = ctx.confirm ?? ((title, body, label, done) => {
-        const d = Adw.AlertDialog.new(title, body);
-        d.add_response('cancel', 'Cancel'); d.add_response('go', label); d.set_response_appearance('go', Adw.ResponseAppearance.DESTRUCTIVE);
-        d.choose(ctx.window, null, (_d, r) => { if (d.choose_finish(r) === 'go') done(); });
-    });
-    const iconButton = (icon, tip, fn) => { const b = new Gtk.Button({icon_name: icon, valign: Gtk.Align.CENTER, css_classes: ['flat'], tooltip_text: tip}); b.update_property([Gtk.AccessibleProperty.LABEL], [tip]); b.connect('clicked', fn); return b; };
+    const iconButton = (icon, tip, fn) => { const b = new Gtk.Button({icon_name: icon, valign: Gtk.Align.CENTER, css_classes: ['niro-round', 'niro-quiet'], tooltip_text: tip}); b.update_property([Gtk.AccessibleProperty.LABEL], [tip]); b.connect('clicked', fn); return b; };
     const textButton = (label, fn, css = []) => { const b = new Gtk.Button({label, valign: Gtk.Align.CENTER, css_classes: css}); b.connect('clicked', fn); return b; };
     const windowLabel = w => `${w.title || '(no title)'}${w.class ? `  ·  ${w.class}` : ''}  ·  workspace ${w.workspace || 'all'}`;
     /** One line for what an activate / restore did, partial failures included. */
@@ -596,7 +589,7 @@ export function tilingPage(model, ctx) {
                 exp.add_suffix(iconButton('user-trash-symbolic', `Delete the group ${grp.name}`, () => ask(`Delete the group "${grp.name}"?`, 'The windows are not closed; only the group is forgotten.', 'Delete', () => { if (attempt('Could not delete the group', () => backend.deleteGroup(grp.id))) { open.delete(grp.id); redraw(true); } })));
                 for (const m of grp.members) {
                     const row = new Adw.ActionRow({title: esc2(m.title || m.appId || '(window)'), subtitle: esc2(`${m.appId || 'no app id'}${m.open ? '' : '  ·  not open'}`)});
-                    row.add_prefix(new Gtk.Image({icon_name: m.open ? 'emblem-ok-symbolic' : 'window-close-symbolic', css_classes: [m.open ? 'success' : 'dim-label']}));
+                    row.add_prefix(new Gtk.Image({icon_name: m.open ? 'object-select-symbolic' : 'window-close-symbolic', css_classes: [m.open ? 'success' : 'dim-label']}));
                     if (m.open) row.add_suffix(iconButton('list-remove-symbolic', `Take ${m.title || m.appId} out of the group`, () => { if (attempt('Could not remove the window', () => backend.removeFromGroup(grp.id, m.windowId))) redraw(true); }));
                     exp.add_row(row);
                 }
@@ -698,7 +691,7 @@ export function tilingPage(model, ctx) {
         const takeG = group(''); takeG.add(take);
         const tidy = group('Clean up', 'Keeps the newest 20 and none older than 30 days; kept (pinned) snapshots always stay. Taking a snapshot does this too.');
         const tidyRow = new Adw.ActionRow({title: 'Remove old snapshots'});
-        tidyRow.add_suffix(textButton('Clean up', () => { const r = attempt('Could not clean up', () => backend.retainSnapshots()); if (r) { toast(r.dropped ? `Removed ${r.dropped} old snapshot(s)` : 'Nothing to remove'); redraw(true); } }));
+        tidyRow.add_suffix(textButton('Clean up…', () => ask('Remove old snapshots?', 'The newest 20 and the kept ones stay.', 'Remove', () => { const r = attempt('Could not clean up', () => backend.retainSnapshots()); if (r) { toast(r.dropped ? `Removed ${r.dropped} old snapshot(s)` : 'Nothing to remove'); redraw(true); } })));
         tidy.add(tidyRow);
         return [takeG, g, tidy];
     };
@@ -711,17 +704,17 @@ export function tilingPage(model, ctx) {
             rows.splice(0).forEach(r => checks.remove(r));
             for (const c of backend.doctor()) {
                 const row = new Adw.ActionRow({title: c.name, subtitle: GLib.markup_escape_text(c.detail, -1)});
-                row.add_prefix(new Gtk.Image({icon_name: c.ok ? 'emblem-ok-symbolic' : 'dialog-warning-symbolic', css_classes: [c.ok ? 'success' : 'warning']}));
+                row.add_prefix(new Gtk.Image({icon_name: c.ok ? 'object-select-symbolic' : 'dialog-warning-symbolic', css_classes: [c.ok ? 'success' : 'warning']}));
                 checks.add(row); rows.push(row);
             }
         };
-        const recheck = new Gtk.Button({label: 'Check again', css_classes: ['flat'], valign: Gtk.Align.CENTER});
+        const recheck = new Gtk.Button({label: 'Check again', valign: Gtk.Align.CENTER});
         recheck.connect('clicked', () => { live(); run(); });
         checks.set_header_suffix(recheck);
         const raw = group('Configuration', 'The data behind the pages, as JSON. It is checked before it is saved, and a change is backed up first.');
         const editor = (title, key, fallback) => {
             const exp = new Adw.ExpanderRow({title});
-            const view = new Gtk.TextView({monospace: true, wrap_mode: Gtk.WrapMode.WORD_CHAR, top_margin: 8, bottom_margin: 8, left_margin: 8, right_margin: 8, css_classes: ['card']});
+            const view = new Gtk.TextView({monospace: true, wrap_mode: Gtk.WrapMode.WORD_CHAR, top_margin: 12, bottom_margin: 12, left_margin: 12, right_margin: 12, css_classes: ['card']});
             const buffer = view.get_buffer();
             const text = () => buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), false);
             const stored = () => backend.settings.get_string(key);
@@ -736,7 +729,7 @@ export function tilingPage(model, ctx) {
             load();
             refreshers.push(() => { if (stored() !== loaded && text() === clean) load(); });
             view.update_property([Gtk.AccessibleProperty.LABEL], [title]);
-            const save = new Gtk.Button({label: 'Check and save', halign: Gtk.Align.END, margin_top: 6, margin_bottom: 6, margin_end: 8, css_classes: ['suggested-action']});
+            const save = new Gtk.Button({label: 'Check and save', halign: Gtk.Align.END, margin_top: 12, margin_bottom: 12, margin_end: 12, css_classes: ['suggested-action']});
             const write = () => {
                 const edited = text();
                 try { JSON.parse(edited); } catch (e) { toast(`Not JSON: ${e.message}`); return; }
@@ -759,14 +752,14 @@ export function tilingPage(model, ctx) {
         raw.add(editor('Window rules', 'window-rules', '[]'));
         raw.add(editor('Advanced window rules', 'advanced-rules', '[]'));
         const log = group('Log', 'What the tiling reported since this session started.');
-        const logView = new Gtk.TextView({editable: false, monospace: true, wrap_mode: Gtk.WrapMode.WORD_CHAR, css_classes: ['card'], top_margin: 8, bottom_margin: 8, left_margin: 8, right_margin: 8, height_request: 140});
+        const logView = new Gtk.TextView({editable: false, monospace: true, wrap_mode: Gtk.WrapMode.WORD_CHAR, css_classes: ['card'], top_margin: 12, bottom_margin: 12, left_margin: 12, right_margin: 12, height_request: 140});
         const readLog = () => {
             try {
                 const out = new TextDecoder().decode(GLib.spawn_command_line_sync('journalctl --user -b -g "Tile:|tile@niro" --no-pager -n 40 -o cat')[1]).trim();
                 logView.get_buffer().set_text(out || 'Nothing reported.', -1);
             } catch (e) { logView.get_buffer().set_text(`Could not read the log: ${e.message}`, -1); }
         };
-        const reload = new Gtk.Button({label: 'Reload', css_classes: ['flat'], valign: Gtk.Align.CENTER});
+        const reload = new Gtk.Button({label: 'Reload', valign: Gtk.Align.CENTER});
         reload.connect('clicked', readLog);
         log.set_header_suffix(reload);
         // the checks and the journal are read when the section is first shown: they block for 0.2 s or more, and every start of the panel paid for them
@@ -774,40 +767,24 @@ export function tilingPage(model, ctx) {
         checks.connect('map', () => { if (!read) { read = true; run(); readLog(); } });
         const logBox = new Gtk.ScrolledWindow({child: logView, min_content_height: 140, vexpand: false});
         const stateGroup = group('Live state', 'What the extension reports over D-Bus (org.niro.Tile).');
-        const stateView = new Gtk.TextView({editable: false, monospace: true, wrap_mode: Gtk.WrapMode.WORD_CHAR, css_classes: ['card'], top_margin: 8, bottom_margin: 8, left_margin: 8, right_margin: 8});
+        const stateView = new Gtk.TextView({editable: false, monospace: true, wrap_mode: Gtk.WrapMode.WORD_CHAR, css_classes: ['card'], top_margin: 12, bottom_margin: 12, left_margin: 12, right_margin: 12});
         const stateBox = new Gtk.ScrolledWindow({child: stateView, min_content_height: 160});
         const showState = () => stateView.get_buffer().set_text(state ? JSON.stringify(state, null, 1) : 'The extension is not running.', -1);
         refreshers.push(showState);
-        const wrap1 = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 12}); wrap1.append(log); wrap1.append(logBox);
-        const wrap2 = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 12}); wrap2.append(stateGroup); wrap2.append(stateBox);
-        return [checks, raw, wrap1, wrap2];
+        log.add(logBox); stateGroup.add(stateBox);
+        return [checks, raw, log, stateGroup];
     };
 
     const builders = {Overview: overview, Layouts: layouts, Workspaces: workspaces, 'Window Rules': rules, 'Advanced Rules': advancedRules, Appearance: appearance, Shortcuts: shortcuts, Monitors: monitors, Groups: groupsSection, Snapshots: snapshotsSection, Profiles: profiles, Advanced: advanced};
     const stack = new Gtk.Stack({hexpand: true, vexpand: true, transition_type: Gtk.StackTransitionType.CROSSFADE, transition_duration: 120});
-    const list = new Gtk.ListBox({css_classes: ['navigation-sidebar'], selection_mode: Gtk.SelectionMode.SINGLE});
-    list.update_property([Gtk.AccessibleProperty.LABEL], ['Tiling sections']);
     live();
-    for (const s of SECTIONS) {
-        stack.add_named(page(...builders[s]()), s);
-        const row = new Gtk.ListBoxRow({child: new Gtk.Label({label: s, xalign: 0, margin_top: 8, margin_bottom: 8, margin_start: 6, margin_end: 6})});
-        row.set_name(s);
-        list.append(row);
-    }
-    const picker = Gtk.DropDown.new_from_strings(SECTIONS);
-    picker.set_visible(false); picker.set_margin_start(14); picker.set_margin_end(14); picker.set_margin_top(8);
+    for (const s of SECTIONS) stack.add_named(page(...builders[s]()), s);
+    const picker = Gtk.DropDown.new_from_strings(SECTIONS); picker.set_name('tiling-section');
+    picker.set_margin_start(16); picker.set_margin_end(16); picker.set_margin_bottom(14);
     picker.update_property([Gtk.AccessibleProperty.LABEL], ['Section']);
-    let syncing = false;
-    list.connect('row-selected', (_l, row) => { if (!row) return; stack.set_visible_child_name(row.get_name()); syncing = true; picker.set_selected(SECTIONS.indexOf(row.get_name())); syncing = false; });
-    picker.connect('notify::selected', () => !syncing && list.select_row(list.get_row_at_index(picker.get_selected())));
-    list.select_row(list.get_row_at_index(0));
-    const side = new Gtk.ScrolledWindow({child: list, hscrollbar_policy: Gtk.PolicyType.NEVER, min_content_width: 190, vexpand: true, css_classes: ['niro-subnav']});
-    const rule = new Gtk.Separator();
-    const body = new Gtk.Box({orientation: Gtk.Orientation.HORIZONTAL});
-    body.append(side); body.append(rule); body.append(stack);
+    picker.connect('notify::selected', () => stack.set_visible_child_name(SECTIONS[picker.get_selected()]));
     const outer = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL});
-    outer.append(picker); outer.append(body);
-    model.narrow.push([picker, 'visible', true], [side, 'visible', false], [rule, 'visible', false]);
+    outer.append(new Adw.Clamp({child: picker, maximum_size: 760, tightening_threshold: 760})); outer.append(stack);
 
     // the pages follow the shell while they are in view
     const tick = () => { live(); refreshers.forEach(f => f()); };

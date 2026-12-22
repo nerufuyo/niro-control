@@ -66,7 +66,7 @@ ev "$C Object.assign(pw._battery, {available: true, percent: 78, state: \"chargi
 echo "CHARGING $(ev "$C [pw._batteryCard.visible, pw._percent.text, pw._statusTitle.text, pw._statusDetail.text, pw._facts.text].join(\"|\")")"
 ev "$C Object.assign(pw._battery, {percent: 14, state: \"discharging\", timeToEmpty: 2700, timeToFull: 0}); pw._battery.emit(\"changed\"); 1" >/dev/null; sleep 1
 echo "LOW $(ev "$C [pw._percent.text, pw._statusTitle.text, pw._statusDetail.text, pw._percent.style_class, pw._level._fill.style_class].join(\"|\")")"
-echo "HEIGHTS $(ev "$C [pg.pageHeight, pw.pageHeight, pg.minHeight, pw.minHeight].join(\",\")")"
+echo "HEIGHTS $(ev "$C [pg.pageHeight, pw.pageHeight].join(\",\")")"
 kill %1' 2>&1 | grep -E "^(PAGES|TILES|SLIDERS|WIFI|WIFIROWS|SIGNALS|NOLEAVE|KNOWNMAP|ASKED|WRONG|NOTSAVED|JOINED|CONNECTED|DISCONNECTED|SAVEDJOIN|AUTOJOINED|CLOSEDASK|KEYRING|KEYRINGJOIN|FORGOT|NOBATTERY|CHARGING|LOW|HEIGHTS) " > "$WORK/out.txt"
 FAILS=0
 check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected [$3], got [$2]"; FAILS=$((FAILS+1)); fi; }
@@ -94,6 +94,6 @@ check "Forget removes a saved network" "$(got FORGOT)" "False"
 check "no battery, no battery card" "$(got NOBATTERY)" "false"
 check "charging: level, state, time to full, health and power" "$(got CHARGING)" "true|78%|Charging|1 h 20 min until full|Health 91% · 23.4 W"
 check "low on battery: red level and time left" "$(got LOW)" "14%|On battery|45 min left|island-power-percent island-power-low|island-level-fill island-level-low"
-check "both pages have the one page height" "$(got HEIGHTS)" "176,176,176,176"
+check "both pages have the one page height" "$(got HEIGHTS)" "176,176"
 check "no JS errors in the shell" "$(grep -c 'JS ERROR' "$LOG")" "0"
 echo; [ $FAILS -eq 0 ] && echo "controls checks: all passed" || { echo "controls checks: $FAILS failed"; cat "$WORK/out.txt" | head -30; exit 1; }

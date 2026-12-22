@@ -6,6 +6,7 @@ import Adw from 'gi://Adw?version=1';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk?version=4.0';
 
+import {askFirst} from './components.js';
 import {DBusPermissionsBackend} from './permissionsBackend.js';
 import {CAPABILITIES, CAPABILITY_TEXT, createPermissionsFlow, givesMoreAccess, SCOPE_TEXT, SCOPES, sentence, whenText} from './permissionsLogic.js';
 
@@ -37,10 +38,10 @@ export function permissionsPage(model, ctx, backend = new DBusPermissionsBackend
     const status = new Adw.StatusPage({vexpand: true, child: statusBox}); status.set_name('perm-status');
     retry.connect('clicked', () => flow.refresh());
     stack.add_named(status, 'status');
-    const body = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 18, margin_top: 18, margin_bottom: 24, margin_start: 18, margin_end: 18});
-    stack.add_named(new Gtk.ScrolledWindow({hscrollbar_policy: Gtk.PolicyType.NEVER, vexpand: true, child: new Adw.Clamp({child: body, maximum_size: 860, tightening_threshold: 600})}), 'main');
+    const body = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 18, margin_top: 4, margin_bottom: 16, margin_start: 16, margin_end: 16});
+    stack.add_named(new Gtk.ScrolledWindow({hscrollbar_policy: Gtk.PolicyType.NEVER, vexpand: true, child: new Adw.Clamp({child: body, maximum_size: 760, tightening_threshold: 760})}), 'main');
 
-    const button = (label, fn, css = ['flat'], name = null) => { const b = new Gtk.Button({label, valign: Gtk.Align.CENTER, css_classes: css}); if (name) b.set_name(name); b.connect('clicked', fn); return b; };
+    const button = (label, fn, css = [], name = null) => { const b = new Gtk.Button({label, valign: Gtk.Align.CENTER, css_classes: css}); if (name) b.set_name(name); b.connect('clicked', fn); return b; };
     const group = (title, description = '') => { const g = new Adw.PreferencesGroup({title: esc(title), description: esc(description)}); body.append(g); return g; };
     const textRow = (title, subtitle = '', name = null, css = ['property']) => { const r = new Adw.ActionRow({title: esc(title), subtitle: esc(subtitle), title_lines: 0, subtitle_lines: 0, css_classes: css}); if (name) r.set_name(name); return r; };
     const busy = () => S.busy !== null;
@@ -82,11 +83,11 @@ export function permissionsPage(model, ctx, backend = new DBusPermissionsBackend
         if (!S.grants.length) intro.add(textRow('Nothing is set', 'A program with no setting is asked about each time it wants to do something.', 'perm-empty'));
         for (const g of S.grants) {
             const row = textRow(sentence(g), SCOPE_TEXT[g.scope], `perm-grant:${g.subject}:${g.capability}`, []);
-            const rm = button('Remove', () => flow.revoke(g.subject, g.capability), ['flat'], `perm-revoke:${g.subject}:${g.capability}`); rm.set_sensitive(!busy());
+            const rm = button('Remove', () => askFirst(ctx, `Remove this for ${g.subject}?`, 'The program has to ask you again.', 'Remove', () => flow.revoke(g.subject, g.capability)), [], `perm-revoke:${g.subject}:${g.capability}`); rm.set_sensitive(!busy());
             rm.update_property([Gtk.AccessibleProperty.LABEL], [`Remove the setting for ${g.subject}: ${CAPABILITY_TEXT[g.capability]}`]);
             row.add_suffix(rm);
             if (g.scope !== 'deny') {
-                const deny = button('Never allow', () => requestGrant(g.subject, g.capability, 'deny'), ['flat'], `perm-deny:${g.subject}:${g.capability}`); deny.set_sensitive(!busy());
+                const deny = button('Never allow', () => requestGrant(g.subject, g.capability, 'deny'), [], `perm-deny:${g.subject}:${g.capability}`); deny.set_sensitive(!busy());
                 row.add_suffix(deny);
             }
             intro.add(row);
@@ -114,7 +115,7 @@ export function permissionsPage(model, ctx, backend = new DBusPermissionsBackend
         if (!S.history.length) hist.add(textRow('No requests yet', '', 'perm-history-empty'));
         for (const h of S.history.slice(0, 50)) hist.add(textRow(`${h.subject}: ${CAPABILITY_TEXT[h.capability] ?? h.capability}`, `${h.verdict === 'allow' ? 'Allowed' : h.verdict === 'deny' ? 'Refused' : 'Asked'}, ${whenText(h.at)}`, 'perm-history-row'));
         if (S.history.length) {
-            const clr = new Adw.ActionRow({title: 'Clear the history'}); const cb = button('Clear', () => flow.clearHistory(), ['flat'], 'perm-clear'); cb.set_sensitive(!busy());
+            const clr = new Adw.ActionRow({title: 'Clear the history'}); const cb = button('Clear…', () => askFirst(ctx, 'Clear the history?', 'The list of recent requests is emptied. What programs may do stays as it is.', 'Clear', () => flow.clearHistory()), [], 'perm-clear'); cb.set_sensitive(!busy());
             clr.add_suffix(cb); hist.add(clr);
         }
         if (S.busy) { const box = new Gtk.Box({spacing: 8, halign: Gtk.Align.CENTER}); box.set_name('perm-busy'); box.append(new Gtk.Spinner({spinning: true})); box.append(new Gtk.Label({label: S.busy === 'granting' ? 'Waiting for the answer on the screen…' : 'Working…'})); body.append(box); }

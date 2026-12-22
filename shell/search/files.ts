@@ -7,15 +7,21 @@ export function fileNeedle(query: string): string | null {
     return m ? m[1].trim().slice(0, 80) : null;
 }
 
+/** The words of an ordinary query to look for among the names of the person's own files too, or null: a letter or a sum says nothing about a file. */
+export function plainNeedle(query: string): string | null {
+    const q = query.trim();
+    return /^[\p{L}\d][\p{L}\d ._-]{1,59}$/u.test(q) && /\p{L}/u.test(q) ? q : null;
+}
+
 const SKIPPED_DIRS = ['node_modules', 'target', '.git', '.cache', '.local', '.cargo', '.npm', 'build', 'dist', 'venv', '__pycache__'];
 
 /** `find` arguments (no shell is involved): hidden and build folders are not entered, names are matched without case, and every word must be in the name. */
-export function findArgs(home: string, needle: string, depth = 6): string[] {
+export function findArgs(roots: string[], needle: string, depth = 6): string[] {
     const words = needle.split(/\s+/).filter(Boolean).slice(0, 4);
     const glob = (w: string) => `*${w.replace(/[\\*?[\]]/g, '\\$&')}*`;
     const skip = ['(', '-type', 'd', '(', ...SKIPPED_DIRS.flatMap((d, i) => (i ? ['-o', '-name', d] : ['-name', d])), '-o', '-name', '.?*', ')', ')', '-prune'];
     const match = words.flatMap(w => ['-iname', glob(w)]);
-    return [home, '-maxdepth', String(depth), ...skip, '-o', '(', ...match, '-not', '-name', '.?*', ')', '-print'];
+    return [...roots, '-maxdepth', String(depth), ...skip, '-o', '(', ...match, '-not', '-name', '.?*', ')', '-print'];
 }
 
 export interface FoundFile {path: string; name: string; folder: string}

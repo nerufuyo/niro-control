@@ -83,10 +83,6 @@ class NiroDevicePage extends Page {
         this._update();
     }
 
-    get minHeight() {
-        return NIRO_HEIGHT;
-    }
-
     get relevant() {
         return Boolean(this.daemon.state.phones?.pairing);
     }

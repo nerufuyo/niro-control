@@ -5,6 +5,8 @@ source "$HERE/island-steps-lib.sh"
 FR="$OUT/frames.json"
 MP="$C._expanded.pageNamed('music')"
 isl_set string auto-hide "'off'"
+# With circles beside the island a second activity never splits it: this is the island without them.
+isl_set string beside-clock "'none'"
 start_player; sleep 3; PLAY Play; sleep 3
 frames_start
 # ---- split: the second zone fades in after the shape made room, the first sign is already there

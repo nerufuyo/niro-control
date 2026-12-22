@@ -7,6 +7,7 @@ import Shell from "gi://Shell";
 import St from "gi://St";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import { box, inhibitScanout, isWayland, setVertical } from "./compat.js";
+import { CELL_ROOM, fittingIconSize, magnifiedGrowth } from "./dockLogic.js";
 import { DockVisibility } from "./dockVisibility.js";
 import { genie, stopGenies } from "./genie.js";
 import { IconManager, type MediaAction, type StackFolder } from "./iconManager.js";
@@ -69,7 +70,7 @@ export class DockManager {
   private _customCss = "";
 
   private static readonly MARGIN_BOTTOM = 12;
-  private static readonly MIN_DOCK_WIDTH = 300;
+  private static readonly EDGE_GAP = 8; // left free at each end of a full dock
 
   constructor() {
     this._signals = new SignalManager();
@@ -81,9 +82,46 @@ export class DockManager {
   }
 
   // shortcut: the taskbar caps icons at Windows 11's 24px; give it its own size key if someone wants them bigger
-  private _iconSize(): number {
-    const size = this._settings?.get_int("icon-size") ?? 38;
+  private _chosenIconSize(): number {
+    const size = this._settings?.get_int("icon-size") ?? 40;
     return this._taskbar ? Math.min(size, 24) : size;
+  }
+
+  /** The size the icons have now: the chosen one, or a smaller one while a full dock would run off the screen (`_fitIcons`). */
+  private _iconSize(): number {
+    return this._iconManager?.iconSize ?? this._chosenIconSize();
+  }
+
+  /** The dock's length along its edge, at rest, with icons of `iconSize`. */
+  private _axisSize(iconSize: number): number {
+    const icons = this._iconManager;
+    if (!icons) return 0;
+    const cell = iconSize + CELL_ROOM;
+    const spacing = this._iconSpacing();
+    const cells = icons.getIconCount() + (icons.hasAppButton() ? 1 : 0);
+    const separator = icons.getIconCount() > 0 && icons.hasSeparator() ? 9 + spacing : 0; // 1px and 4px on each side
+    const content = cells > 0 ? cells * (cell + spacing) - spacing + separator : 0;
+    const ends = icons.getMinimizedExtent(iconSize) + icons.getStackExtent(iconSize);
+    return content + ends + 2 * this._sidePadding();
+  }
+
+  /** Smaller icons when the dock, grown under the pointer, would run off a screen `edge` px long; the chosen size again once it fits. */
+  private _fitIcons(edge: number): void {
+    const icons = this._iconManager;
+    const settings = this._settings;
+    if (!icons || !settings) return;
+    const grows = this._magnifies();
+    const scale = settings.get_double("magnification-scale");
+    const falloff = settings.get_int("magnification-falloff");
+    const spacing = this._iconSpacing();
+    const size = fittingIconSize(
+      this._chosenIconSize(),
+      edge - 2 * DockManager.EDGE_GAP,
+      (s) =>
+        this._axisSize(s) +
+        (grows ? magnifiedGrowth(s + CELL_ROOM, s + CELL_ROOM + spacing, scale, falloff) : 0),
+    );
+    if (size !== icons.iconSize) icons.setIconSize(size);
   }
 
   private get _margin(): number {
@@ -96,21 +134,22 @@ export class DockManager {
 
   private get _dockHeight(): number {
     const iconSize = this._iconSize();
-    const iconActorHeight = iconSize + 8;
-    return iconActorHeight + 2 * this._verticalPadding();
+    return iconSize + CELL_ROOM + 2 * this._verticalPadding();
   }
 
-  /** The dock's side padding (Settings), and from it the room above and below the icons: 4px at the default 10. */
+  /** The room between the dock's edge and its icons (Settings), the same on every side, less what the cell already gives. */
   private _sidePadding(): number {
-    return this._settings?.get_int("dock-padding") ?? 10;
+    return Math.max(0, (this._settings?.get_int("dock-padding") ?? 8) - CELL_ROOM / 2);
   }
 
   private _verticalPadding(): number {
-    return Math.max(2, Math.round(this._sidePadding() * 0.4));
+    // the taskbar is as low as Windows 11's: less above and below than at its ends
+    if (this._taskbar) return Math.round((this._settings?.get_int("dock-padding") ?? 8) * 0.4);
+    return this._sidePadding();
   }
 
   private _iconSpacing(): number {
-    return this._settings?.get_int("icon-spacing") ?? 6;
+    return this._settings?.get_int("icon-spacing") ?? 0;
   }
 
   enable(settings: Gio.Settings): void {
@@ -297,10 +336,7 @@ export class DockManager {
     );
 
     // Live settings.
-    this._signals.connect(settings, "changed::icon-size", () => {
-      iconManager.setIconSize(this._iconSize());
-      this._updatePosition();
-    });
+    this._signals.connect(settings, "changed::icon-size", () => this._updatePosition());
     // Size of the dock: the space between icons and around them.
     for (const key of ["icon-spacing", "dock-padding"]) {
       this._signals.connect(settings, `changed::${key}`, () => {
@@ -350,6 +386,9 @@ export class DockManager {
     this._signals.connect(settings, "changed::magnification-falloff", () => {
       magnification.setFalloffDistance(settings.get_int("magnification-falloff"));
     });
+    // A full dock leaves room for the growth, so its icons depend on these too.
+    for (const key of ["magnification-enabled", "magnification-scale", "magnification-falloff"])
+      this._signals.connect(settings, `changed::${key}`, () => this._updatePosition());
     this._signals.connect(settings, "changed::running-indicators", () => {
       iconManager.setRunningIndicatorsEnabled(settings.get_boolean("running-indicators"));
     });
@@ -376,7 +415,7 @@ export class DockManager {
     this._signals.connect(settings, "changed::dock-position", () => this._applyDockPosition());
     this._signals.connect(settings, "changed::dock-style", () => {
       iconManager.setIndicatorStyle(this._indicatorStyle());
-      iconManager.setIconSize(this._iconSize());
+      iconManager.setIconSize(this._chosenIconSize());
       this._applyDockStyle();
       this._applyDockPosition();
       // its height and its reach changed
@@ -805,12 +844,14 @@ export class DockManager {
 
   /** Magnification knows the horizontal row only: on a side dock the icons would all grow together and spread sideways. */
   private _syncMagnification(): void {
+    this._magnification?.setEnabled(this._magnifies());
+  }
+
+  private _magnifies(): boolean {
     const vertical =
       this._dockPosition === POSITIONS.LEFT || this._dockPosition === POSITIONS.RIGHT;
-    this._magnification?.setEnabled(
-      !vertical &&
-        !this._taskbar &&
-        (this._settings?.get_boolean("magnification-enabled") ?? false),
+    return (
+      !vertical && !this._taskbar && (this._settings?.get_boolean("magnification-enabled") ?? false)
     );
   }
 
@@ -906,7 +947,10 @@ export class DockManager {
   }
 
   private _updatePosition(): void {
+    const monitor = Main.layoutManager.primaryMonitor;
     if (!this._container) return;
+    const side = this._dockPosition === POSITIONS.LEFT || this._dockPosition === POSITIONS.RIGHT;
+    if (monitor) this._fitIcons(side ? monitor.height : monitor.width);
     this._syncRoom();
 
     // The show/hide animation owns the container's translation, so a layout
@@ -924,33 +968,8 @@ export class DockManager {
       return;
     }
 
-    const monitor = Main.layoutManager.primaryMonitor;
-    if (!monitor) return;
-
-    const iconManager = this._iconManager;
-    if (!iconManager) return;
-
-    const iconCount = iconManager.getIconCount();
-    const hasSeparator = iconManager.hasSeparator();
-    const hasAppButton = iconManager.hasAppButton();
-    const iconPadded = this._iconSize() + 12;
-    const spacing = this._iconSpacing();
-    const padding = 2 * this._sidePadding();
-    const separatorWidth = 9; // 1px width + 4px margin each side
-    const contentSize =
-      iconCount > 0
-        ? iconCount * iconPadded +
-          (iconCount - 1) * spacing +
-          (hasSeparator ? separatorWidth + spacing : 0) +
-          (hasAppButton ? iconPadded + spacing : 0)
-        : hasAppButton
-          ? iconPadded
-          : 0;
-    const minimizedExtent = iconManager.getMinimizedExtent() + iconManager.getStackExtent();
-    const dockAxisSize = Math.max(
-      contentSize + minimizedExtent + padding,
-      DockManager.MIN_DOCK_WIDTH,
-    );
+    if (!monitor || !this._iconManager) return;
+    const dockAxisSize = this._axisSize(this._iconSize());
 
     let x = 0;
     let y = 0;

@@ -39,7 +39,7 @@ const GLASS_GLOW_REACH = 4;
 const GLASS_CLOSED = 48, GLASS_OPEN = 140;
 
 /** How long a tint takes to come and go: a wash, and a glow (which lingers out). */
-const TINT_FADE = {wash: [450, 450], glow: [380, 1100], aura: [300, 500]};
+const TINT_FADE = {wash: [450, 450], glow: [380, 1100], aura: [300, 500], pool: [260, 200]};
 
 /** An alert done: its light this much brighter (level), fading over this long (ms). */
 const PULSE_LEVEL = 0.6;
@@ -106,7 +106,7 @@ float coverage(vec3 edge, float pixel) {
 }
 `;
 
-// The shape in the theme's colour (`fill`), a 'wash' (`style` 1) or 'glow' (2) of `tint` (rgb, strength) over it,
+// The shape in the theme's colour (`fill`), a 'wash' (`style` 1), 'glow' (2) or 'pool' (3) of `tint` (rgb, strength) over it,
 // and the theme's `edge` (rgb, on; `edgeAlpha` at the top and the bottom), each edge softened over a pixel.
 const SHAPE_CODE = `
 vec2 p = ${effectPoint('frame.xy')};
@@ -116,7 +116,13 @@ float inside = edgeAt.x;
 float cover = coverage(edgeAt, pixel);
 vec4 color = vec4(fill.rgb, 1.0) * fill.a * cover;
 vec4 tinted = vec4(tint.rgb, 1.0) * tint.a * cover;
-if (style > 1.5) {
+if (style > 2.5) {
+    // A little light rising from the lower left: whose card it is.
+    vec2 size = vec2(max(right - left, 1.0), max(bottom - top, 1.0));
+    float d = length((p - vec2(left + 0.08 * size.x, bottom + 0.1 * size.y)) / (size * vec2(0.78, 1.3)));
+    float a = 0.3 * (1.0 - smoothstep(0.0, 1.0, d));
+    color = tinted * a + color * (1.0 - tinted.a * a);
+} else if (style > 1.5) {
     // A pool of light at each bottom corner, joined by a faint band along the bottom edge.
     float r = max(min((right - left) * 0.36, max(0.0, bottom - top) * 1.05), 0.001);
     float a = 0.2 * clamp((p.y - bottom + 0.4 * r) / (0.4 * r), 0.0, 1.0);
@@ -240,6 +246,7 @@ export const Island = GObject.registerClass({
         this._driver = new SpringDriver(this, this._springs, () => this._sync());
 
         // The glass theme's blurred backdrop, under the shape (see glass.js).
+        this._companions = [];
         this._backdrop = new GlassBackdrop();
         this.add_child(this._backdrop);
         this._shape = new St.Widget({x: -SHAPE_PAD});
@@ -357,7 +364,7 @@ export const Island = GObject.registerClass({
     }
 
     // Colours the island with `rgb` (0..1; null fades it): 'wash' rises to the bottom, 'glow' spills
-    // up from the two bottom corners, 'aura' (a list of colours) flows around the edge.
+    // up from the two bottom corners, 'pool' from the lower left, 'aura' (a list of colours) flows around the edge.
     setTint(rgb, style = 'wash') {
         // Another light: a done alert's brightening stops, never moving the next one.
         this._pulse?.stop();
@@ -654,7 +661,7 @@ export const Island = GObject.registerClass({
             return;
         this._lift = lift;
         // The glass is not moved: its shape is drawn up inside it (see `_placeBackdrop`).
-        for (const layer of [this._shape, this._glow, this._viewsLayer])
+        for (const layer of [this._shape, this._glow, this._viewsLayer, ...this._companions])
             layer.translation_y = lift;
         if (lift === 0) {
             this.remove_clip();
@@ -752,6 +759,18 @@ export const Island = GObject.registerClass({
         view.hide();
         this._stage.insert_child_below(view, this._stageEnd);
         this._views.push(view);
+    }
+
+    /** An actor beside the island (see circles.ts), drawn up into the edge with it; whoever adds it places it. */
+    addCompanion(actor) {
+        this._companions.push(actor);
+        this.add_child(actor);
+    }
+
+    /** The body's left and right edges as drawn now, in the island's own pixels. */
+    get bodyEdges() {
+        const left = Math.max(0, this._shoulder.value) + (this._islandFraction ?? 0);
+        return {left, right: left + Math.max(0, this._width.value)};
     }
 
     /** A quick rubber-band stretch, e.g. pressing volume up at 100%. */
@@ -956,7 +975,7 @@ export const Island = GObject.registerClass({
             pill: [crown, gap],
             fill: Theme.fill(),
             tint: tinted ? [...this._tint, this._tintStrength] : [0, 0, 0, 0],
-            style: {wash: 1, glow: 2}[this._tintStyle] ?? 0,
+            style: {wash: 1, glow: 2, pool: 3}[this._tintStyle] ?? 0,
             edge: edge ? [...edge.color, 1] : [0, 0, 0, 0],
             edgeAlpha: edge ? [edge.top, edge.bottom] : [0, 0],
         });

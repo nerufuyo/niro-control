@@ -42,3 +42,18 @@ function untilText(minutes: number, start: string | null, days: number): string 
     const h = Math.floor(minutes / 60), m = minutes % 60;
     return `in ${h} h${m ? ` ${m} min` : ''}, at ${start}`;
 }
+
+export interface Meeting {title: string; at: number; id?: string}
+
+/** The meeting a person may want to go to now: the first that starts within half a day, or that began up to ten minutes ago. */
+export function nextMeeting(meetings: Meeting[], now: number): Meeting | null {
+    return meetings.filter(m => m.at > now - 600000 && m.at < now + 12 * 3600000).sort((a, b) => a.at - b.at)[0] ?? null;
+}
+
+/** "Starts in 4 minutes", "Starts in 2 h 5 min", "Started 3 minutes ago". */
+export function startsText(at: number, now: number): string {
+    const minutes = Math.round((at - now) / 60000), some = (n: number) => `${n} minute${n === 1 ? '' : 's'}`;
+    if (minutes < 0) return `Started ${some(-minutes)} ago`;
+    if (minutes < 1) return 'Starts now';
+    return `Starts in ${minutes < 60 ? some(minutes) : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`}`;
+}

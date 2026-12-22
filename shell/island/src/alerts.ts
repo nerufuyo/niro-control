@@ -330,6 +330,7 @@ export function notification(item, urgent, {onShown, onSeen, onWithdrawn}, share
         icon: 'dialog-information-symbolic',
         title,
         subtitle: body,
+        twoLines: Boolean(body),
         // A critical one stands out in red.
         tone: urgent ? 'bad' : 'neutral',
         priority: urgent ? 'instant' : undefined,

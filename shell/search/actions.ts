@@ -20,7 +20,7 @@ import {planMoves, type SavedWindow} from './layouts.js';
 import {serviceFor, validBase, validEntity} from './homeAssistant.js';
 import {autostartOverride, batteryReport, formatRate, netTotals, parseDesktop, parseNeighbours, parseVpns} from './sysinfo.js';
 
-export const PAGES = ['look', 'island', 'dock', 'windows', 'search', 'profiles', 'about'];
+export const PAGES = ['look', 'island', 'dock', 'windows', 'search'].flatMap(part => [part, `${part}-all`]).concat('profiles', 'about');   // names of control/src/pageMap.ts
 const NIRO = () => GLib.find_program_in_path('niro-control');
 
 /** Asks the running panel (org.niro.Control) to show `page`; false when no panel runs or it did not answer. */
@@ -97,13 +97,13 @@ export function clipboardHistory(): {text: string; app: string; at: number}[] {
     }
 }
 
-export function windows(): {id: number; title: string; app: string; icon: any}[] {
+export function windows(): {id: number; title: string; app: string; icon: any; desktop: number}[] {
     const tracker = Shell.WindowTracker.get_default();
     return global.get_window_actors().map(a => a.meta_window)
         .filter(w => w && w.get_window_type() === Meta.WindowType.NORMAL && !w.is_skip_taskbar?.() && !w.get_title()?.startsWith('Niro'))
         .map(w => {
             const app = tracker.get_window_app(w);
-            return {id: w.get_id(), title: w.get_title() ?? '', app: app?.get_name() ?? '', icon: app?.get_icon() ?? null};
+            return {id: w.get_id(), title: w.get_title() ?? '', app: app?.get_name() ?? '', icon: app?.get_icon() ?? null, desktop: w.is_on_all_workspaces() ? 0 : (w.get_workspace()?.index() ?? -1) + 1};
         });
 }
 

@@ -1,5 +1,8 @@
 // Pure dock logic: no Clutter, no GLib, no imports, so `node --test` can load it as it is (tests/island/dock*.test.js).
 
+/** What a cell is wider and higher than its icon: 4px on every side, so two icons stand 8px apart and the dot fits under them. */
+export const CELL_ROOM = 8;
+
 export type DockState =
   | "hidden"
   | "revealing"
@@ -118,4 +121,29 @@ export function pointerNearDock(bounds: Rect, reach: number, px: number, py: num
     py >= bounds.y - reach &&
     py <= bounds.y + bounds.height + reach
   );
+}
+
+/** How much longer the bar gets under the pointer: the bell of `Magnification._tick` summed over a full row. */
+export function magnifiedGrowth(
+  cell: number,
+  pitch: number,
+  maxScale: number,
+  falloff: number,
+): number {
+  return ((maxScale - 1) * cell * falloff * 0.62 * Math.sqrt(2 * Math.PI)) / pitch;
+}
+
+/**
+ * The size chosen in Settings, or the largest smaller one with which the dock (`length` px at a given icon size) keeps within `room`.
+ * shortcut: even `min` is too long past about 35 icons along a 1280 px edge, or 20 along a 720 px side; let the row scroll when that is needed.
+ */
+export function fittingIconSize(
+  wanted: number,
+  room: number,
+  length: (iconSize: number) => number,
+  min = 16,
+): number {
+  let size = wanted;
+  while (size > min && length(size) > room) size--;
+  return size;
 }

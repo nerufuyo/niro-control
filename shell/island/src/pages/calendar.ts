@@ -296,7 +296,7 @@ export const CalendarPage = GObject.registerClass({
 
     /** Header with month, year and arrows, the weekday letters, and the empty grid. */
     _buildMonth() {
-        const column = new St.BoxLayout({...VERTICAL, style_class: 'island-cal-month', y_align: Clutter.ActorAlign.CENTER});
+        const column = new St.BoxLayout({...VERTICAL, style_class: 'island-cal-month', y_align: Clutter.ActorAlign.START});
 
         // "OCTOBER 2026" in red; click it for today.
         const header = new St.BoxLayout({style_class: 'island-cal-month-header'});

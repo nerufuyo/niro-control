@@ -10,6 +10,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {arrange, searchLayouts} from './layouts.js';
 
 const COLUMNS = 5;
+const OPEN_MS = 180;
 
 const box = (vertical, props = {}) => {
     try {
@@ -69,7 +70,12 @@ export class LayoutSwitcher {
         this._panel = panel;
         this._backdrop.set_child(panel);
 
-        panel.add_child(new St.Label({text: 'Window layout', style_class: 'tile-switcher-title'}));
+        // Whose surface it is, as on the island's cards.
+        const head = box(false, {style_class: 'tile-switcher-head'});
+        head.add_child(new St.Bin({style_class: 'tile-switcher-mark', y_align: Clutter.ActorAlign.CENTER, child: new St.Icon({icon_name: 'view-grid-symbolic', icon_size: 11})}));
+        head.add_child(new St.Label({text: 'Window layout', style_class: 'tile-switcher-name', x_expand: true, y_align: Clutter.ActorAlign.CENTER}));
+        head.add_child(new St.Label({text: `Workspace ${this._workspace}`, style_class: 'tile-switcher-name', y_align: Clutter.ActorAlign.CENTER}));
+        panel.add_child(head);
         this._entry = new St.Entry({style_class: 'tile-switcher-entry', hint_text: 'Search layouts…', can_focus: true, track_hover: true});
         panel.add_child(this._entry);
         this._grid = box(true, {style_class: 'tile-switcher-grid'});
@@ -99,6 +105,9 @@ export class LayoutSwitcher {
         }
         this._render();
         global.stage.set_key_focus(this._entry);
+        panel.set_pivot_point(0.5, 0.5);
+        panel.set({opacity: 0, scale_x: 0.97, scale_y: 0.97});
+        panel.ease({opacity: 255, scale_x: 1, scale_y: 1, duration: OPEN_MS, mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
         return true;
     }
 
@@ -197,7 +206,7 @@ export class LayoutSwitcher {
             const note = new St.Label({text: pick[2], style_class: 'tile-switcher-preview-note'});
             note.clutter_text.line_wrap = true;
             text.add_child(note);
-            text.add_child(new St.Label({text: `Enter applies it to workspace ${this._workspace}${pick[0] === this._current ? ' (in use now)' : ''}`, style_class: 'tile-switcher-preview-hint'}));
+            text.add_child(new St.Label({text: pick[0] === this._current ? 'In use now' : 'Enter applies it', style_class: 'tile-switcher-preview-hint'}));
             this._previewBox.add_child(text);
         }
     }

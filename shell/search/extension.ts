@@ -21,20 +21,24 @@ import {registerRuntimeActions} from './runtime.js';
 import {createSystemHub, SETTING_KEYS} from './systemHub.js';
 import {NotificationWatch, ScreenShareWatch, shellServices} from './systemShell.js';
 import {calculate} from './calc.js';
-import {searchItems} from './logic.js';
-import {hint, keyIntent, move, Once} from './nav.js';
+import {dependencyBlocks, searchItems} from './logic.js';
+import {keyIntent, Once, verb} from './nav.js';
+import {agoText, heading, lines, listCap, nearest, panelWidth, sumText, topOf} from './listRules.js';
+import {answer, chevron, emojiCell, joinButton, openSetting, paint, press, question, resultRow, settingControl, switchControl, text as label, tile, VERTICAL, waiting} from './rows.js';
+import {controlOf, PRESET_KEYS} from './settingRules.js';
 import {arrange, bestScore} from './rank.js';
 import {INDEX} from './settings-index.js';
 import {convert, moneyQuery, moneyText} from './units.js';
 import {zoneQuery} from './zones.js';
-import {fileNeedle, findArgs, rankFiles} from './files.js';
+import {fileNeedle, findArgs, plainNeedle, rankFiles} from './files.js';
 import {toolQuery} from './tools.js';
 import {habitQuery, habitStats, noteText, openTodos, recentNotes, todoQuery} from './notes.js';
 import {describe as weatherLines, forecastUrl, geocodeUrl, parseCities, parsePlace, weatherQuery, worldQuery} from './weather.js';
 import {entities, haQuery, validBase} from './homeAssistant.js';
 import {layoutQuery} from './layouts.js';
-import {agendaQuery, parseEvents, upcoming} from './agenda.js';
+import {agendaQuery, nextMeeting, parseEvents, startsText, upcoming} from './agenda.js';
 import {Switcher} from './switcher.js';
+import {move} from './switcherRules.js';
 import {obstacle, placeSearch, SAFE_GAP} from './placement.js';
 import {anchoredScroll, canActivateOnReturn, createSearchMachine, isLive, keepScrollValue, planUpdate, resultKey, rowReveal, SearchMotion} from './searchMotion.js';
 import {buildEngine, evaluateNow, QUIET_MS} from './adaptive.js';
@@ -42,22 +46,36 @@ import {connectFlowSources, createFlowEmitter} from './flowEvents.js';
 import {savedLayouts} from './actions.js';
 import {contentNeedle, defineQuery, definitions, grepArgs, historyMatches, historyNeedle, killName, matchProcesses, qrText, translateQuery, translated} from './lookups.js';
 
-const WIDTH = 680;
 const ISLAND_ACTOR = 'islandIsland';       // the Niro Island's actor name; see _findIsland
 /** JSON with the keys in order, so the same arguments written in another order are the same request. */
 const canon = (v) => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(k => [k, x[k]])) : x));
 const LIMITS = {Applications: 5, Windows: 4, Settings: 5, Profiles: 4, Actions: 4, Clipboard: 6, Files: 8};
 const RECENT_MAX = 8;
+const START_ROWS = 5;                      // under the things to do at once, before anything is typed
+const EDGE = 6;                            // the panel's border and padding round the list
+/** For ps, find and grep. INHERIT_FDS lets GLib use posix_spawn: a fork of the whole shell stops the picture for 15 to 50 ms, this for 1. */
+const QUIETLY = Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE | Gio.SubprocessFlags.INHERIT_FDS;
+const FADE = 20;                           // the list fades this far at an end with more behind it (-st-vfade-offset)
+const DAEMON = 'org.niro.island.Daemon';
+const TINT = {niro: '#6fb6ff', meeting: '#5ab0ff'};
+const flag = (schema, key) => new Gio.Settings({schema_id: schema}).get_boolean(key);
+const quick = name => { const q = Main.panel.statusArea.quickSettings?.[name]; const t = name === '_network' ? q?._wirelessToggle : q?.quickSettingsItems?.[0]; return t?.visible ? t.checked : undefined; };
+/** The actions that turn something on or off and whose state the shell knows: their rows carry a switch. `on` is undefined where there is no such device. */
+const SWITCHES = {
+    'system.dnd.toggle': {title: 'Do Not Disturb', iconName: 'weather-clear-night-symbolic', on: () => !flag('org.gnome.desktop.notifications', 'show-banners')},
+    'system.nightlight.toggle': {title: 'Night Light', iconName: 'night-light-symbolic', on: () => flag('org.gnome.settings-daemon.plugins.color', 'night-light-enabled')},
+    'system.wifi.toggle': {title: 'Wi-Fi', iconName: 'network-wireless-symbolic', on: () => quick('_network')},
+    'system.bluetooth.toggle': {title: 'Bluetooth', iconName: 'bluetooth-active-symbolic', on: () => quick('_bluetooth')},
+};
 const rgb = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '');
-// St.BoxLayout: `vertical` up to GNOME 50, `orientation` from 48 (GNOME 51 dropped `vertical`).
-const VERTICAL = parseInt(PACKAGE_VERSION, 10) >= 48 ? {orientation: Clutter.Orientation.VERTICAL} : {vertical: true};
 
 const PAGE_OF = {Look: 'look', Island: 'island', Dock: 'dock', Windows: 'windows', Search: 'search'};
 const RATE_TTL_MS = 6 * 3600 * 1000;
 const REST_MS = 300;                       // no typing for this long before anything is fetched or searched for
 const ICON = {Calculator: 'accessories-calculator-symbolic', Conversion: 'edit-find-replace-symbolic', Settings: 'preferences-system-symbolic',
-    Profiles: 'user-bookmarks-symbolic', Actions: 'system-run-symbolic', Clipboard: 'edit-paste-symbolic', Files: 'folder-documents-symbolic', Tools: 'applications-utilities-symbolic', Windows: 'focus-windows-symbolic'};
+    Profiles: 'user-bookmarks-symbolic', Actions: 'system-run-symbolic', Clipboard: 'edit-paste-symbolic', Files: 'folder-documents-symbolic', Tools: 'applications-utilities-symbolic', Windows: 'focus-windows-symbolic',
+    Look: 'applications-graphics-symbolic', Island: 'view-more-horizontal-symbolic', Dock: 'view-app-grid-symbolic', Search: 'system-search-symbolic'};
 
 const DBUS_XML = `<node><interface name="org.niro.Search">
   <method name="ListActions"><arg type="s" direction="out" name="json"/></method>
@@ -127,22 +145,37 @@ export default class NiroSearch extends Extension {
         this._hubIds = SETTING_KEYS.map(k => this._look.connect(`changed::${k}`, () => this._hub?.sync()));
         this._hub.sync();
         this._contents = new Map();
+        this._undo = [];                   // what Ctrl+Z takes back while the palette is open
+        this._lines = [];
+        this._daemonWatch = Gio.DBus.session.watch_name(DAEMON, Gio.BusNameWatcherFlags.NONE, () => { this._daemonHere = true; }, () => { this._daemonHere = false; });
         this._soup = new Soup.Session({timeout: 6});
 
-        this._box = new St.BoxLayout({style_class: 'niro-search bms-popup-blur-target niro-glass', ...VERTICAL, reactive: true, visible: false, width: WIDTH});
-        this._entry = new St.Entry({style_class: 'niro-search-entry', hint_text: 'Search apps, settings, windows, or type a calculation…', can_focus: true, x_expand: true});
-        this._scroll = new St.ScrollView({style_class: 'niro-search-scroll', hscrollbar_policy: St.PolicyType.NEVER, overlay_scrollbars: true});
+        this._box = new St.BoxLayout({style_class: 'niro-search bms-popup-blur-target niro-glass', ...VERTICAL, reactive: true, visible: false});
+        const field = new St.BoxLayout({style_class: 'niro-search-field', x_expand: true});
+        this._entry = new St.Entry({style_class: 'niro-search-entry', hint_text: 'Search or ask anything', can_focus: true, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+        // (in the middle of the column the results' pictures stand in, so what is typed starts where their names do)
+        field.add_child(new St.Icon({style_class: 'niro-search-glyph', icon_name: 'edit-find-symbolic', icon_size: 17, y_align: Clutter.ActorAlign.CENTER}));
+        field.add_child(this._entry);
+        field.add_child(press('niro-search-key', 'Close', () => this._back(), label('Esc', '')));
+        this._status = label('', 'niro-search-status', {visible: false});
+        this._status.clutter_text.line_wrap = true;
+        // no scroll bar: it would lie over the controls at the end of the rows, and the list fades where there is more
+        this._scroll = new St.ScrollView({style_class: 'niro-search-scroll', hscrollbar_policy: St.PolicyType.NEVER, vscrollbar_policy: St.PolicyType.EXTERNAL});
         this._list = new St.BoxLayout({style_class: 'niro-search-list', ...VERTICAL});
         this._scroll.set_child(this._list);
-        this._status = new St.Label({style_class: 'niro-search-status', visible: false});
-        this._hint = new St.Label({style_class: 'niro-search-hint', text: hint(undefined)});
-        this._box.add_child(this._entry); this._box.add_child(this._status); this._box.add_child(this._scroll); this._box.add_child(this._hint);
+        this._note = label('The change shows at once. Ctrl Z takes it back.', 'niro-search-note', {visible: false});
+        for (const part of [field, this._status, this._scroll, this._note]) this._box.add_child(part);
         Main.layoutManager.uiGroup.add_child(this._box);
 
         this._box.set_pivot_point(0.5, 0);
         const text = this._entry.clutter_text;
         text.connect('text-changed', () => this._refresh());
         text.connect('key-press-event', (_a, event) => this._onKey(event));
+        // GNOME 51: ClutterText also keeps Left and Right to itself, so they are taken on their way to it; not while an input method composes with them, nor with Shift, which selects text
+        this._box.connect('captured-event', (_a, event) => {
+            if (event.type() !== Clutter.EventType.KEY_PRESS || !['left', 'right'].includes(keyIntent(event.get_key_symbol(), false)?.type)) return Clutter.EVENT_PROPAGATE;
+            return text.has_preedit() || (event.get_state() & (Clutter.ModifierType.SHIFT_MASK | Clutter.ModifierType.CONTROL_MASK)) ? Clutter.EVENT_PROPAGATE : this._onKey(event);
+        });
         // GNOME 51: ClutterText takes Return and KP_Enter for its own 'activate' signal and emits no key-press-event for them (measured in an isolated
         // 51.1 session: Down and Tab reach _onKey, Return does not), so Enter never started a result. The signal is the Return path now; where
         // key-press-event still carries Return it STOPs the event, the entry emits no 'activate', and `_activate` runs once either way.
@@ -150,7 +183,7 @@ export default class NiroSearch extends Extension {
 
         Main.wm.addKeybinding('search-shortcut', this._look, Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
             Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW, () => this._toggle());
-        this._switcher = new Switcher();
+        this._switcher = new Switcher(() => this._accent);
         Main.wm.addKeybinding('switcher-shortcut', this._look, Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
             Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW, () => this._switcher.isOpen ? this._switcher.close() : this._switcher.open());
         Main.wm.addKeybinding('snip-shortcut', this._look, Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
@@ -169,6 +202,8 @@ export default class NiroSearch extends Extension {
         this._switcher?.destroy();
         this._switcher = null;
         this._unexport();
+        Gio.DBus.session.unwatch_name(this._daemonWatch);
+        this._daemonHere = false;
         this._stopLive();
         this._stopFlow();
         for (const id of this._lookIds ?? []) this._look?.disconnect(id);
@@ -188,7 +223,7 @@ export default class NiroSearch extends Extension {
         this._stopFrames();
         this._motion = this._sm = null;
         this._box?.destroy();
-        this._box = this._entry = this._list = this._scroll = this._status = this._hint = null;
+        this._box = this._entry = this._note = this._list = this._scroll = this._status = this._wait = null;
         this._registry = this._look = this._gate = this._ad = null;
         this._pending = this._adaptive = this._lastSuggestion = null;
         this._files = null;
@@ -280,7 +315,7 @@ export default class NiroSearch extends Extension {
     }
 
     // ---- Running: the one gate. Search, a shortcut over D-Bus and the assistant all come through here.
-    async _run(id, args, source, caller = 'search') {
+    async _run(id, args, source, caller = 'search', sure = false) {
         const key = `${id}\u001f${canon(args)}`;
         // The same request while it is still running or just finished is not run twice (a loop, a double press, a retry)
         this._inflight ??= new Map();
@@ -294,7 +329,7 @@ export default class NiroSearch extends Extension {
         if (source === 'external') this._inflight.set(key, 0);
         let outcome;
         try {
-            outcome = await this._dispatch(id, args, source, caller);
+            outcome = await this._dispatch(id, args, source, caller, null, sure);
         } finally {
             // Also when dispatch throws: a key left at 0 would refuse this request as a duplicate for good.
             if (source === 'external') {
@@ -310,12 +345,13 @@ export default class NiroSearch extends Extension {
         return outcome;
     }
 
-    /** One action through the whole gate: the permission service (outside callers, when it is on), the registry's own checks and confirmation, the audit. */
-    async _dispatch(id, args, source, caller, via = null) {
+    /** One action through the whole gate: the permission service (outside callers, when it is on), the registry's own checks and confirmation, the audit.
+     * `sure`: the person has just said yes to its question in the palette, so no dialog asks again. */
+    async _dispatch(id, args, source, caller, via = null, sure = false) {
         if (!this._registry) return {ok: false, code: 'unavailable', error: 'Search is off'};
         const started = GLib.get_monotonic_time();
         let outcome = await this._permit(id, args, source, caller);
-        outcome ??= await this._registry.run(id, args, {source, caller}, source, (action, a) => confirm(action.title, action.ask ? action.ask(a) : action.confirm, action.title));
+        outcome ??= await this._registry.run(id, args, {source, caller}, source, async (action, a) => sure || confirm(action.title, action.ask ? action.ask(a) : action.confirm, action.title));
         // A profile chosen by hand silences the suggestions for an hour; one accepted from the suggestion does not
         if (outcome.ok && id === 'profile.apply' && !this._viaAdaptive && typeof args.id === 'string') this._ad?.engine.setOverride(args.id);
         this._audit({at: new Date().toISOString(), source, caller, id, args: this._shorten(args), ok: outcome.ok, code: outcome.code ?? null, ...(via ? {via} : {}),
@@ -367,13 +403,26 @@ export default class NiroSearch extends Extension {
         return out;
     }
 
-    async _activate(result) {
-        if (!result || !this._once.begin()) return;
+    async _activate(result, sure = false) {
+        if (!result) return;
+        if (result.cancel) return this._ask(null);
+        if (result.yes) return this._activate(result.yes, true);
+        if (result.stay) return result.run();
+        if (result.run) {                                        // done here, not an action other programs may ask for
+            if (!this._once.begin()) return;
+            this._sm.send('execute');
+            this._close();
+            try { await result.run(); } catch (e) { Main.notify('Niro Search', String(e?.message ?? e)); } finally { this._once.end(); }
+            return;
+        }
+        const action = this._registry.get(result.action);
+        if (!sure && action && action.permission !== 'none' && !action.available?.({})) return this._ask(result);
+        if (!this._once.begin()) return;
         this._sm.send('execute');          // the selected row stays lit while the panel fades; the action starts now, never after the fade
         this._close();
         let outcome;
         this._viaAdaptive = Boolean(result.adaptiveRule);
-        try { outcome = await this._run(result.action, result.args, 'ui'); } finally { this._once.end(); this._viaAdaptive = false; }
+        try { outcome = await this._run(result.action, result.args, 'ui', 'search', sure); } finally { this._once.end(); this._viaAdaptive = false; }
         if (!this._registry) return;                           // switched off meanwhile (a Suspend or Lock screen disables it)
         if (outcome.ok && result.adaptiveRule) { try { this._ad?.engine.recordOutcome(result.adaptiveRule, 'accepted'); this._lastSuggestion = null; } catch (_e) { /* history only */ } }
         if (outcome.ok) {
@@ -384,6 +433,14 @@ export default class NiroSearch extends Extension {
             if (result.recent !== false) this._remember(result);
             if (result.toast) Main.notify('Niro Search', outcome.message);
         }
+    }
+
+    /** Asks in the place of the results before `result` runs, with Cancel chosen, so a second Enter does nothing; null goes back to the results. */
+    _ask(result) {
+        const action = result && this._registry.get(result.action);
+        this._question = result && {result, query: this._entry.get_text(), title: action.title, words: action.ask ? action.ask(result.args) : action.confirm};
+        this._lastQuery = undefined;                             // the list starts at its top, as for a new query
+        this._refresh();
     }
 
     // ---- Recent
@@ -417,6 +474,7 @@ export default class NiroSearch extends Extension {
 
     _open() {
         if (this._live()) return;
+        this._before = global.display.focus_window;
         this._adaptive = this._adaptiveSuggestion();       // before the palette takes the focus: it is about the window that had it
         this._grab = Main.pushModal(this._box, {actionMode: Shell.ActionMode.POPUP});
         if (!this._grab) return;
@@ -424,9 +482,14 @@ export default class NiroSearch extends Extension {
         this._applyLook();
         const monitor = Main.layoutManager.currentMonitor;
         this._monitor = monitor;
-        this._defaultY = Math.round(monitor.y + monitor.height * 0.16);
-        this._box.set_position(Math.round(monitor.x + (monitor.width - WIDTH) / 2), this._defaultY);
-        this._scrollMax = Math.round(monitor.height * 0.5);
+        this._width = panelWidth(monitor.width, monitor.height);
+        this._defaultY = monitor.y + topOf(monitor.height);
+        this._box.set_width(this._width);
+        this._box.set_position(Math.round(monitor.x + (monitor.width - this._width) / 2), this._defaultY);
+        this._wait?.actor.destroy();
+        this._wait = waiting(this._width - 2 * EDGE - 16);       // (16: its own padding)
+        this._box.insert_child_above(this._wait.actor, this._status);
+        this._scrollMax = this._listCap = listCap(monitor.width, monitor.height, this._defaultY - monitor.y);
         this._scroll.style = `max-height: ${this._scrollMax}px;`;
         this._windows = windows();
         this._sm.send('open');
@@ -467,9 +530,13 @@ export default class NiroSearch extends Extension {
         this._typed = null;
         this._files?.clear();
         this._net?.clear(); this._procs?.clear(); this._contents?.clear();
-        this._shellText = this._agenda = null;
-        this._adaptive = null;                                   // file names are not kept once the palette is closed
+        this._shellText = this._agenda = this._question = this._before = this._link = this._timer = null;
+        this._undo = [];
+        this._adaptive = null;
     }
+
+    /** Esc: from a question back to the results, from the results out. */
+    _back() { this._question ? this._ask(null) : this._close(); }
 
     _close() {
         this._release();
@@ -560,16 +627,21 @@ export default class NiroSearch extends Extension {
         const m = this._monitor;
         // Heights are outer boxes: the scroll view's own padding is inside `max-height`'s outside, so it is taken off when the cap is written.
         const pad = this._scroll.get_theme_node().get_vertical_padding();
-        const total = this._box.get_preferred_height(WIDTH)[1];
-        const fixed = total - this._scroll.get_preferred_height(WIDTH)[1];
-        const normalCap = Math.round(m.height * 0.5);
-        const wanted = Math.min(this._list.get_preferred_height(WIDTH)[1], normalCap) + pad;
-        this._fit = {work: Main.layoutManager.getWorkAreaForMonitor(m.index), panelWidth: WIDTH, fixedHeight: fixed, wantedResults: wanted};
+        const total = this._box.get_preferred_height(this._width)[1], inner = this._width - 2 * EDGE;
+        const fixed = total - this._scroll.get_preferred_height(inner)[1];
+        const wanted = Math.min(this._list.get_preferred_height(inner)[1], this._listCap) + pad;
+        this._fit = {work: Main.layoutManager.getWorkAreaForMonitor(m.index), panelWidth: this._width, fixedHeight: fixed, wantedResults: wanted};
         const plan = placeSearch({...this._fit, panelX: this._box.x, defaultY: this._defaultY, island: this._islandRect(), gap: SAFE_GAP});
-        const cap = plan.maxResults < wanted ? Math.max(0, plan.maxResults - pad) : normalCap;
+        const cap = plan.maxResults < wanted ? Math.max(0, plan.maxResults - pad) : this._listCap;
         if (cap !== this._scrollMax) { this._scrollMax = cap; this._scroll.style = `max-height: ${cap}px;`; }
         this._motion.place(plan.offset, instant);
         this._drawMotion();
+    }
+
+    /** Where a result (or the line it stands in) starts in the list. */
+    _top(row) {
+        while (row.get_parent() && row.get_parent() !== this._list) row = row.get_parent();
+        return row.get_allocation_box().y1;
     }
 
     // ---- Motion: the frame loop exists only while a spring is moving
@@ -605,46 +677,45 @@ export default class NiroSearch extends Extension {
         for (const [key, spring] of this._motion.highlight) this._paintRow(this._rowByKey.get(key), spring.value);
     }
 
-    _paintRow(row, alpha: number) {
-        if (!row) return;
-        const [r, g, b] = this._accent ?? [232, 71, 43];
-        row.set_style(alpha > 0.01 ? `background-color: rgba(${r}, ${g}, ${b}, ${(0.28 * alpha).toFixed(3)});` : '');
-    }
+    _paintRow(row, alpha: number) { paint(row, this._accent ?? [232, 71, 43], alpha); }
 
     _applyLook() {
         const [tr, tg, tb] = rgb(this._look.get_string('tint'));
         // an inline colour wins over the stylesheet: without blur it stays solid enough to read over anything
         const flat = !this._look.get_boolean('blur') || this._look.get_boolean('safe-mode') || this._look.get_boolean('performance-mode');
         const milk = (c: number) => flat ? c : Math.round(c + (255 - c) * 0.1);   // frosted, not smoked: a little white in the tint
-        this._box.set_style(`background-color: rgba(${milk(tr)}, ${milk(tg)}, ${milk(tb)}, ${Math.max(this._look.get_int('opacity'), flat ? 80 : 0) / 100});`);
+        this._box.set_style(`background-color: rgba(${milk(tr)}, ${milk(tg)}, ${milk(tb)}, ${Math.max(this._look.get_int('opacity'), flat ? 94 : 0) / 100});`);
         this._accent = rgb(this._look.get_string('accent'));
+        this._entry.set_style(`caret-color: rgb(${this._accent.join(', ')});`);
     }
 
     // ---- Finding
     _collect(query) {
         this._wanted = new Set();          // the web answers this query asks for: only their failures are shown
+        this._plain = null;                // an ordinary query's words: names of the person's files are looked for too
         const q = query.trim();
         const out = [];
         // score: how well the title (or a keyword) matches, plus the kind's bonus (see rank.ts)
         const add = (section, r) => out.push({section, ...r, score: (r.score ?? bestScore(q, [r.title, ...(r.keywords ?? [])]))});
-        if (!q) return this._suggestions();
+        if (!q) return this._start();
+        if (q.startsWith(':')) return this._emojis(q.slice(1).trim().toLowerCase());
         const calc = calculate(q, this._vars);
         if (calc) add('Calculator', {title: calc.assign ? `${calc.assign} = ${calc.text}` : calc.text, subtitle: calc.assign ? `Remembered until you log out: use ${calc.assign} in later sums  ·  Enter keeps it and copies`
-            : `${q} =  ·  Enter copies  ·  ans is this result`, score: 100, action: 'clipboard.copy', args: {text: calc.text.replace(/,/g, '')}, iconName: ICON.Calculator, toast: true, calc: {assign: calc.assign, value: calc.value}});
+            : sumText(q), answer: true, score: 100, action: 'clipboard.copy', args: {text: calc.text.replace(/,/g, '')}, iconName: ICON.Calculator, toast: true, calc: {assign: calc.assign, value: calc.value}});
         const toolsFirst = this._pref('tools-above-apps', true);
         const tool = toolQuery(q, this._toolEnv());
         if (tool) add('Tools', {title: tool.title, subtitle: tool.subtitle, score: toolsFirst ? 100 : 30, action: 'clipboard.copy', args: {text: tool.copy}, iconName: ICON.Tools, toast: true});
         const conv = convert(q);
-        if (conv) add('Conversion', {title: conv.text, subtitle: `${q}  ·  Enter copies`, score: 100, action: 'clipboard.copy', args: {text: conv.text}, iconName: ICON.Conversion, toast: true});
+        if (conv) add('Conversion', {title: conv.text, subtitle: q, answer: true, score: 100, action: 'clipboard.copy', args: {text: conv.text}, iconName: ICON.Conversion, toast: true});
 
         const zone = zoneQuery(q, Date.now(), undefined, this._lang());
-        if (zone) add('Conversion', {title: zone.title, subtitle: zone.subtitle, score: 100, action: 'clipboard.copy', args: {text: zone.copy}, iconName: ICON.Conversion, toast: true});
+        if (zone) add('Conversion', {title: zone.title, subtitle: zone.subtitle, answer: true, score: 100, action: 'clipboard.copy', args: {text: zone.copy}, iconName: ICON.Conversion, toast: true});
 
         const money = moneyQuery(q);
         const rate = money && this._rates.get(money.from)?.rates?.[money.to];
         if (money && rate) {
             const text = moneyText(money, rate);
-            add('Conversion', {title: text, subtitle: `${q}  ·  1 ${money.from} = ${rate} ${money.to}  ·  Enter copies`, score: 100, action: 'clipboard.copy', args: {text}, iconName: ICON.Conversion, toast: true});
+            add('Conversion', {title: text, subtitle: `1 ${money.from} = ${rate} ${money.to}`, answer: true, score: 100, action: 'clipboard.copy', args: {text}, iconName: ICON.Conversion, toast: true});
         }
 
         const nq = norm(q);
@@ -654,16 +725,17 @@ export default class NiroSearch extends Extension {
             if (apps >= LIMITS.Applications) break;
             const app = Shell.AppSystem.get_default().lookup_app(id);
             if (!app || !app.get_app_info()?.should_show() || out.some(o => o.args?.id === id)) continue;
-            add('Applications', {title: app.get_name(), subtitle: (app.get_description() ?? '').split('\n')[0], icon: app.get_icon(), action: 'app.launch', args: {id}, score: Math.max(45 - apps * 3, bestScore(q, [app.get_name()]))});
+            add('Applications', {title: app.get_name(), subtitle: (app.get_description() ?? '').split('\n')[0] || 'App', icon: app.get_icon(), action: 'app.launch', args: {id}, score: Math.max(45 - apps * 3, bestScore(q, [app.get_name()]))});
             apps++;
         }
         // windows
         (this._windows ?? []).filter(w => norm(`${w.title} ${w.app}`).includes(nq)).slice(0, LIMITS.Windows)
-            .forEach(w => add('Windows', {title: w.title || w.app, subtitle: `${w.app}  ·  Switch to this window`, icon: w.icon, iconName: ICON.Windows, action: 'window.activate', args: {id: w.id}, score: Math.max(30, bestScore(q, [w.title, w.app]))}));
+            .forEach(w => add('Windows', {title: w.title || w.app, subtitle: `Window${w.desktop ? ` on desktop ${w.desktop}` : ''}`, icon: w.icon, iconName: ICON.Windows, action: 'window.activate', args: {id: w.id}, score: Math.max(30, bestScore(q, [w.title, w.app]))}));
         // settings
-        searchItems(INDEX, q).filter(i => !i.managed).slice(0, LIMITS.Settings)
-            .forEach(i => add('Settings', {title: i.title, subtitle: `${i.menu} › ${i.group}${i.help ? '  ·  ' + i.help : ''}`, iconName: ICON.Settings,
-                action: 'settings.open', args: {page: PAGE_OF[i.menu], query: i.title}, score: Math.max(20, bestScore(q, [i.title]))}));
+        searchItems(INDEX, q).filter(i => !i.managed).slice(0, LIMITS.Settings).forEach(i => add('Settings', {...this._setting(i), score: Math.max(20, bestScore(q, [i.title]))}));
+        const menu = Object.keys(PAGE_OF).find(m => norm(m) === nq || (nq.length > 2 && norm(m).startsWith(nq)));
+        if (menu) add('Settings', {title: `All ${menu.toLowerCase()} settings`, subtitle: `${INDEX.filter(i => i.menu === menu && !i.managed).length} settings`, iconName: 'emblem-system-symbolic', page: true,
+            action: 'settings.open', args: {page: `${PAGE_OF[menu]}-all`, query: ''}, recent: false, score: 1});
         // profiles
         const all = profiles();
         const wantsProfiles = /^(profiles?|mode|preset)s?\b/.test(nq);
@@ -672,10 +744,10 @@ export default class NiroSearch extends Extension {
             .forEach(p => add('Profiles', {title: p.name, subtitle: `${p.active ? 'Active profile  ·  ' : 'Apply profile  ·  '}${p.description}`, iconName: ICON.Profiles, action: 'profile.apply', args: {id: p.id}, toast: true, score: Math.max(wantsProfiles ? 70 : 0, bestScore(q, [p.name]))}));
         // actions (the ones that need nothing more from the person)
         this._registry.find(q, {}, 8).filter(a => !(a.params ?? []).some(p => p.required) && !a.id.startsWith('settings.')).slice(0, LIMITS.Actions)
-            .forEach(a => add('Actions', {title: a.title, subtitle: a.permission === 'none' ? a.description : `${a.description}  ·  asks first`, iconName: ICON.Actions, action: a.id, args: {}, toast: true, keywords: a.keywords}));
+            .forEach(a => add('Actions', {...this._act(a), keywords: a.keywords}));
         // the same kind of actions while their switch is off: shown with the reason, Enter opens the Search settings where it is switched on
         this._registry.find(q, {}, 3, true).filter(a => !a.id.startsWith('settings.')).slice(0, 2)
-            .forEach(a => add('Actions', {title: a.title, subtitle: `Off  ·  ${a.available?.({}) ?? ''}  ·  Enter opens the setting`, iconName: ICON.Actions,
+            .forEach(a => add('Actions', {title: a.title, subtitle: (a.available?.({}) ?? '').replace(/^Off: switch on "(.+)" in .*$/, 'Off  ·  Needs “$1”'), iconName: ICON.Actions,
                 action: 'settings.open', args: {page: PAGE_OF.Search, query: ''}, score: 10}));
         // clipboard: only when asked for, so that what was copied never turns up in an ordinary search
         const m = /^(?:clip(?:board)?|copied|paste)\b\s*(.*)$/i.exec(q);
@@ -766,9 +838,69 @@ export default class NiroSearch extends Extension {
         }
         // files: only when asked for ("f invoice"), names only, searched on this computer
         const fn = fileNeedle(q);
-        if (fn) for (const f of this._files.get(fn.toLowerCase()) ?? [])
-            add('Files', {title: f.name, subtitle: `${f.folder}  ·  Enter opens it`, iconName: ICON.Files, action: 'file.open', args: {path: f.path}, toast: true, score: 85});
-        return arrange(out, toolsFirst);
+        const file = (f, score) => add('Files', {title: f.name, subtitle: `File in ${f.folder.replace(/^~\//, '').replace(/^~$/, 'your home folder')}`, icon: Gio.content_type_get_icon(Gio.content_type_guess(f.name, null)[0]),
+            action: 'file.open', args: {path: f.path}, toast: true, score});
+        if (fn) for (const f of this._files.get(fn.toLowerCase()) ?? []) file(f, 85);
+        // An ordinary query (it asks for none of the things above by name): also the person's own files, a guess at a word written wrong, the web and Niro
+        const asked = out.some(r => ['Calculator', 'Conversion', 'Tools', 'Clipboard', 'Processes', 'History'].includes(r.section)) || this._wanted.size || this._status.visible
+            || [m, fn, content, tr, def, qr, kill, auto, note, todo, habit, city, lay, hist, money].some(Boolean) || snips || ha !== null || worldQuery(q) || agendaQuery(q);
+        if (asked) return arrange(out, toolsFirst);
+        this._plain = plainNeedle(q);
+        // (less than their kind's bonus: a file does not stand over an application of the same name)
+        if (this._plain) for (const f of (this._files.get(`plain:${this._plain.toLowerCase()}`) ?? []).slice(0, 3)) file(f, bestScore(q, [f.name]) - 45);
+        const list = arrange(out, toolsFirst);
+        if (!list.length) {
+            const guess = this._guess(q);
+            if (guess) list.push({section: 'Guess', ...guess, subtitle: 'Did you mean this?', recent: false});
+            list.push({section: 'Web', extra: true, title: `Look up “${q}” on the web`, subtitle: 'Opens your browser', iconName: 'web-browser-symbolic',
+                run: () => Gio.AppInfo.launch_default_for_uri(`https://www.google.com/search?q=${encodeURIComponent(q)}`, global.create_app_launch_context(0, -1))});
+        }
+        if (this._niro('island')?.canAsk && (list[0].extra || new Set(list.map(r => r.section)).size > 1))
+            list.push({section: 'Niro', extra: true, title: `Ask Niro about “${q}”`, subtitle: 'Answers in the island', iconName: 'starred-symbolic', tint: TINT.niro, run: () => this._askNiro(q)});
+        return list;
+    }
+
+    /** Another of Niro's extensions while it is on (its own object), or null. */
+    _niro(name) { return Main.extensionManager.lookup(`${name}@niro.local`)?.stateObj ?? null; }
+
+    /** The island's assistant with `text` asked, or ready to type in. */
+    _askNiro(text = '') {
+        if (!this._niro('island')?.ask(text)) throw new Error('Niro is still busy with the last question');
+    }
+
+    _setting(item) {
+        return {title: item.title, subtitle: item.group === item.menu || item.group === 'Most used' ? item.menu : `${item.menu}  ·  ${item.group}`, iconName: ICON[item.menu] ?? ICON.Settings, setting: item, action: 'settings.open', args: {page: PAGE_OF[item.menu], query: item.title}};
+    }
+
+    _act(a) {
+        const s = SWITCHES[a.id], on = s?.on();
+        return on === undefined ? {title: a.title, subtitle: a.description, iconName: s?.iconName ?? ICON.Actions, action: a.id, args: {}, toast: true}
+            : {title: s.title, subtitle: a.description, iconName: s.iconName, action: a.id, args: {}, toast: true, on};
+    }
+
+    /** What a query that finds nothing was most likely meant to be: an action, a setting or an application with nearly that name. */
+    _guess(q) {
+        const actions = this._registry.list().filter(a => !(a.params ?? []).some(p => p.required) && !a.id.startsWith('settings.') && !a.available?.({}));
+        const settings = INDEX.filter(i => !i.managed), apps = Shell.AppSystem.get_default().get_installed().filter(a => a.should_show());
+        const i = nearest(q, [...actions.map(a => [a.title, ...a.keywords]), ...apps.map(a => [a.get_name()]), ...settings.map(s => [s.title])]);
+        if (i < 0) return null;
+        if (i < actions.length) return this._act(actions[i]);
+        const app = apps[i - actions.length];
+        return app ? {title: app.get_name(), icon: app.get_icon(), action: 'app.launch', args: {id: app.get_id()}} : this._setting(settings[i - actions.length - apps.length]);
+    }
+
+    /** ":" and a word: emoji, from Niro Emoji's own list, which also copies and pastes the chosen one the way it is set to. */
+    _emojis(words) {
+        const emoji = this._niro('emoji');
+        if (!emoji?.sqlite?.db || !emoji.searchItem) { this._say('Niro Emoji is off. Turn it on in Extensions to pick emoji here.'); return []; }
+        const set = emoji._settings, used = set.get_user_value('recently-used') !== null;
+        const found = words ? emoji.sqlite.search_description(words, set.get_int('skin-tone'), set.get_int('gender')).map(e => [e.unicode, e.description]) : set.get_strv('recently-used').filter(Boolean).map(e => [e, e]);
+        if (!found.length) this._say(`No emoji is called “${words}”.`);
+        return [...new Map(found)].slice(0, words ? 36 : 18).map(([e, name]) => ({section: words || !used ? 'Emoji' : 'Used lately', per: 9, title: e, emoji: e, name, run: () => {
+            emoji.sqlite.increment_selection(e);
+            emoji.searchItem.shiftFor(e);
+            emoji.searchItem._recents[0].replaceClipboardAndClose(e);
+        }}));
     }
 
     /** An answer from the web: the cached value, or null while it is being fetched (the list is drawn again when it arrives). */
@@ -802,7 +934,7 @@ export default class NiroSearch extends Extension {
         if (this._procs.has(needle) || !this._ready()) return;
         this._procs.set(needle, []);
         try {
-            const proc = Gio.Subprocess.new(['ps', '-u', GLib.get_user_name(), '-o', 'pid=,comm='], Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE);
+            const proc = Gio.Subprocess.new(['ps', '-u', GLib.get_user_name(), '-o', 'pid=,comm='], QUIETLY);
             proc.communicate_utf8_async(null, null, (p, res) => {
                 try {
                     const [, out] = p.communicate_utf8_finish(res);
@@ -820,7 +952,7 @@ export default class NiroSearch extends Extension {
         Gio.DBus.session.call('org.niro.island.Daemon', '/org/niro/island/Daemon', 'org.freedesktop.DBus.Properties', 'Get',
             new GLib.Variant('(ss)', ['org.niro.island.Calendar1', 'Events']), null, Gio.DBusCallFlags.NONE, 800, null, (conn, res) => {
                 try { asked.events = parseEvents(conn.call_finish(res).deepUnpack()[0].deepUnpack()); } catch (_e) { asked.events = []; }
-                if (this._agenda === asked && this._live()) this._refresh();
+                if (this._agenda === asked && (this._atStart() || (this._live() && agendaQuery(this._entry.get_text().trim())))) this._refresh();
             });
         return asked.events;
     }
@@ -895,7 +1027,7 @@ export default class NiroSearch extends Extension {
         const dirs = [GLib.UserDirectory.DIRECTORY_DOCUMENTS, GLib.UserDirectory.DIRECTORY_DESKTOP].map(d => GLib.get_user_special_dir(d)).filter(Boolean);
         if (!dirs.length) return;
         let proc;
-        try { proc = Gio.Subprocess.new(['grep', ...grepArgs(needle, dirs)], Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE); } catch (_e) { return; }
+        try { proc = Gio.Subprocess.new(['grep', ...grepArgs(needle, dirs)], QUIETLY); } catch (_e) { return; }
         const run = this._grepRun = {key, proc};
         const stop = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 4, () => { proc.force_exit(); return GLib.SOURCE_REMOVE; });
         proc.communicate_utf8_async(null, null, (p, res) => {
@@ -926,15 +1058,17 @@ export default class NiroSearch extends Extension {
         };
     }
 
-    /** `find` in the home folder, at most four seconds, and the list is drawn again when it answers. */
+    /** `find` in the home folder ("f invoice"), or for an ordinary query in the folders a person keeps files in; at most four seconds, and the list is drawn again when it answers. */
     _findFiles(query) {
-        const needle = fileNeedle(query);
-        const key = needle?.toLowerCase();
-        if (!needle || this._files.has(key) || this._findRun?.key === key || !this._ready()) return;
-        const home = GLib.get_home_dir();
+        const needle = fileNeedle(query) ?? this._plain, plain = !fileNeedle(query);
+        const key = `${plain ? 'plain:' : ''}${needle?.toLowerCase()}`;
+        if (!needle || this._files.has(key) || this._findRun?.key === key || (plain ? !this._rested : !this._ready())) return;
+        const home = GLib.get_home_dir(), dir = GLib.UserDirectory;
+        const roots = plain ? [...new Set([dir.DIRECTORY_DOCUMENTS, dir.DIRECTORY_DESKTOP, dir.DIRECTORY_DOWNLOAD, dir.DIRECTORY_PICTURES].map(d => GLib.get_user_special_dir(d)))].filter(d => d && d !== home) : [home];
+        if (!roots.length) return;
         let proc;
         try {
-            proc = Gio.Subprocess.new(['find', ...findArgs(home, needle)], Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE);
+            proc = Gio.Subprocess.new(['find', ...findArgs(roots, needle, plain ? 4 : 6)], QUIETLY);
         } catch (e) { this._say(`Could not search files: ${e.message}`); return; }
         const run = this._findRun = {key, proc};
         const stop = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 4, () => { proc.force_exit(); return GLib.SOURCE_REMOVE; });
@@ -944,8 +1078,9 @@ export default class NiroSearch extends Extension {
             try { [, out] = p.communicate_utf8_finish(res); } catch (e) { out = ''; }
             if (this._findRun !== run) return;                         // killed: what it had so far is not an answer
             this._findRun = null;
-            this._files.set(key, rankFiles((out ?? '').split('\n'), needle, home));
-            if (this._live()) this._refresh();
+            const found = rankFiles((out ?? '').split('\n'), needle, home);
+            this._files.set(key, found);
+            if (this._live() && (found.length || !plain || !this._results.length)) this._refresh();
         });
     }
 
@@ -1086,31 +1221,101 @@ export default class NiroSearch extends Extension {
         this._flow = null;
     }
 
-    _suggestions() {
-        const out = [];
-        if (this._adaptive) out.push({section: 'Suggested', title: `Switch to ${this._adaptive.profile.name}?`, subtitle: `${this._adaptive.reason}  ·  Enter applies it  ·  not asked again for 30 minutes`,
-            iconName: ICON.Profiles, action: 'profile.apply', args: {id: this._adaptive.profile.id}, toast: true, recent: false, adaptiveRule: this._adaptive.rule});
-        if (this._adaptive) out.push({section: 'Suggested', title: 'Not now', subtitle: 'Dismiss this suggestion  ·  "suggestion history" shows what you answered', iconName: ICON.Profiles, action: 'adaptive.dismiss', args: {}, recent: false});
-        for (const r of this._recent()) out.push({section: 'Recent', title: r.title, subtitle: r.subtitle, iconName: r.icon, action: r.action, args: r.args, recent: false});
-        const seen = new Set(out.map(o => o.action + JSON.stringify(o.args)));
-        const push = (section, r) => { if (!seen.has(r.action + JSON.stringify(r.args))) out.push({section, ...r}); };
-        for (const p of profiles().slice(0, 4)) push('Suggested', {title: `Apply ${p.name}`, subtitle: p.description, iconName: ICON.Profiles, action: 'profile.apply', args: {id: p.id}, toast: true});
-        push('Suggested', {title: 'Lock screen', subtitle: 'Locks the session', iconName: ICON.Actions, action: 'system.lock', args: {}});
-        push('Suggested', {title: 'Toggle Do Not Disturb', subtitle: 'Hides notification banners, or shows them again', iconName: ICON.Actions, action: 'system.dnd.toggle', args: {}, toast: true});
+    // ---- Before anything is typed
+    /** Six things to do at once, then where the person was: Enter goes back to the window used before this one. */
+    _start() {
+        const rows = [], seen = new Set();
+        const push = r => { if (!seen.has(r.app ?? r.title)) { seen.add(r.app ?? r.title); rows.push({section: '', recent: false, ...r}); } };
+        if (this._adaptive) {
+            push({title: `Switch to ${this._adaptive.profile.name}?`, subtitle: `${this._adaptive.reason}  ·  not asked again for 30 minutes`, iconName: ICON.Profiles, action: 'profile.apply', args: {id: this._adaptive.profile.id}, toast: true, adaptiveRule: this._adaptive.rule});
+            push({title: 'Not now', subtitle: 'Dismiss this suggestion  ·  "suggestion history" shows what you answered', iconName: ICON.Profiles, action: 'adaptive.dismiss', args: {}});
+        }
+        const tracker = Shell.WindowTracker.get_default(), now = global.display.get_current_time_roundtrip(), known = new Set((this._windows ?? []).map(w => w.id));
+        for (const w of global.display.get_tab_list(Meta.TabList.NORMAL, null)) {
+            const app = tracker.get_window_app(w);
+            if (!app || w === this._before || !known.has(w.get_id())) continue;
+            const name = app.get_name(), title = w.get_title() ?? '', ago = agoText(now - w.get_user_time());
+            push({app: app.get_id(), title: name, subtitle: title && title !== name ? [title, ago].filter(Boolean).join('  ·  ') : `Last used ${ago || 'earlier'}`, icon: app.get_icon(), action: 'window.activate', args: {id: w.get_id()}});
+            if (seen.size >= (this._adaptive ? 4 : 2)) break;
+        }
+        const meeting = this._meeting();
+        if (meeting) push(meeting);
+        for (const r of this._recent()) push({app: r.action === 'app.launch' ? r.args.id : null, title: r.title, subtitle: r.subtitle, icon: r.action === 'app.launch' ? Shell.AppSystem.get_default().lookup_app(r.args.id)?.get_icon() : null, iconName: r.icon, action: r.action, args: r.args});
+        for (const app of Shell.AppUsage.get_default().get_most_used()) push({app: app.get_id(), title: app.get_name(), subtitle: 'Used often', icon: app.get_icon(), action: 'app.launch', args: {id: app.get_id()}});
+        return [...this._deeds(), ...rows.slice(0, START_ROWS)];
+    }
+
+    /** Whether that page is what is shown: a late answer about it must not rebuild the list of something typed since. */
+    _atStart() { return this._live() && !this._entry.get_text().trim(); }
+
+    /** The tiles: only what works on this computer now. */
+    _deeds() {
+        const out = [], push = r => out.push({section: '', per: 6, recent: false, ...r});
+        const act = (id, title, iconName, on = false) => { const a = this._registry.get(id); if (a && !a.available?.({})) push({title, iconName, on, action: id, args: {}}); };
+        const quiet = SWITCHES['system.dnd.toggle'];
+        act('system.dnd.toggle', 'Quiet', quiet.iconName, quiet.on());
+        act(this._registry.get('system.snip').available({}) ? 'system.screenshot' : 'system.snip', 'Capture', 'screenshot-ui-area-symbolic');
+        if (this._daemonHere) {                                  // the island's own timer: started, or paused while it runs
+            const timer = this._timer ??= this._askTimer();      // (closing forgets this._timer before the tile runs)
+            push({title: 'Timer', iconName: 'alarm-symbolic', on: timer.running, run: () => this._daemon('Pomodoro1', timer.running ? 'Pause' : 'Start')});
+        }
+        if (GLib.file_test(`${GLib.get_user_data_dir()}/island/clipboard.json`, GLib.FileTest.EXISTS))
+            push({title: 'Clipboard', iconName: ICON.Clipboard, stay: true, run: () => { this._entry.set_text('clip '); this._entry.clutter_text.set_cursor_position(-1); }});
+        act('system.lock', 'Lock', 'system-lock-screen-symbolic');
+        if (this._niro('island')?.canAsk) push({title: 'Ask Niro', iconName: 'audio-input-microphone-symbolic', run: () => this._askNiro()});
         return out;
+    }
+
+    /** Asks one thing of the island's daemon; the answer's first value, or null when there is none. */
+    _daemon(iface, method, args = null) {
+        const name = method === 'Get' ? 'org.freedesktop.DBus.Properties' : `org.niro.island.${iface}`;
+        return new Promise(resolve => Gio.DBus.session.call(DAEMON, '/org/niro/island/Daemon', name, method, method === 'Get' ? new GLib.Variant('(ss)', [`org.niro.island.${iface}`, args]) : args,
+            null, Gio.DBusCallFlags.NO_AUTO_START, 5000, null, (conn, res) => { try { resolve(conn.call_finish(res).recursiveUnpack()[0] ?? null); } catch (_e) { resolve(null); } }));
+    }
+
+    /** Whether the timer runs: false until the daemon has answered. */
+    _askTimer() {
+        const timer = {running: false};
+        this._daemon('Pomodoro1', 'Get', 'State').then(json => {
+            try { timer.running = JSON.parse(json)?.running === true; } catch (_e) { /* no answer */ }
+            if (timer.running && this._timer === timer && this._atStart()) this._refresh();
+        });
+        return timer;
+    }
+
+    /** The next meeting of the desktop's calendars and of Island's own, with Join once a link is found in it. */
+    _meeting() {
+        const now = Date.now(), day = 86400000;
+        const own = (this._agendaEvents() ?? []).filter(e => e.start).map(e => ({title: e.title, at: new Date(`${e.date}T${e.start}`).getTime()}));
+        let desktop = [];
+        try { desktop = Main.panel.statusArea.dateMenu?._eventSource?.getEvents(new Date(now - 600000), new Date(now + day / 2)) ?? []; } catch (_e) { /* no calendar server */ }
+        const next = nextMeeting([...own, ...desktop.filter(e => e.end - e.date < day).map(e => ({title: e.summary || 'Untitled', at: e.date.getTime(), id: e.id}))], now);
+        if (!next) return null;
+        const [source, uid] = (next.id ?? '').split('\n');          // GNOME's id: the calendar, the event and its recurrence, a line each
+        if (source && uid && this._link?.id !== next.id) {
+            const link = this._link = {id: next.id, url: ''};
+            this._daemon('Calendar1', 'MeetingLink', new GLib.Variant('(ss)', [source, uid])).then(url => { link.url = url ?? ''; if (url && this._link === link && this._atStart()) this._refresh(); });
+        }
+        const url = this._link?.id === next.id ? this._link.url : '';
+        const join = () => Gio.AppInfo.launch_default_for_uri(url, global.create_app_launch_context(0, -1));
+        return {title: next.title, subtitle: startsText(next.at, now), iconName: url ? 'camera-video-symbolic' : 'x-office-calendar-symbolic', tint: TINT.meeting, join: Boolean(url),
+            ...(url ? {run: join} : {action: 'clipboard.copy', args: {text: next.title.slice(0, 10000)}, toast: true})};
     }
 
     /** New text: wait for the typing to rest, and kill a `find` or `grep` that is looking for something else now. */
     _rest(query) {
         this._typed = query;
+        this._browsing = false;
         this._stopRest();
         this._rested = this._held = false;
-        if (this._findRun && this._findRun.key !== fileNeedle(query)?.toLowerCase()) this._stopSearch('_findRun');
+        if (this._findRun && this._findRun.key !== (fileNeedle(query)?.toLowerCase() ?? `plain:${query.trim().toLowerCase()}`)) this._stopSearch('_findRun');
         if (this._grepRun && this._grepRun.key !== contentNeedle(query)?.toLowerCase()) this._stopSearch('_grepRun');
         this._restTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, REST_MS, () => {
             this._restTimer = 0;
             this._rested = true;
-            if (this._held && this._live()) this._refresh();          // the list is only rebuilt when something was waiting
+            // The list is only rebuilt when something was waiting; the files of an ordinary query are looked for behind the results it has.
+            if (!this._live()) return GLib.SOURCE_REMOVE;
+            if (this._held || (this._plain && !this._results.length)) this._refresh(); else if (this._plain) this._findFiles(query);
             return GLib.SOURCE_REMOVE;
         });
     }
@@ -1135,11 +1340,16 @@ export default class NiroSearch extends Extension {
         const query = this._entry.get_text();
         if (query !== this._typed) this._rest(query);
         this._status.visible = false;                         // (a provider below may set a hint of its own)
+        if (this._question?.query !== query) this._question = null;
         let results = [];
         let failure = null;
-        try { results = this._collect(query); } catch (e) { failure = e.message; }
+        try { results = this._question ? [{section: '', per: 2, title: 'Cancel', cancel: true}, {section: '', per: 2, title: this._question.title, yes: this._question.result}] : this._collect(query); } catch (e) { failure = e.message; }
         this._fetchRates(query);
         this._findFiles(query);
+        // Nothing yet, or nothing at all? What is still under way may have an answer.
+        const pending = !failure && !this._status.visible && results.every(r => r.extra) && (this._findRun || this._grepRun || this._rateBusy || (!this._rested && (this._held || this._plain)) || [...this._wanted ?? []].some(key => this._net.get(key)?.busy));
+        if (pending) results = [];
+        this._wait?.show(pending ? moneyQuery(query) ? 'Looking up the exchange rate…' : 'Searching…' : null, this._accent);
         // A late answer for the same text (rates, files, the web) keeps the selection on the same result and the scroll where it was.
         const queryChanged = query !== this._lastQuery;
         const opened = this._lastQuery === null;
@@ -1147,42 +1357,37 @@ export default class NiroSearch extends Extension {
         const adj = this._scroll.vadjustment ?? this._scroll.get_vscroll_bar?.().adjustment;
         const selRow = this._rows[this._selected];
         // where the selected row sits in the viewport now (its allocation is current: nothing was rebuilt yet)
-        const anchor = adj && selRow ? selRow.get_allocation_box().y1 - adj.value : null;
+        const anchor = adj && selRow ? this._top(selRow) - adj.value : null;
         const before = {keys: this._keys, selected: this._selected};
         this._results = results;
         this._list.destroy_all_children();
         this._rows = [];
         this._rowByKey.clear();
         this._motion?.dropHighlights();
-        if (failure) {
-            this._say(`Search failed: ${failure}`);
-        } else if (!results.length && !this._status.visible) {
-            // A search still under way has not found "nothing" yet.
-            const pending = this._findRun || this._grepRun || this._rateBusy || (this._held && !this._rested) || [...this._wanted ?? []].some(key => this._net.get(key)?.busy);
-            this._say(pending ? (moneyQuery(query) ? 'Looking up the exchange rate…' : 'Searching…') : query.trim() ? `Nothing matches "${query.trim()}". Try an app name, a setting, "profile", or a sum like 2 + 2.` : 'Start typing to search.');
+        if (failure) this._say(`Search failed: ${failure}`);
+        else if (!pending && query.trim() && results.every(r => r.extra) && !this._status.visible) this._say(`Nothing here is called “${query.trim()}”.`);
+        const head = heading(results), inner = this._width - 2 * EDGE;
+        if (head) this._list.add_child(label(head, 'niro-search-head'));
+        this._lines = lines(results);
+        for (const at of this._lines) {
+            const group = at.map(i => results[i]), per = group[0].per;
+            let rows, line;
+            if (group[0].cancel) ({card: line, rows} = question(this._question.words, group, this._question.result));
+            else if (per) {
+                // tiles share the line evenly; emoji keep their column in a line that is not full
+                const gap = per === 9 ? 4 : 0, width = Math.floor((inner - gap * (per - 1)) / (per === 9 ? per : group.length));
+                rows = group.map(r => per === 9 ? emojiCell(r, width) : tile(r, width, this._accent));
+                line = new St.BoxLayout({style_class: per === 9 ? 'niro-search-emojis' : 'niro-search-tiles', style: `spacing: ${gap}px; padding-left: ${Math.floor((inner - (width + gap) * (per === 9 ? per : group.length) + gap) / 2)}px;`});
+                for (const row of rows) line.add_child(row);
+            } else rows = [group[0].answer ? answer(group[0], results.length === 1) : this._row(group[0], query.trim() !== '')];
+            this._list.add_child(line ?? rows[0]);
+            rows.forEach((row, n) => { row.connect('clicked', () => this._activate(group[n])); this._rows.push(row); });
         }
-        let section = null;
-        results.forEach((r, i) => {
-            if (r.section !== section) {
-                section = r.section;
-                this._list.add_child(new St.Label({text: section, style_class: 'niro-search-section'}));
-            }
-            const row = new St.Button({style_class: 'niro-search-row', reactive: true, can_focus: false, x_expand: true});
-            const content = new St.BoxLayout({x_expand: true});
-            const icon = r.icon ? new St.Icon({gicon: r.icon, icon_size: 28, style_class: 'niro-search-icon'})
-                : new St.Icon({icon_name: r.iconName ?? 'application-x-executable-symbolic', icon_size: 24, style_class: 'niro-search-icon niro-search-icon-symbolic'});
-            content.add_child(icon);
-            const labels = new St.BoxLayout({...VERTICAL, y_align: Clutter.ActorAlign.CENTER, x_expand: true});
-            labels.add_child(new St.Label({text: r.title, style_class: 'niro-search-name'}));
-            if (r.subtitle) labels.add_child(new St.Label({text: r.subtitle, style_class: 'niro-search-description'}));
-            content.add_child(labels);
-            row.set_child(content);
-            row.connect('clicked', () => this._activate(r));
-            this._list.add_child(row);
-            this._rows.push(row);
-        });
+        this._scroll.visible = results.length > 0;             // (an empty list would still take the room between two parts)
+        this._note.visible = Boolean(this._rows[0]?._step);
         this._keys = results.map(resultKey);
         const plan = planUpdate(before, this._keys, queryChanged);
+        if (queryChanged || !before.keys.length) plan.selected = Math.max(plan.selected, results.findIndex(r => !(r.per > 2)));       // past the tiles: Enter carries on where the person was
         this._animRow = plan.animate;
         this._keys.forEach((k, i) => this._rowByKey.set(k, this._rows[i]));
         this._select(plan.selected, {instant: true, scroll: queryChanged});
@@ -1202,7 +1407,7 @@ export default class NiroSearch extends Extension {
         this._list.queue_relayout();
         this._scroll.allocate(this._scroll.get_allocation_box());
         const row = this._rows[selected];
-        adj.value = row && anchor !== null ? anchoredScroll(row.get_allocation_box().y1, anchor, adj.upper, adj.page_size) : keepScrollValue(adj.value, adj.upper, adj.page_size);
+        adj.value = row && anchor !== null ? anchoredScroll(this._top(row), anchor, adj.upper, adj.page_size) : keepScrollValue(adj.value, adj.upper, adj.page_size);
     }
 
     /** A currency question needs the day's rate: fetched once, kept for six hours, and the list is drawn again when it arrives. */
@@ -1228,36 +1433,91 @@ export default class NiroSearch extends Extension {
     }
 
     _say(text) {
+        this._wait?.show(null);
         this._status.text = text;
         this._status.visible = true;
     }
 
+    /** A result's row with what stands at its end: a setting's control, a switch, Join, an arrow into the panel, or in words what Enter does. */
+    _row(r, typed) {
+        let end = null, step = null, needs = null;
+        if (r.setting) ({end, step, needs} = this._control(r));
+        else if (r.on !== undefined) {
+            let on = r.on, busy = false;
+            const flip = async () => {
+                if (busy) return;
+                busy = true;
+                control.show(on = !on);
+                const outcome = await this._run(r.action, r.args, 'ui');
+                busy = false;
+                if (!this._live()) return;
+                if (outcome.ok) this._undo.push(() => this._run(r.action, r.args, 'ui'));
+                else { on = !on; try { control.show(on); } catch (_e) { /* the row is gone */ } }
+            };
+            const control = switchControl(r.title, on, this._accent, flip);
+            end = control.actor;
+            step = dir => { if (dir > 0 !== on) flip(); };
+        } else if (r.join) end = joinButton(r.title, () => this._activate(r));
+        else if (r.page) end = chevron();
+        const row = resultRow(needs ? {...r, subtitle: `Needs “${needs}”`} : r, end, typed && r.action ? verb({action: r.action, permission: this._registry.get(r.action)?.permission}) : '');
+        row._step = step;
+        return row;
+    }
+
+    /** The control of a setting that can be changed in its row, or the setting that has to be on first. */
+    _control({setting: item}) {
+        const store = controlOf(item) ? openSetting(item) : null;
+        if (!store) return {};
+        const on = item.depends && INDEX.find(i => i.id === item.depends.id), held = on ? openSetting(on)?.read() : undefined;
+        if (held !== undefined && dependencyBlocks(item, () => held)) return {needs: on.title};
+        const control = settingControl(item, store, this._accent, before => {
+            // a look made by hand is no longer the preset it started from
+            const preset = item.source === 'niro' && PRESET_KEYS.includes(item.key) ? this._look.get_string('preset') : null;
+            if (preset !== null) this._look.set_string('preset', 'custom');
+            this._undo.push(() => { store.write(before); if (preset !== null) this._look.set_string('preset', preset); });
+            this._applyLook();
+        });
+        return {end: control.actor, step: control.step};
+    }
+
     _select(index, {instant = false, scroll = true} = {}) {
-        this._hint.text = hint(undefined);
         if (!this._rows.length || index < 0) { this._selected = 0; return; }
         const from = this._keys[this._selected] ?? null;
         this._selected = index;
-        const sel = this._results[index];
-        this._hint.text = hint(sel && {title: sel.title, permission: this._registry.get(sel.action)?.permission});
         // The old row fades out while the new one fades in (springs, no layout change); a rebuilt list lights its row at once.
         this._motion.select(instant ? null : from, this._keys[index] ?? null, instant);
         this._drawMotion();
         const adj = this._scroll.vadjustment ?? this._scroll.get_vscroll_bar?.().adjustment;
         const row = this._rows[this._selected];
         if (scroll && adj && row) {
-            const y = row.get_allocation_box().y1, h = row.get_height();
-            if (y < adj.value) adj.value = y - 30; else if (y + h > adj.value + adj.page_size) adj.value = y + h - adj.page_size + 8;
+            const y = this._top(row), h = row.get_height();
+            if (y - FADE < adj.value) adj.value = y - FADE - 2; else if (y + h + FADE > adj.value + adj.page_size) adj.value = y + h - adj.page_size + FADE;
         }
     }
 
     _onKey(event) {
         const intent = keyIntent(event.get_key_symbol(), (event.get_state() & Clutter.ModifierType.CONTROL_MASK) !== 0);
         if (!intent) return Clutter.EVENT_PROPAGATE;
+        const go = dir => this._select(move(this._selected, this._lines.map(l => l.length), dir));
         switch (intent.type) {
-        case 'close': this._close(); break;
-        case 'next': this._select(move(this._selected, 1, this._rows.length)); break;
-        case 'previous': this._select(move(this._selected, -1, this._rows.length)); break;
-        case 'quick': this._activate(this._results[intent.index]); break;
+        case 'close': this._back(); break;
+        case 'down': case 'up': case 'next': case 'prev': go(intent.type); this._browsing = true; break;
+        case 'left': case 'right': {
+            // The text's own keys. A line of tiles takes them, and a row that can be changed once the arrows are in the list, or at the text's end, where Right has nowhere to go.
+            if (this._results[this._selected]?.per) { go(intent.type); break; }
+            const step = this._rows[this._selected]?._step, atEnd = [-1, this._entry.get_text().length].includes(this._entry.clutter_text.get_cursor_position());
+            if (!step || !(this._browsing || (intent.type === 'right' && atEnd))) return Clutter.EVENT_PROPAGATE;
+            this._browsing = true;
+            step(intent.type === 'right' ? 1 : -1);
+            break;
+        }
+        case 'undo': {
+            const back = this._undo.pop();
+            if (!back) return Clutter.EVENT_PROPAGATE;
+            Promise.resolve(back()).then(() => { if (this._live()) { this._applyLook(); this._refresh(); } });
+            break;
+        }
+        case 'quick': { const rows = this._results.filter(r => !r.per); this._activate((rows.length ? rows : this._results)[intent.index]); break; }
         case 'activate': this._activate(this._results[this._selected]); break;
         }
         return Clutter.EVENT_STOP;

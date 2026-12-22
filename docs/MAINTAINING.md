@@ -54,20 +54,31 @@ control/src/catalog.ts     generated: every setting (key, type, range, default, 
 control/src/types.ts       what an item is
 control/src/logic.ts       pure: search, dependencies, shortcut conflicts (tested with node)
 control/src/store.ts       bindings: one per key, per dictionary field (rounded corners) or per shadow; reset, isDefault, subscribe
+control/src/pageMap.ts     pure: the five parts, the pages that are more than settings, and every name a page ever had
+control/src/deskMap.ts     pure: where each part stands on the small desk, from the settings
 control/src/components.ts  SettingsRow, SettingsSwitch/Slider/Stepper/Select/Text, ColorPicker, ShortcutRecorder, ResetControl,
-                           SettingsSection, AdvancedDisclosure, SettingsSearch, PreviewPanel
+                           SettingsSection, SettingsSearch, spinRow, and askFirst (what takes something away asks first)
 control/src/previews.ts    the drawings (Look, Dock, Windows)
-control/src/pages.ts       the Model (bindings, dependencies, conflicts) and the pages
-control/src/window.ts      the window: sidebar, search, stack, banner, keyboard shortcuts
+control/src/pages.ts       the Model (bindings, dependencies, conflicts) and its rows
+control/src/desk.ts        the first page: a small desk to click, the chosen part's name and its four most used settings
+control/src/listPage.ts    every setting of a part (or of all), in titled cards: search, All / Changed, Nearby
+control/src/window.ts      the window: header with search and undo, stack, banner, keyboard shortcuts
 ```
 
 - **One owner per setting.** Look writes opacity, blur, blur strength, tint and accent; the island, dock and windows copy them
   (`niroSync.ts`). Their copies are shown as "Change in Look", never as a second control.
+- **One home per setting.** The five parts are Dock, Island, Look, Windows and Search; a setting stands in one group of one part, and the
+  group "Most used" is the four the first page shows. `tests/island/pageMap.test.js` fails if a setting has no home or two.
+- **Names of pages.** A link (`niro-control --page`, the `open-page` action, Search, a notification) names a page of `pageMap.ts`. A page
+  that is renamed or moved keeps its old name there: the same test opens every name there ever was.
 - **Adding a setting:** add the key to its schema, then `make catalog`. Give it a group in `island_group` / `dock_group` in the
   script if the default grouping is wrong. `make test` fails if the catalog and the CSV drift or a setting has no binding.
 - **Dependencies** (a control greyed out while another is off) are the `DEPENDS` table in the script.
-- **Looking at it:** `NIRO_PAGE=dock`, `NIRO_SEARCH=blur` and `NIRO_SCHEME=light` open the panel on a page, a search or the other
+- **Looking at it:** `NIRO_PAGE=dock` (`dock-all`: its settings), `NIRO_SEARCH=blur` and `NIRO_SCHEME=light` open the panel on a page, a search or the other
   appearance (`gjs -m control/build/niro-control.js`).
+- **One measure for every page:** 16 px of window at the left, right, top and bottom; 12 under the header, under a heading and between
+  cards; 18 between sections; 12 inside a card; what stands in a row is centred. A bare pictogram at the end of a line stands on the same edge
+  as a switch. `controlUi.test.js` measures the widgets of every page and fails when left and right differ.
 - **Tests:** `tests/island/controlLogic.test.js` (catalog, search, conflicts), `tests/gjs/controlUi.test.js` (every setting binds,
   writes, reads back and resets against real schemas; with a display, every setting has a row and no raw HTML entity is shown).
 
@@ -92,14 +103,14 @@ searched when the query starts with `clip`. The registry is also on the session 
 A shortcut or script can run one with `gdbus call --session --dest org.niro.Search --object-path /org/niro/Search --method
 org.niro.Search.RunAction profile.apply '{"id":"gaming"}'`. The island's assistant (Rust) does not call it yet.
 
-## Home and the two modes
+## About and the two modes
 
-Home (`homePage.ts`) only reads. Simple/Advanced (`Model.setMode`) hides the Advanced groups and shows a hint with their count;
-it saves to `ui.json` in the config folder and never writes a setting. Search results show every setting in both modes.
+About (`homePage.ts`) only reads. Simple/Advanced (`Model.setMode`) stands there: Advanced adds the keys, exact values and diagnostics.
+Every setting is there in both modes. It saves to `ui.json` in the config folder and never writes a setting.
 
 ## Settings health and dependency rules
 
-Home shows a Settings Health group (`control/src/health.ts`, pure and tested; `homePage.ts` gathers the facts). A row is healthy only when it was checked: an unanswered question (GNOME Shell did not report extension states, the session bus did not answer) is "unavailable", never a green tick.
+About shows a Health group (`control/src/health.ts`, pure and tested; `homePage.ts` gathers the facts). A row is healthy only when it was checked: an unanswered question (GNOME Shell did not report extension states, the session bus did not answer) is "unavailable", never a green tick.
 
 A dependency rule in `scripts/control-panel-items.py` (`DEPENDS`) greys a row out when its controlling setting is off. A rule stays only where the extension's code ties the two together; each was audited against the code and the ones with no support were dropped (reasons are in the comment above `DEPENDS`). A rule that is only reasoned from the wiring goes in `UNVERIFIED`: the panel shows it as a hint and it never disables a row or adds a "no effect" note. Adding a rule: find the line of code that reads the dependent setting only when the controlling one holds, then add the rule; if you cannot, add it to `UNVERIFIED`.
 
@@ -119,7 +130,7 @@ A dependency rule in `scripts/control-panel-items.py` (`DEPENDS`) greys a row ou
 `control/src/appearanceTokens.ts` (pure, tested) defines the panel's look as three layers, and `window.ts` loads its `stylesheet()` at a priority above the user's own `~/.config/gtk-4.0/gtk.css` (that file can carry a whole-desktop GTK theme that would otherwise repaint the panel with opaque backgrounds and a fixed text colour):
 
 1. glass: the window's own background. The only layer that follows Look > Opacity (and the Look tint in the dark scheme).
-2. surfaces: sidebar, content, groups, raised things: fixed alphas, high enough to carry text over any wallpaper.
+2. surfaces: cards, fields, buttons, raised things: fixed alphas, high enough to carry text over any wallpaper.
 3. foreground: text and dividers: fixed colours. Nothing sets `opacity` on a container; libadwaita's dimming of secondary text (an `opacity`) is replaced by a colour, because opacity over glass dims the text with it.
 
 The shell's blur extension used to fade whole windows by the Look opacity; the panel (`org.niro.Control`) is now exempt (it still gets the blur behind it) because it paints its own glass. That change is in `shell/blur/components/applications/index.js` and loads at the next login.
@@ -249,7 +260,7 @@ Commands: `state`, `layouts`, `apply <layout> [--workspace N] [--monitor N]`, `c
 
 ### The panel's Tiling module
 
-`control/src/tilingPage.ts`, in the sidebar as "Tiling": Overview (switch, layout, workspace, monitors, windows, session; a banner when the session is not GNOME),
+`control/src/tilingPage.ts`, opened from Windows ("Layouts, monitors and window groups"): Overview (switch, layout, workspace, monitors, windows, session; a banner when the session is not GNOME),
 Layouts (ten cards, each with a diagram drawn from `arrange()`, and "Apply to": all workspaces, the active one, or a monitor), Workspaces and Monitors
 (a layout for each, "Default" clears it; both follow the shell every 1.5 s while shown, so a hotplug shows), Window Rules (list, add form with a picker of the open windows'
 classes), Appearance (gaps, animation, corner radius, opacity, shadow; there is no border setting because GNOME draws none and the tiling adds none), Shortcuts (the
@@ -280,13 +291,13 @@ Kaomoji are laid out two to a row, in a text font, in wide buttons. `tests/islan
 The Usage page (`shell/island/src/pages/usage.ts`, 226 px tall, shortcut Super+Alt+U) shows every provider at once, a column each in the order Claude, DeepSeek, ChatGPT, opencode, Grok (equal columns, up to five), with nothing to scroll or page through: the name and plan, up to three limits (name and share, a bar, when it starts over) and at the foot when it was read or what is wrong. DeepSeek's column says the balance in words.
 
 `crates/island-daemon/src/usage.rs` reads each provider where its own tool does: Claude with Claude Code's sign-in, ChatGPT (Plus or Pro; the 5-hour and weekly limits) with
-Codex's sign-in (`codex login`, "Sign in with ChatGPT"; the plan name comes from the answer, so Plus shows as Plus), Grok with its CLI's. **DeepSeek** has no sign-in: its
+Codex's sign-in (`codex login`, "Sign in with ChatGPT"; the one renewed last of `~/.codex` and Orca's `~/.config/orca/codex-accounts/*/home`; the plan name comes from the answer, so Plus shows as Plus), Grok with its CLI's. **DeepSeek** has no sign-in: its
 card shows the balance left on an API account (`GET https://api.deepseek.com/user/balance`, `Authorization: Bearer <key>`; a balance in each currency, topped up and
 granted, "too low to call the API" when `is_available` is false), no bars, as there are no limits. The key is in `~/.config/niro/deepseek-api-key` (mode 600, one line, written by the
-panel's Island > AI Usage > Connections) or in `DEEPSEEK_API_KEY`; it is never in dconf, never logged and never sent to the page. `usage-deepseek` is off by default (it would be a card
+panel's Island > Sign in to each AI) or in `DEEPSEEK_API_KEY`; it is never in dconf, never logged and never sent to the page. `usage-deepseek` is off by default (it would be a card
 nobody asked for); saving a key turns it and `usage-enabled` on. With the switch on and no key, the card says where to put it. The balance is asked every ten minutes and when the page opens
 (at most every two). **opencode** (the Go plan) is read with the plan's API key, the `opencode-go` entry of opencode's own `auth.json` (`opencode auth login`; `assistant::opencode_go_key`): `GET https://opencode.ai/zen/go/v1/usage` with `Authorization: Bearer <key>` answers `{usage: {rolling, weekly, monthly: {status, percent, resetsAt}}}`, shown as "5 hours", "Week" and "Month". opencode documents no usage service (its console shows the limits): this is the request other tools make, taken from their documentation, never tried here against a real Go plan (this computer has none), so a different answer is shown as "could not read opencode's limits" and the last numbers stay. `usage-opencode` is on by default and the card shows only with that key. The key is never logged or sent to the page. Backs off as Claude's reads do.
-The panel's "Connections" group (`control/src/aiConnections.ts`) says, for each AI, whether its sign-in is found and how to make one. Tested by Rust tests (the
+The panel's "AI connections" page (`control/src/aiConnections.ts`) says, for each AI, whether its sign-in is found and how to make one. Tested by Rust tests (the
 parsing, and the HTTP request against a local server, including 401, 500, a non-JSON answer and no network) and by `tests/gjs/aiConnections.test.js`.
 
 ## Agent alerts: Claude Code, Codex, opencode

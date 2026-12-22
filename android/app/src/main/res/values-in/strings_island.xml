@@ -3,7 +3,7 @@
 <resources>
     <string name="island_on_top">Niro: island di atas bilah status</string>
     <string name="island_on_top_about">Menggambar Dynamic Island di atas bilah status, sehingga ikon yang tertutup tidak terlihat dan pil menerima ketukan Anda. Tidak dipakai untuk hal lain: Niro tidak meminta Android menunjukkan isi layar, apa yang Anda ketik, atau apa yang Anda lakukan di aplikasi lain.</string>
-    <string name="set_title">Dynamic Island</string>
+    <string name="set_title">Island</string>
     <string name="set_back">Kembali</string>
     <string name="set_sec_preview">Pratinjau</string>
     <string name="set_preview_note">Ketuk untuk melihatnya di island asli selama beberapa detik.</string>
@@ -26,18 +26,16 @@
     <string name="set_mode_off">Mati</string>
     <string name="set_need_listener">Izinkan akses notifikasi</string>
     <string name="set_need_overlay">Izinkan tampil di atas aplikasi lain</string>
-    <string name="set_sec_appearance">Tampilan</string>
+    <string name="set_sec_appearance">Tampilan dan posisi</string>
     <string name="set_place">Posisi dan ukuran</string>
     <string name="set_matching">Samakan dengan status bar</string>
     <string name="set_own">Island bawaan ponsel</string>
     <string name="set_own_sub">HyperOS yang menggambar, bukan Niro</string>
-    <string name="set_always">Selalu tampil</string>
+    <string name="set_always">Tampilkan terus</string>
     <string name="set_below">Di bawah status bar</string>
     <string name="set_over">Di atas status bar</string>
     <string name="set_over_sub">Layanan aksesibilitas; tidak membaca isi layar</string>
-    <string name="set_sec_interaction">Interaksi</string>
     <string name="set_haptics">Getaran</string>
-    <string name="set_sec_activities">Aktivitas</string>
     <string name="set_shown">Yang ditampilkan island</string>
     <string name="set_count">%1$d dari %2$d</string>
     <string name="set_msg_buttons">Tombol di pesan</string>
@@ -45,7 +43,7 @@
     <string name="set_notif_note">Kode tetap disamarkan, dan aplikasi bank tetap tidak tampil, apa pun pilihannya.</string>
     <string name="set_charge_reminder">Pengingat daya</string>
     <string name="set_charge_note">Memberi tahu saat baterai mencapainya. Niro tidak bisa menghentikan pengisian: cabut sendiri.</string>
-    <string name="set_sec_behavior">Perilaku</string>
+    <string name="set_sec_behavior">Kapan menyingkir</string>
     <string name="set_fullscreen">Saat layar penuh</string>
     <string name="set_fullscreen_note">Saat aplikasi menyembunyikan status bar, island menampilkan:</string>
     <string name="set_cameras">Menyingkir saat kamera aktif</string>
@@ -56,14 +54,13 @@
     <string name="set_start">Mulai</string>
     <string name="set_stop">Berhenti</string>
     <string name="set_apps">Aplikasi</string>
-    <string name="set_apps_all">Semua</string>
-    <string name="set_apps_off">%d mati</string>
+    <string name="set_apps_all">Semua boleh memakai island</string>
+    <string name="set_apps_off">%d tidak memakai island</string>
     <string name="set_apps_note">Mati: notifikasi aplikasi itu tidak tampil di island. Aplikasi bank mati sejak awal. Sentuh lama sebuah aplikasi untuk memilih isi notifikasinya yang tampil.</string>
     <string name="set_banners">Banner ponsel</string>
     <string name="set_banners_sub">Banner bawaan ponsel mengulang hal yang sama</string>
     <string name="set_banners_note">Android hanya mengizinkan ini setelah satu perintah dari komputer, sekali saja:</string>
     <string name="set_copy">Salin perintah</string>
-    <string name="set_sec_try">Coba</string>
     <string name="set_samples">Contoh notifikasi</string>
     <string name="set_samples_note">Masing-masing notifikasi asli milik Niro. Niro menepi, lalu notifikasi datang.</string>
     <string name="smp_message">Pesan dengan balasan</string>
@@ -74,7 +71,7 @@
     <string name="smp_route">Rute</string>
     <string name="smp_song">Lagu</string>
     <string name="smp_order">Pesanan, tahap demi tahap</string>
-    <string name="set_sec_system">Sistem</string>
+    <string name="set_sec_system">Bantuan dan izin</string>
     <string name="set_stops">Jika island berhenti</string>
     <string name="set_stops_note">Beberapa ponsel menghentikan aplikasi yang dianggap diam. Izinkan Niro berjalan di latar belakang (Autostart, tanpa batas baterai).</string>
     <string name="set_app_info">Info aplikasi</string>
@@ -261,4 +258,16 @@
     <string name="steps_denied">Health Connect tidak mengizinkan membaca langkah</string>
     <string name="steps_privacy">Langkah: Niro membaca jumlah hari ini dari Health Connect di ponsel ini untuk ditampilkan di island. Tidak pernah dikirim, disimpan, atau dicatat.</string>
     <string name="sample">Contoh</string>
+    <string name="set_always_sub">Tetesan kosong saat tidak ada apa-apa</string>
+    <string name="set_nights">Tenang di malam hari</string>
+    <string name="set_nights_sub">Hanya panggilan dan timer, 22:00 sampai 06:00</string>
+    <string name="set_computer">Komputer Anda</string>
+    <string name="set_computer_on">Terhubung</string>
+    <string name="set_computer_off">Tidak terhubung</string>
+    <string name="set_movement">Gerakan</string>
+    <string name="set_full">Penuh</string>
+    <string name="set_calm">Tenang</string>
+    <string name="set_full_sub">Membesar dan bergeser</string>
+    <string name="set_calm_sub">Langsung berubah</string>
+    <string name="set_drag">Geser ke tempatnya</string>
 </resources>

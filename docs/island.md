@@ -400,6 +400,8 @@ waits longer each time. It never signs in or refreshes a sign-in itself, and
 with usage turned off it asks nothing at all. When ChatGPT can't be asked
 (offline, or Codex's sign-in ran out), its numbers come from Codex's own
 logs, as of your last use of Codex.
+With Codex accounts in Orca, whose terminals keep a Codex home of their own,
+Island uses whichever sign-in was renewed last, theirs or `~/.codex`.
 
 **AI agents.** Island connects to Claude Code and Codex when it finds them,
 also when you install one later, and says so once. It adds its hooks to

@@ -32,6 +32,10 @@ const Meter = GObject.registerClass(class Meter extends St.Widget {
         this.add_child(this._fill);
     }
 
+    get share() {
+        return this._share;
+    }
+
     set share(share) {
         share = Math.max(0, Math.min(1, share));
         if (Math.abs(share - this._share) < 0.004)
@@ -54,13 +58,23 @@ const Meter = GObject.registerClass(class Meter extends St.Widget {
 function makeCard(name) {
     const box = new St.BoxLayout({...VERTICAL, style_class: 'island-sys-card', x_expand: true, y_expand: true});
     box.add_child(label(name, 'island-sys-name', {x_align: Clutter.ActorAlign.START}));
-    const value = label('–', 'island-sys-value', {x_align: Clutter.ActorAlign.START});
-    box.add_child(value);
+    const value = label('–', 'island-sys-value');
+    const unit = label('', 'island-sys-unit', {y_align: Clutter.ActorAlign.END});
+    // What the card has to spare goes round the reading, so the first and last lines stand as far from its edges.
+    const reading = new St.BoxLayout({x_align: Clutter.ActorAlign.START, y_expand: true, y_align: Clutter.ActorAlign.CENTER});
+    reading.add_child(value);
+    reading.add_child(unit);
+    box.add_child(reading);
     const meter = new Meter();
     box.add_child(meter);
     const detail = label('', 'island-sys-detail', {x_align: Clutter.ActorAlign.START});
     box.add_child(detail);
-    return {box, value, meter, detail};
+    return {box, value, unit, meter, detail};
+}
+
+function show(cell, number, unit = '') {
+    cell.value.text = String(number);
+    cell.unit.text = unit;
 }
 
 /** One direction of the network: an arrow and its name, and the speed. */
@@ -108,10 +122,6 @@ class SystemPage extends Page {
         this._sample();
     }
 
-    get minHeight() {
-        return SYSTEM_HEIGHT;
-    }
-
     onActivate() {
         this._tick();
     }
@@ -144,7 +154,7 @@ class SystemPage extends Page {
             const dIdle = idle - this._cpuPrev.idle;
             if (dTotal > 0) {
                 const usage = 1 - dIdle / dTotal;
-                this._cells.cpu.value.text = `${Math.round(usage * 100)}%`;
+                show(this._cells.cpu, Math.round(usage * 100), '%');
                 this._cells.cpu.meter.share = usage;
                 this._cells.cpu.detail.text = this._threads ? `${this._threads} threads` : 'Processor';
             }
@@ -161,17 +171,17 @@ class SystemPage extends Page {
         }
         if (info.MemTotal) {
             const used = info.MemTotal - (info.MemAvailable ?? info.MemFree);
-            this._cells.mem.value.text = `${(used / 1048576).toFixed(1)} GB`;
+            show(this._cells.mem, (used / 1048576).toFixed(1), 'GB');
             this._cells.mem.detail.text = `of ${(info.MemTotal / 1048576).toFixed(0)} GB`;
             this._cells.mem.meter.share = used / info.MemTotal;
         }
         if (info.SwapTotal) {
             const used = info.SwapTotal - info.SwapFree;
-            this._cells.swap.value.text = `${(used / 1048576).toFixed(1)} GB`;
+            show(this._cells.swap, (used / 1048576).toFixed(1), 'GB');
             this._cells.swap.detail.text = `of ${(info.SwapTotal / 1048576).toFixed(0)} GB`;
             this._cells.swap.meter.share = used / info.SwapTotal;
         } else {
-            this._cells.swap.value.text = 'Off';
+            show(this._cells.swap, 'Off');
             this._cells.swap.detail.text = 'No swap';
             this._cells.swap.meter.share = 0;
         }
@@ -179,14 +189,14 @@ class SystemPage extends Page {
 
     _sampleTemp() {
         if (!this._tempPath) {
-            this._cells.temp.value.text = 'n/a';
+            show(this._cells.temp, 'n/a');
             this._cells.temp.detail.text = 'No sensor';
             return;
         }
         const celsius = Number(readText(this._tempPath)) / 1000;
         if (!Number.isFinite(celsius) || celsius <= 0)
             return;
-        this._cells.temp.value.text = `${Math.round(celsius)}°C`;
+        show(this._cells.temp, Math.round(celsius), '°C');
         this._cells.temp.detail.text = 'Processor';
         // Bar: 30 °C empty to 95 °C full.
         this._cells.temp.meter.share = (celsius - 30) / 65;
@@ -195,7 +205,7 @@ class SystemPage extends Page {
     async _sampleGpu() {
         const cell = this._cells.gpu;
         if (!this._gpu) {
-            cell.value.text = 'n/a';
+            show(cell, 'n/a');
             cell.detail.text = 'AMD and NVIDIA only';
             return;
         }
@@ -206,7 +216,7 @@ class SystemPage extends Page {
         this._gpuBusy = false;
         if (!reading)
             return;
-        cell.value.text = `${Math.round(reading.busy * 100)}%`;
+        show(cell, Math.round(reading.busy * 100), '%');
         cell.meter.share = reading.busy;
         cell.detail.text = reading.temp ? `${Math.round(reading.temp)}°C` : 'Graphics';
     }

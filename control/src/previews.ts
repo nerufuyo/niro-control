@@ -21,8 +21,8 @@ function roundRect(cr, x: number, y: number, w: number, h: number, r: number) {
 
 /** A wallpaper-ish backdrop: a diagonal gradient and a few soft shapes, so glass has something to show through. */
 function wallpaper(cr, w, h, softness = 0) {
-    set(cr, [0.17, 0.12, 0.33]); cr.paint();
-    const shapes = [[0.2, 0.3, 0.28, [0.85, 0.35, 0.25]], [0.75, 0.25, 0.22, [0.3, 0.55, 0.9]], [0.6, 0.85, 0.3, [0.9, 0.7, 0.3]]];
+    set(cr, [0.10, 0.27, 0.30]); cr.paint();
+    const shapes = [[0.2, 0.3, 0.28, [0.15, 0.48, 0.51]], [0.75, 0.25, 0.22, [0.93, 0.65, 0.36]], [0.6, 0.85, 0.3, [0.71, 0.27, 0.17]]];
     for (const [x, y, r, c] of shapes) {
         set(cr, c, 0.85 * (1 - softness * 0.6));
         cr.arc(x * w, y * h, r * Math.min(w, h) * (1 + softness * 0.4), 0, 2 * Math.PI); cr.fill();
@@ -77,7 +77,7 @@ export function dockPreview(read) {
     const state = {hover: null, scales: new Array(N).fill(1)};
     const geometry = (w, h) => {
         const bar = read('dock.dock-style') === 1, icon = read('dock.icon-size') ?? 48;
-        const pos = bar ? 0 : read('dock.dock-position') ?? 0, size = (bar ? Math.min(icon, 24) : icon) * 0.62, gap = 7 * 0.8, pad = 9;
+        const pos = bar ? 0 : read('dock.dock-position') ?? 0, size = (bar ? Math.min(icon, 24) : icon) * 0.62, gap = (8 + (read('dock.icon-spacing') ?? 0)) * 0.62, pad = 9;
         const vertical = pos === 1 || pos === 2;
         const apps = read('dock.show-applications-button') ? 1 : 0;
         const count = N + apps;
@@ -104,7 +104,7 @@ export function dockPreview(read) {
         const dx = g.bar ? 0 : g.vertical ? (g.pos === 1 ? 10 : w - g.depth - 10) : start;
         const dy = g.vertical ? start : (g.pos === 3 ? 10 : h - g.depth - (g.bar ? 0 : 10));
         const dw = g.bar ? w : g.vertical ? g.depth : g.length, dh = g.vertical ? g.length : g.depth;
-        const radius = g.bar ? 0 : (read('dock.dock-border-radius') ?? 16) * 0.8;
+        const radius = g.bar ? 0 : (read('dock.dock-border-radius') ?? 20) * 0.62;
         cr.save(); roundRect(cr, dx, dy, dw, dh, radius); cr.clip();
         if (read('dock.dock-blur-enabled')) wallpaper(cr, w, h, 0.9);
         set(cr, tint, opacity); cr.paint(); cr.restore();

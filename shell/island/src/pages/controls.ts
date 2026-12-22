@@ -150,6 +150,11 @@ class ControlsPage extends Page {
         const watched = [[audio, audio.connect('changed', redraw)], [this._brightness, this._brightness.connect('changed', redraw)],
             [this._bluetooth, this._bluetooth.connect('changed', redraw)], [this._wifi, this._wifi.connect('changed', redraw)]];
         this.connect('destroy', () => {
+            // One this computer lacks is in no row, so nothing else ends it.
+            for (const item of this._tiles.values()) {
+                if (!item.get_parent())
+                    item.destroy();
+            }
             // The mixer may be gone (and its signals with it) before the page: the island ends its parts in its own order.
             for (const [source, id] of watched) {
                 try {
@@ -161,10 +166,6 @@ class ControlsPage extends Page {
             this._settingIds?.forEach(([settings, id]) => settings.disconnect(id));
         });
         this._sync();
-    }
-
-    get minHeight() {
-        return CONTROLS_HEIGHT;
     }
 
     onActivate() {
@@ -217,7 +218,7 @@ class ControlsPage extends Page {
     _buildQuick() {
         const box = new St.BoxLayout({style_class: 'island-ctl-quick', x_expand: true, y_expand: true});
 
-        const sliders = new St.BoxLayout({...VERTICAL, style_class: 'island-ctl-sliders', x_expand: true});
+        const sliders = this._sliders = new St.BoxLayout({...VERTICAL, style_class: 'island-ctl-sliders', x_expand: true});
         this._volume = this._sliderCard('island-speaker-2-symbolic', () => this._audio.toggleMuted(),
             value => (this._audio.volume = value), {withDevice: true});
         this._mic = this._sliderCard('island-mic-symbolic', () => this._audio.toggleMicMuted(),
@@ -228,23 +229,25 @@ class ControlsPage extends Page {
         box.add_child(sliders);
 
         this._tiles = new Map();
-        // Equal tiles: a grid whose rows and columns share the room, three to a row.
-        const layout = new Clutter.GridLayout({column_homogeneous: true, row_homogeneous: true, column_spacing: 8, row_spacing: 8});
-        const grid = new St.Widget({style_class: 'island-ctl-grid', layout_manager: layout, y_expand: true});
-        const columns = [0, 0];
-        const add = (index, key, iconName, text, onClick, onMore) => {
-            const item = tile(iconName, text, onClick, onMore);
-            this._tiles.set(key, item);
-            layout.attach(item, columns[index]++, index, 1, 1);
-        };
-        add(0, 'wifi', 'island-wifi-symbolic', 'Wi-Fi', () => this._wifi.setEnabled(!this._wifi.enabled), () => this._show('wifi'));
-        add(0, 'bluetooth', 'island-bluetooth-symbolic', 'Bluetooth', () => this._bluetooth.setPowered(!this._bluetooth.powered),
+        // Two rows, each sharing the whole width among the tiles this computer has: one it lacks (Wi-Fi) leaves no hole.
+        const grid = new St.BoxLayout({...VERTICAL, style_class: 'island-ctl-grid', y_expand: true});
+        grid.layout_manager.homogeneous = true;
+        this._tileRows = [0, 1].map(() => {
+            const row = new St.BoxLayout({style_class: 'island-ctl-grid-row', x_expand: true, y_expand: true});
+            row.layout_manager.homogeneous = true;
+            grid.add_child(row);
+            return row;
+        });
+        this._grid = grid;
+        const add = (key, iconName, text, onClick, onMore) => this._tiles.set(key, tile(iconName, text, onClick, onMore));
+        add('wifi', 'island-wifi-symbolic', 'Wi-Fi', () => this._wifi.setEnabled(!this._wifi.enabled), () => this._show('wifi'));
+        add('bluetooth', 'island-bluetooth-symbolic', 'Bluetooth', () => this._bluetooth.setPowered(!this._bluetooth.powered),
             () => this._show('bluetooth'));
-        add(0, 'airplane', 'island-airplane-symbolic', 'Airplane', () => {
+        add('airplane', 'island-airplane-symbolic', 'Airplane', () => {
             run(`rfkill ${airplaneOn(radioOn) ? 'unblock' : 'block'} all`);
             this.later('airplane', 600, () => this._sync());
         });
-        add(0, 'record', 'island-record-symbolic', 'Record screen', () => toggleRecording(() => this._sync?.()));
+        add('record', 'island-record-symbolic', 'Record screen', () => toggleRecording(() => this._sync?.()));
         const notifications = settingsFor('org.gnome.desktop.notifications');
         const night = settingsFor('org.gnome.settings-daemon.plugins.color');
         const interfaceSettings = settingsFor('org.gnome.desktop.interface');
@@ -254,20 +257,20 @@ class ControlsPage extends Page {
                 this._settingIds.push([settings, settings.connect(`changed::${key}`, () => this._sync())]);
         };
         if (notifications) {
-            add(1, 'dnd', 'island-bell', 'Do Not Disturb', () => notifications.set_boolean('show-banners', !notifications.get_boolean('show-banners')));
+            add('dnd', 'island-bell', 'Do Not Disturb', () => notifications.set_boolean('show-banners', !notifications.get_boolean('show-banners')));
             watch(notifications, 'show-banners');
         }
         if (night) {
-            add(1, 'night', 'island-sunset-symbolic', 'Night Light', () => night.set_boolean('night-light-enabled', !night.get_boolean('night-light-enabled')));
+            add('night', 'island-sunset-symbolic', 'Night Light', () => night.set_boolean('night-light-enabled', !night.get_boolean('night-light-enabled')));
             watch(night, 'night-light-enabled');
         }
         if (interfaceSettings) {
-            add(1, 'dark', 'island-moon', 'Dark style', () => interfaceSettings.set_string('color-scheme',
+            add('dark', 'island-moon', 'Dark style', () => interfaceSettings.set_string('color-scheme',
                 interfaceSettings.get_string('color-scheme') === 'prefer-dark' ? 'default' : 'prefer-dark'));
             watch(interfaceSettings, 'color-scheme');
         }
         if (this._islandSettings) {
-            add(1, 'game', 'island-gamepad-symbolic', 'Game Mode',
+            add('game', 'island-gamepad-symbolic', 'Game Mode',
                 () => this._islandSettings.set_boolean('game-mode-now', !this._islandSettings.get_boolean('game-mode-now')));
             watch(this._islandSettings, 'game-mode-now');
         }
@@ -574,12 +577,27 @@ class ControlsPage extends Page {
         const game = Boolean(this._islandSettings?.get_boolean('game-mode-now'));
         this._tile('game', game, true, game ? 'On' : 'Off');
 
+        this._placeTiles();
+
         if (this._view === 'wifi')
             this._syncWifi();
         else if (this._view === 'bluetooth')
             this._syncBluetooth();
         else if (this._view === 'sound')
             this._syncSound();
+    }
+
+    /** The tiles this computer has, half to a row, and no empty half where there is no slider. */
+    _placeTiles() {
+        const cards = [this._volume, this._mic, this._screen];
+        this._sliders.visible = cards.some(({card}) => card.visible);
+        this._grid.x_expand = !this._sliders.visible;
+        const shown = [...this._tiles.values()].filter(item => item.visible);
+        const half = Math.ceil(shown.length / 2);
+        if (this._tileRows[0].get_n_children() === half && this._tileRows.flatMap(row => row.get_children()).every((item, i) => item === shown[i]))
+            return;
+        this._tileRows.forEach(row => row.remove_all_children());
+        shown.forEach((item, i) => this._tileRows[i < half ? 0 : 1].add_child(item));
     }
 
     _tile(key, on, visible, detail) {

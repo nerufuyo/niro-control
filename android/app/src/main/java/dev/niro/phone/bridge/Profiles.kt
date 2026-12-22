@@ -20,6 +20,9 @@ enum class Profile(val title: String, val about: String, val off: Set<Feature> =
     BATTERY("Battery saver", "No music, downloads or charging, and no empty pill.", setOf(MUSIC, PROGRESS, CHARGING), idle = false);
 
     companion object {
+        /** [chosen], or [SLEEP] while the nights are kept quiet: from 22:00 to 06:00. */
+        fun at(hour: Int, quietNights: Boolean, chosen: Profile) = if (quietNights && (hour >= 22 || hour < 6)) SLEEP else chosen
+
         fun named(name: String?) = entries.firstOrNull { it.name == name } ?: DEFAULT
     }
 }

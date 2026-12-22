@@ -10,7 +10,7 @@ export type Rect = {x: number; y: number; width: number; height: number};
 export type PlacementInput = {
     /** The part of the monitor Search is on that is usable (below the top bar, above any dock strut). */
     work: Rect;
-    /** Search's left edge and width on the stage, and the y it normally opens at (16% of the monitor). */
+    /** Search's left edge and width on the stage, and the y it normally opens at (a sixth of the monitor, less on a short one). */
     panelX: number;
     panelWidth: number;
     defaultY: number;
@@ -48,9 +48,9 @@ export function placeSearch(p: PlacementInput): Placement {
     const hit = Boolean(isl) && isl!.width > 0 && isl!.height > 0
         && overlap1d(p.panelX, p.panelX + p.panelWidth, isl!.x, isl!.x + isl!.width)
         && overlap1d(p.defaultY, p.defaultY + total, isl!.y, isl!.y + isl!.height + gap);
-    if (!hit) return {offset: 0, maxResults: wanted, collides: false};
-
     const bottomLimit = p.work.y + p.work.height;
+    if (!hit) return {offset: 0, maxResults: Math.min(wanted, Math.max(0, Math.floor(bottomLimit - p.defaultY - p.fixedHeight))), collides: false};
+
     let y = Math.max(p.defaultY, Math.ceil(isl!.y + isl!.height + gap));
     let results = wanted;
     if (y + p.fixedHeight + results > bottomLimit) {

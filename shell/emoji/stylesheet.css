@@ -1,31 +1,46 @@
 /* The toggle buttons for the categories */
 
 .emoji-tooltip {
-  background-color: rgba(30, 30, 33, 0.8);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  background-color: rgba(28, 28, 32, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   color: #fff;
-  border-radius: 6px;
-  padding: 4px 10px;
-  font-size: 13px;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
   z-index: 9999;
 }
 
 .EmojisCategory {
-  background-color: rgba(127, 127, 127, 0.2);
-  border-radius: 32px;
-  padding: 12px;
-  border: 1px solid rgba(127, 127, 127, 0.3);
+  background-color: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 10px;
 }
 
 .EmojisCategory:hover,
 .EmojisCategory:focus {
-  background-color: rgba(127, 127, 127, 0.35);
+  background-color: rgba(255, 255, 255, 0.28);
 }
 
 .EmojisCategory:active,
 .EmojisCategory:checked {
-  background-color: rgba(127, 127, 127, 0.5);
+  background-color: #E8472B;
+}
+
+.EmojisSearch {
+  background-color: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  caret-color: #ffffff;
+  border: none;
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 13px;
+}
+
+.EmojisSearch:focus {
+  box-shadow: inset 0 0 0 2px rgba(232, 71, 43, 0.7);
 }
 
 /* The actual emojis */
@@ -41,8 +56,8 @@
 
 .EmojisItemStyle:hover,
 .EmojisItemStyle:focus {
-  background-color: rgba(127, 127, 127, 0.35);
-  border-radius: 6px;
+  background-color: rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
 }
 
 .EmojisList {
@@ -80,5 +95,5 @@
 .EmojisGender:checked,
 .EmojisTone:active,
 .EmojisTone:checked {
-  border-radius: 6px;
+  border-radius: 8px;
 }

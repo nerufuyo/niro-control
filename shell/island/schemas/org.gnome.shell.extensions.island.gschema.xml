@@ -54,6 +54,16 @@
       <summary>How large the open island is</summary>
       <description>"standard": 600 px wide, its pages 150 px tall. "large": 720 px wide and every page 210 px tall, each laid out for the room (a larger cover, timer ring and month, more rows and cards); the type keeps its size.</description>
     </key>
+    <key name="beside-clock" type="s">
+      <choices>
+        <choice value="none"/>
+        <choice value="one"/>
+        <choice value="two"/>
+      </choices>
+      <default>'two'</default>
+      <summary>Circles beside the island</summary>
+      <description>What runs besides the thing the island shows (music, a timer, a call) gets a circle of its own beside it: two, one a side; one, on the right; or none, the second then shows inside the island.</description>
+    </key>
     <key name="clock-date" type="b">
       <default>false</default>
       <summary>The day beside the closed island's clock</summary>

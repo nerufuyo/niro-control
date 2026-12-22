@@ -118,6 +118,12 @@ class BridgeTest {
         assertNull(Live.turn("Wright Street"))
     }
 
+    @Test fun quietNightsSleepFromTenToSix() {
+        assertEquals(listOf(21, 22, 23, 0, 5, 6).map { Profile.at(it, true, Profile.WORK) },
+            listOf(Profile.WORK, Profile.SLEEP, Profile.SLEEP, Profile.SLEEP, Profile.SLEEP, Profile.WORK))
+        assertEquals(Profile.WORK, Profile.at(23, false, Profile.WORK))
+    }
+
     @Test fun noProfileSilencesCallsAndTheOnesThatQuietEverythingKeepTimers() {
         Profile.entries.forEach { assertTrue(it.title, IslandSettings.Feature.CALLS !in it.off) }
         listOf(Profile.GAMING, Profile.DRIVING, Profile.SLEEP, Profile.WORK, Profile.BATTERY).forEach { assertTrue(it.title, IslandSettings.Feature.TIMERS !in it.off) }

@@ -1,108 +1,104 @@
 menu,group,item,control,choices_or_range,default,help,key,id
-Look,Glass,Opacity,slider,0–100,58,"How see-through the glass is, from 0 (clear) to 100 (solid): the background material of the island, the dock, the search panel and the control panel.",opacity,niro.opacity
-Look,Glass,Blur,switch,,true,Frosted glass behind the dock and application windows.,blur,niro.blur
-Look,Glass,Blur strength,slider,0–100,60,"How strong the blur is: the blur radius behind windows and the Shell parts, and the dock.",blur-strength,niro.blur-strength
-Look,Tone,Accent colour,color,,#E8472B,"The accent of Niro's own surfaces: the island's highlights, the dock's running dots and the search panel's selection, and, with the top bar and menus…",accent,niro.accent
-Look,Tone,Surface tint,color,,#1C1C1E,The colour of the dark surfaces: the dock and the search panel.,tint,niro.tint
-Look,Universal Appearance,Enable system-wide appearance,switch,,true,"Off puts every part of Universal Appearance to rest: the panel, the GNOME Shell parts and the GTK theme integration go back to their own look.",universal-enabled,niro.universal-enabled
-Look,Universal Appearance,Appearance preset,select,Balanced / Crystal / Solid / Performance / Custom,balanced,"Balanced glass: subtle transparency, strong readability.",preset,niro.preset
-Look,Universal Appearance,Sidebar opacity,stepper,62–100,73,"How solid sidebars are over the glass, from 62 to 100.",sidebar-opacity,niro.sidebar-opacity
-Look,Universal Appearance,Content surface opacity,stepper,66–100,73,"How solid the main content area is over the glass, from 66 to 100.",content-opacity,niro.content-opacity
-Look,Universal Appearance,Elevated surface opacity,stepper,70–100,82,"How solid raised things (menus, popups, previews) are, from 70 to 100.",elevated-opacity,niro.elevated-opacity
-Look,Universal Appearance,Light or dark,select,System / Dark / Light,system,The scheme of the control panel.,color-scheme,niro.color-scheme
-Look,Schedule,"Light by day, dark by night",switch,,false,Switches GNOME between its light and dark style at the two times below.,theme-schedule,niro.theme-schedule
-Look,Schedule,Light from,text,,07:00,"The time the light style starts, as HH:MM (24 hours).",theme-light-from,niro.theme-light-from
-Look,Schedule,Dark from,text,,18:00,"The time the dark style starts, as HH:MM (24 hours).",theme-dark-from,niro.theme-dark-from
-Look,Schedule,Do Not Disturb on a schedule,switch,,false,"Hides notification banners from the first time below until the second, every day, and shows them again after.",dnd-schedule,niro.dnd-schedule
-Look,Schedule,Do Not Disturb from,text,,22:00,"The time banners are hidden from, as HH:MM (24 hours).",dnd-from,niro.dnd-from
-Look,Schedule,Do Not Disturb until,text,,07:00,"The time banners come back, as HH:MM (24 hours).",dnd-until,niro.dnd-until
-Search,Home Assistant,Home Assistant address,text,,,The address of your Home Assistant (http://homeassistant.local:8123).,ha-url,niro.ha-url
-Search,Window Switcher,Window switcher,shortcut,,[],"A shortcut that opens a switcher with a live picture of every window, most recently used first.",switcher-shortcut,niro.switcher-shortcut
-Search,Search Behaviour,Suggest a profile from the application in front,switch,,false,"When Search opens, offers one row that switches to a profile that fits the application in front (Gaming for a game launcher, Deep Work for a code…",adaptive-suggestions,niro.adaptive-suggestions
-Search,Search Behaviour,Watch for suggestions while you work,switch,,false,"Needs ""Suggest a profile from the application in front"".",adaptive-live,niro.adaptive-live
-Search,Search Behaviour,Ask before other programs use Search actions,switch,,false,"When on, a program that calls Search's actions over D-Bus (the voice assistant, a script) needs your permission for each kind of thing it does…",permissions-enforced,niro.permissions-enforced
-Search,System Experience,Keep secrets out of the clipboard history,switch,,false,"When on, Search checks the island's clipboard history about once a minute and removes unpinned text that looks like a password, a key, a token or a…",smart-clipboard,niro.smart-clipboard
-Search,System Experience,Forget unpinned clipboard items after,stepper,0–1440,0,"Needs ""Keep secrets out of the clipboard history"".",smart-clipboard-minutes,niro.smart-clipboard-minutes
-Search,System Experience,Apply notification rules,switch,,false,"When on, Search watches notifications as they arrive and keeps which application sent each one and how urgent it was (never the title or the text),…",notification-hub,niro.notification-hub
-Search,System Experience,Hide or silence notifications by rule,switch,,false,"Needs ""Apply notification rules"".",notification-hub-apply,niro.notification-hub-apply
-Search,System Experience,Record performance history,switch,,false,"When on, Search takes a reading of processor, memory, swap and load every 30 seconds (every 60 on battery) and keeps the last 360 in memory only.",perf-recording,niro.perf-recording
-Search,System Experience,Privacy overview in Search,switch,,false,"When on, ""privacy"" in Search says whether the microphone, the camera or the screen is in use now and by which application, as far as GNOME lets Niro…",privacy-dashboard,niro.privacy-dashboard
-Search,System Experience,Remember privacy events,switch,,false,"Needs ""Privacy overview in Search"".",privacy-history,niro.privacy-history
-Search,System Experience,Audio router actions,switch,,false,"When on, Search can list sound outputs and playing applications (""audio devices"", ""audio streams""), set one application's volume and move its sound…",audio-router,niro.audio-router
-Search,System Experience,On-screen display action,switch,,false,"When on, the hud action shows a short message and level (volume, brightness, battery or your own) in GNOME's own on-screen display, so macros and…",universal-hud,niro.universal-hud
-Search,System Experience,Shelf collections,switch,,false,"When on, Search can keep named collections of references (file paths, web addresses, short text) in a private file under your Niro Control settings.",shelf-collections,niro.shelf-collections
-Search,System Experience,Widgets in Search,switch,,false,"When on, Search can list the built-in widgets (processor, memory, load, battery) and show their current values from one reading shared with the…",widgets-in-search,niro.widgets-in-search
-Search,System Experience,Tell Niro Flow about desktop events,switch,,false,"When on, Search tells the Niro Flow service (in the island daemon) when the workspace changes, a monitor is plugged or unplugged, a profile is…",flow-events,niro.flow-events
-Search,Search Behaviour,Tools above applications,switch,,true,"Search shows what it works out itself (a password, a UUID, a hash, a date) above matching applications.",tools-above-apps,niro.tools-above-apps
-Search,Search Behaviour,World clock cities,text,,"jakarta, tokyo, london, new york, sydney","The cities Search shows for ""world"", separated by commas (up to eight).",world-clock-cities,niro.world-clock-cities
-Search,Search Behaviour,Language of Search answers,select,English / Indonesian,english,"The language of dates, weather and times that Search works out.",search-language,niro.search-language
-Search,Search Behaviour,Weather days,stepper,1–7,3,How many days of forecast Search shows for a city (1 to 7).,weather-days,niro.weather-days
-Search,Search Behaviour,"Processes ""kill"" never offers",text,,,"Names of programs, separated by commas, that Search never offers to stop, besides the desktop itself and the system, which are always left out.",kill-protected,niro.kill-protected
-Search,Screenshots,Snips kept in the history,stepper,5–200,30,How many screenshots the history keeps when it is on (5 to 200); the oldest go first.,snip-history-keep,niro.snip-history-keep
-Search,Screenshots,Keep a history of snips,switch,,false,"Keeps the last 30 screenshots taken with Niro Snip in your data folder (niro-snip/history), so Search can open them again with ""snips"".",snip-history,niro.snip-history
-Search,Screenshots,Upload address,text,,,An address (https://…) that accepts a PNG sent as a POST; Niro Snip then offers an Upload button and copies the answer (usually a link).,snip-upload-url,niro.snip-upload-url
-Look,Universal Appearance,Performance mode,switch,,false,Fewer effects for battery and weaker hardware: the blur is left out and surfaces are more solid.,performance-mode,niro.performance-mode
-Look,Universal Appearance,Apply to GNOME Shell parts,switch,,true,"The island, the dock and the search panel follow the shared look.",affect-shell,niro.affect-shell
-Look,Universal Appearance,Apply to GTK applications,switch,,true,"Used by the GTK theme integration (installed from Compatibility, never without your consent) and by the control panel.",affect-gtk,niro.affect-gtk
-Look,Universal Appearance,Window-level effects for other applications,switch,,false,"Whole-window transparency for applications that cannot be styled from inside (browsers, Electron, Qt).",affect-thirdparty,niro.affect-thirdparty
-Look,Universal Appearance,Safe mode,switch,,false,"Solid surfaces and no compositor effects, whatever else is set.",safe-mode,niro.safe-mode
-Look,Universal Appearance,Per-application rules (JSON),textarea,,{},"The per-application rules of the Compatibility page, as JSON keyed by application id: mode inherit, exclude or fade.",app-rules,niro.app-rules
-Look,Universal Appearance,Old whole-window fade for every application,switch,,false,"Warning: this fades the whole window, so text, icons and controls lose opacity with the background.",legacy-global-fade,niro.legacy-global-fade
-Look,Universal Appearance,"Style the top bar, menus, notifications, Quick Settings and Overview",switch,,false,"Turns the blur extension's panel, Overview and popup blur on, in step with the shared look (strength, safe mode, performance mode).",shell-surfaces,niro.shell-surfaces
-Search,Screenshots,Snip shortcut,shortcut,,['<Super><Shift>s'],Takes a screenshot and opens it for marking up (Niro Snip).,snip-shortcut,niro.snip-shortcut
-Search,Application Search,Search shortcut,shortcut,,['<Super>space'],Opens the application search.,search-shortcut,niro.search-shortcut
-Island,Pages and Features,Open the applications that were open at the next login,switch,,true,"The open applications and where their windows are are remembered, and opened again at the next login (a reboot, a logout), a few seconds after the…",restore-session,island.restore-session
-Island,Pages and Features,Put the windows back where they were,switch,,true,"A restored application's first window goes back to its workspace, monitor, size and place.",restore-positions,island.restore-positions
-Island,Pages and Features,"Wait before restoring the session, in seconds",stepper,1–60,4,"How long after the session is up the applications are started again, so that what starts by itself is there first (1-60)",restore-session-delay,island.restore-session-delay
-Island,Pages and Features,Applications not to restore,list,,[],Desktop file ids (org.gnome.Nautilus.desktop) that are neither remembered nor opened again.,restore-session-exclude,island.restore-session-exclude
-Island,Appearance and Behavior,Take GNOME's top bar away,switch,,true,"With the island on, GNOME's own top bar is slid off the screen and the island stands alone at the top.",hide-top-bar,island.hide-top-bar
-Island,Appearance and Behavior,Top bar style,select,Glass / Black,glass,"“glass”: see-through, with no colour of its own, with the island as a black notch hanging from the top of the screen.",top-bar-style,island.top-bar-style
-Island,Appearance and Behavior,The island's look,select,Black / Glass,glass,black: Island's own black island.,island-theme,island.island-theme
-Island,Appearance and Behavior,How large the open island is,select,Standard / Large,standard,"""standard"": 600 px wide, its pages 150 px tall.",open-size,island.open-size
-Island,Appearance and Behavior,The day beside the closed island's clock,switch,,false,"""Fri 6"" before the time while the island shows the clock alone.",clock-date,island.clock-date
-Island,Appearance and Behavior,The island's clock,select,System / 24h / 12h,system,system: as GNOME's own clock is set.,clock-format,island.clock-format
-Island,Appearance and Behavior,Glass tint,slider,0–100,0,"With the Glass look: how dark the glass is, from 0 (clear, what is behind shows through) to 100 (dark frosted glass).",glass-tint,island.glass-tint
-Island,Appearance and Behavior,Top bar opacity,slider,0–100,0,"How black the top bar beside the island is, in %: 0 is glass, 100 is black and the island blends into it.",top-bar-opacity,island.top-bar-opacity
-Island,Appearance and Behavior,Black top bar beside windows,switch,,false,"With a see-through or grey top bar: while an app's window reaches the bar (maximized, tiled to the top or moved up there), the bar turns black, so…",top-bar-black-with-windows,island.top-bar-black-with-windows
-Island,Appearance and Behavior,Compact top bar,switch,,true,"Smaller text and spacing in the top bar; with the island below the bar, a slimmer bar too.",compact-top-bar,island.compact-top-bar
-Island,Appearance and Behavior,The island's shape,select,Notch / Pill,notch,"""notch"": joined to the top of the screen, its shoulders flaring into it.",island-shape,island.island-shape
-Island,Appearance and Behavior,Closed island inside the top bar,switch,,true,"Like a notch: the top bar is as tall as the closed island (plus the space below it), so it never covers windows.",island-in-top-bar,island.island-in-top-bar
-Island,Music,Look up lyrics online,switch,,true,"From LRCLIB, by the song's title, artist and length.",lyrics-online,island.lyrics-online
-Island,Appearance and Behavior,How the island opens,select,Hover / Click,hover,"""hover"": when the pointer rests on it.",open-on,island.open-on
-Island,Appearance and Behavior,"How long the pointer rests before the island opens, in milliseconds",stepper,60–1000,120,,hover-delay,island.hover-delay
-Island,Appearance and Behavior,Auto-hide the closed island,select,Off / Always / Top bar / Windows,off,off: always shown.,auto-hide,island.auto-hide
-Island,Appearance and Behavior,"How long the closed island waits before hiding, in seconds",stepper,1–60,3,,auto-hide-delay,island.auto-hide-delay
-Island,Alerts,Alerts over full-screen apps,select,All / Important / Off,all,"What the island shows over a full-screen app (a video, a game): all (notifications, music, calls, timers, volume...), important ones only…",fullscreen-alerts,island.fullscreen-alerts
-Island,Alerts,Show the island at the top edge over full-screen apps,switch,,true,"Over a full-screen app (a video, a game) the island stays away, and the top edge of the screen brings it back while the pointer is on it.",fullscreen-reveal,island.fullscreen-reveal
-Island,Appearance and Behavior,Display the island is on,select,Primary / Active / All,primary,"""primary"": the main display, in its top bar.",island-monitor,island.island-monitor
-Island,Appearance and Behavior,Island height,stepper,24–40,30,"How far the closed island hangs below the top bar, in pixels, when it is not inside the top bar.",notch-depth,island.notch-depth
-Island,Appearance and Behavior,Space below the island,switch,,true,"With the closed island inside the top bar: the top bar is a little taller than the island, so the island stops just short of the windows below.",notch-gap,island.notch-gap
-Island,Alerts,Show volume and brightness in the island,switch,,true,,replace-osd,island.replace-osd
-Island,Alerts,Show charging and battery alerts,switch,,true,,alert-power,island.alert-power
-Island,Alerts,Show network alerts,switch,,true,,alert-network,island.alert-network
-Island,Alerts,Show Bluetooth alerts,switch,,true,,alert-bluetooth,island.alert-bluetooth
-Island,Alerts,Alert when a Bluetooth device's battery is low,switch,,false,"At 20, 10 and 5 percent, once per level on the way down, for each connected device that reports its battery; again once it has charged more than 5…",alert-bluetooth-battery,island.alert-bluetooth-battery
-Island,Alerts,Show Caps Lock alerts,switch,,true,,alert-caps-lock,island.alert-caps-lock
-Island,Alerts,Alert before calendar events,switch,,true,"An alert before each event with a time, with a Join button when it has a meeting link.",event-alerts,island.event-alerts
-Island,Alerts,Minutes before an event its alert shows,stepper,1–60,5,,event-alert-minutes,island.event-alert-minutes
-Island,Alerts,World clocks on the Calendar page,switch,,true,A globe on the Calendar page shows the time in the cities of GNOME’s World Clocks.,world-clocks,island.world-clocks
-Island,Pages and Features,Pages left out of the island,list,,[],"Names of the open island’s pages that have no tab: music, notifications, focus, reminders, shelf, calendar.",hidden-pages,island.hidden-pages
-Island,Pages and Features,"The Apps page, timing the application in front",switch,,false,"Shows the Apps page and times the application in front, whether or not there is keyboard or pointer input, keeping 30 days on this computer.",app-usage,island.app-usage
-Island,Pages and Features,The Devices page,switch,,false,Shows the Devices page: each connected Bluetooth device with its battery.,devices-page,island.devices-page
-Island,Pages and Features,The Niro Devices page,switch,,false,"Shows the Niro Devices page: your Android phones, as many as you pair, each with its battery, network, memory, storage and newest notifications, and…",niro-device-page,island.niro-device-page
-Island,AI Agents,Answer Claude Code from the island,switch,,true,"When on, Island adds a hook to Claude Code's settings so it hears when Claude needs you or is done; off removes it.",agent-alerts-claude,island.agent-alerts-claude
-Island,AI Agents,Answer Codex from the island,switch,,true,"When on, Island adds hooks to Codex's hooks.json so it hears when Codex needs you or is done; off removes them.",agent-alerts-codex,island.agent-alerts-codex
-Island,AI Agents,Know when opencode needs you or is done,switch,,false,"When on, Island puts a small plugin (niro-island.js) in opencode's plugins folder, so the island tells you when opencode needs a permission, asks a…",agent-alerts-opencode,island.agent-alerts-opencode
-Island,Alerts,Show GNOME's own notification banners instead of the island's,switch,,false,Off (the default): GNOME's own notification banners are hidden and the island shows the notifications.,gnome-banners,island.gnome-banners
-Island,Shortcuts,What Super+V (GNOME's calendar shortcut) opens,select,Island / Calendar / None / Gnome,calendar,"""island"": the island's clipboard history.",super-v,island.super-v
-Island,Music,Briefly show the new song when the track changes,switch,,false,,track-peek,island.track-peek
-Island,Alerts,"Show when the camera, microphone or screen sharing is in use",switch,,true,,privacy-indicators,island.privacy-indicators
-Island,Alerts,Show calls in the island,switch,,true,"While an app uses the microphone for a call (WhatsApp, Telegram, Meet in a browser…), the island shows it, with mute and a way back to the call.",call-activity,island.call-activity
-Island,Alerts,Live preview of the call,switch,,true,"The open island shows the call's window as it is on screen, so you see yourself and whoever you call.",call-preview,island.call-preview
-Island,Focus,Turn on Do Not Disturb during focus sessions,switch,,true,,focus-dnd,island.focus-dnd
-Island,Pages and Features,Game Mode,switch,,false,"While a game is running: the performance power mode, Do Not Disturb and the Gaming profile, all given back when it closes, and an alert when the CPU…",game-mode,island.game-mode
-Island,Clipboard,Keep a history of what you copy,switch,,true,"Text, links, images and files, stored only on this computer.",clipboard-history,island.clipboard-history
-Island,Voice Assistant,Voice assistant,switch,,true,"Listen for requests on the shortcut and the mic button, and answer them with the AI chosen: Claude Code, Codex, Grok, opencode or Antigravity (agy).",voice-assistant,island.voice-assistant
+Look,Most used,Accent colour,color,,#E8472B,"The colour of what is on or chosen, in every part of Niro.",accent,niro.accent
+Look,Most used,Opacity,slider,0–100,58,"How see-through the glass is: 0 is clear, 100 is solid.",opacity,niro.opacity
+Look,Most used,"Light by day, dark by night",switch,,false,"Or by the clock, at two times you set.",theme-schedule,niro.theme-schedule
+Look,Most used,Blur,switch,,true,Frosted glass behind the dock and application windows.,blur,niro.blur
+Look,Glass details,Surface tint,color,,#1C1C1E,The colour of the dark surfaces: the dock and the search panel.,tint,niro.tint
+Look,Glass details,Blur strength,slider,0–100,60,"How strong the blur is: the blur radius behind windows and the Shell parts, and the dock.",blur-strength,niro.blur-strength
+Look,Glass details,Appearance preset,select,Balanced / Crystal / Solid / Performance / Custom,balanced,A whole set of glass values in one choice.,preset,niro.preset
+Look,Glass details,Sidebar opacity,stepper,62–100,73,"How solid sidebars are over the glass, from 62 to 100.",sidebar-opacity,niro.sidebar-opacity
+Look,Glass details,Content surface opacity,stepper,66–100,73,"How solid the main content area is over the glass, from 66 to 100.",content-opacity,niro.content-opacity
+Look,Glass details,Elevated surface opacity,stepper,70–100,82,"How solid raised things (menus, popups, previews) are, from 70 to 100.",elevated-opacity,niro.elevated-opacity
+Look,Light and dark,Style of this panel,select,System / Dark / Light,system,The scheme of the control panel.,color-scheme,niro.color-scheme
+Look,Light and dark,Light from,text,,07:00,"The time the light style starts, as HH:MM (24 hours).",theme-light-from,niro.theme-light-from
+Look,Light and dark,Dark from,text,,18:00,"The time the dark style starts, as HH:MM (24 hours).",theme-dark-from,niro.theme-dark-from
+Look,Where the look applies,Enable system-wide appearance,switch,,true,"Off, every part goes back to its own look. Your settings are kept.",universal-enabled,niro.universal-enabled
+Look,Where the look applies,Apply to GNOME Shell parts,switch,,true,"The island, the dock and the search panel follow the shared look.",affect-shell,niro.affect-shell
+Look,Where the look applies,"Style the top bar, menus, notifications, Quick Settings and Overview",switch,,false,The same glass on GNOME's own surfaces.,shell-surfaces,niro.shell-surfaces
+Look,Where the look applies,Apply to GTK applications,switch,,true,"This panel, and GTK apps once the theme integration is installed.",affect-gtk,niro.affect-gtk
+Look,Where the look applies,Window-level effects for other applications,switch,,false,"Whole-window transparency for applications that cannot be styled from inside (browsers, Electron, Qt).",affect-thirdparty,niro.affect-thirdparty
+Look,Where the look applies,Fade whole windows,switch,,false,"Warning: this fades the whole window, so text, icons and controls lose opacity with the background.",legacy-global-fade,niro.legacy-global-fade
+Look,Where the look applies,Per-application rules (JSON),textarea,,{},"What each app gets, as JSON. ""Apps with their own look"" writes it for you.",app-rules,niro.app-rules
+Look,Speed and safety,Performance mode,switch,,false,Fewer effects for battery and weaker hardware: the blur is left out and surfaces are more solid.,performance-mode,niro.performance-mode
+Look,Speed and safety,Safe mode,switch,,false,"Solid surfaces and no compositor effects, whatever else is set.",safe-mode,niro.safe-mode
+Island,Most used,How the island opens,select,Point at it / Click it,hover,"Resting the pointer on it is enough, or only a click.",open-on,island.open-on
+Island,Most used,Circles beside the island,select,None / One / Up to two,two,"Something else that runs, like a timer beside the music, gets a circle.",beside-clock,island.beside-clock
+Island,Most used,The island's shape,select,Notch / Pill,notch,"Joined to the top of the screen, or floating a little below it.",island-shape,island.island-shape
+Island,Most used,Voice assistant shortcut,shortcut,,['<Super>i'],Opens the voice assistant and listens.,voice-shortcut,island.voice-shortcut
+Island,Notifications,Alerts over full-screen apps,select,All / Important / Off,all,What may show over a game or a video. The rest waits until it closes.,fullscreen-alerts,island.fullscreen-alerts
+Island,Notifications,Show volume and brightness in the island,switch,,true,,replace-osd,island.replace-osd
+Island,Notifications,Show charging and battery alerts,switch,,true,,alert-power,island.alert-power
+Island,Notifications,Show network alerts,switch,,true,,alert-network,island.alert-network
+Island,Notifications,Show Bluetooth alerts,switch,,true,,alert-bluetooth,island.alert-bluetooth
+Island,Notifications,Alert when a Bluetooth device's battery is low,switch,,false,"At 20, 10 and 5 percent, once each.",alert-bluetooth-battery,island.alert-bluetooth-battery
+Island,Notifications,Show Caps Lock alerts,switch,,true,,alert-caps-lock,island.alert-caps-lock
+Island,Notifications,Alert before calendar events,switch,,true,"An alert before each event with a time, with a Join button when it has a meeting link.",event-alerts,island.event-alerts
+Island,Notifications,Minutes before an event its alert shows,stepper,1–60,5,,event-alert-minutes,island.event-alert-minutes
+Island,Notifications,Show GNOME's own notification banners instead of the island's,switch,,false,Off (the default): GNOME's own notification banners are hidden and the island shows the notifications.,gnome-banners,island.gnome-banners
+Island,Notifications,"Show when the camera, microphone or screen sharing is in use",switch,,true,,privacy-indicators,island.privacy-indicators
+Island,Notifications,Show calls in the island,switch,,true,"With mute, and a way back to the call.",call-activity,island.call-activity
+Island,Notifications,Live preview of the call,switch,,true,"The open island shows the call's window as it is on screen, so you see yourself and whoever you call.",call-preview,island.call-preview
+Island,Notifications,"Play a sound when a focus session or break ends, and for reminders",switch,,true,,chimes,island.chimes
+Island,Notifications,Turn on Do Not Disturb during focus sessions,switch,,true,,focus-dnd,island.focus-dnd
+Island,Notifications,Briefly show the new song when the track changes,switch,,false,,track-peek,island.track-peek
+Island,Notifications,Apply notification rules,switch,,false,"Counts who sent what, never the title or the text, and only in memory.",notification-hub,niro.notification-hub
+Island,Notifications,Hide or silence notifications by rule,switch,,false,"Needs ""Apply notification rules"".",notification-hub-apply,niro.notification-hub-apply
+Island,Notifications,Do Not Disturb on a schedule,switch,,false,"Hides notification banners from the first time below until the second, every day, and shows them again after.",dnd-schedule,niro.dnd-schedule
+Island,Notifications,Do Not Disturb from,text,,22:00,"The time banners are hidden from, as HH:MM (24 hours).",dnd-from,niro.dnd-from
+Island,Notifications,Do Not Disturb until,text,,07:00,"The time banners come back, as HH:MM (24 hours).",dnd-until,niro.dnd-until
+Island,Size and clock,The island's look,select,Black / Glass,glass,"Plain black, or clear glass over what is behind it.",island-theme,island.island-theme
+Island,Size and clock,How large the open island is,select,Standard / Large,standard,"600 pixels wide, or 720 with taller pages.",open-size,island.open-size
+Island,Size and clock,The day beside the closed island's clock,switch,,false,"Like ""Fri 6"", while the island shows the clock alone.",clock-date,island.clock-date
+Island,Size and clock,The island's clock,select,System / 24h / 12h,system,"As GNOME's own clock, 24 hours, or AM and PM.",clock-format,island.clock-format
+Island,Size and clock,Glass tint,slider,0–100,0,"With the Glass look: how dark the glass is, from 0 (clear, what is behind shows through) to 100 (dark frosted glass).",glass-tint,island.glass-tint
+Island,Size and clock,How fast the island's fades and slides run,select,Default / Off / Minimal / Smooth / Dynamic / Cinematic,default,"Its springs stay the same. GNOME's ""reduce animations"" turns them all off.",motion-preset,island.motion-preset
+Island,Size and clock,Display the island is on,select,Primary / Active / All,primary,"The main one, the one you are using, or all of them.",island-monitor,island.island-monitor
+Island,Opening and hiding,"How long the pointer rests before the island opens, in milliseconds",stepper,60–1000,120,,hover-delay,island.hover-delay
+Island,Opening and hiding,Auto-hide the closed island,select,Off / Always / Top bar / Windows,off,"Alerts still show while it is hidden, and pointing at its place brings it back.",auto-hide,island.auto-hide
+Island,Opening and hiding,"How long the closed island waits before hiding, in seconds",stepper,1–60,3,,auto-hide-delay,island.auto-hide-delay
+Island,Opening and hiding,Show the island at the top edge over full-screen apps,switch,,true,Move the pointer to the top edge to see it.,fullscreen-reveal,island.fullscreen-reveal
+Island,Pages,Pages left out of the island,list,,[],"Names of the open island’s pages that have no tab: music, notifications, focus, reminders, shelf, calendar.",hidden-pages,island.hidden-pages
+Island,Pages,"The Apps page, timing the application in front",switch,,false,"Kept for 30 days, on this computer only.",app-usage,island.app-usage
+Island,Pages,The Devices page,switch,,false,Shows the Devices page: each connected Bluetooth device with its battery.,devices-page,island.devices-page
+Island,Pages,The Niro Devices page,switch,,false,"Your paired Android phones: battery, notifications and their screens.",niro-device-page,island.niro-device-page
+Island,Pages,World clocks on the Calendar page,switch,,true,A globe on the Calendar page shows the time in the cities of GNOME’s World Clocks.,world-clocks,island.world-clocks
+Island,Pages,Look up lyrics online,switch,,true,"From LRCLIB, by the song's title, artist and length.",lyrics-online,island.lyrics-online
+Island,Pages,Keep a history of what you copy,switch,,true,"Text, links, images and files, stored only on this computer.",clipboard-history,island.clipboard-history
+Island,Assistant,Voice assistant,switch,,true,"Answers with the AI you choose, by the shortcut or the mic button.",voice-assistant,island.voice-assistant
+Island,Assistant,AI the voice assistant asks,text,,auto,Auto takes the first one you are signed in to.,voice-provider,island.voice-provider
+Island,Assistant,Model Claude Code answers with,text,,sonnet,"haiku, sonnet or opus; empty for Claude Code's default.",voice-claude-model,island.voice-claude-model
+Island,Assistant,Model Codex answers with,text,,,A model id from Codex; empty for the one Codex itself uses.,voice-codex-model,island.voice-codex-model
+Island,Assistant,Model Grok answers with,text,,,A model id from Grok; empty for the one Grok itself uses.,voice-grok-model,island.voice-grok-model
+Island,Assistant,Model opencode answers with,text,,,A model as “opencode models” lists it (provider/model); empty for the one opencode itself uses.,voice-opencode-model,island.voice-opencode-model
+Island,Assistant,Model Antigravity uses,text,,gemini-3.8-flash-low,A model id from “agy models”; empty for agy's default.,voice-agy-model,island.voice-agy-model
+Island,Assistant,Speech recognition model,text,,small,"A whisper.cpp model: tiny, base, small or medium.",voice-speech-model,island.voice-speech-model
+Island,Assistant,Spoken language,text,,,"A language code such as “id” or “en”, several (“id,en”) to tell them apart, or empty to detect any.",voice-language,island.voice-language
+Island,Assistant,The assistant's shape,select,Circle / Pebble / Squircle / Capsule / Cloud / Hexagon / Drop / Ghost / Slime,circle,,bot-shape,island.bot-shape
+Island,Assistant,The assistant's colour,text,,cloud,"One of Island's colours (cloud, ink, peach, coral, amber, mint, teal, sky, lavender, rose, graphite) or a colour as #rrggbb.",bot-color,island.bot-color
+Island,Assistant,The colours the island glows with while the assistant is open,text,,match,"match, classic, or a colour as #rrggbb.",bot-glow,island.bot-glow
+Island,Assistant,How long the assistant keeps a conversation,select,Idle 30m / Idle 2h / Day,day,Then it starts a new one and deletes the old.,voice-keep-chat,island.voice-keep-chat
+Island,Assistant,Send the selected text to the voice assistant,switch,,false,"So it can work on it (""make this shorter"").",voice-use-selection,island.voice-use-selection
+Island,Assistant,Let the voice assistant read notifications,switch,,false,The last few are sent to the AI with each request.,voice-read-notifications,island.voice-read-notifications
+Island,AI use and agents,Show AI plan usage,switch,,true,"A page with what is left of each plan, and a warning when one runs low.",usage-enabled,island.usage-enabled
+Island,AI use and agents,Show Claude's usage,switch,,true,,usage-claude,island.usage-claude
+Island,AI use and agents,Show ChatGPT's usage,switch,,true,,usage-codex,island.usage-codex
+Island,AI use and agents,Show Grok's usage,switch,,true,,usage-grok,island.usage-grok
+Island,AI use and agents,Show opencode's usage (Go plan),switch,,true,"Shows once you sign in with ""opencode auth login"".",usage-opencode,island.usage-opencode
+Island,AI use and agents,Show DeepSeek's balance,switch,,false,"The money left on your account. Its key goes in ""Sign in to each AI"".",usage-deepseek,island.usage-deepseek
+Island,AI use and agents,Warn at this share of a limit (%),slider,50–99,80,,usage-warn,island.usage-warn
+Island,AI use and agents,Warn again at this share of a limit (%),slider,50–100,95,,usage-critical,island.usage-critical
+Island,AI use and agents,Answer Claude Code from the island,switch,,true,Adds a hook to its settings. Off removes it.,agent-alerts-claude,island.agent-alerts-claude
+Island,AI use and agents,Answer Codex from the island,switch,,true,Adds hooks to its settings. Off removes them.,agent-alerts-codex,island.agent-alerts-codex
+Island,AI use and agents,Know when opencode needs you or is done,switch,,false,Adds a small plugin to it. Off removes it.,agent-alerts-opencode,island.agent-alerts-opencode
+Island,Top bar,Hide the top bar,switch,,true,"With the island on, GNOME's own top bar is slid off the screen and the island stands alone at the top.",hide-top-bar,island.hide-top-bar
+Island,Top bar,Top bar style,select,Glass / Black,glass,"See-through, or black so that the island blends into it.",top-bar-style,island.top-bar-style
+Island,Top bar,Top bar opacity,slider,0–100,0,"How black the top bar beside the island is, in %: 0 is glass, 100 is black and the island blends into it.",top-bar-opacity,island.top-bar-opacity
+Island,Top bar,Black top bar beside windows,switch,,false,"While a window reaches the bar, so the wallpaper does not show above it.",top-bar-black-with-windows,island.top-bar-black-with-windows
+Island,Top bar,Compact top bar,switch,,true,"Smaller text and spacing in the top bar; with the island below the bar, a slimmer bar too.",compact-top-bar,island.compact-top-bar
+Island,Top bar,Closed island inside the top bar,switch,,true,"The bar is as tall as the island, so the island never covers a window.",island-in-top-bar,island.island-in-top-bar
+Island,Top bar,Island height,stepper,24–40,30,"How far the closed island hangs below the top bar, in pixels, when it is not inside the top bar.",notch-depth,island.notch-depth
+Island,Top bar,Space below the island,switch,,true,The bar is a little taller than the island.,notch-gap,island.notch-gap
+Island,Shortcuts,Super V opens,select,Island / Calendar / None / Gnome,calendar,"The clipboard history, the calendar, or nothing.",super-v,island.super-v
 Island,Shortcuts,Shortcut to the Music page,shortcut,,['<Super><Alt>m'],"Opens the island on the Music page from anywhere, holding the keyboard; pressed again, it closes.",shortcut-music,island.shortcut-music
 Island,Shortcuts,Shortcut to the Notifications page,shortcut,,['<Super><Alt>n'],"Opens the island on the Notifications page from anywhere, holding the keyboard; pressed again, it closes.",shortcut-notifications,island.shortcut-notifications
 Island,Shortcuts,Shortcut to the Timer page,shortcut,,['<Super><Alt>t'],"Opens the island on the Timer page from anywhere, holding the keyboard; pressed again, it closes.",shortcut-focus,island.shortcut-focus
@@ -111,134 +107,139 @@ Island,Shortcuts,Shortcut to the Shelf page,shortcut,,['<Super><Alt>h'],"Opens t
 Island,Shortcuts,Shortcut to the Calendar page,shortcut,,['<Super><Alt>c'],"Opens the island on the Calendar page from anywhere, holding the keyboard; pressed again, it closes.",shortcut-calendar,island.shortcut-calendar
 Island,Shortcuts,Shortcut to the Apps page,shortcut,,['<Super><Alt>a'],"Opens the island on the Apps page from anywhere, holding the keyboard; pressed again, it closes.",shortcut-apps,island.shortcut-apps
 Island,Shortcuts,Shortcut to the Devices page,shortcut,,['<Super><Alt>d'],"Opens the island on the Devices page from anywhere, holding the keyboard; pressed again, it closes.",shortcut-devices,island.shortcut-devices
-Island,Shortcuts,Shortcut to the Power page,shortcut,,['<Super><Alt>p'],"Opens the island on the Power page (lock, sleep, log out, restart, shut down) from anywhere, holding the keyboard; pressed again, it closes.",shortcut-power,island.shortcut-power
-Island,Shortcuts,Shortcut to the Controls page,shortcut,,['<Super><Alt>k'],"Opens the island on the Controls page (volume, brightness, Bluetooth, Wi-Fi, power mode and more) from anywhere, holding the keyboard; pressed again,…",shortcut-controls,island.shortcut-controls
-Island,Shortcuts,Shortcut to the System page,shortcut,,['<Super><Alt>i'],"Opens the island on the System page (CPU, memory, temperature, network) from anywhere, holding the keyboard; pressed again, it closes.",shortcut-system,island.shortcut-system
+Island,Shortcuts,Shortcut to the Power page,shortcut,,['<Super><Alt>p'],"Lock, sleep, log out, restart and shut down.",shortcut-power,island.shortcut-power
+Island,Shortcuts,Shortcut to the Controls page,shortcut,,['<Super><Alt>k'],"Volume, brightness, Bluetooth, Wi-Fi and power mode.",shortcut-controls,island.shortcut-controls
+Island,Shortcuts,Shortcut to the System page,shortcut,,['<Super><Alt>i'],"Processor, memory, temperature and network.",shortcut-system,island.shortcut-system
 Island,Shortcuts,Shortcut to the AI Usage page,shortcut,,['<Super><Alt>u'],"Opens the island on the AI Usage page from anywhere, holding the keyboard; pressed again, it closes.",shortcut-usage,island.shortcut-usage
-Island,Shortcuts,Voice assistant shortcut,shortcut,,['<Super>i'],Opens the voice assistant and listens.,voice-shortcut,island.voice-shortcut
-Island,Voice Assistant,AI the voice assistant asks,text,,auto,"“agy” (Antigravity), “claude” (Claude Code), “codex” (Codex), “grok” (Grok) or “opencode” (opencode), each with its own sign-in; “auto” for the first…",voice-provider,island.voice-provider
-Island,Voice Assistant,Model Claude Code answers with,text,,sonnet,"haiku, sonnet or opus; empty for Claude Code's default.",voice-claude-model,island.voice-claude-model
-Island,Voice Assistant,Model Codex answers with,text,,,A model id from Codex; empty for the one Codex itself uses.,voice-codex-model,island.voice-codex-model
-Island,Voice Assistant,Model Grok answers with,text,,,A model id from Grok; empty for the one Grok itself uses.,voice-grok-model,island.voice-grok-model
-Island,Voice Assistant,Model opencode answers with,text,,,A model as “opencode models” lists it (provider/model); empty for the one opencode itself uses.,voice-opencode-model,island.voice-opencode-model
-Island,Voice Assistant,Model the voice assistant asks,text,,gemini-3.8-flash-low,A model id from “agy models”; empty for agy's default.,voice-agy-model,island.voice-agy-model
-Island,Voice Assistant,Speech recognition model,text,,small,"A whisper.cpp model: tiny, base, small or medium.",voice-speech-model,island.voice-speech-model
-Island,Voice Assistant,Spoken language,text,,,"A language code such as “id” or “en”, several (“id,en”) to tell them apart, or empty to detect any.",voice-language,island.voice-language
-Island,Voice Assistant,The assistant's shape,select,Circle / Pebble / Squircle / Capsule / Cloud / Hexagon / Drop / Ghost / Slime,circle,,bot-shape,island.bot-shape
-Island,Voice Assistant,The assistant's colour,text,,cloud,"One of Island's colours (cloud, ink, peach, coral, amber, mint, teal, sky, lavender, rose, graphite) or a colour as #rrggbb.",bot-color,island.bot-color
-Island,Appearance and Behavior,How fast the island's fades and slides run,select,Default / Off / Minimal / Smooth / Dynamic / Cinematic,default,"""default"" keeps the island's own timings.",motion-preset,island.motion-preset
-Island,Voice Assistant,The colours the island glows with while the assistant is open,text,,match,"""match"" follows the assistant's colour, ""classic"" is violet, blue and cyan, or a colour as #rrggbb to glow around.",bot-glow,island.bot-glow
-Island,Voice Assistant,How long the assistant keeps a conversation,select,Idle 30m / Idle 2h / Day,day,"Until midnight (never more than a day), or after 30 minutes or 2 hours without a word: then it starts a new one and deletes the old, here and in the…",voice-keep-chat,island.voice-keep-chat
-Island,Voice Assistant,Send the selected text to the voice assistant,switch,,false,"So it can work on it (""make this shorter"").",voice-use-selection,island.voice-use-selection
-Island,Voice Assistant,Let the voice assistant read notifications,switch,,false,"Send the last few notifications with each request, so the AI (Claude Code, Codex, Grok, opencode or Antigravity) can read them out or summarise them.",voice-read-notifications,island.voice-read-notifications
-Island,AI Usage,Show AI plan usage,switch,,true,"A Usage page and warnings for Claude (signed in with Claude Code), ChatGPT Plus or Pro (signed in with Codex, `codex login`), Grok, and the balance…",usage-enabled,island.usage-enabled
-Island,AI Usage,Show Claude's usage,switch,,true,,usage-claude,island.usage-claude
-Island,AI Usage,Show ChatGPT's usage,switch,,true,,usage-codex,island.usage-codex
-Island,AI Usage,Show Grok's usage,switch,,true,,usage-grok,island.usage-grok
-Island,AI Usage,Show opencode's usage (Go plan),switch,,true,"The 5-hour, weekly and monthly limits of an OpenCode Go plan, read with the plan's API key that opencode keeps once you sign in to it (opencode auth…",usage-opencode,island.usage-opencode
-Island,AI Usage,Show DeepSeek's balance,switch,,false,"The money left on your DeepSeek API account, read with an API key that you add in Settings (Island, AI Usage).",usage-deepseek,island.usage-deepseek
-Island,AI Usage,Warn at this share of a limit (%),slider,50–99,80,,usage-warn,island.usage-warn
-Island,AI Usage,Warn again at this share of a limit (%),slider,50–100,95,,usage-critical,island.usage-critical
-Island,Alerts,"Play a sound when a focus session or break ends, and for reminders",switch,,true,,chimes,island.chimes
-Dock,Appearance,Dock style,select,macOS / Windows 11,0,"The look of the dock: like macOS, floating and magnifying, or like Windows 11, small icons in the middle of the bottom edge with no bar behind them.",dock-style,dock.dock-style
-Dock,Appearance,Icon size,slider,16–128,38,Size of dock icons in pixels (16-128),icon-size,dock.icon-size
-Dock,Applications and Indicators,Auto-hide,switch,,true,Whether to auto-hide the dock when the pointer moves away.,auto-hide,dock.auto-hide
-Dock,Applications and Indicators,Hide under maximized and full-screen windows,switch,,true,"The dock stays up on the desktop and over small windows, and slides away while a maximized or full-screen window covers it; the screen edge brings it…",hide-when-maximized,dock.hide-when-maximized
-Dock,Applications and Indicators,Minimized windows at the end of the dock,switch,,true,"A minimized window of a pinned app goes to a thumbnail at the dock's right end, after a separator, as on macOS; a click brings it back.",minimized-in-dock,dock.minimized-in-dock
-Dock,Applications and Indicators,Turn off the system's own dock,switch,,true,"While this dock is on, the docks the system brings (Ubuntu Dock, Dash to Dock) are turned off, and turned on again when this one is.",hide-system-dock,dock.hide-system-dock
-Dock,Applications and Indicators,"Hide over full-screen apps, show at the edge",switch,,true,"Over a full-screen app (a video, a game) the dock stays away, and the screen edge it sits on brings it back while the pointer is there.",fullscreen-reveal,dock.fullscreen-reveal
-Dock,Motion,Enable magnification,switch,,true,Whether icons grow when the pointer hovers near the dock,magnification-enabled,dock.magnification-enabled
-Dock,Motion,Magnification max scale,stepper,1–3,1.4,Maximum scale applied to the icon directly under the cursor (1.0 = no magnification),magnification-scale,dock.magnification-scale
-Dock,Motion,Magnification falloff distance,stepper,40–300,100,How far (in pixels) the magnification wave reaches from the cursor,magnification-falloff,dock.magnification-falloff
-Dock,Applications and Indicators,Show running indicators,switch,,true,Show a small dot under icons of running apps,running-indicators,dock.running-indicators
-Dock,Applications and Indicators,Running indicator style,select,"Dots, one per window / Bar",0,"0 = dots per window (macOS style), 1 = horizontal bar",running-indicator-style,dock.running-indicator-style
-Dock,Motion,Bounce on launch,switch,,true,Play a bounce animation on the dock icon when a new app is launched,bounce-on-launch,dock.bounce-on-launch
-Dock,Motion,Animation duration,stepper,0–1000,200,"Duration of the show/hide animation in milliseconds (0 = instant, max 1000)",animation-duration,dock.animation-duration
-Dock,Appearance,Space between icons,slider,0–24,6,"The gap between two icons in the dock, in pixels (0-24)",icon-spacing,dock.icon-spacing
-Dock,Appearance,Dock padding,slider,2–40,10,"The room between the dock's edge and its first and last icon, in pixels (2-40)",dock-padding,dock.dock-padding
-Dock,Appearance,Icon theme,select,System default,,The icon theme the dock's icons come from.,icon-theme,dock.icon-theme
-Dock,Appearance,Icon shape,select,Plain / Rounded / Circle / Glass,plain,"A tile behind each icon: none, a rounded square, a circle or a glass tile",icon-style,dock.icon-style
-Dock,Appearance,Icon colours,select,Original / Muted / Monochrome,original,"The icons' own colours, half faded, or in grey",icon-color,dock.icon-color
-Dock,Appearance,Applications button icon,select,Grid / List / Search / Menu / Star / Home,grid,The picture on the button that opens all applications,app-button-icon,dock.app-button-icon
-Dock,Motion,Icon quality multiplier,stepper,0–4,2,"Render icons at a minimum of N times native resolution; HiDPI and magnification may increase it automatically (1, 2, or 4)",icon-quality,dock.icon-quality
-Dock,Motion,Show threshold,stepper,0–200,25,Distance in pixels from screen edge to trigger dock show,show-threshold,dock.show-threshold
-Dock,Appearance,Dock opacity,slider,0–100,60,Dock background opacity percentage (0-100),dock-opacity,dock.dock-opacity
-Dock,Appearance,Dock background color,color,,#1e1e1e,Hex color for dock background (e.g. #1e1e1e),dock-background-color,dock.dock-background-color
-Dock,Appearance,Dock border radius,stepper,0–40,16,Corner radius of the dock in pixels,dock-border-radius,dock.dock-border-radius
-Dock,Appearance,Enable dock blur,switch,,true,Apply blur effect behind the dock for a frosted glass look.,dock-blur-enabled,dock.dock-blur-enabled
-Dock,Appearance,Dock position,select,Bottom / Left / Right / Top,0,"Position of the dock on screen (0=bottom, 1=left, 2=right, 3=top)",dock-position,dock.dock-position
-Dock,Shortcuts,Enable keyboard navigation,switch,,false,Allow keyboard shortcuts to control the dock,enable-keyboard-nav,dock.enable-keyboard-nav
-Dock,Shortcuts,Toggle dock visibility,shortcut,,['<Super>d'],Keyboard shortcut to toggle dock visibility,toggle-dock,dock.toggle-dock
-Dock,Shortcuts,Focus app 1 to 10,shortcuts,,['<Super>1'],Focus the Nth app in the dock: Super+1 to Super+0 by default,focus-app,dock.focus-app
-Dock,Applications and Indicators,Downloads stack,switch,,true,A Downloads folder at the dock's end: a click lists its newest files,stack-downloads,dock.stack-downloads
-Dock,Applications and Indicators,Files listed in a stack,stepper,5–30,12,How many of the newest files a stack lists (5 to 30),stack-files,dock.stack-files
-Dock,Applications and Indicators,Download still going after (seconds),stepper,10–600,90,The bar under Downloads shows while a partly downloaded file changed this recently (10 to 600 seconds).,download-active-seconds,dock.download-active-seconds
-Dock,Applications and Indicators,Trash stack,switch,,false,"The Trash at the dock's end: a click lists what is in it, with a way to empty it",stack-trash,dock.stack-trash
-Dock,Applications and Indicators,Folder stack,text,,,"A folder of your choice (its full path, such as /home/you/Projects) as a stack at the dock's end.",stack-custom,dock.stack-custom
-Dock,Applications and Indicators,Documents stack,switch,,false,A Documents folder at the dock's end: a click lists its newest files,stack-documents,dock.stack-documents
-Dock,Applications and Indicators,Show applications button,switch,,true,Show a button to access all installed applications,show-applications-button,dock.show-applications-button
-Dock,Applications and Indicators,Applications button position,select,Start / End,0,"Position of the applications button (0=start, 1=end)",show-applications-button-position,dock.show-applications-button-position
-Dock,Appearance,Custom dock CSS,textarea,,,Custom CSS stylesheet applied to the dock,custom-css,dock.custom-css
-Dock,Windows and Media,Window previews,switch,,true,Show live thumbnail previews of app windows on hover,window-previews,dock.window-previews
-Dock,Windows and Media,Preview thumbnail width,stepper,100–400,200,Width of each preview thumbnail in pixels (100-400),preview-scale,dock.preview-scale
-Dock,Applications and Indicators,Show running applications,switch,,true,Show non-favorite running applications in the dock,show-running-apps,dock.show-running-apps
-Dock,Appearance,Dock workspace mode,select,All workspaces / Current workspace only,0,"Which workspaces show running apps (0=all, 1=current only)",dock-workspace-mode,dock.dock-workspace-mode
-Dock,Windows and Media,Enable media controls,switch,,false,Show play/pause controls in the dock context menu when media is playing,media-controls,dock.media-controls
-Dock,Windows and Media,Media indicator,switch,,true,Show a music note indicator on the icon of the currently playing media app,media-indicator,dock.media-indicator
-Dock,Applications and Indicators,Drag to reorder,switch,,true,Allow dragging pinned icons to reorder them,drag-reorder,dock.drag-reorder
-Windows,Window Blur,Blur windows,switch,,true,"Frosted glass behind application windows. Set in Look. It shows only where a window is see-through itself (a GTK app with the GTK theme integration, a terminal with its own transparency).",blur,windows.blur
-Windows,Window Blur,Blur every app by default,switch,,true,"Off: only the apps listed under ""Only blur these"".",enable-all,blur.enable-all
-Windows,Window Blur,Only blur these apps,list,,[],"Window classes, used when ""every app"" is off.",whitelist,blur.whitelist
-Windows,Window Blur,Never blur these apps,list,,"[""Plank"", ""Conky""]",Window classes: video players and the like.,blacklist,blur.blacklist
-Windows,Window Blur,Glass opacity,slider,0–100,58,"How see-through the glass of the island, dock and search is. Set in Look. It does not fade application windows: a window is see-through only if the application draws itself that way.",opacity,windows.opacity
-Windows,Window Blur,Keep the focused window opaque,switch,,false,"On: no blur behind the window you are using, so it stays crisp and costs less. Off: it is blurred like the others.",dynamic-opacity,blur.dynamic-opacity
-Windows,Window Blur,Unblur full-screen apps,switch,,false,"No blur behind a full-screen window (a game, a video).",unblur-when-fullscreen,blur.unblur-when-fullscreen
-Windows,Window Blur,Blur application menus,switch,,false,GTK popovers and the like.,blur-menus,blur.blur-menus
-Windows,Window Blur,Blur apps in the overview,switch,,false,Keep the blur behind windows while the Overview is open.,blur-on-overview,blur.blur-on-overview
-Windows,Window Blur,Blur strength,slider,0–100,60,"How strong the blur is: the blur radius behind windows and the Shell parts, and the dock. The island keeps its own tuned blur. Set in Look.",blur-strength,windows.blur-strength
-Windows,Rounded Corners,Round window corners,switch,,true,Off: no window is rounded (an application with its own rule in the list keeps its rule).,global-rounded-corner-settings,corners.global-rounded-corner-settings.enabled
-Windows,Rounded Corners,Corner radius,stepper,0–40,12,,global-rounded-corner-settings,corners.global-rounded-corner-settings.borderRadius
-Windows,Rounded Corners,Keep corners on maximized windows,switch,,false,,global-rounded-corner-settings,corners.global-rounded-corner-settings.keepRoundedCorners.maximized
-Windows,Rounded Corners,Keep corners on full-screen windows,switch,,false,,global-rounded-corner-settings,corners.global-rounded-corner-settings.keepRoundedCorners.fullscreen
-Windows,Rounded Corners,Skip GTK 4 (libadwaita) apps,switch,,true,They round their own corners.,skip-libadwaita-app,corners.skip-libadwaita-app
-Windows,Rounded Corners,Skip libhandy apps,switch,,false,,skip-libhandy-app,corners.skip-libhandy-app
-Windows,Rounded Corners,Border width,stepper,-40–40,0,,border-width,corners.border-width
-Windows,Rounded Corners,Never round these apps,list,,[],Window classes.,blacklist,corners.blacklist
-Windows,Rounded Corners,Window shadow,dict,,,"Focused and unfocused windows: offset, blur, spread and opacity.",focused-shadow,corners.shadows
-Windows,Tiling,Tile the windows,switch,,false,"Windows on a monitor are arranged by the chosen layout, none over another.",enabled,tile.enabled
-Windows,Tiling,Layout,select,Dwindle (BSP) / Master left / Master right / Center master / Grid / Three columns / Horizontal split / Vertical split / Scrolling / Monocle,dwindle,"How the windows are arranged: Dwindle (splits again and again), Master left/right, Center master, Grid, Three columns, Horizontal or Vertical split,…",layout,tile.layout
-Windows,Tiling,Gap between windows,stepper,0–40,8,"Space between tiled windows, in pixels (0-40).",gap-inner,tile.gap-inner
+Dock,Most used,Icon size,stepper,16–128,40,From 16 to 128 pixels.,icon-size,dock.icon-size
+Dock,Most used,Dock position,select,Bottom / Left / Right / Top,0,The edge of the screen it sits on.,dock-position,dock.dock-position
+Dock,Most used,Auto-hide,switch,,true,"It slides away when the pointer leaves, and comes back at the edge.",auto-hide,dock.auto-hide
+Dock,Most used,Enable magnification,switch,,true,Icons get bigger as the pointer passes over them.,magnification-enabled,dock.magnification-enabled
+Dock,Icons,Icon theme,select,System default,,The icon theme the dock's icons come from.,icon-theme,dock.icon-theme
+Dock,Icons,Icon shape,select,Plain / Rounded / Circle / Glass,plain,"A tile behind each icon: none, a rounded square, a circle or a glass tile",icon-style,dock.icon-style
+Dock,Icons,Icon colours,select,Original / Muted / Monochrome,original,"The icons' own colours, half faded, or in grey",icon-color,dock.icon-color
+Dock,Icons,Magnification max scale,stepper,1–3,1.4,How big the icon under the pointer gets. 1 is no growing.,magnification-scale,dock.magnification-scale
+Dock,Icons,How far the growing reaches,stepper,40–300,100,How far from the pointer icons still grow.,magnification-falloff,dock.magnification-falloff
+Dock,Icons,Sharper icons,stepper,0–4,2,"Draws icons at 1, 2 or 4 times their size. Sharp screens may raise it by themselves.",icon-quality,dock.icon-quality
+Dock,Icons,Bounce on launch,switch,,true,The icon bounces while its app starts.,bounce-on-launch,dock.bounce-on-launch
+Dock,Icons,Show running indicators,switch,,true,A small mark under the apps that are open.,running-indicators,dock.running-indicators
+Dock,Icons,Running indicator style,select,Dots / Bar,0,"A dot, or two for several windows. Or one bar.",running-indicator-style,dock.running-indicator-style
+Dock,Colour and glass,Dock style,select,macOS / Windows 11,0,macOS floats and grows. Windows 11 is a row of small icons at the bottom edge.,dock-style,dock.dock-style
+Dock,Colour and glass,Dock opacity,slider,0–100,60,Dock background opacity percentage (0-100),dock-opacity,dock.dock-opacity
+Dock,Colour and glass,Dock background color,color,,#1e1e1e,Hex color for dock background (e.g. #1e1e1e),dock-background-color,dock.dock-background-color
+Dock,Colour and glass,Enable dock blur,switch,,true,Frosted glass behind the dock.,dock-blur-enabled,dock.dock-blur-enabled
+Dock,Colour and glass,Dock border radius,stepper,0–40,20,How round the corners of the dock are.,dock-border-radius,dock.dock-border-radius
+Dock,Colour and glass,Dock padding,slider,2–40,8,The room between the edge of the dock and its icons.,dock-padding,dock.dock-padding
+Dock,Colour and glass,Space between icons,slider,0–24,0,On top of the 8 pixels there always are.,icon-spacing,dock.icon-spacing
+Dock,Colour and glass,Custom dock CSS,textarea,,,A stylesheet of your own for the dock.,custom-css,dock.custom-css
+Dock,Showing and hiding,Hide under maximized and full-screen windows,switch,,true,It stays on the desktop and over small windows.,hide-when-maximized,dock.hide-when-maximized
+Dock,Showing and hiding,"Hide over full-screen apps, show at the edge",switch,,true,Move the pointer to its edge to see it over a game or a video.,fullscreen-reveal,dock.fullscreen-reveal
+Dock,Showing and hiding,Turn off the system's own dock,switch,,true,Ubuntu Dock and Dash to Dock are off while this one is on.,hide-system-dock,dock.hide-system-dock
+Dock,Showing and hiding,Animation duration,stepper,0–1000,200,How long it takes to slide in and out. 0 is at once.,animation-duration,dock.animation-duration
+Dock,Showing and hiding,How close to the edge to point,stepper,0–200,25,How near the pointer has to come to bring the dock back.,show-threshold,dock.show-threshold
+Dock,Apps and previews,Show applications button,switch,,true,A button that opens all your applications.,show-applications-button,dock.show-applications-button
+Dock,Apps and previews,Applications button position,select,Start / End,0,Which end of the dock it stands at.,show-applications-button-position,dock.show-applications-button-position
+Dock,Apps and previews,Applications button icon,select,Grid / List / Search / Menu / Star / Home,grid,The picture on the button that opens all applications,app-button-icon,dock.app-button-icon
+Dock,Apps and previews,Show running applications,switch,,true,Apps that are open but not pinned stand in the dock too.,show-running-apps,dock.show-running-apps
+Dock,Apps and previews,Drag to reorder,switch,,true,Drag a pinned icon to another place.,drag-reorder,dock.drag-reorder
+Dock,Apps and previews,Minimized windows at the end of the dock,switch,,true,As a small picture. Click it to bring the window back.,minimized-in-dock,dock.minimized-in-dock
+Dock,Apps and previews,Show running apps from,select,All workspaces / Current workspace only,0,"Open apps of every workspace, or only of the one you see.",dock-workspace-mode,dock.dock-workspace-mode
+Dock,Apps and previews,Window previews,switch,,true,Point at an icon to see its windows live.,window-previews,dock.window-previews
+Dock,Apps and previews,Preview thumbnail width,stepper,100–400,200,How wide each picture is.,preview-scale,dock.preview-scale
+Dock,Apps and previews,Enable media controls,switch,,false,Play and pause in the menu of the app that plays.,media-controls,dock.media-controls
+Dock,Apps and previews,Media indicator,switch,,true,A note on the icon of the app that plays.,media-indicator,dock.media-indicator
+Dock,Folders and Trash,Downloads stack,switch,,true,A Downloads folder at the dock's end: a click lists its newest files,stack-downloads,dock.stack-downloads
+Dock,Folders and Trash,Files listed in a stack,stepper,5–30,12,How many of the newest files a stack lists.,stack-files,dock.stack-files
+Dock,Folders and Trash,Download still going after (seconds),stepper,10–600,90,The bar under Downloads shows while a partly downloaded file changed this recently (10 to 600 seconds).,download-active-seconds,dock.download-active-seconds
+Dock,Folders and Trash,Trash stack,switch,,false,"The Trash at the dock's end: a click lists what is in it, with a way to empty it",stack-trash,dock.stack-trash
+Dock,Folders and Trash,Folder stack,text,,,"A folder of your choice (its full path, such as /home/you/Projects) as a stack at the dock's end.",stack-custom,dock.stack-custom
+Dock,Folders and Trash,Documents stack,switch,,false,A Documents folder at the dock's end: a click lists its newest files,stack-documents,dock.stack-documents
+Dock,Shortcuts,Enable keyboard navigation,switch,,false,The shortcuts below work.,enable-keyboard-nav,dock.enable-keyboard-nav
+Dock,Shortcuts,Toggle dock visibility,shortcut,,['<Super>d'],Shows or hides the dock.,toggle-dock,dock.toggle-dock
+Dock,Shortcuts,Focus app 1 to 10,shortcuts,,['<Super>1'],"Super+1 to Super+0, unless you change them.",focus-app,dock.focus-app
+Windows,Most used,Corner radius,slider,0–40,12,,global-rounded-corner-settings,corners.global-rounded-corner-settings.borderRadius
+Windows,Most used,Blur every app by default,switch,,true,"Off, only the apps listed under ""Only blur these"" get it.",enable-all,blur.enable-all
+Windows,Most used,Tile the windows,switch,,false,"Windows on a monitor are arranged by the chosen layout, none over another.",enabled,tile.enabled
+Windows,Most used,Gap between windows,stepper,0–40,8,"Space between tiled windows, in pixels (0-40).",gap-inner,tile.gap-inner
+Windows,Tiling,Layout,select,Dwindle (BSP) / Master left / Master right / Center master / Grid / Three columns / Horizontal split / Vertical split / Scrolling / Monocle,dwindle,How the windows share the screen.,layout,tile.layout
 Windows,Tiling,Gap to the screen edge,stepper,0–60,8,"Space between the tiles and the edge of the work area, in pixels (0-60).",gap-outer,tile.gap-outer
 Windows,Tiling,Size of the main window,stepper,0.1–0.9,0.55,The share of the screen the main window takes in the Master layouts (0.1-0.9).,master-factor,tile.master-factor
 Windows,Tiling,Width of a column in Scrolling,stepper,0.2–1,0.5,The share of the screen one column takes in the Scrolling layout (0.2-1).,column-width,tile.column-width
-Windows,Tiling,Move windows back and forth when a monitor leaves and returns,switch,,false,"When a monitor is unplugged its windows go to the primary monitor, and go back to it when it returns.",monitor-recovery,tile.monitor-recovery
-Windows,Tiling,Use the advanced window rules,switch,,false,"Reads the rules in ""advanced-rules"" (conditions, priority, stop) on top of the simple ones.",rules-engine,tile.rules-engine
-Windows,Tiling,Advanced window rules,text,,[],"JSON list: {""id"": ""calc"", ""conditions"": {""appId"": ""org.gnome.Calculator""}, ""actions"": {""tile"": ""float"", ""above"": true}, ""priority"": 1, ""stop"": false}.",advanced-rules,tile.advanced-rules
 Windows,Tiling,Slide windows into their tiles,switch,,true,A window that goes to its tile glides there instead of jumping.,animate,tile.animate
-Windows,Tiling,Applications never tiled,list,,[],"Window classes (the app id, like org.gnome.Calculator) that stay as they are: calculators, pickers and the like.",floating-apps,tile.floating-apps
-Windows,Tiling,Tiling on or off,shortcut,,"[""<Super><Alt>g""]",Turns the tiling of windows on and off.,shortcut-toggle,tile.shortcut-toggle
-Windows,Tiling,Next layout,shortcut,,"[""<Super><Alt>l""]",Goes to the next layout in the list.,shortcut-layout,tile.shortcut-layout
-Windows,Tiling,Make the window the main one,shortcut,,"[""<Super><Alt>Return""]",Moves the focused window to the first place: the main window of the Master layouts.,shortcut-promote,tile.shortcut-promote
-Windows,Tiling,Float or tile the window,shortcut,,"[""<Super><Alt>f""]","Takes the focused window out of the tiling, or puts it back.",shortcut-float,tile.shortcut-float
-Windows,Tiling,Bigger main window,shortcut,,"[""<Super><Alt>equal""]",Makes the main window of the Master layouts bigger.,shortcut-grow,tile.shortcut-grow
-Windows,Tiling,Smaller main window,shortcut,,"[""<Super><Alt>minus""]",Makes the main window of the Master layouts smaller.,shortcut-shrink,tile.shortcut-shrink
-Windows,Tiling,Layout switcher,shortcut,,"[""<Super><Alt>space""]","Opens the list of layouts: type to search, arrows and Enter, or click, to apply one to this workspace.",shortcut-switcher,tile.shortcut-switcher
-Windows,Tiling,Focus the window on the left,shortcut,,"[""<Super><Control>Left""]",Moves the focus to the tiled window nearest on the left.,shortcut-focus-left,tile.shortcut-focus-left
-Windows,Tiling,Focus the window on the right,shortcut,,"[""<Super><Control>Right""]",Moves the focus to the tiled window nearest on the right.,shortcut-focus-right,tile.shortcut-focus-right
-Windows,Tiling,Focus the window above,shortcut,,"[""<Super><Control>Up""]",Moves the focus to the tiled window nearest above.,shortcut-focus-up,tile.shortcut-focus-up
-Windows,Tiling,Focus the window below,shortcut,,"[""<Super><Control>Down""]",Moves the focus to the tiled window nearest below.,shortcut-focus-down,tile.shortcut-focus-down
-Windows,Tiling,Swap with the window on the left,shortcut,,"[""<Super><Control><Shift>Left""]",Trades places with the tiled window nearest on the left.,shortcut-swap-left,tile.shortcut-swap-left
-Windows,Tiling,Swap with the window on the right,shortcut,,"[""<Super><Control><Shift>Right""]",Trades places with the tiled window nearest on the right.,shortcut-swap-right,tile.shortcut-swap-right
-Windows,Tiling,Swap with the window above,shortcut,,"[""<Super><Control><Shift>Up""]",Trades places with the tiled window nearest above.,shortcut-swap-up,tile.shortcut-swap-up
-Windows,Tiling,Swap with the window below,shortcut,,"[""<Super><Control><Shift>Down""]",Trades places with the tiled window nearest below.,shortcut-swap-down,tile.shortcut-swap-down
-Search,Emoji Picker,Open the emoji picker,shortcut,,"['<Super>period', '<Super>semicolon']","Super+. and Super+; by default, as on Windows. Add or change them here.",emoji-keybind,emoji.emoji-keybind
-Search,Emoji Picker,Open with the shortcut,switch,,true,Off: the picker only opens from its icon in the top bar.,active-keybind,emoji.active-keybind
-Search,Emoji Picker,Show the picker's icon,switch,,true,The smiley in the top bar. Off: only the shortcut opens it.,always-show,emoji.always-show
-Search,Emoji Picker,Where it opens,select,Top bar / At the cursor,cursor,"Under the top bar, or next to the text cursor.",window-location,emoji.window-location
-Search,Emoji Picker,Order of the pieces,select,Search on top / Search at the bottom,top,"Search and the recent row above the emoji, or below them. Takes effect the next time the emoji extension starts (log out and in).",position,emoji.position
-Search,Emoji Picker,Emoji per row,stepper,6–16,11,How many emoji fit in a row of the picker.,nbcols,emoji.nbcols
-Search,Emoji Picker,Size of the emoji,stepper,18–56,30,In pixels.,emojisize,emoji.emojisize
-Search,Emoji Picker,Rows of recent emoji,stepper,1–5,1,How many rows of the emoji used last are kept above the list.,recent-rows,emoji.recent-rows
-Search,Emoji Picker,Paste when one is picked,switch,,true,"Off: it is only copied, and you paste it yourself.",paste-on-select,emoji.paste-on-select
-Search,Emoji Picker,Stay open after a pick,switch,,false,Pick several in a row.,keep-open,emoji.keep-open
-Search,Emoji Picker,Copy several at once,switch,,false,Right-click or Shift+Enter collects; the whole is copied when the picker closes.,copy-on-close,emoji.copy-on-close
+Windows,Tiling,Applications never tiled,list,,[],"Calculators, pickers and the like, by app id: org.gnome.Calculator.",floating-apps,tile.floating-apps
+Windows,Tiling,Move windows back and forth when a monitor leaves and returns,switch,,false,"When a monitor is unplugged its windows go to the primary monitor, and go back to it when it returns.",monitor-recovery,tile.monitor-recovery
+Windows,Corners and shadow,Round window corners,switch,,true,"Off, only apps with their own rule are rounded.",global-rounded-corner-settings,corners.global-rounded-corner-settings.enabled
+Windows,Corners and shadow,Keep corners on maximized windows,switch,,false,,global-rounded-corner-settings,corners.global-rounded-corner-settings.keepRoundedCorners.maximized
+Windows,Corners and shadow,Keep corners on full-screen windows,switch,,false,,global-rounded-corner-settings,corners.global-rounded-corner-settings.keepRoundedCorners.fullscreen
+Windows,Corners and shadow,Leave apps that round themselves,switch,,true,They round their own corners.,skip-libadwaita-app,corners.skip-libadwaita-app
+Windows,Corners and shadow,Skip libhandy apps,switch,,false,,skip-libhandy-app,corners.skip-libhandy-app
+Windows,Corners and shadow,Border width,stepper,-40–40,0,A line around every window. 0 is none.,border-width,corners.border-width
+Windows,Corners and shadow,Never round these apps,list,,[],Window classes.,blacklist,corners.blacklist
+Windows,Corners and shadow,Window shadow,dict,,,"Focused and unfocused windows: offset, blur, spread and opacity.",focused-shadow,corners.shadows
+Windows,Blur behind windows,Glass opacity,slider,0–100,58,"For the island, the dock and search. It does not fade windows.",opacity,windows.opacity
+Windows,Blur behind windows,Blur windows,switch,,true,Shows where a window is see-through by itself.,blur,windows.blur
+Windows,Blur behind windows,Blur strength,slider,0–100,60,Behind windows and the dock. The island keeps its own.,blur-strength,windows.blur-strength
+Windows,Blur behind windows,Only blur these apps,list,,[],"Window classes, used when ""every app"" is off.",whitelist,blur.whitelist
+Windows,Blur behind windows,Never blur these apps,list,,"[""Plank"", ""Conky""]",Window classes: video players and the like.,blacklist,blur.blacklist
+Windows,Blur behind windows,Keep the focused window opaque,switch,,false,"No blur behind the window you are using, so it stays crisp.",dynamic-opacity,blur.dynamic-opacity
+Windows,Blur behind windows,Unblur full-screen apps,switch,,false,"No blur behind a full-screen window (a game, a video).",unblur-when-fullscreen,blur.unblur-when-fullscreen
+Windows,Blur behind windows,Blur application menus,switch,,false,GTK popovers and the like.,blur-menus,blur.blur-menus
+Windows,Blur behind windows,Blur apps in the overview,switch,,false,Keep the blur behind windows while the Overview is open.,blur-on-overview,blur.blur-on-overview
+Windows,Window rules,Use the advanced window rules,switch,,false,"Reads the rules in ""advanced-rules"" (conditions, priority, stop) on top of the simple ones.",rules-engine,tile.rules-engine
+Windows,Window rules,Advanced window rules,text,,[],"JSON list: {""id"": ""calc"", ""conditions"": {""appId"": ""org.gnome.Calculator""}, ""actions"": {""tile"": ""float"", ""above"": true}, ""priority"": 1, ""stop"": false}.",advanced-rules,tile.advanced-rules
+Windows,At login,Open the applications that were open at the next login,switch,,true,"With their windows where they were, a few seconds after you log in.",restore-session,island.restore-session
+Windows,At login,Put the windows back where they were,switch,,true,"A restored application's first window goes back to its workspace, monitor, size and place.",restore-positions,island.restore-positions
+Windows,At login,"Wait before restoring the session, in seconds",stepper,1–60,4,"How long after the session is up the applications are started again, so that what starts by itself is there first (1-60)",restore-session-delay,island.restore-session-delay
+Windows,At login,Applications not to restore,list,,[],Desktop file ids (org.gnome.Nautilus.desktop) that are neither remembered nor opened again.,restore-session-exclude,island.restore-session-exclude
+Windows,Shortcuts,Window switcher,shortcut,,[],"A shortcut that opens a switcher with a live picture of every window, most recently used first.",switcher-shortcut,niro.switcher-shortcut
+Windows,Shortcuts,Tiling on or off,shortcut,,"[""<Super><Alt>g""]",Turns the tiling of windows on and off.,shortcut-toggle,tile.shortcut-toggle
+Windows,Shortcuts,Next layout,shortcut,,"[""<Super><Alt>l""]",Goes to the next layout in the list.,shortcut-layout,tile.shortcut-layout
+Windows,Shortcuts,Make the window the main one,shortcut,,"[""<Super><Alt>Return""]",Moves the focused window to the first place: the main window of the Master layouts.,shortcut-promote,tile.shortcut-promote
+Windows,Shortcuts,Float or tile the window,shortcut,,"[""<Super><Alt>f""]","Takes the focused window out of the tiling, or puts it back.",shortcut-float,tile.shortcut-float
+Windows,Shortcuts,Bigger main window,shortcut,,"[""<Super><Alt>equal""]",Makes the main window of the Master layouts bigger.,shortcut-grow,tile.shortcut-grow
+Windows,Shortcuts,Smaller main window,shortcut,,"[""<Super><Alt>minus""]",Makes the main window of the Master layouts smaller.,shortcut-shrink,tile.shortcut-shrink
+Windows,Shortcuts,Layout switcher,shortcut,,"[""<Super><Alt>space""]","Opens the list of layouts: type to search, arrows and Enter, or click, to apply one to this workspace.",shortcut-switcher,tile.shortcut-switcher
+Windows,Shortcuts,Focus the window on the left,shortcut,,"[""<Super><Control>Left""]",Moves the focus to the tiled window nearest on the left.,shortcut-focus-left,tile.shortcut-focus-left
+Windows,Shortcuts,Focus the window on the right,shortcut,,"[""<Super><Control>Right""]",Moves the focus to the tiled window nearest on the right.,shortcut-focus-right,tile.shortcut-focus-right
+Windows,Shortcuts,Focus the window above,shortcut,,"[""<Super><Control>Up""]",Moves the focus to the tiled window nearest above.,shortcut-focus-up,tile.shortcut-focus-up
+Windows,Shortcuts,Focus the window below,shortcut,,"[""<Super><Control>Down""]",Moves the focus to the tiled window nearest below.,shortcut-focus-down,tile.shortcut-focus-down
+Windows,Shortcuts,Swap with the window on the left,shortcut,,"[""<Super><Control><Shift>Left""]",Trades places with the tiled window nearest on the left.,shortcut-swap-left,tile.shortcut-swap-left
+Windows,Shortcuts,Swap with the window on the right,shortcut,,"[""<Super><Control><Shift>Right""]",Trades places with the tiled window nearest on the right.,shortcut-swap-right,tile.shortcut-swap-right
+Windows,Shortcuts,Swap with the window above,shortcut,,"[""<Super><Control><Shift>Up""]",Trades places with the tiled window nearest above.,shortcut-swap-up,tile.shortcut-swap-up
+Windows,Shortcuts,Swap with the window below,shortcut,,"[""<Super><Control><Shift>Down""]",Trades places with the tiled window nearest below.,shortcut-swap-down,tile.shortcut-swap-down
+Search,Most used,Search shortcut,shortcut,,['<Super>space'],Opens the application search.,search-shortcut,niro.search-shortcut
+Search,Most used,Language of Search answers,select,English / Indonesian,english,"The language of dates, weather and times that Search works out.",search-language,niro.search-language
+Search,Most used,Tools above applications,switch,,true,"Search shows what it works out itself (a password, a UUID, a hash, a date) above matching applications.",tools-above-apps,niro.tools-above-apps
+Search,Most used,Open the emoji picker,shortcut,,"['<Super>period', '<Super>semicolon']","Super+. and Super+; by default, as on Windows. Add or change them here.",emoji-keybind,emoji.emoji-keybind
+Search,Answers and tools,World clock cities,text,,"jakarta, tokyo, london, new york, sydney","The cities Search shows for ""world"", separated by commas (up to eight).",world-clock-cities,niro.world-clock-cities
+Search,Answers and tools,Weather days,stepper,1–7,3,How many days of forecast Search shows for a city (1 to 7).,weather-days,niro.weather-days
+Search,Answers and tools,Widgets in Search,switch,,false,"Processor, memory, load and battery, only when you ask.",widgets-in-search,niro.widgets-in-search
+Search,Answers and tools,Audio router actions,switch,,false,"Set the volume of one app, or move its sound to another output.",audio-router,niro.audio-router
+Search,Answers and tools,Let programs show a level,switch,,false,Macros and plans can show a message or a level on screen.,universal-hud,niro.universal-hud
+Search,Answers and tools,"Processes ""kill"" never offers",text,,,"Names of programs, separated by commas, that Search never offers to stop, besides the desktop itself and the system, which are always left out.",kill-protected,niro.kill-protected
+Search,Answers and tools,Home Assistant address,text,,,The address of your Home Assistant (http://homeassistant.local:8123).,ha-url,niro.ha-url
+Search,Emoji,Open with the shortcut,switch,,true,"Off, it only opens from its icon in the top bar.",active-keybind,emoji.active-keybind
+Search,Emoji,Show the picker's icon,switch,,true,The smiley in the top bar. Off: only the shortcut opens it.,always-show,emoji.always-show
+Search,Emoji,Where it opens,select,Top bar / At the cursor,cursor,"Under the top bar, or next to the text cursor.",window-location,emoji.window-location
+Search,Emoji,Order of the pieces,select,Search on top / Search at the bottom,top,"Search and recent emoji above the rest, or below. From the next login.",position,emoji.position
+Search,Emoji,Emoji per row,stepper,6–16,11,How many emoji fit in a row of the picker.,nbcols,emoji.nbcols
+Search,Emoji,Size of the emoji,stepper,18–56,30,In pixels.,emojisize,emoji.emojisize
+Search,Emoji,Rows of recent emoji,stepper,1–5,1,How many rows of the emoji used last are kept above the list.,recent-rows,emoji.recent-rows
+Search,Emoji,Paste when one is picked,switch,,true,"Off, it is only copied and you paste it yourself.",paste-on-select,emoji.paste-on-select
+Search,Emoji,Stay open after a pick,switch,,false,Pick several in a row.,keep-open,emoji.keep-open
+Search,Emoji,Copy several at once,switch,,false,Right-click or Shift+Enter collects; the whole is copied when the picker closes.,copy-on-close,emoji.copy-on-close
+Search,Screenshots,Snip shortcut,shortcut,,['<Super><Shift>s'],Takes a screenshot and opens it for marking up (Niro Snip).,snip-shortcut,niro.snip-shortcut
+Search,Screenshots,Keep a history of snips,switch,,false,"The last 30, in your data folder. A screenshot can hold private things.",snip-history,niro.snip-history
+Search,Screenshots,Snips kept in the history,stepper,5–200,30,How many screenshots the history keeps when it is on (5 to 200); the oldest go first.,snip-history-keep,niro.snip-history-keep
+Search,Screenshots,Upload address,text,,,Where the Upload button sends a picture. Empty is no upload.,snip-upload-url,niro.snip-upload-url
+Search,Clipboard and shelf,Keep secrets out of the clipboard history,switch,,false,"Takes out what looks like a password, a key or a card number, within a minute.",smart-clipboard,niro.smart-clipboard
+Search,Clipboard and shelf,Forget unpinned clipboard items after,stepper,0–1440,0,"Needs ""Keep secrets out of the clipboard history"".",smart-clipboard-minutes,niro.smart-clipboard-minutes
+Search,Clipboard and shelf,Shelf collections,switch,,false,"Named lists of files, links and short texts.",shelf-collections,niro.shelf-collections
+Search,Suggestions and automation,Suggest a profile from the application in front,switch,,false,"One row in Search, like Gaming for a game. Nothing is applied by itself.",adaptive-suggestions,niro.adaptive-suggestions
+Search,Suggestions and automation,Watch for suggestions while you work,switch,,false,"Needs ""Suggest a profile from the application in front"".",adaptive-live,niro.adaptive-live
+Search,Suggestions and automation,Game Mode,switch,,false,"Full power, Do Not Disturb and the Gaming profile while a game runs.",game-mode,island.game-mode
+Search,Suggestions and automation,Tell Niro Flow about desktop events,switch,,false,So that a workflow can start from them. Never window titles or text.,flow-events,niro.flow-events
+Search,Privacy and permissions,Ask before other programs use Search actions,switch,,false,"Once or always, for each kind of thing a program wants to do.",permissions-enforced,niro.permissions-enforced
+Search,Privacy and permissions,Privacy overview in Search,switch,,false,"Type ""privacy"" to see what uses the microphone, the camera or the screen.",privacy-dashboard,niro.privacy-dashboard
+Search,Privacy and permissions,Remember privacy events,switch,,false,"Needs ""Privacy overview in Search"".",privacy-history,niro.privacy-history
+Search,Privacy and permissions,Record performance history,switch,,false,"A reading every 30 seconds, in memory only.",perf-recording,niro.perf-recording

@@ -41,6 +41,7 @@ const INTERFACES = {
             <method name="Pause"/>
             <method name="Stop"/>
             <method name="Skip"/>
+            <method name="Extend"><arg name="minutes" type="u" direction="in"/></method>
             <method name="StartPhase"><arg name="phase" type="s" direction="in"/></method>
             <method name="SetConfig"><arg name="config" type="s" direction="in"/></method>
             <signal name="PhaseFinished"><arg name="finished" type="s"/><arg name="next" type="s"/></signal>

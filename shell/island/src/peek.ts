@@ -4,8 +4,9 @@
 
 // Short-lived alerts the island grows to show. An alert has a key (same key replaces), an icon, art, ring or bot, a
 // title and subtitle, tone, a value or level, actions, duration and priority; `setAlert` reads the rest.
-// A notice is one line, as tall as the closed island, so it covers nothing under it; one that asks for a decision
-// (Allow or Deny, a command to run) is as big as it takes to read it whole.
+// A notice is one line, as tall as the closed island, so it covers nothing under it; a message (`twoLines`) is who over what
+// it says, beside a round badge; one that asks for a decision (Allow or Deny, a command to run) is as wide as a card and as
+// tall as it takes to read it whole.
 
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
@@ -36,11 +37,18 @@ const PADDING = 12;
 const GLOW_PADDING = 16;
 /** The widest an alert that asks (Allow, Deny…) gets; narrower, it fits what it says. The assistant is this big beside it. */
 const DECISION_WIDTH = 440;
+/** The least it gets, a card's width, and the least a message gets. */
+const DECISION_LEAST = 380;
+const MESSAGE_LEAST = 300;
+/** Room above and below a message's badge. */
+const MESSAGE_PADDING = 8;
 /** As wide as its buttons need, up to this (the open island is 600); past it, they go on to a line below. */
 const ACTIONS_WIDTH = 560;
 /** Between its buttons, and between their lines. */
 const ACTIONS_SPACING = 8;
 const BOT_SIZE = 46;
+/** A message's round badge (.island-peek-icon). */
+const LINE_BADGE_TALL = 32;
 /** A notice's badge: the assistant, a cover or a ring, to fit its one line. */
 const LINE_BADGE_SIZE = 20;
 /** Its texts' widest: less its padding, the assistant and the spacing (12); see .island-peek-row-asks. */
@@ -84,7 +92,7 @@ function badgeStyle(rgb, neutral) {
 
 /** Styles `actor` and everything in it now: St styles only what is on screen, and a button not yet shown
  * measures in the default font, wider than it will be. */
-function styleNow(actor) {
+export function styleNow(actor) {
     if (actor instanceof St.Widget)
         actor.ensure_style();
     for (const child of actor.get_children())
@@ -160,7 +168,7 @@ export const PeekView = GObject.registerClass({
         this._titleLines = 1;
         this._lineHeight = 0;
         // What an agent wants to run, and the answers to give it.
-        this._code = new St.Label({style_class: 'island-peek-code', x_align: Clutter.ActorAlign.START});
+        this._code = new St.Label({style_class: 'island-peek-code'});
         // Whole, over as many lines as it takes: what is allowed is all there to read.
         this._code.clutter_text.set({line_wrap: true, line_wrap_mode: Pango.WrapMode.WORD_CHAR,
             ellipsize: Pango.EllipsizeMode.NONE});
@@ -184,7 +192,7 @@ export const PeekView = GObject.registerClass({
         this._accessory = new St.Bin({y_align: Clutter.ActorAlign.CENTER});
         this._value = new St.Label({style_class: 'island-peek-value', y_align: Clutter.ActorAlign.CENTER});
         this._status = new St.Label({style_class: 'island-peek-status', y_align: Clutter.ActorAlign.CENTER});
-        this._level = new LevelBar({width: 72});
+        this._level = new LevelBar({width: 104});
         this._levelText = new St.Label({style_class: 'island-peek-level-text', y_align: Clutter.ActorAlign.CENTER});
         this._levelBox = new St.BoxLayout({style_class: 'island-peek-level-box'});
         this._levelBox.add_child(this._level);
@@ -225,7 +233,7 @@ export const PeekView = GObject.registerClass({
     reveal() {
         if (motionMode() !== 'full')
             return;
-        const pieces = [this._lead, this._texts, this._accessory];
+        const pieces = [this._lead, this._texts, this._accessory, ...this._tall ? [this._actions] : []];
         const delays = revealDelays(pieces.length);
         pieces.forEach((piece, i) => {
             const delay = dur(REVEAL_AFTER_MS + delays[i]);
@@ -233,7 +241,7 @@ export const PeekView = GObject.registerClass({
             piece.opacity = 0;
             piece.ease({opacity: 255, delay, duration: dur(REVEAL_MS), mode: Clutter.AnimationMode.EASE_OUT_QUAD});
             // A notice's strip has no room to rise in.
-            slideBy(piece, 'y', this._asks ? px(REVEAL_RISE_PX) : 0, 0, {delay, duration: dur(REVEAL_MS + 80)});
+            slideBy(piece, 'y', this._asks || this._tall ? px(REVEAL_RISE_PX) : 0, 0, {delay, duration: dur(REVEAL_MS + 80)});
         });
     }
 
@@ -244,7 +252,7 @@ export const PeekView = GObject.registerClass({
 
     /** Whether the alert shown is a notice: one line, as tall as the closed island. */
     get oneLine() {
-        return !this._asks;
+        return !this._asks && !this._tall;
     }
 
     /** Fills the view from an alert; `onDone` runs after its button did its job. `fresh`: shown anew under the
@@ -261,13 +269,24 @@ export const PeekView = GObject.registerClass({
         const actions = alert.actions ?? [];
         // Only what is allowed or run on a yes: it must be read whole.
         const asks = this._asks = Boolean(alert.code) || actions.some(each => each.answer);
+        const tall = this._tall = !asks && Boolean(alert.twoLines);
         this._shown = alert;
         // One that asks reads from the left, like a dialog, the assistant level with its title.
         this._lit = Boolean(alert.glow);
         this._row.style_class = asks ? `island-peek-row island-peek-row-asks${this._lit ? ' island-peek-row-glow' : ''}`
-            : 'island-peek-row island-peek-row-line';
+            : `island-peek-row ${tall ? 'island-peek-row-message' : 'island-peek-row-line'}`;
         this._lead.y_align = this._texts.y_align = asks ? Clutter.ActorAlign.START : Clutter.ActorAlign.CENTER;
-        this._texts.set(asks ? VERTICAL : HORIZONTAL);
+        this._texts.set(asks || tall ? VERTICAL : HORIZONTAL);
+        // A message's buttons stand at its end; one that asks has them under its words, on the right, as a card's.
+        if (tall !== (this._actions.get_parent() === this._row)) {
+            this._actions.get_parent().remove_child(this._actions);
+            if (tall)
+                this._row.add_child(this._actions);
+            else
+                this._texts.insert_child_below(this._actions, this._answered);
+        }
+        this._actions.set({x_expand: !tall, x_align: asks ? Clutter.ActorAlign.END : Clutter.ActorAlign.FILL,
+            y_align: tall ? Clutter.ActorAlign.CENTER : Clutter.ActorAlign.FILL});
         this._wrap.oneLine = !asks;
         // A notice's × covers its badge (there is no corner to spare in one line); one that asks keeps it on the corner.
         placeClose(this._close, !asks);
@@ -314,7 +333,7 @@ export const PeekView = GObject.registerClass({
             // An app's own colour icon stands alone; a symbolic one gets a badge.
             const appIcon = alert.appIcon && !isSymbolic(gicon);
             this._icon.gicon = gicon;
-            this._icon.icon_size = asks ? (appIcon ? 28 : 16) : (appIcon ? 18 : 12);
+            this._icon.icon_size = asks || tall ? (appIcon ? 28 : 16) : (appIcon ? 18 : 12);
             this._icon.style = appIcon ? null : `color: ${color};`;
             this._setChild(this._badge, this._icon);
             this._badge.style_class = appIcon ? '' : 'island-peek-icon';
@@ -514,6 +533,8 @@ export const PeekView = GObject.registerClass({
      * above and below. A notice is the closed island's height (see `oneLine`). */
     get preferredHeight() {
         this._fit();
+        if (this._tall)
+            return px(LINE_BADGE_TALL + 2 * MESSAGE_PADDING);
         // Its texts as wide as the island leaves them: a narrower one wraps its code sooner.
         const [, row] = this._row.get_preferred_width(-1);
         const [, texts] = this._texts.get_preferred_width(-1);
@@ -577,10 +598,11 @@ export const PeekView = GObject.registerClass({
         this._fit();
         const [, natural] = this._row.get_preferred_width(-1);
         if (!this._asks)
-            return Math.round(Math.min(px(this._actions.visible || this._shownAction ? ACTIONS_WIDTH : LINE_WIDTH), natural));
+            return Math.round(Math.min(px(this._actions.visible || this._shownAction ? ACTIONS_WIDTH : LINE_WIDTH),
+                Math.max(natural, this._tall ? px(MESSAGE_LEAST) : 0)));
         // Its words up to the usual width; its buttons, whole, a little wider if they need it.
         const widest = Math.max(px(DECISION_WIDTH), Math.min(px(ACTIONS_WIDTH), this._actionsWidth()));
-        return Math.round(this._titleLines > 1 ? widest : Math.min(widest, natural));
+        return Math.round(this._titleLines > 1 ? widest : Math.min(widest, Math.max(natural, px(DECISION_LEAST))));
     }
 
     /** Puts `child` in `bin`; no child hides the bin. */

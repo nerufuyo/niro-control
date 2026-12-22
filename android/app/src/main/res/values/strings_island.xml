@@ -2,7 +2,7 @@
 <!-- The Dynamic Island settings screen. -->
 <resources>
     <item type="id" name="island_row_icon" />
-    <string name="set_title">Dynamic Island</string>
+    <string name="set_title">Island</string>
     <string name="set_back">Back</string>
     <string name="set_sec_preview">Preview</string>
     <string name="set_preview_note">Tap one to see it on the real island for a few seconds.</string>
@@ -25,18 +25,16 @@
     <string name="set_mode_off">Off</string>
     <string name="set_need_listener">Allow notification access</string>
     <string name="set_need_overlay">Allow display over other apps</string>
-    <string name="set_sec_appearance">Appearance</string>
+    <string name="set_sec_appearance">Look and place</string>
     <string name="set_place">Place and size</string>
     <string name="set_matching">Status bar matching</string>
     <string name="set_own">Phone\'s own island</string>
     <string name="set_own_sub">HyperOS draws it instead of Niro</string>
-    <string name="set_always">Always show</string>
+    <string name="set_always">Show it all the time</string>
     <string name="set_below">Below the status bar</string>
     <string name="set_over">Over the status bar</string>
     <string name="set_over_sub">An accessibility service; it reads nothing on screen</string>
-    <string name="set_sec_interaction">Interaction</string>
     <string name="set_haptics">Haptics</string>
-    <string name="set_sec_activities">Activities</string>
     <string name="set_shown">What the island shows</string>
     <string name="set_count">%1$d of %2$d</string>
     <string name="set_msg_buttons">Buttons in messages</string>
@@ -44,7 +42,7 @@
     <string name="set_notif_note">Codes stay masked, and banks stay off, whatever this says.</string>
     <string name="set_charge_reminder">Charge reminder</string>
     <string name="set_charge_note">Says so once the battery reaches it. Niro cannot stop the charging: unplug then.</string>
-    <string name="set_sec_behavior">Behavior</string>
+    <string name="set_sec_behavior">When it steps aside</string>
     <string name="set_fullscreen">In full screen</string>
     <string name="set_fullscreen_note">When an app hides the status bar, the island shows:</string>
     <string name="set_cameras">Out of the way of cameras</string>
@@ -55,14 +53,13 @@
     <string name="set_start">Start</string>
     <string name="set_stop">Stop</string>
     <string name="set_apps">Apps</string>
-    <string name="set_apps_all">All</string>
-    <string name="set_apps_off">%d off</string>
+    <string name="set_apps_all">All may use the island</string>
+    <string name="set_apps_off">%d kept off the island</string>
     <string name="set_apps_note">Off: the app\'s notifications stay off the island. Bank apps start off. Touch and hold an app to choose what its notifications show.</string>
     <string name="set_banners">Phone\'s banners</string>
     <string name="set_banners_sub">The phone\'s own floating banner says the same thing again</string>
     <string name="set_banners_note">Android allows this only after one command from a computer, once:</string>
     <string name="set_copy">Copy command</string>
-    <string name="set_sec_try">Try it</string>
     <string name="set_samples">Sample notifications</string>
     <string name="set_samples_note">Each is a real notification of Niro\'s own. Niro steps aside, then it arrives.</string>
     <string name="smp_message">Message with reply</string>
@@ -73,7 +70,7 @@
     <string name="smp_route">Route</string>
     <string name="smp_song">Song</string>
     <string name="smp_order">Order, stage by stage</string>
-    <string name="set_sec_system">System</string>
+    <string name="set_sec_system">Help and permissions</string>
     <string name="set_stops">If the island stops</string>
     <string name="set_stops_note">Some phones stop apps they think idle. Allow Niro to run in the background (Autostart, no battery limits).</string>
     <string name="set_app_info">App info</string>
@@ -260,4 +257,16 @@
     <string name="steps_denied">Health Connect did not allow reading steps</string>
     <string name="steps_privacy">Steps: Niro reads today\'s total from Health Connect on this phone to show it on the island. It never sends, keeps or logs it.</string>
     <string name="sample">Sample</string>
+    <string name="set_always_sub">An empty drop when nothing is on</string>
+    <string name="set_nights">Quiet at night</string>
+    <string name="set_nights_sub">Calls and timers only, 22:00 to 06:00</string>
+    <string name="set_computer">Your computer</string>
+    <string name="set_computer_on">Connected</string>
+    <string name="set_computer_off">Not connected</string>
+    <string name="set_movement">Movement</string>
+    <string name="set_full">Full</string>
+    <string name="set_calm">Calm</string>
+    <string name="set_full_sub">It grows and slides</string>
+    <string name="set_calm_sub">It changes at once</string>
+    <string name="set_drag">Drag it into place</string>
 </resources>

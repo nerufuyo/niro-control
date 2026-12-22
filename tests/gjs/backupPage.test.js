@@ -213,16 +213,18 @@ for (const [content, refused] of [[{nope: {type: 'b', value: 'true'}}, false], [
     if (runPluginCli(['help']) !== 0) fail('help failed');
 }
 
-// ---- the window: the page is in System, before About, and no Ctrl+N number moved (it is past the ninth)
+// ---- the window: the page opens by the name it always had
 {
     const {buildWindow} = await import('../../control/build/window.js');
+    const {placeOf} = await import('../../control/build/pageMap.js');
     const app = new Adw.Application({application_id: 'org.niro.ControlBackupTest'});
     app.register(null);
-    const {window, shared} = buildWindow(app);
-    const row = all(window, w => w instanceof Gtk.ListBoxRow && w.get_name() === 'backup')[0] ?? fail('Backup & Restore is not in the sidebar');
-    const rows = all(row.get_parent(), w => w instanceof Gtk.ListBoxRow && w.get_parent() === row.get_parent()).map(r => r.get_name());
-    if (rows.indexOf('backup') < rows.indexOf('notifications') || rows.indexOf('backup') > rows.indexOf('about')) fail(`not in System: ${rows}`);
-    if (rows.indexOf('backup') < 9) fail('the page moved into the first nine (Ctrl+N would shift)');
+    const {window, shared, select, where} = buildWindow(app);
+    for (const id of ['backup']) {
+        select(id);
+        const want = placeOf(id) ?? fail(`"${id}" is no page any more`);
+        if ((where().tool ?? null) !== (want.tool ?? null) || (want.part && shared.home.part() !== want.part)) fail(`"${id}" opened ${JSON.stringify(where())}`);
+    }
     if (!shared.backup?.flow) fail('the window has no backup page');
     window.close();
 }

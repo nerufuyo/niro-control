@@ -1,13 +1,17 @@
 // @ts-nocheck: GTK / libadwaita are untyped here
-// Home: what the desktop is set to right now, at a glance. The active profile, the look, the island, the dock, how far the
-// settings are from their defaults, quick actions, and anything that needs attention. Light: it reads, it never writes.
+// Home, the first page (the desktop in small and the settings used most), About (health, parts, detail), and what both know of the desktop
+// right now: the active profile, how far the settings are from their defaults, and anything that needs attention.
 import Adw from 'gi://Adw?version=1';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk?version=4.0';
 
 import {CATALOG} from './catalog.js';
+import {settingsSelect} from './components.js';
+import {Desk} from './desk.js';
 import {assess, summary} from './health.js';
+import {MOST_USED, PARTS as DESKTOP, TOOLS} from './pageMap.js';
+import {page} from './pages.js';
 import {validateDependencies} from './profileLogic.js';
 import {EXTENSION_DIRS} from './store.js';
 
@@ -126,128 +130,106 @@ export function homeData(model, staleParts: string[]) {
     };
 }
 
-export function homePage(model, ctx, profilesApi, staleParts: string[]) {
-    const root = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 18, margin_top: 18, margin_bottom: 24, margin_start: 18, margin_end: 18});
-    const scroller = new Gtk.ScrolledWindow({hscrollbar_policy: Gtk.PolicyType.NEVER, vexpand: true,
-        child: new Adw.Clamp({child: root, maximum_size: 860, tightening_threshold: 600})});
-    const body = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 18});
-    root.append(body);
+/** The one thing worth a banner over the page: a change that did not finish, a log out that is due, a part that does not run. */
+export function worst(health) {
+    const row = ['recovery', 'restart', 'extensions', 'service'].map(id => health.find(h => h.id === id)).find(h => h && (h.state === 'attention' || h.state === 'recovery'));
+    return row ? {text: row.id === 'recovery' || row.id === 'restart' ? `${row.detail}.`.replace(/\.\.$/, '.') : `${row.title}: ${row.detail}`, action: row.action ?? {kind: 'go', page: 'about', label: 'Details'}} : null;
+}
 
-    const card = (title: string, rows: [string, string][], open?: [string, string]) => {
-        const g = new Adw.PreferencesGroup({title});
-        for (const [k, v] of rows) {
-            const row = new Adw.ActionRow({title: GLib.markup_escape_text(k, -1)});
-            row.add_suffix(new Gtk.Label({label: String(v), css_classes: ['dim-label'], xalign: 1, wrap: false}));
-            g.add(row);
-        }
-        if (open) {
-            const b = new Gtk.Button({label: open[0], halign: Gtk.Align.END, css_classes: ['flat']});
-            b.connect('clicked', () => ctx.go(open[1]));
-            g.set_header_suffix(b);
-        }
-        return g;
+/** The first page: the desktop in small, and the four settings used most of the part that is chosen in it. */
+export function homePage(model, ctx) {
+    const root = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 12, margin_top: 12, margin_bottom: 16, margin_start: 16, margin_end: 16, valign: Gtk.Align.START});
+    const name = new Gtk.Label({xalign: 0, hexpand: true, css_classes: ['niro-title'], accessible_role: Gtk.AccessibleRole.HEADING});
+    const all = new Gtk.Button();
+    all.set_name('all-settings');
+    const rows = new Gtk.Stack({transition_type: Gtk.StackTransitionType.CROSSFADE, transition_duration: ctx.motion?.() === false ? 0 : 160});
+    for (const {menu} of DESKTOP) {
+        const list = new Gtk.ListBox({selection_mode: Gtk.SelectionMode.NONE, css_classes: ['boxed-list', 'niro-short']});
+        list.update_property([Gtk.AccessibleProperty.LABEL], [`${menu}: the settings used most`]);
+        CATALOG.filter(i => i.menu === menu && i.group === MOST_USED).forEach(i => list.append(model.row(i, true)));
+        rows.add_named(list, menu);
+    }
+    let part = null;
+    const chosen = menu => {
+        part = menu;
+        name.set_label(menu);
+        all.set_label(`All ${CATALOG.filter(i => i.menu === menu).length} settings`);
+        all.update_property([Gtk.AccessibleProperty.LABEL], [`All ${CATALOG.filter(i => i.menu === menu).length} settings of ${menu}`]);
+        rows.set_visible_child_name(menu);
     };
+    const desk = new Desk(model, chosen);
+    all.connect('clicked', () => ctx.list(part));
+    const head = new Gtk.Box({spacing: 8}); head.append(name); head.append(all);
+    // the pages that belong to no part, one button each and all of the same width
+    const foot = new Gtk.Box({spacing: 6, homogeneous: true, css_classes: ['niro-foot']});
+    for (const t of TOOLS.filter(x => !x.menu)) {
+        const b = new Gtk.Button({label: t.label, tooltip_text: t.sub});
+        b.set_name(`open-${t.id}`);
+        b.connect('clicked', () => ctx.go(t.id));
+        foot.append(b);
+    }
+    [desk, head, rows, foot].forEach(w => root.append(w));
+    desk.choose('Dock');
+    return {widget: new Adw.Clamp({child: root, maximum_size: 760, tightening_threshold: 760}), desk, choose: menu => desk.choose(menu), part: () => part, focus: () => desk.buttons.get(part).grab_focus()};
+}
+
+/** About: the version, how much detail the panel shows, what needs attention and the parts that are installed. Built when it is first opened. */
+export function aboutPage(model, ctx, profilesApi) {
+    const body = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 18});
+    const widget = page(body);
+    let version = 'development build';
+    try { version = new TextDecoder().decode(GLib.file_get_contents('/usr/share/niro-control/VERSION')[1]).trim(); } catch (_e) { /* not installed */ }
+    const add = (g, title, subtitle, suffix) => { const r = new Adw.ActionRow({title, subtitle: GLib.markup_escape_text(subtitle, -1), subtitle_lines: 2}); if (suffix) r.add_suffix(suffix); g.add(r); return r; };
+    const button = (label, act, css = []) => { const b = new Gtk.Button({label, valign: Gtk.Align.CENTER, css_classes: css}); b.connect('clicked', act); return b; };
+    let modeShown = () => {};
+    const mode = settingsSelect({title: 'Detail', options: [{value: 'simple', label: 'Simple'}, {value: 'advanced', label: 'Advanced'}]},
+        {read: () => model.mode, write: v => model.setMode(v), subscribe: fn => (modeShown = fn)}, ctx).widget;
 
     function render() {
-        let child;
-        while ((child = body.get_first_child())) body.remove(child);
-        const d = homeData(model, staleParts);
+        for (let c = body.get_first_child(); c; c = body.get_first_child()) body.remove(c);
+        const d = homeData(model, ctx.stale ?? []);
+        const top = new Adw.PreferencesGroup();
+        const about = add(top, 'Niro Control', `Version ${version}`, button('Log out', () => ctx.logout()));
+        const logo = new Gtk.Image({icon_name: 'org.niro.Control', pixel_size: 40});
+        logo.update_property([Gtk.AccessibleProperty.LABEL], ['Niro Control']);
+        about.add_prefix(logo);
+        about.set_tooltip_text('The shell loads new versions of Island, Dock and Search when you log in again');
+        mode.get_parent()?.remove(mode);
+        add(top, 'Detail', 'Advanced adds keys, exact values and diagnostics. Every setting is there in both', mode);
+        add(top, d.config.differing ? `${plural(d.config.differing, 'setting')} changed` : 'Nothing is changed', d.config.differing ? 'Not as they came' : 'Every setting is as it came',
+            d.config.differing ? button('Show them', () => ctx.list(null, '', true)) : null);
+        body.append(top);
 
-        // the active profile
-        const head = new Adw.PreferencesGroup({title: d.profile.name ? `Active profile: ${d.profile.name}` : 'No active profile',
-            description: d.profile.missing ? 'The profile that was active has been deleted.' : d.profile.name ? (d.profile.modified ? `${plural(d.profile.modified, 'setting')} changed by hand since it was applied.` : 'The settings match this profile.') : 'Apply a profile to set the whole desktop at once.'});
-        const row = new Gtk.Box({spacing: 8, margin_top: 4});
-        for (const p of model.engine.list().slice(0, 4)) {
-            const b = new Gtk.Button({label: p.name, css_classes: p.id === d.profile.id && !d.profile.modified ? ['suggested-action'] : []});
-            b.connect('clicked', () => profilesApi.apply(p));
-            row.append(b);
-        }
-        const all = new Gtk.Button({label: 'All profiles…', css_classes: ['flat']});
-        all.connect('clicked', () => ctx.go('profiles'));
-        row.append(all);
-        head.add(row);
-        body.append(head);
-
-        // settings health: one row per thing that can go wrong, with the way to fix it
-        const hg = new Adw.PreferencesGroup({title: 'Settings health', description: summary(d.health)});
+        // one row per thing that can go wrong, with the way to fix it
+        const hg = new Adw.PreferencesGroup({title: 'Health', description: summary(d.health)});
         const ICON = {healthy: 'object-select-symbolic', attention: 'dialog-warning-symbolic', recovery: 'dialog-error-symbolic', unavailable: 'dialog-question-symbolic'};
         const CLASS = {healthy: 'success', attention: 'warning', recovery: 'error', unavailable: 'dim-label'};
         for (const h of d.health) {
-            const r = new Adw.ActionRow({title: GLib.markup_escape_text(h.title, -1), subtitle: GLib.markup_escape_text(h.detail, -1), subtitle_lines: 2});
+            const a = h.action, r = add(hg, h.title, h.detail, a && button(a.label, () => a.kind === 'recover' ? profilesApi.recover() : a.kind === 'logout' ? ctx.logout() : ctx.go(a.page)));
             r.set_name(`health-${h.id}`);
             const icon = new Gtk.Image({icon_name: ICON[h.state], css_classes: [CLASS[h.state]]});
             icon.update_property([Gtk.AccessibleProperty.LABEL], [h.state === 'healthy' ? 'Healthy' : h.state === 'unavailable' ? 'Unknown' : h.state === 'recovery' ? 'Recovery available' : 'Needs attention']);
             r.add_prefix(icon);
-            if (h.action) {
-                const b = new Gtk.Button({label: h.action.label, valign: Gtk.Align.CENTER, css_classes: h.action.kind === 'recover' ? ['suggested-action'] : ['flat']});
-                b.connect('clicked', () => { if (h.action.kind === 'recover') profilesApi.recover(); else if (h.action.kind === 'logout') ctx.logout(); else ctx.go(h.action.page); });
-                r.add_suffix(b);
-            }
-            hg.add(r);
         }
-        body.append(hg);
         const info = d.notices.find(x => x.kind === 'info');
-        if (info) {
-            const r = new Adw.ActionRow({title: GLib.markup_escape_text(info.text, -1), icon_name: 'dialog-information-symbolic'});
-            const b = new Gtk.Button({label: 'Back up now', valign: Gtk.Align.CENTER, css_classes: ['flat']});
-            b.connect('clicked', () => { try { model.engine.backup('Manual backup'); render(); ctx.toast('Backed up the settings'); } catch (e) { ctx.toast(e.message); } });
-            r.add_suffix(b);
-            const g2 = new Adw.PreferencesGroup(); g2.add(r); body.append(g2);
-        }
+        if (info) add(hg, 'Backup', info.text, button('Back up now', () => { try { model.engine.backup('Manual backup'); render(); ctx.toast('Backed up the settings'); } catch (e) { ctx.toast(e.message); } }))
+            .add_prefix(new Gtk.Image({icon_name: 'dialog-information-symbolic', css_classes: ['dim-label']}));
+        body.append(hg);
 
-        // the three areas side by side
-        const grid = new Gtk.Grid({column_spacing: 12, row_spacing: 12, column_homogeneous: true});
-        const look = card('Look', [['Opacity', `${d.look.opacity} %`], ['Blur', d.look.blur ? `On, strength ${d.look.strength} %` : 'Off'], ['Accent', String(d.look.accent)]], ['Open', 'look']);
-        grid.attach(look, 0, 0, 1, 1);
-        grid.attach(card('Island', d.island.installed ? [['Shape', d.island.shape], ['Opens on', d.island.opens], ['Auto-hide', d.island.autoHide],
-            ['Background service', d.island.daemon ? 'Running' : 'Not running']] : [['Status', 'Not installed']], ['Open', 'island']), 1, 0, 1, 1);
-        grid.attach(card('Dock', d.dock.installed ? [['Position', d.dock.position], ['Icon size', `${d.dock.size} px`], ['Magnification', d.dock.magnification ? 'On' : 'Off'],
-            ['Auto-hide', d.dock.autoHide ? 'On' : 'Off']] : [['Status', 'Not installed']], ['Open', 'dock']), 2, 0, 1, 1);
-        body.append(grid);
-
-        // the configuration as a whole
-        const cfg = new Adw.PreferencesGroup({title: 'Desktop configuration'});
-        const r = new Adw.ActionRow({title: d.config.differing ? `${plural(d.config.differing, 'setting')} differ from the defaults` : 'Every setting is at its default',
-            subtitle: `${d.config.total} settings in all, across the island, dock, windows, search and look`});
-        const search = new Gtk.Button({label: 'Search settings', valign: Gtk.Align.CENTER, css_classes: ['flat']});
-        search.connect('clicked', () => ctx.focusSearch());
-        r.add_suffix(search);
-        cfg.add(r);
-        const studioRow = new Adw.ActionRow({title: 'Appearance Studio', subtitle: 'Try a change to the dock, island, windows or the panel look, then apply it or cancel'});
-        const studioOpen = new Gtk.Button({label: 'Open', valign: Gtk.Align.CENTER, css_classes: ['flat']});
-        studioOpen.connect('clicked', () => ctx.go('studio'));
-        studioRow.add_suffix(studioOpen);
-        cfg.add(studioRow);
-        // Flow is not asked about here: Home reads settings only, and Flow's state is behind the daemon
-        const flowRow = new Adw.ActionRow({title: 'Niro Flow', subtitle: 'Workflows that apply a profile or layout when something happens. Off until you turn it on'});
-        flowRow.set_name('home-flow');
-        const flowOpen = new Gtk.Button({label: 'Open', valign: Gtk.Align.CENTER, css_classes: ['flat']});
-        flowOpen.connect('clicked', () => ctx.go('flow'));
-        flowRow.add_suffix(flowOpen);
-        cfg.add(flowRow);
-        body.append(cfg);
-
-        // advanced: diagnostics
-        if (model.mode === 'advanced') {
-            const g = new Adw.PreferencesGroup({title: 'Diagnostics', description: 'Where things are and what is installed'});
-            for (const p of d.advanced.parts) {
-                const pr = new Adw.ActionRow({title: p.name, subtitle: p.uuid});
-                pr.add_suffix(new Gtk.Label({label: p.installed ? 'Installed' : 'Missing', css_classes: [p.installed ? 'success' : 'error']}));
-                g.add(pr);
-            }
-            for (const [k, v] of [['Profiles and backups', d.advanced.paths.config], ['Built-in profiles', d.advanced.paths.builtin], ['Backups kept', String(d.advanced.backups)], ['Profiles', String(d.advanced.profiles)]]) {
-                const pr = new Adw.ActionRow({title: k});
-                pr.add_suffix(new Gtk.Label({label: v, css_classes: ['dim-label', 'monospace'], selectable: true, xalign: 1, wrap: true}));
-                g.add(pr);
-            }
-            body.append(g);
-        }
+        const parts = new Adw.PreferencesGroup({title: 'Parts'});
+        for (const p of d.advanced.parts) add(parts, p.name, model.mode === 'advanced' ? p.uuid : '', new Gtk.Label({label: p.installed ? 'Installed' : 'Missing', css_classes: [p.installed ? 'dim-label' : 'error']}));
+        body.append(parts);
+        if (model.mode !== 'advanced') return;
+        const g = new Adw.PreferencesGroup({title: 'Diagnostics'});
+        for (const [k, v] of [['Profiles and backups', d.advanced.paths.config], ['Built-in profiles', d.advanced.paths.builtin], ['Backups kept', String(d.advanced.backups)], ['Profiles', String(d.advanced.profiles)]])
+            add(g, k, v).set_subtitle_selectable(true);
+        body.append(g);
     }
 
-    render();
-    model.onMode = () => render();
-    let timer = 0;
-    const later = () => { if (timer) GLib.source_remove(timer); timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 500, () => { timer = 0; render(); return GLib.SOURCE_REMOVE; }); };
+    let dirty = true, timer = 0;
+    const later = () => { dirty = true; if (!widget.get_mapped() || timer) return; timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 500, () => { timer = 0; dirty = false; render(); return GLib.SOURCE_REMOVE; }); };
+    widget.connect('map', () => { if (dirty) { dirty = false; render(); } });
+    model.onMode = () => { modeShown(); later(); };
     for (const s of Object.values(model.stores.by)) s?.connect('changed', later);
-    return {widget: scroller, refresh: render};
+    return {widget, render};
 }

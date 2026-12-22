@@ -45,19 +45,8 @@ class MeetingActivity : NiroScreen() {
                 insets
             }
         }
-        root.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(12), dp(16), dp(8))
-            addView(pill("‹") { finish() }.apply { contentDescription = "Back"; textSize = 20f })
-            addView(LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(12), 0, 0, 0)
-                addView(text(18f, bold = true).apply { text = "Meeting"; maxLines = 1 })
-                subtitle = text(13f).apply { maxLines = 2; visibility = View.GONE; setTextColor(soft) }
-                addView(subtitle)
-            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        })
+        subtitle = text(13f).apply { maxLines = 2; visibility = View.GONE; setTextColor(soft) }
+        root.addView(top(text(22f, bold = true).apply { text = "Meeting"; maxLines = 1 }, subtitle))
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), 0, dp(16), dp(16))
@@ -65,7 +54,7 @@ class MeetingActivity : NiroScreen() {
         notice = text(15f).apply { setTextColor(soft); setPadding(dp(6), dp(12), dp(6), dp(12)) }
         answer = card(15f)
         notes = card(15f)
-        heard = card(14f)
+        heard = card(13f)
         column.addView(notice, block())
         for (view in listOf(answer, notes, heard)) column.addView(view, block(top = 10))
         scroll = ScrollView(this).apply { addView(column) }
@@ -134,7 +123,7 @@ class MeetingActivity : NiroScreen() {
     }
 
     private fun card(size: Float) = text(size).apply {
-        background = rounded(surface, 18)
+        background = rounded(surface, 20)
         setPadding(dp(14), dp(12), dp(14), dp(12))
         setTextIsSelectable(true)
         visibility = View.GONE
