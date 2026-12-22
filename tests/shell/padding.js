@@ -4,10 +4,10 @@
 // One side over FREE px is simply free (a short text in a wide row).      (gdbus eats backslashes, so there are none here)
 (function () {
     const {Clutter, St} = imports.gi, FREE = 20;
-    // Uneven for a reason one can see: choices of which only the picked one is painted, and a field with a round button in its end.
-    const MEANT = ['island-segmented', 'island-voice-entry'];
-    // A circle that is painted only when picked: measured as if it were.
-    const WHOLE = ['island-cal-day'];
+    // Uneven for a reason one can see: choices of which only the picked one is painted, a field with a round button in its end, a switch's knob.
+    const MEANT = ['island-segmented', 'island-voice-entry', 'niro-search-switch'];
+    // Painted only when picked, or a row of its own height that is never painted: measured as if it were.
+    const WHOLE = ['island-cal-day', 'niro-search-field'];
     const is = (a, classes) => classes.some(c => a.has_style_class_name?.(c));
     const at = a => { const [x, y] = a.get_transformed_position(), [w, h] = a.get_transformed_size(); return [x, y, x + w, y + h]; };
     const seen = a => a.mapped && a.get_paint_opacity() >= 20 && a.width >= 1 && a.height >= 1;
@@ -26,6 +26,10 @@
         if (a instanceof Clutter.Text) {
             const [, l] = a.get_layout().get_pixel_extents(), [ox, oy] = a.get_layout_offsets(), [x, y] = a.get_transformed_position();
             return a.text ? [x + ox + l.x, y + oy + l.y, x + ox + l.x + l.width, y + oy + l.y + l.height] : null;
+        }
+        if (a instanceof St.ScrollView) {   // what is scrolled out of it is not drawn
+            const all = inside(a), own = at(a);
+            return all && own.map((v, i) => (i < 2 ? Math.max : Math.min)(v, all[i]));
         }
         return painted(a) || is(a, WHOLE) || a instanceof St.Icon || a instanceof St.DrawingArea || a.content ? at(a) : inside(a);
     };

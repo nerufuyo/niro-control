@@ -10,7 +10,14 @@ export const INDEX = [
   "help": "How see-through the glass is, from 0 (clear) to 100 (solid): the background material of the island, the dock, the search panel and the control panel.",
   "key": "opacity",
   "kind": "slider",
-  "managed": false
+  "managed": false,
+  "source": "niro",
+  "type": "i",
+  "unit": "%",
+  "min": 0.0,
+  "max": 100.0,
+  "step": 1,
+  "digits": 0
  },
  {
   "id": "niro.blur",
@@ -20,7 +27,9 @@ export const INDEX = [
   "help": "Frosted glass behind the dock and application windows.",
   "key": "blur",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "niro",
+  "type": "b"
  },
  {
   "id": "niro.blur-strength",
@@ -30,7 +39,14 @@ export const INDEX = [
   "help": "How strong the blur is: the blur radius behind windows and the Shell parts, and the dock.",
   "key": "blur-strength",
   "kind": "slider",
-  "managed": false
+  "managed": false,
+  "source": "niro",
+  "type": "i",
+  "unit": "%",
+  "min": 0.0,
+  "max": 100.0,
+  "step": 1,
+  "digits": 0
  },
  {
   "id": "niro.accent",
@@ -60,7 +76,9 @@ export const INDEX = [
   "help": "Off puts every part of Universal Appearance to rest: the panel, the GNOME Shell parts and the GTK theme integration go back to their own look.",
   "key": "universal-enabled",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "niro",
+  "type": "b"
  },
  {
   "id": "niro.preset",
@@ -80,7 +98,13 @@ export const INDEX = [
   "help": "How solid sidebars are over the glass, from 62 to 100.",
   "key": "sidebar-opacity",
   "kind": "stepper",
-  "managed": false
+  "managed": false,
+  "source": "niro",
+  "type": "i",
+  "min": 62.0,
+  "max": 100.0,
+  "step": 1,
+  "digits": 0
  },
  {
   "id": "niro.content-opacity",
@@ -90,7 +114,13 @@ export const INDEX = [
   "help": "How solid the main content area is over the glass, from 66 to 100.",
   "key": "content-opacity",
   "kind": "stepper",
-  "managed": false
+  "managed": false,
+  "source": "niro",
+  "type": "i",
+  "min": 66.0,
+  "max": 100.0,
+  "step": 1,
+  "digits": 0
  },
  {
   "id": "niro.elevated-opacity",
@@ -100,7 +130,13 @@ export const INDEX = [
   "help": "How solid raised things (menus, popups, previews) are, from 70 to 100.",
   "key": "elevated-opacity",
   "kind": "stepper",
-  "managed": false
+  "managed": false,
+  "source": "niro",
+  "type": "i",
+  "min": 70.0,
+  "max": 100.0,
+  "step": 1,
+  "digits": 0
  },
  {
   "id": "niro.color-scheme",
@@ -110,7 +146,23 @@ export const INDEX = [
   "help": "The scheme of the control panel.",
   "key": "color-scheme",
   "kind": "select",
-  "managed": false
+  "managed": false,
+  "source": "niro",
+  "type": "s",
+  "options": [
+   {
+    "value": "system",
+    "label": "System"
+   },
+   {
+    "value": "dark",
+    "label": "Dark"
+   },
+   {
+    "value": "light",
+    "label": "Light"
+   }
+  ]
  },
  {
   "id": "niro.theme-schedule",
@@ -120,7 +172,9 @@ export const INDEX = [
   "help": "Switches GNOME between its light and dark style at the two times below.",
   "key": "theme-schedule",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "niro",
+  "type": "b"
  },
  {
   "id": "niro.theme-light-from",
@@ -150,7 +204,9 @@ export const INDEX = [
   "help": "Hides notification banners from the first time below until the second, every day, and shows them again after.",
   "key": "dnd-schedule",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "niro",
+  "type": "b"
  },
  {
   "id": "niro.dnd-from",
@@ -200,7 +256,9 @@ export const INDEX = [
   "help": "When Search opens, offers one row that switches to a profile that fits the application in front (Gaming for a game launcher, Deep Work for a code…",
   "key": "adaptive-suggestions",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "niro",
+  "type": "b"
  },
  {
   "id": "niro.adaptive-live",
@@ -210,7 +268,13 @@ export const INDEX = [
   "help": "Needs \"Suggest a profile from the application in front\".",
   "key": "adaptive-live",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "niro",
+  "type": "b",
+  "depends": {
+   "id": "niro.adaptive-suggestions",
+   "op": "on"
+  }
  },
  {
   "id": "niro.permissions-enforced",
@@ -220,7 +284,9 @@ export const INDEX = [
   "help": "When on, a program that calls Search's actions over D-Bus (the voice assistant, a script) needs your permission for each kind of thing it does…",
   "key": "permissions-enforced",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "niro",
+  "type": "b"
  },
  {
   "id": "niro.smart-clipboard",
@@ -230,7 +296,9 @@ export const INDEX = [
   "help": "When on, Search checks the island's clipboard history about once a minute and removes unpinned text that looks like a password, a key, a token or a…",
   "key": "smart-clipboard",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "niro",
+  "type": "b"
  },
  {
   "id": "niro.smart-clipboard-minutes",
@@ -240,7 +308,17 @@ export const INDEX = [
   "help": "Needs \"Keep secrets out of the clipboard history\".",
   "key": "smart-clipboard-minutes",
   "kind": "stepper",
-  "managed": false
+  "managed": false,
+  "source": "niro",
+  "type": "i",
+  "min": 0.0,
+  "max": 1440.0,
+  "step": 1,
+  "digits": 0,
+  "depends": {
+   "id": "niro.smart-clipboard",
+   "op": "on"
+  }
  },
  {
   "id": "niro.notification-hub",
@@ -250,7 +328,9 @@ export const INDEX = [
   "help": "When on, Search watches notifications as they arrive and keeps which application sent each one and how urgent it was (never the title or the text),…",
   "key": "notification-hub",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "niro",
+  "type": "b"
  },
  {
   "id": "niro.notification-hub-apply",
@@ -260,7 +340,13 @@ export const INDEX = [
   "help": "Needs \"Apply notification rules\".",
   "key": "notification-hub-apply",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "niro",
+  "type": "b",
+  "depends": {
+   "id": "niro.notification-hub",
+   "op": "on"
+  }
  },
  {
   "id": "niro.perf-recording",
@@ -270,7 +356,9 @@ export const INDEX = [
   "help": "When on, Search takes a reading of processor, memory, swap and load every 30 seconds (every 60 on battery) and keeps the last 360 in memory only.",
   "key": "perf-recording",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "niro",
+  "type": "b"
  },
  {
   "id": "niro.privacy-dashboard",
@@ -280,7 +368,9 @@ export const INDEX = [
   "help": "When on, \"privacy\" in Search says whether the microphone, the camera or the screen is in use now and by which application, as far as GNOME lets Niro…",
   "key": "privacy-dashboard",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "niro",
+  "type": "b"
  },
  {
   "id": "niro.privacy-history",
@@ -290,7 +380,13 @@ export const INDEX = [
   "help": "Needs \"Privacy overview in Search\".",
   "key": "privacy-history",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "niro",
+  "type": "b",
+  "depends": {
+   "id": "niro.privacy-dashboard",
+   "op": "on"
+  }
  },
  {
   "id": "niro.audio-router",
@@ -300,7 +396,9 @@ export const INDEX = [
   "help": "When on, Search can list sound outputs and playing applications (\"audio devices\", \"audio streams\"), set one application's volume and move its sound…",
   "key": "audio-router",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "niro",
+  "type": "b"
  },
  {
   "id": "niro.universal-hud",
@@ -310,7 +408,9 @@ export const INDEX = [
   "help": "When on, the hud action shows a short message and level (volume, brightness, battery or your own) in GNOME's own on-screen display, so macros and…",
   "key": "universal-hud",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "niro",
+  "type": "b"
  },
  {
   "id": "niro.shelf-collections",
@@ -320,7 +420,9 @@ export const INDEX = [
   "help": "When on, Search can keep named collections of references (file paths, web addresses, short text) in a private file under your Niro Control settings.",
   "key": "shelf-collections",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "niro",
+  "type": "b"
  },
  {
   "id": "niro.widgets-in-search",
@@ -330,7 +432,9 @@ export const INDEX = [
   "help": "When on, Search can list the built-in widgets (processor, memory, load, battery) and show their current values from one reading shared with the…",
   "key": "widgets-in-search",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "niro",
+  "type": "b"
  },
  {
   "id": "niro.flow-events",
@@ -340,7 +444,9 @@ export const INDEX = [
   "help": "When on, Search tells the Niro Flow service (in the island daemon) when the workspace changes, a monitor is plugged or unplugged, a profile is…",
   "key": "flow-events",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "niro",
+  "type": "b"
  },
  {
   "id": "niro.tools-above-apps",
@@ -350,7 +456,9 @@ export const INDEX = [
   "help": "Search shows what it works out itself (a password, a UUID, a hash, a date) above matching applications.",
   "key": "tools-above-apps",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "niro",
+  "type": "b"
  },
  {
   "id": "niro.world-clock-cities",
@@ -370,7 +478,19 @@ export const INDEX = [
   "help": "The language of dates, weather and times that Search works out.",
   "key": "search-language",
   "kind": "select",
-  "managed": false
+  "managed": false,
+  "source": "niro",
+  "type": "s",
+  "options": [
+   {
+    "value": "english",
+    "label": "English"
+   },
+   {
+    "value": "indonesian",
+    "label": "Indonesian"
+   }
+  ]
  },
  {
   "id": "niro.weather-days",
@@ -380,7 +500,13 @@ export const INDEX = [
   "help": "How many days of forecast Search shows for a city (1 to 7).",
   "key": "weather-days",
   "kind": "stepper",
-  "managed": false
+  "managed": false,
+  "source": "niro",
+  "type": "i",
+  "min": 1.0,
+  "max": 7.0,
+  "step": 1,
+  "digits": 0
  },
  {
   "id": "niro.kill-protected",
@@ -400,7 +526,17 @@ export const INDEX = [
   "help": "How many screenshots the history keeps when it is on (5 to 200); the oldest go first.",
   "key": "snip-history-keep",
   "kind": "stepper",
-  "managed": false
+  "managed": false,
+  "source": "niro",
+  "type": "i",
+  "min": 5.0,
+  "max": 200.0,
+  "step": 1,
+  "digits": 0,
+  "depends": {
+   "id": "niro.snip-history",
+   "op": "on"
+  }
  },
  {
   "id": "niro.snip-history",
@@ -410,7 +546,9 @@ export const INDEX = [
   "help": "Keeps the last 30 screenshots taken with Niro Snip in your data folder (niro-snip/history), so Search can open them again with \"snips\".",
   "key": "snip-history",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "niro",
+  "type": "b"
  },
  {
   "id": "niro.snip-upload-url",
@@ -430,7 +568,9 @@ export const INDEX = [
   "help": "Fewer effects for battery and weaker hardware: the blur is left out and surfaces are more solid.",
   "key": "performance-mode",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "niro",
+  "type": "b"
  },
  {
   "id": "niro.affect-shell",
@@ -440,7 +580,9 @@ export const INDEX = [
   "help": "The island, the dock and the search panel follow the shared look.",
   "key": "affect-shell",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "niro",
+  "type": "b"
  },
  {
   "id": "niro.affect-gtk",
@@ -450,7 +592,9 @@ export const INDEX = [
   "help": "Used by the GTK theme integration (installed from Compatibility, never without your consent) and by the control panel.",
   "key": "affect-gtk",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "niro",
+  "type": "b"
  },
  {
   "id": "niro.affect-thirdparty",
@@ -460,7 +604,9 @@ export const INDEX = [
   "help": "Whole-window transparency for applications that cannot be styled from inside (browsers, Electron, Qt).",
   "key": "affect-thirdparty",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "niro",
+  "type": "b"
  },
  {
   "id": "niro.safe-mode",
@@ -470,7 +616,9 @@ export const INDEX = [
   "help": "Solid surfaces and no compositor effects, whatever else is set.",
   "key": "safe-mode",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "niro",
+  "type": "b"
  },
  {
   "id": "niro.app-rules",
@@ -490,7 +638,9 @@ export const INDEX = [
   "help": "Warning: this fades the whole window, so text, icons and controls lose opacity with the background.",
   "key": "legacy-global-fade",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "niro",
+  "type": "b"
  },
  {
   "id": "niro.shell-surfaces",
@@ -500,7 +650,9 @@ export const INDEX = [
   "help": "Turns the blur extension's panel, Overview and popup blur on, in step with the shared look (strength, safe mode, performance mode).",
   "key": "shell-surfaces",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "niro",
+  "type": "b"
  },
  {
   "id": "niro.snip-shortcut",
@@ -530,7 +682,9 @@ export const INDEX = [
   "help": "The open applications and where their windows are are remembered, and opened again at the next login (a reboot, a logout), a few seconds after the…",
   "key": "restore-session",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b"
  },
  {
   "id": "island.restore-positions",
@@ -540,7 +694,9 @@ export const INDEX = [
   "help": "A restored application's first window goes back to its workspace, monitor, size and place.",
   "key": "restore-positions",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b"
  },
  {
   "id": "island.restore-session-delay",
@@ -550,7 +706,13 @@ export const INDEX = [
   "help": "How long after the session is up the applications are started again, so that what starts by itself is there first (1-60)",
   "key": "restore-session-delay",
   "kind": "stepper",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "i",
+  "min": 1.0,
+  "max": 60.0,
+  "step": 1,
+  "digits": 0
  },
  {
   "id": "island.restore-session-exclude",
@@ -570,7 +732,9 @@ export const INDEX = [
   "help": "With the island on, GNOME's own top bar is slid off the screen and the island stands alone at the top.",
   "key": "hide-top-bar",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b"
  },
  {
   "id": "island.top-bar-style",
@@ -580,7 +744,24 @@ export const INDEX = [
   "help": "“glass”: see-through, with no colour of its own, with the island as a black notch hanging from the top of the screen.",
   "key": "top-bar-style",
   "kind": "select",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "s",
+  "options": [
+   {
+    "value": "glass",
+    "label": "Glass"
+   },
+   {
+    "value": "black",
+    "label": "Black"
+   }
+  ],
+  "depends": {
+   "id": "island.hide-top-bar",
+   "op": "off",
+   "unverified": true
+  }
  },
  {
   "id": "island.island-theme",
@@ -590,7 +771,19 @@ export const INDEX = [
   "help": "black: Island's own black island.",
   "key": "island-theme",
   "kind": "select",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "s",
+  "options": [
+   {
+    "value": "black",
+    "label": "Black"
+   },
+   {
+    "value": "glass",
+    "label": "Glass"
+   }
+  ]
  },
  {
   "id": "island.open-size",
@@ -600,7 +793,19 @@ export const INDEX = [
   "help": "\"standard\": 600 px wide, its pages 150 px tall.",
   "key": "open-size",
   "kind": "select",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "s",
+  "options": [
+   {
+    "value": "standard",
+    "label": "Standard"
+   },
+   {
+    "value": "large",
+    "label": "Large"
+   }
+  ]
  },
  {
   "id": "island.beside-clock",
@@ -610,7 +815,23 @@ export const INDEX = [
   "help": "What runs besides the thing the island shows (music, a timer, a call) gets a circle of its own beside it: two, one a side; one, on the right; or…",
   "key": "beside-clock",
   "kind": "select",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "s",
+  "options": [
+   {
+    "value": "none",
+    "label": "None"
+   },
+   {
+    "value": "one",
+    "label": "One"
+   },
+   {
+    "value": "two",
+    "label": "Two"
+   }
+  ]
  },
  {
   "id": "island.clock-date",
@@ -620,7 +841,9 @@ export const INDEX = [
   "help": "\"Fri 6\" before the time while the island shows the clock alone.",
   "key": "clock-date",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b"
  },
  {
   "id": "island.clock-format",
@@ -630,7 +853,23 @@ export const INDEX = [
   "help": "system: as GNOME's own clock is set.",
   "key": "clock-format",
   "kind": "select",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "s",
+  "options": [
+   {
+    "value": "system",
+    "label": "System"
+   },
+   {
+    "value": "24h",
+    "label": "24h"
+   },
+   {
+    "value": "12h",
+    "label": "12h"
+   }
+  ]
  },
  {
   "id": "island.glass-tint",
@@ -650,7 +889,19 @@ export const INDEX = [
   "help": "How black the top bar beside the island is, in %: 0 is glass, 100 is black and the island blends into it.",
   "key": "top-bar-opacity",
   "kind": "slider",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "i",
+  "unit": "%",
+  "min": 0.0,
+  "max": 100.0,
+  "step": 1,
+  "digits": 0,
+  "depends": {
+   "id": "island.hide-top-bar",
+   "op": "off",
+   "unverified": true
+  }
  },
  {
   "id": "island.top-bar-black-with-windows",
@@ -660,7 +911,13 @@ export const INDEX = [
   "help": "With a see-through or grey top bar: while an app's window reaches the bar (maximized, tiled to the top or moved up there), the bar turns black, so…",
   "key": "top-bar-black-with-windows",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b",
+  "depends": {
+   "id": "island.hide-top-bar",
+   "op": "off"
+  }
  },
  {
   "id": "island.compact-top-bar",
@@ -670,7 +927,13 @@ export const INDEX = [
   "help": "Smaller text and spacing in the top bar; with the island below the bar, a slimmer bar too.",
   "key": "compact-top-bar",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b",
+  "depends": {
+   "id": "island.hide-top-bar",
+   "op": "off"
+  }
  },
  {
   "id": "island.island-shape",
@@ -680,7 +943,19 @@ export const INDEX = [
   "help": "\"notch\": joined to the top of the screen, its shoulders flaring into it.",
   "key": "island-shape",
   "kind": "select",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "s",
+  "options": [
+   {
+    "value": "notch",
+    "label": "Notch"
+   },
+   {
+    "value": "pill",
+    "label": "Pill"
+   }
+  ]
  },
  {
   "id": "island.island-in-top-bar",
@@ -690,7 +965,9 @@ export const INDEX = [
   "help": "Like a notch: the top bar is as tall as the closed island (plus the space below it), so it never covers windows.",
   "key": "island-in-top-bar",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b"
  },
  {
   "id": "island.lyrics-online",
@@ -700,7 +977,9 @@ export const INDEX = [
   "help": "From LRCLIB, by the song's title, artist and length.",
   "key": "lyrics-online",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b"
  },
  {
   "id": "island.open-on",
@@ -710,7 +989,19 @@ export const INDEX = [
   "help": "\"hover\": when the pointer rests on it.",
   "key": "open-on",
   "kind": "select",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "s",
+  "options": [
+   {
+    "value": "hover",
+    "label": "Hover"
+   },
+   {
+    "value": "click",
+    "label": "Click"
+   }
+  ]
  },
  {
   "id": "island.hover-delay",
@@ -720,7 +1011,19 @@ export const INDEX = [
   "help": "",
   "key": "hover-delay",
   "kind": "stepper",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "i",
+  "unit": "ms",
+  "min": 60.0,
+  "max": 1000.0,
+  "step": 1,
+  "digits": 0,
+  "depends": {
+   "id": "island.open-on",
+   "op": "eq",
+   "value": "hover"
+  }
  },
  {
   "id": "island.auto-hide",
@@ -730,7 +1033,27 @@ export const INDEX = [
   "help": "off: always shown.",
   "key": "auto-hide",
   "kind": "select",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "s",
+  "options": [
+   {
+    "value": "off",
+    "label": "Off"
+   },
+   {
+    "value": "always",
+    "label": "Always"
+   },
+   {
+    "value": "top-bar",
+    "label": "Top bar"
+   },
+   {
+    "value": "windows",
+    "label": "Windows"
+   }
+  ]
  },
  {
   "id": "island.auto-hide-delay",
@@ -740,7 +1063,20 @@ export const INDEX = [
   "help": "",
   "key": "auto-hide-delay",
   "kind": "stepper",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "i",
+  "unit": "s",
+  "min": 1.0,
+  "max": 60.0,
+  "step": 1,
+  "digits": 0,
+  "depends": {
+   "id": "island.auto-hide",
+   "op": "ne",
+   "value": "off",
+   "unverified": true
+  }
  },
  {
   "id": "island.fullscreen-alerts",
@@ -750,7 +1086,23 @@ export const INDEX = [
   "help": "What the island shows over a full-screen app (a video, a game): all (notifications, music, calls, timers, volume...), important ones only…",
   "key": "fullscreen-alerts",
   "kind": "select",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "s",
+  "options": [
+   {
+    "value": "all",
+    "label": "All"
+   },
+   {
+    "value": "important",
+    "label": "Important"
+   },
+   {
+    "value": "off",
+    "label": "Off"
+   }
+  ]
  },
  {
   "id": "island.fullscreen-reveal",
@@ -760,7 +1112,9 @@ export const INDEX = [
   "help": "Over a full-screen app (a video, a game) the island stays away, and the top edge of the screen brings it back while the pointer is on it.",
   "key": "fullscreen-reveal",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b"
  },
  {
   "id": "island.island-monitor",
@@ -770,7 +1124,23 @@ export const INDEX = [
   "help": "\"primary\": the main display, in its top bar.",
   "key": "island-monitor",
   "kind": "select",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "s",
+  "options": [
+   {
+    "value": "primary",
+    "label": "Primary"
+   },
+   {
+    "value": "active",
+    "label": "Active"
+   },
+   {
+    "value": "all",
+    "label": "All"
+   }
+  ]
  },
  {
   "id": "island.notch-depth",
@@ -780,7 +1150,14 @@ export const INDEX = [
   "help": "How far the closed island hangs below the top bar, in pixels, when it is not inside the top bar.",
   "key": "notch-depth",
   "kind": "stepper",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "i",
+  "unit": "px",
+  "min": 24.0,
+  "max": 40.0,
+  "step": 1,
+  "digits": 0
  },
  {
   "id": "island.notch-gap",
@@ -790,7 +1167,9 @@ export const INDEX = [
   "help": "With the closed island inside the top bar: the top bar is a little taller than the island, so the island stops just short of the windows below.",
   "key": "notch-gap",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b"
  },
  {
   "id": "island.replace-osd",
@@ -800,7 +1179,9 @@ export const INDEX = [
   "help": "",
   "key": "replace-osd",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b"
  },
  {
   "id": "island.alert-power",
@@ -810,7 +1191,9 @@ export const INDEX = [
   "help": "",
   "key": "alert-power",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b"
  },
  {
   "id": "island.alert-network",
@@ -820,7 +1203,9 @@ export const INDEX = [
   "help": "",
   "key": "alert-network",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b"
  },
  {
   "id": "island.alert-bluetooth",
@@ -830,7 +1215,9 @@ export const INDEX = [
   "help": "",
   "key": "alert-bluetooth",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b"
  },
  {
   "id": "island.alert-bluetooth-battery",
@@ -840,7 +1227,9 @@ export const INDEX = [
   "help": "At 20, 10 and 5 percent, once per level on the way down, for each connected device that reports its battery; again once it has charged more than 5…",
   "key": "alert-bluetooth-battery",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b"
  },
  {
   "id": "island.alert-caps-lock",
@@ -850,7 +1239,9 @@ export const INDEX = [
   "help": "",
   "key": "alert-caps-lock",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b"
  },
  {
   "id": "island.event-alerts",
@@ -860,7 +1251,9 @@ export const INDEX = [
   "help": "An alert before each event with a time, with a Join button when it has a meeting link.",
   "key": "event-alerts",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b"
  },
  {
   "id": "island.event-alert-minutes",
@@ -870,7 +1263,18 @@ export const INDEX = [
   "help": "",
   "key": "event-alert-minutes",
   "kind": "stepper",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "i",
+  "unit": "min",
+  "min": 1.0,
+  "max": 60.0,
+  "step": 1,
+  "digits": 0,
+  "depends": {
+   "id": "island.event-alerts",
+   "op": "on"
+  }
  },
  {
   "id": "island.world-clocks",
@@ -880,7 +1284,9 @@ export const INDEX = [
   "help": "A globe on the Calendar page shows the time in the cities of GNOME’s World Clocks.",
   "key": "world-clocks",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b"
  },
  {
   "id": "island.hidden-pages",
@@ -900,7 +1306,9 @@ export const INDEX = [
   "help": "Shows the Apps page and times the application in front, whether or not there is keyboard or pointer input, keeping 30 days on this computer.",
   "key": "app-usage",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b"
  },
  {
   "id": "island.devices-page",
@@ -910,7 +1318,9 @@ export const INDEX = [
   "help": "Shows the Devices page: each connected Bluetooth device with its battery.",
   "key": "devices-page",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b"
  },
  {
   "id": "island.niro-device-page",
@@ -920,7 +1330,9 @@ export const INDEX = [
   "help": "Shows the Niro Devices page: your Android phones, as many as you pair, each with its battery, network, memory, storage and newest notifications, and…",
   "key": "niro-device-page",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b"
  },
  {
   "id": "island.agent-alerts-claude",
@@ -930,7 +1342,9 @@ export const INDEX = [
   "help": "When on, Island adds a hook to Claude Code's settings so it hears when Claude needs you or is done; off removes it.",
   "key": "agent-alerts-claude",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b"
  },
  {
   "id": "island.agent-alerts-codex",
@@ -940,7 +1354,9 @@ export const INDEX = [
   "help": "When on, Island adds hooks to Codex's hooks.json so it hears when Codex needs you or is done; off removes them.",
   "key": "agent-alerts-codex",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b"
  },
  {
   "id": "island.agent-alerts-opencode",
@@ -950,7 +1366,9 @@ export const INDEX = [
   "help": "When on, Island puts a small plugin (niro-island.js) in opencode's plugins folder, so the island tells you when opencode needs a permission, asks a…",
   "key": "agent-alerts-opencode",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b"
  },
  {
   "id": "island.gnome-banners",
@@ -960,7 +1378,9 @@ export const INDEX = [
   "help": "Off (the default): GNOME's own notification banners are hidden and the island shows the notifications.",
   "key": "gnome-banners",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b"
  },
  {
   "id": "island.super-v",
@@ -970,7 +1390,27 @@ export const INDEX = [
   "help": "\"island\": the island's clipboard history.",
   "key": "super-v",
   "kind": "select",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "s",
+  "options": [
+   {
+    "value": "island",
+    "label": "Island"
+   },
+   {
+    "value": "calendar",
+    "label": "Calendar"
+   },
+   {
+    "value": "none",
+    "label": "None"
+   },
+   {
+    "value": "gnome",
+    "label": "Gnome"
+   }
+  ]
  },
  {
   "id": "island.track-peek",
@@ -980,7 +1420,9 @@ export const INDEX = [
   "help": "",
   "key": "track-peek",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b"
  },
  {
   "id": "island.privacy-indicators",
@@ -990,7 +1432,9 @@ export const INDEX = [
   "help": "",
   "key": "privacy-indicators",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b"
  },
  {
   "id": "island.call-activity",
@@ -1000,7 +1444,9 @@ export const INDEX = [
   "help": "While an app uses the microphone for a call (WhatsApp, Telegram, Meet in a browser…), the island shows it, with mute and a way back to the call.",
   "key": "call-activity",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b"
  },
  {
   "id": "island.call-preview",
@@ -1010,7 +1456,14 @@ export const INDEX = [
   "help": "The open island shows the call's window as it is on screen, so you see yourself and whoever you call.",
   "key": "call-preview",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b",
+  "depends": {
+   "id": "island.call-activity",
+   "op": "on",
+   "unverified": true
+  }
  },
  {
   "id": "island.focus-dnd",
@@ -1020,7 +1473,9 @@ export const INDEX = [
   "help": "",
   "key": "focus-dnd",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b"
  },
  {
   "id": "island.game-mode",
@@ -1030,7 +1485,9 @@ export const INDEX = [
   "help": "While a game is running: the performance power mode, Do Not Disturb and the Gaming profile, all given back when it closes, and an alert when the CPU…",
   "key": "game-mode",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b"
  },
  {
   "id": "island.clipboard-history",
@@ -1040,7 +1497,9 @@ export const INDEX = [
   "help": "Text, links, images and files, stored only on this computer.",
   "key": "clipboard-history",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b"
  },
  {
   "id": "island.voice-assistant",
@@ -1050,7 +1509,9 @@ export const INDEX = [
   "help": "Listen for requests on the shortcut and the mic button, and answer them with the AI chosen: Claude Code, Codex, Grok, opencode or Antigravity (agy).",
   "key": "voice-assistant",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b"
  },
  {
   "id": "island.shortcut-music",
@@ -1270,7 +1731,47 @@ export const INDEX = [
   "help": "",
   "key": "bot-shape",
   "kind": "select",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "s",
+  "options": [
+   {
+    "value": "circle",
+    "label": "Circle"
+   },
+   {
+    "value": "pebble",
+    "label": "Pebble"
+   },
+   {
+    "value": "squircle",
+    "label": "Squircle"
+   },
+   {
+    "value": "capsule",
+    "label": "Capsule"
+   },
+   {
+    "value": "cloud",
+    "label": "Cloud"
+   },
+   {
+    "value": "hexagon",
+    "label": "Hexagon"
+   },
+   {
+    "value": "drop",
+    "label": "Drop"
+   },
+   {
+    "value": "ghost",
+    "label": "Ghost"
+   },
+   {
+    "value": "slime",
+    "label": "Slime"
+   }
+  ]
  },
  {
   "id": "island.bot-color",
@@ -1290,7 +1791,35 @@ export const INDEX = [
   "help": "\"default\" keeps the island's own timings.",
   "key": "motion-preset",
   "kind": "select",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "s",
+  "options": [
+   {
+    "value": "default",
+    "label": "Default"
+   },
+   {
+    "value": "off",
+    "label": "Off"
+   },
+   {
+    "value": "minimal",
+    "label": "Minimal"
+   },
+   {
+    "value": "smooth",
+    "label": "Smooth"
+   },
+   {
+    "value": "dynamic",
+    "label": "Dynamic"
+   },
+   {
+    "value": "cinematic",
+    "label": "Cinematic"
+   }
+  ]
  },
  {
   "id": "island.bot-glow",
@@ -1310,7 +1839,23 @@ export const INDEX = [
   "help": "Until midnight (never more than a day), or after 30 minutes or 2 hours without a word: then it starts a new one and deletes the old, here and in the…",
   "key": "voice-keep-chat",
   "kind": "select",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "s",
+  "options": [
+   {
+    "value": "idle-30m",
+    "label": "Idle 30m"
+   },
+   {
+    "value": "idle-2h",
+    "label": "Idle 2h"
+   },
+   {
+    "value": "day",
+    "label": "Day"
+   }
+  ]
  },
  {
   "id": "island.voice-use-selection",
@@ -1320,7 +1865,9 @@ export const INDEX = [
   "help": "So it can work on it (\"make this shorter\").",
   "key": "voice-use-selection",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b"
  },
  {
   "id": "island.voice-read-notifications",
@@ -1330,7 +1877,9 @@ export const INDEX = [
   "help": "Send the last few notifications with each request, so the AI (Claude Code, Codex, Grok, opencode or Antigravity) can read them out or summarise them.",
   "key": "voice-read-notifications",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b"
  },
  {
   "id": "island.usage-enabled",
@@ -1340,7 +1889,9 @@ export const INDEX = [
   "help": "A Usage page and warnings for Claude (signed in with Claude Code), ChatGPT Plus or Pro (signed in with Codex, `codex login`), Grok, and the balance…",
   "key": "usage-enabled",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b"
  },
  {
   "id": "island.usage-claude",
@@ -1350,7 +1901,13 @@ export const INDEX = [
   "help": "",
   "key": "usage-claude",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b",
+  "depends": {
+   "id": "island.usage-enabled",
+   "op": "on"
+  }
  },
  {
   "id": "island.usage-codex",
@@ -1360,7 +1917,13 @@ export const INDEX = [
   "help": "",
   "key": "usage-codex",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b",
+  "depends": {
+   "id": "island.usage-enabled",
+   "op": "on"
+  }
  },
  {
   "id": "island.usage-grok",
@@ -1370,7 +1933,13 @@ export const INDEX = [
   "help": "",
   "key": "usage-grok",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b",
+  "depends": {
+   "id": "island.usage-enabled",
+   "op": "on"
+  }
  },
  {
   "id": "island.usage-opencode",
@@ -1380,7 +1949,13 @@ export const INDEX = [
   "help": "The 5-hour, weekly and monthly limits of an OpenCode Go plan, read with the plan's API key that opencode keeps once you sign in to it (opencode auth…",
   "key": "usage-opencode",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b",
+  "depends": {
+   "id": "island.usage-enabled",
+   "op": "on"
+  }
  },
  {
   "id": "island.usage-deepseek",
@@ -1390,7 +1965,13 @@ export const INDEX = [
   "help": "The money left on your DeepSeek API account, read with an API key that you add in Settings (Island, AI Usage).",
   "key": "usage-deepseek",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b",
+  "depends": {
+   "id": "island.usage-enabled",
+   "op": "on"
+  }
  },
  {
   "id": "island.usage-warn",
@@ -1400,7 +1981,18 @@ export const INDEX = [
   "help": "",
   "key": "usage-warn",
   "kind": "slider",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "i",
+  "unit": "%",
+  "min": 50.0,
+  "max": 99.0,
+  "step": 1,
+  "digits": 0,
+  "depends": {
+   "id": "island.usage-enabled",
+   "op": "on"
+  }
  },
  {
   "id": "island.usage-critical",
@@ -1410,7 +2002,18 @@ export const INDEX = [
   "help": "",
   "key": "usage-critical",
   "kind": "slider",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "i",
+  "unit": "%",
+  "min": 50.0,
+  "max": 100.0,
+  "step": 1,
+  "digits": 0,
+  "depends": {
+   "id": "island.usage-enabled",
+   "op": "on"
+  }
  },
  {
   "id": "island.chimes",
@@ -1420,7 +2023,9 @@ export const INDEX = [
   "help": "",
   "key": "chimes",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "island",
+  "type": "b"
  },
  {
   "id": "dock.dock-style",
@@ -1430,7 +2035,19 @@ export const INDEX = [
   "help": "The look of the dock: like macOS, floating and magnifying, or like Windows 11, small icons in the middle of the bottom edge with no bar behind them.",
   "key": "dock-style",
   "kind": "select",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "i",
+  "options": [
+   {
+    "value": 0,
+    "label": "macOS"
+   },
+   {
+    "value": 1,
+    "label": "Windows 11"
+   }
+  ]
  },
  {
   "id": "dock.icon-size",
@@ -1440,7 +2057,14 @@ export const INDEX = [
   "help": "Size of dock icons in pixels (16-128)",
   "key": "icon-size",
   "kind": "slider",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "i",
+  "unit": "px",
+  "min": 16.0,
+  "max": 128.0,
+  "step": 1,
+  "digits": 0
  },
  {
   "id": "dock.auto-hide",
@@ -1450,7 +2074,9 @@ export const INDEX = [
   "help": "Whether to auto-hide the dock when the pointer moves away.",
   "key": "auto-hide",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "b"
  },
  {
   "id": "dock.hide-when-maximized",
@@ -1460,7 +2086,9 @@ export const INDEX = [
   "help": "The dock stays up on the desktop and over small windows, and slides away while a maximized or full-screen window covers it; the screen edge brings it…",
   "key": "hide-when-maximized",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "b"
  },
  {
   "id": "dock.minimized-in-dock",
@@ -1470,7 +2098,9 @@ export const INDEX = [
   "help": "A minimized window of a pinned app goes to a thumbnail at the dock's right end, after a separator, as on macOS; a click brings it back.",
   "key": "minimized-in-dock",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "b"
  },
  {
   "id": "dock.hide-system-dock",
@@ -1480,7 +2110,9 @@ export const INDEX = [
   "help": "While this dock is on, the docks the system brings (Ubuntu Dock, Dash to Dock) are turned off, and turned on again when this one is.",
   "key": "hide-system-dock",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "b"
  },
  {
   "id": "dock.fullscreen-reveal",
@@ -1490,7 +2122,9 @@ export const INDEX = [
   "help": "Over a full-screen app (a video, a game) the dock stays away, and the screen edge it sits on brings it back while the pointer is there.",
   "key": "fullscreen-reveal",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "b"
  },
  {
   "id": "dock.magnification-enabled",
@@ -1500,7 +2134,14 @@ export const INDEX = [
   "help": "Whether icons grow when the pointer hovers near the dock",
   "key": "magnification-enabled",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "b",
+  "depends": {
+   "id": "dock.dock-style",
+   "op": "eq",
+   "value": "0"
+  }
  },
  {
   "id": "dock.magnification-scale",
@@ -1510,7 +2151,17 @@ export const INDEX = [
   "help": "Maximum scale applied to the icon directly under the cursor (1.0 = no magnification)",
   "key": "magnification-scale",
   "kind": "stepper",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "d",
+  "min": 1.0,
+  "max": 3.0,
+  "step": 0.05,
+  "digits": 2,
+  "depends": {
+   "id": "dock.magnification-enabled",
+   "op": "on"
+  }
  },
  {
   "id": "dock.magnification-falloff",
@@ -1520,7 +2171,18 @@ export const INDEX = [
   "help": "How far (in pixels) the magnification wave reaches from the cursor",
   "key": "magnification-falloff",
   "kind": "stepper",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "i",
+  "unit": "px",
+  "min": 40,
+  "max": 300,
+  "step": 1,
+  "digits": 0,
+  "depends": {
+   "id": "dock.magnification-enabled",
+   "op": "on"
+  }
  },
  {
   "id": "dock.running-indicators",
@@ -1530,7 +2192,9 @@ export const INDEX = [
   "help": "Show a small dot under icons of running apps",
   "key": "running-indicators",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "b"
  },
  {
   "id": "dock.running-indicator-style",
@@ -1540,7 +2204,23 @@ export const INDEX = [
   "help": "0 = a dot, two for several windows (macOS style), 1 = horizontal bar.",
   "key": "running-indicator-style",
   "kind": "select",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "i",
+  "options": [
+   {
+    "value": 0,
+    "label": "Dots"
+   },
+   {
+    "value": 1,
+    "label": "Bar"
+   }
+  ],
+  "depends": {
+   "id": "dock.running-indicators",
+   "op": "on"
+  }
  },
  {
   "id": "dock.bounce-on-launch",
@@ -1550,7 +2230,9 @@ export const INDEX = [
   "help": "Play a bounce animation on the dock icon when a new app is launched",
   "key": "bounce-on-launch",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "b"
  },
  {
   "id": "dock.animation-duration",
@@ -1560,7 +2242,14 @@ export const INDEX = [
   "help": "Duration of the show/hide animation in milliseconds (0 = instant, max 1000)",
   "key": "animation-duration",
   "kind": "stepper",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "i",
+  "unit": "ms",
+  "min": 0.0,
+  "max": 1000.0,
+  "step": 1,
+  "digits": 0
  },
  {
   "id": "dock.icon-spacing",
@@ -1570,7 +2259,14 @@ export const INDEX = [
   "help": "Room between two icons on top of the 8 pixels they always have (0-24)",
   "key": "icon-spacing",
   "kind": "slider",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "i",
+  "unit": "px",
+  "min": 0.0,
+  "max": 24.0,
+  "step": 1,
+  "digits": 0
  },
  {
   "id": "dock.dock-padding",
@@ -1580,7 +2276,14 @@ export const INDEX = [
   "help": "The room between the dock's edge and its icons, in pixels (2-40)",
   "key": "dock-padding",
   "kind": "slider",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "i",
+  "unit": "px",
+  "min": 2.0,
+  "max": 40.0,
+  "step": 1,
+  "digits": 0
  },
  {
   "id": "dock.icon-theme",
@@ -1600,7 +2303,27 @@ export const INDEX = [
   "help": "A tile behind each icon: none, a rounded square, a circle or a glass tile",
   "key": "icon-style",
   "kind": "select",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "s",
+  "options": [
+   {
+    "value": "plain",
+    "label": "Plain"
+   },
+   {
+    "value": "rounded",
+    "label": "Rounded"
+   },
+   {
+    "value": "circle",
+    "label": "Circle"
+   },
+   {
+    "value": "glass",
+    "label": "Glass"
+   }
+  ]
  },
  {
   "id": "dock.icon-color",
@@ -1610,7 +2333,23 @@ export const INDEX = [
   "help": "The icons' own colours, half faded, or in grey",
   "key": "icon-color",
   "kind": "select",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "s",
+  "options": [
+   {
+    "value": "original",
+    "label": "Original"
+   },
+   {
+    "value": "muted",
+    "label": "Muted"
+   },
+   {
+    "value": "monochrome",
+    "label": "Monochrome"
+   }
+  ]
  },
  {
   "id": "dock.app-button-icon",
@@ -1620,7 +2359,35 @@ export const INDEX = [
   "help": "The picture on the button that opens all applications",
   "key": "app-button-icon",
   "kind": "select",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "s",
+  "options": [
+   {
+    "value": "grid",
+    "label": "Grid"
+   },
+   {
+    "value": "list",
+    "label": "List"
+   },
+   {
+    "value": "search",
+    "label": "Search"
+   },
+   {
+    "value": "menu",
+    "label": "Menu"
+   },
+   {
+    "value": "star",
+    "label": "Star"
+   },
+   {
+    "value": "home",
+    "label": "Home"
+   }
+  ]
  },
  {
   "id": "dock.icon-quality",
@@ -1630,7 +2397,13 @@ export const INDEX = [
   "help": "Render icons at a minimum of N times native resolution; HiDPI and magnification may increase it automatically (1, 2, or 4)",
   "key": "icon-quality",
   "kind": "stepper",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "i",
+  "min": 0,
+  "max": 4,
+  "step": 1,
+  "digits": 0
  },
  {
   "id": "dock.show-threshold",
@@ -1640,7 +2413,19 @@ export const INDEX = [
   "help": "Distance in pixels from screen edge to trigger dock show",
   "key": "show-threshold",
   "kind": "stepper",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "i",
+  "unit": "px",
+  "min": 0,
+  "max": 200,
+  "step": 1,
+  "digits": 0,
+  "depends": {
+   "id": "dock.auto-hide",
+   "op": "on",
+   "unverified": true
+  }
  },
  {
   "id": "dock.dock-opacity",
@@ -1670,7 +2455,19 @@ export const INDEX = [
   "help": "Corner radius of the dock in pixels",
   "key": "dock-border-radius",
   "kind": "stepper",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "i",
+  "unit": "px",
+  "min": 0,
+  "max": 40,
+  "step": 1,
+  "digits": 0,
+  "depends": {
+   "id": "dock.dock-style",
+   "op": "eq",
+   "value": "0"
+  }
  },
  {
   "id": "dock.dock-blur-enabled",
@@ -1690,7 +2487,32 @@ export const INDEX = [
   "help": "Position of the dock on screen (0=bottom, 1=left, 2=right, 3=top)",
   "key": "dock-position",
   "kind": "select",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "i",
+  "options": [
+   {
+    "value": 0,
+    "label": "Bottom"
+   },
+   {
+    "value": 1,
+    "label": "Left"
+   },
+   {
+    "value": 2,
+    "label": "Right"
+   },
+   {
+    "value": 3,
+    "label": "Top"
+   }
+  ],
+  "depends": {
+   "id": "dock.dock-style",
+   "op": "eq",
+   "value": "0"
+  }
  },
  {
   "id": "dock.enable-keyboard-nav",
@@ -1700,7 +2522,9 @@ export const INDEX = [
   "help": "Allow keyboard shortcuts to control the dock",
   "key": "enable-keyboard-nav",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "b"
  },
  {
   "id": "dock.toggle-dock",
@@ -1730,7 +2554,9 @@ export const INDEX = [
   "help": "A Downloads folder at the dock's end: a click lists its newest files",
   "key": "stack-downloads",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "b"
  },
  {
   "id": "dock.stack-files",
@@ -1740,7 +2566,13 @@ export const INDEX = [
   "help": "How many of the newest files a stack lists (5 to 30)",
   "key": "stack-files",
   "kind": "stepper",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "i",
+  "min": 5.0,
+  "max": 30.0,
+  "step": 1,
+  "digits": 0
  },
  {
   "id": "dock.download-active-seconds",
@@ -1750,7 +2582,13 @@ export const INDEX = [
   "help": "The bar under Downloads shows while a partly downloaded file changed this recently (10 to 600 seconds).",
   "key": "download-active-seconds",
   "kind": "stepper",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "i",
+  "min": 10.0,
+  "max": 600.0,
+  "step": 1,
+  "digits": 0
  },
  {
   "id": "dock.stack-trash",
@@ -1760,7 +2598,9 @@ export const INDEX = [
   "help": "The Trash at the dock's end: a click lists what is in it, with a way to empty it",
   "key": "stack-trash",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "b"
  },
  {
   "id": "dock.stack-custom",
@@ -1780,7 +2620,9 @@ export const INDEX = [
   "help": "A Documents folder at the dock's end: a click lists its newest files",
   "key": "stack-documents",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "b"
  },
  {
   "id": "dock.show-applications-button",
@@ -1790,7 +2632,9 @@ export const INDEX = [
   "help": "Show a button to access all installed applications",
   "key": "show-applications-button",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "b"
  },
  {
   "id": "dock.show-applications-button-position",
@@ -1800,7 +2644,23 @@ export const INDEX = [
   "help": "Position of the applications button (0=start, 1=end)",
   "key": "show-applications-button-position",
   "kind": "select",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "i",
+  "options": [
+   {
+    "value": 0,
+    "label": "Start"
+   },
+   {
+    "value": 1,
+    "label": "End"
+   }
+  ],
+  "depends": {
+   "id": "dock.show-applications-button",
+   "op": "on"
+  }
  },
  {
   "id": "dock.custom-css",
@@ -1820,7 +2680,9 @@ export const INDEX = [
   "help": "Show live thumbnail previews of app windows on hover",
   "key": "window-previews",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "b"
  },
  {
   "id": "dock.preview-scale",
@@ -1830,7 +2692,18 @@ export const INDEX = [
   "help": "Width of each preview thumbnail in pixels (100-400)",
   "key": "preview-scale",
   "kind": "stepper",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "i",
+  "unit": "px",
+  "min": 100,
+  "max": 400,
+  "step": 1,
+  "digits": 0,
+  "depends": {
+   "id": "dock.window-previews",
+   "op": "on"
+  }
  },
  {
   "id": "dock.show-running-apps",
@@ -1840,7 +2713,9 @@ export const INDEX = [
   "help": "Show non-favorite running applications in the dock",
   "key": "show-running-apps",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "b"
  },
  {
   "id": "dock.dock-workspace-mode",
@@ -1850,7 +2725,19 @@ export const INDEX = [
   "help": "Which workspaces show running apps (0=all, 1=current only)",
   "key": "dock-workspace-mode",
   "kind": "select",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "i",
+  "options": [
+   {
+    "value": 0,
+    "label": "All workspaces"
+   },
+   {
+    "value": 1,
+    "label": "Current workspace only"
+   }
+  ]
  },
  {
   "id": "dock.media-controls",
@@ -1860,7 +2747,9 @@ export const INDEX = [
   "help": "Show play/pause controls in the dock context menu when media is playing",
   "key": "media-controls",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "b"
  },
  {
   "id": "dock.media-indicator",
@@ -1870,7 +2759,9 @@ export const INDEX = [
   "help": "Show a music note indicator on the icon of the currently playing media app",
   "key": "media-indicator",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "b"
  },
  {
   "id": "dock.drag-reorder",
@@ -1880,7 +2771,9 @@ export const INDEX = [
   "help": "Allow dragging pinned icons to reorder them",
   "key": "drag-reorder",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "dock",
+  "type": "b"
  },
  {
   "id": "windows.blur",
@@ -1900,7 +2793,9 @@ export const INDEX = [
   "help": "Off: only the apps listed under \"Only blur these\".",
   "key": "enable-all",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "blur",
+  "type": "b"
  },
  {
   "id": "blur.whitelist",
@@ -1940,7 +2835,9 @@ export const INDEX = [
   "help": "On: no blur behind the window you are using, so it stays crisp and costs less. Off: it is blurred like the others.",
   "key": "dynamic-opacity",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "blur",
+  "type": "b"
  },
  {
   "id": "blur.unblur-when-fullscreen",
@@ -1950,7 +2847,9 @@ export const INDEX = [
   "help": "No blur behind a full-screen window (a game, a video).",
   "key": "unblur-when-fullscreen",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "blur",
+  "type": "b"
  },
  {
   "id": "blur.blur-menus",
@@ -1960,7 +2859,9 @@ export const INDEX = [
   "help": "GTK popovers and the like.",
   "key": "blur-menus",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "blur",
+  "type": "b"
  },
  {
   "id": "blur.blur-on-overview",
@@ -1970,7 +2871,9 @@ export const INDEX = [
   "help": "Keep the blur behind windows while the Overview is open.",
   "key": "blur-on-overview",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "blur",
+  "type": "b"
  },
  {
   "id": "windows.blur-strength",
@@ -2030,7 +2933,9 @@ export const INDEX = [
   "help": "They round their own corners.",
   "key": "skip-libadwaita-app",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "corners",
+  "type": "b"
  },
  {
   "id": "corners.skip-libhandy-app",
@@ -2040,7 +2945,9 @@ export const INDEX = [
   "help": "",
   "key": "skip-libhandy-app",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "corners",
+  "type": "b"
  },
  {
   "id": "corners.border-width",
@@ -2050,7 +2957,14 @@ export const INDEX = [
   "help": "",
   "key": "border-width",
   "kind": "stepper",
-  "managed": false
+  "managed": false,
+  "source": "corners",
+  "type": "i",
+  "unit": "px",
+  "min": -40.0,
+  "max": 40.0,
+  "step": 1,
+  "digits": 0
  },
  {
   "id": "corners.blacklist",
@@ -2080,7 +2994,9 @@ export const INDEX = [
   "help": "Windows on a monitor are arranged by the chosen layout, none over another.",
   "key": "enabled",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "tile",
+  "type": "b"
  },
  {
   "id": "tile.layout",
@@ -2090,7 +3006,55 @@ export const INDEX = [
   "help": "How the windows are arranged: Dwindle (splits again and again), Master left/right, Center master, Grid, Three columns, Horizontal or Vertical split,…",
   "key": "layout",
   "kind": "select",
-  "managed": false
+  "managed": false,
+  "source": "tile",
+  "type": "s",
+  "options": [
+   {
+    "value": "dwindle",
+    "label": "Dwindle (BSP)"
+   },
+   {
+    "value": "master-left",
+    "label": "Master left"
+   },
+   {
+    "value": "master-right",
+    "label": "Master right"
+   },
+   {
+    "value": "center-master",
+    "label": "Center master"
+   },
+   {
+    "value": "grid",
+    "label": "Grid"
+   },
+   {
+    "value": "three-columns",
+    "label": "Three columns"
+   },
+   {
+    "value": "horizontal",
+    "label": "Horizontal split"
+   },
+   {
+    "value": "vertical",
+    "label": "Vertical split"
+   },
+   {
+    "value": "scrolling",
+    "label": "Scrolling"
+   },
+   {
+    "value": "monocle",
+    "label": "Monocle"
+   }
+  ],
+  "depends": {
+   "id": "tile.enabled",
+   "op": "on"
+  }
  },
  {
   "id": "tile.gap-inner",
@@ -2100,7 +3064,17 @@ export const INDEX = [
   "help": "Space between tiled windows, in pixels (0-40).",
   "key": "gap-inner",
   "kind": "stepper",
-  "managed": false
+  "managed": false,
+  "source": "tile",
+  "type": "i",
+  "min": 0.0,
+  "max": 40.0,
+  "step": 1,
+  "digits": 0,
+  "depends": {
+   "id": "tile.enabled",
+   "op": "on"
+  }
  },
  {
   "id": "tile.gap-outer",
@@ -2110,7 +3084,17 @@ export const INDEX = [
   "help": "Space between the tiles and the edge of the work area, in pixels (0-60).",
   "key": "gap-outer",
   "kind": "stepper",
-  "managed": false
+  "managed": false,
+  "source": "tile",
+  "type": "i",
+  "min": 0.0,
+  "max": 60.0,
+  "step": 1,
+  "digits": 0,
+  "depends": {
+   "id": "tile.enabled",
+   "op": "on"
+  }
  },
  {
   "id": "tile.master-factor",
@@ -2120,7 +3104,17 @@ export const INDEX = [
   "help": "The share of the screen the main window takes in the Master layouts (0.1-0.9).",
   "key": "master-factor",
   "kind": "stepper",
-  "managed": false
+  "managed": false,
+  "source": "tile",
+  "type": "d",
+  "min": 0.1,
+  "max": 0.9,
+  "step": 0.05,
+  "digits": 2,
+  "depends": {
+   "id": "tile.enabled",
+   "op": "on"
+  }
  },
  {
   "id": "tile.column-width",
@@ -2130,7 +3124,17 @@ export const INDEX = [
   "help": "The share of the screen one column takes in the Scrolling layout (0.2-1).",
   "key": "column-width",
   "kind": "stepper",
-  "managed": false
+  "managed": false,
+  "source": "tile",
+  "type": "d",
+  "min": 0.2,
+  "max": 1.0,
+  "step": 0.05,
+  "digits": 2,
+  "depends": {
+   "id": "tile.enabled",
+   "op": "on"
+  }
  },
  {
   "id": "tile.monitor-recovery",
@@ -2140,7 +3144,13 @@ export const INDEX = [
   "help": "When a monitor is unplugged its windows go to the primary monitor, and go back to it when it returns.",
   "key": "monitor-recovery",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "tile",
+  "type": "b",
+  "depends": {
+   "id": "tile.enabled",
+   "op": "on"
+  }
  },
  {
   "id": "tile.rules-engine",
@@ -2150,7 +3160,13 @@ export const INDEX = [
   "help": "Reads the rules in \"advanced-rules\" (conditions, priority, stop) on top of the simple ones.",
   "key": "rules-engine",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "tile",
+  "type": "b",
+  "depends": {
+   "id": "tile.enabled",
+   "op": "on"
+  }
  },
  {
   "id": "tile.advanced-rules",
@@ -2170,7 +3186,13 @@ export const INDEX = [
   "help": "A window that goes to its tile glides there instead of jumping.",
   "key": "animate",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "tile",
+  "type": "b",
+  "depends": {
+   "id": "tile.enabled",
+   "op": "on"
+  }
  },
  {
   "id": "tile.floating-apps",
@@ -2350,7 +3372,9 @@ export const INDEX = [
   "help": "Off: the picker only opens from its icon in the top bar.",
   "key": "active-keybind",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "emoji",
+  "type": "b"
  },
  {
   "id": "emoji.always-show",
@@ -2360,7 +3384,9 @@ export const INDEX = [
   "help": "The smiley in the top bar. Off: only the shortcut opens it.",
   "key": "always-show",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "emoji",
+  "type": "b"
  },
  {
   "id": "emoji.window-location",
@@ -2370,7 +3396,19 @@ export const INDEX = [
   "help": "Under the top bar, or next to the text cursor.",
   "key": "window-location",
   "kind": "select",
-  "managed": false
+  "managed": false,
+  "source": "emoji",
+  "type": "s",
+  "options": [
+   {
+    "value": "top-bar",
+    "label": "Top bar"
+   },
+   {
+    "value": "cursor",
+    "label": "At the cursor"
+   }
+  ]
  },
  {
   "id": "emoji.position",
@@ -2380,7 +3418,19 @@ export const INDEX = [
   "help": "Search and the recent row above the emoji, or below them. Takes effect the next time the emoji extension starts (log out and in).",
   "key": "position",
   "kind": "select",
-  "managed": false
+  "managed": false,
+  "source": "emoji",
+  "type": "s",
+  "options": [
+   {
+    "value": "top",
+    "label": "Search on top"
+   },
+   {
+    "value": "bottom",
+    "label": "Search at the bottom"
+   }
+  ]
  },
  {
   "id": "emoji.nbcols",
@@ -2390,7 +3440,13 @@ export const INDEX = [
   "help": "How many emoji fit in a row of the picker.",
   "key": "nbcols",
   "kind": "stepper",
-  "managed": false
+  "managed": false,
+  "source": "emoji",
+  "type": "i",
+  "min": 6,
+  "max": 16,
+  "step": 1,
+  "digits": 0
  },
  {
   "id": "emoji.emojisize",
@@ -2400,7 +3456,14 @@ export const INDEX = [
   "help": "In pixels.",
   "key": "emojisize",
   "kind": "stepper",
-  "managed": false
+  "managed": false,
+  "source": "emoji",
+  "type": "i",
+  "unit": "px",
+  "min": 18,
+  "max": 56,
+  "step": 1,
+  "digits": 0
  },
  {
   "id": "emoji.recent-rows",
@@ -2410,7 +3473,13 @@ export const INDEX = [
   "help": "How many rows of the emoji used last are kept above the list.",
   "key": "recent-rows",
   "kind": "stepper",
-  "managed": false
+  "managed": false,
+  "source": "emoji",
+  "type": "i",
+  "min": 1.0,
+  "max": 5.0,
+  "step": 1,
+  "digits": 0
  },
  {
   "id": "emoji.paste-on-select",
@@ -2420,7 +3489,9 @@ export const INDEX = [
   "help": "Off: it is only copied, and you paste it yourself.",
   "key": "paste-on-select",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "emoji",
+  "type": "b"
  },
  {
   "id": "emoji.keep-open",
@@ -2430,7 +3501,9 @@ export const INDEX = [
   "help": "Pick several in a row.",
   "key": "keep-open",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "emoji",
+  "type": "b"
  },
  {
   "id": "emoji.copy-on-close",
@@ -2440,6 +3513,8 @@ export const INDEX = [
   "help": "Right-click or Shift+Enter collects; the whole is copied when the picker closes.",
   "key": "copy-on-close",
   "kind": "switch",
-  "managed": false
+  "managed": false,
+  "source": "emoji",
+  "type": "b"
  }
 ] as unknown as Item[];
