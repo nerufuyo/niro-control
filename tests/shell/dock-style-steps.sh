@@ -39,4 +39,7 @@ read -r X W GAP ICON CENTRED MAG <<< "$BACK"
 ok "back to macOS: floating, magnifying, its own icon size" "$([ "$W" -lt "$WIDTH" ] && [ "$GAP" = 12 ] && [ "$ICON" = 40 ] && [ "$MAG" = true ] && echo 1 || echo 0)" "$BACK"
 ERRORS=$(grep -c "JS ERROR" "$WORK/shell.log")
 ok "no error in the shell's log" "$([ "$ERRORS" = 0 ] && echo 1 || echo 0)" "$ERRORS"
+# the theme is loaded anew (light to dark), then the accent changes: the rules must reach the theme in use, and the next load must not miss a file
+SHEETS=$(E "(function(){ const css = c => $DS.set_string('custom-css', '.niro-test { color: ' + c + '; }'), theme = () => imports.gi.St.ThemeContext.get_for_stage(global.stage).get_theme(); css('red'); Main.loadTheme(); css('blue'); const files = theme().get_custom_stylesheets(), gone = files.filter(f => !f.query_exists(null)).length, blue = files.some(f => f.query_exists(null) && imports.byteArray.toString(f.load_contents(null)[1]).includes('blue')); let again = 'loads'; try { Main.loadTheme(); } catch (e) { again = 'breaks'; } return [gone, blue, again].join(' '); })()")
+ok "a new accent reaches the theme in use, and the theme can be loaded again" "$([ "$SHEETS" = "0 true loads" ] && echo 1 || echo 0)" "$SHEETS"
 echo "DOCK_STYLE_FAILS $FAILS"
