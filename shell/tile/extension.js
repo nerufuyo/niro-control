@@ -1265,8 +1265,10 @@ export default class Tile extends Extension {
 
     _osd(text) {
         try {
-            Main.osdWindowManager.showAll?.(Gio.ThemedIcon.new('view-grid-symbolic'), text, null, null)
-                ?? Main.osdWindowManager.show(-1, Gio.ThemedIcon.new('view-grid-symbolic'), text, null);
+            const osd = Main.osdWindowManager, icon = Gio.ThemedIcon.new('view-grid-symbolic');
+            // GNOME 49 and later: showAll(icon, label, …); before, show(monitor, icon, label, …) with -1 for every display
+            if (typeof osd.showAll === 'function') osd.showAll(icon, text, null, null);
+            else osd.show(-1, icon, text, null);
         } catch (_e) { /* no OSD: the change shows anyway */ }
     }
 }

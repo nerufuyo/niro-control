@@ -9,7 +9,7 @@ if [ -z "${PART:-}" ]; then
   PART=any "$0" & A=$!; PART=wide "$0" & B=$!
   rc=0; wait $A || rc=1; wait $B || rc=1; exit $rc
 fi
-SIZE=2560x1440 WANTED=57; [ "$PART" = wide ] && SIZE=3840x1600 WANTED=54
+SIZE=2560x1440 WANTED=58; [ "$PART" = wide ] && SIZE=3840x1600 WANTED=54
 LAYOUTS=$(node -e 'import("./shell/tile/layouts.js").then(m => console.log(m.LAYOUT_IDS.filter(l => m.WIDE_IDS.includes(l) === (process.env.PART === "wide")).join(" ")))')
 export PART SIZE LAYOUTS
 # The test must not write the real ~/.local/share (Search's audit log, snips): run-staged.sh already isolates it, a direct run does here.
@@ -51,6 +51,10 @@ for n in 1 2 3 4 6 10; do
   done
 done
 [ "$PART" = wide ] && { kill $(cat "$WORK/app.pids") %1 2>/dev/null; exit; }
+# a change of layout is told once, with an icon and its name (a second call with -1 for an icon wiped it from the Island)
+ev "global.__osd = []; for (const n of [\"show\", \"showAll\"]) { const was = Main.osdWindowManager[n]; Main.osdWindowManager[n] = function (...a) { global.__osd.push(n + \":\" + (a[0] instanceof imports.gi.Gio.Icon) + \":\" + a[1]); return was.apply(this, a); }; } 1" >/dev/null
+$TS layout grid; sleep 1.2
+TOLD=$(ev "global.__osd.join()"); case "$TOLD" in *"\"showAll:true:Grid\""*|*"\"show:false:"*) echo "ok   a change of layout is told once, by its name";; *) echo "FAIL a change of layout was told as $TOLD";; esac
 # a window closed: the rest are laid out again
 $TS layout master-left; sleep 1.5
 ev "global.get_window_actors().map(a=>a.meta_window).find(w=>w.title===\"w10\").delete(global.get_current_time()); 1" >/dev/null; sleep 3

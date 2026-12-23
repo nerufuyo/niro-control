@@ -64,7 +64,10 @@ export class DockManager {
   private _launchBounceId: number | null = null;
   private _previewPopup: WindowPreviewPopup | null = null;
   private _mediaManager: MediaManager | null = null;
-  private _theme: St.Theme | null = null;
+  /** The theme in use: GNOME makes a new one, with the same stylesheets, at each change of light and dark or of the shell theme. */
+  private get _theme(): St.Theme | null {
+    return St.ThemeContext.get_for_stage(global.stage).get_theme();
+  }
   private _customCssFile: Gio.File | null = null;
   private _customCssDirectory: Gio.File | null = null;
   private _customCss = "";
@@ -154,7 +157,6 @@ export class DockManager {
 
   enable(settings: Gio.Settings): void {
     this._settings = settings;
-    this._theme = St.ThemeContext.get_for_stage(global.stage).get_theme();
     this._applyCustomCss(settings.get_string("custom-css"));
 
     // Hide the default GNOME dash to avoid conflict.
@@ -688,7 +690,7 @@ export class DockManager {
       this._container = null;
     }
 
-    this._removeCustomCss();
+    this._clearCustomCss();
 
     // Restore the default GNOME dash.
     this._showDefaultDash();
@@ -1155,11 +1157,6 @@ export class DockManager {
       if (!this._customCssFile) this._removeCustomCssDirectory();
       console.error(`Dock: Failed to apply custom CSS: ${error}`);
     }
-  }
-
-  private _removeCustomCss(): void {
-    this._clearCustomCss();
-    this._theme = null;
   }
 
   private _clearCustomCss(): void {
