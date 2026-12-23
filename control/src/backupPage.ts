@@ -1,7 +1,7 @@
 // @ts-nocheck: GTK / libadwaita are untyped here
-// Backup & Restore: export the Niro settings to a file you choose, and restore from one with a preview first. The page draws the state of
-// backupLogic's controller (loading, empty, ready, error, and while a call is out: exporting, reading, applying; then success or
-// rollback). Nothing runs by itself: a file is written only after "Export", and settings change only after "Apply". The backend and the
+// Backup: the backups Niro keeps (`history`, the list the Profiles page makes), and the settings to and from a file. A press does it, and Undo
+// takes an import back. The page draws the state of backupLogic's controller (loading, empty, ready, error, and while a call is out: exporting,
+// applying; then success or rollback). The backend and the
 // file pickers are injected, so tests pass fakes. Secrets are never exported (the page says what is left out).
 import Adw from 'gi://Adw?version=1';
 import Gio from 'gi://Gio';
@@ -9,7 +9,7 @@ import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk?version=4.0';
 
 import {GioFiles, realEnv, appVersion} from './backupBackend.js';
-import {createBackupFlow, EXCLUSIONS, shortValue, SOURCES} from './backupLogic.js';
+import {createBackupFlow, shortValue, SOURCES} from './backupLogic.js';
 
 const esc = s => GLib.markup_escape_text(String(s ?? ''), -1);
 const STATUS = {
@@ -35,7 +35,7 @@ Gio._promisify(Gtk.FileDialog.prototype, 'save', 'save_finish');
 Gio._promisify(Gtk.FileDialog.prototype, 'open', 'open_finish');
 
 /** `env` and `files` default to the real settings and files; `dialogs` to GTK's pickers. */
-export function backupPage(model, ctx, env = realEnv(appVersion()), files = new GioFiles(), dialogs = gtkDialogs(ctx)) {
+export function backupPage(model, ctx, env = realEnv(appVersion()), files = new GioFiles(), dialogs = gtkDialogs(ctx), history = null) {
     const flow = createBackupFlow(env, files);
     const S = flow.state;
     let disposed = false, loaded = false;
@@ -64,7 +64,7 @@ export function backupPage(model, ctx, env = realEnv(appVersion()), files = new 
     const stamp = () => { const d = new Date(); const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}`; };
 
     async function doExport() { const path = await dialogs.save(`niro-settings-${stamp()}.json`); if (path) await flow.exportTo(path); }
-    async function doChoose() { const path = await dialogs.open(); if (path) await flow.loadFile(path); }
+    async function doChoose() { const path = await dialogs.open(); if (path) await flow.importFrom(path); }
 
     function render() {
         if (disposed) return;
@@ -78,61 +78,43 @@ export function backupPage(model, ctx, env = realEnv(appVersion()), files = new 
         }
         for (let c = body.get_first_child(); c; c = body.get_first_child()) body.remove(c);
 
-        if (S.status) {
+        if (S.status && S.status.kind !== 'success') {   // (what worked is told by a toast)
             const banner = new Adw.Banner({title: esc(S.status.text), button_label: 'Dismiss', revealed: true}); banner.set_name(`backup-${S.status.kind}`);
             banner.connect('button-clicked', () => flow.dismiss());
             body.append(banner);
         }
+        if (history) body.append(history);
 
-        // ---- export
-        const ex = group('Export', 'Writes the settings of the Niro parts that are installed to a JSON file you choose. Nothing is exported until you press Export.');
-        ex.add(textRow('Included', S.groups.map(g => g[1]).join(', '), 'backup-included'));
-        const left = textRow('Never included', EXCLUSIONS.join('\n'), 'backup-excluded');
-        ex.add(left);
-        const exRow = new Adw.ActionRow({title: 'Export settings', title_lines: 0}); exRow.set_name('backup-export-row');
-        const exBtn = button('Export…', () => doExport(), ['suggested-action'], 'backup-export'); exBtn.set_sensitive(!busy());
-        exBtn.update_property([Gtk.AccessibleProperty.LABEL], ['Export the Niro settings to a file']);
-        exRow.add_suffix(exBtn); ex.add(exRow);
-        if (S.lastExport?.excluded.length) ex.add(textRow('Left out of the last export', S.lastExport.excluded.join(', '), 'backup-last-excluded'));
+        const file = group('File', 'To keep somewhere else, or for another computer');
+        const row = (title, subtitle, b) => { const r = textRow(title, subtitle, null, []); b.set_sensitive(!busy()); r.add_suffix(b); r.set_activatable_widget(b); file.add(r); };
+        row('Save all settings to a file', `${S.groups.map(g => g[1]).join(', ')}. Never keys or passwords`, button('Export…', () => doExport(), [], 'backup-export'));
+        row('Put the settings of a file to use', 'Undo takes it back', button('Import…', () => doChoose(), [], 'backup-choose'));
+        if (S.lastExport?.excluded.length) file.add(textRow('Left out of the last export', S.lastExport.excluded.join(', '), 'backup-last-excluded'));
 
-        // ---- restore
-        const re = group('Restore', 'Choose a backup to see what it would change. Nothing is written until you press Apply, and a failed import is put back.');
-        const pick = new Adw.ActionRow({title: 'Choose a backup…', title_lines: 0}); pick.set_name('backup-choose-row');
-        const pickBtn = button('Choose…', () => doChoose(), [], 'backup-choose'); pickBtn.set_sensitive(!busy());
-        pickBtn.update_property([Gtk.AccessibleProperty.LABEL], ['Choose a Niro settings backup to restore']);
-        pick.add_suffix(pickBtn); re.add(pick);
-        if (S.applied && !S.plan) {
-            const u = textRow('Undo the last import', `${S.applied.changes.length} setting${S.applied.changes.length === 1 ? '' : 's'} changed`, 'backup-undo-row', []);
-            const ub = button('Undo', () => flow.undo(), [], 'backup-undo'); ub.set_sensitive(!busy()); u.add_suffix(ub); re.add(u);
-        }
-
-        const plan = S.plan;
+        const plan = S.plan ?? S.applied;
         if (plan) {
-            const pv = group(`Preview: ${plan.file ?? 'backup'}`, plan.ok
-                ? `${plan.changes.length} setting${plan.changes.length === 1 ? '' : 's'} would change; ${plan.unchanged} already the same${plan.skipped.length ? `; not here and left out: ${plan.skipped.map(s => SOURCES.find(x => x[0] === s)?.[1] ?? s).join(', ')}` : ''}.`
-                : 'This backup was refused. Nothing will be written.');
-            pv.set_name('backup-preview');
+            const left = plan.skipped.length ? `Left out, not on this computer: ${plan.skipped.map(k => SOURCES.find(x => x[0] === k)?.[1] ?? k).join(', ')}` : '';
+            const pv = group(plan.ok ? `Changed by ${plan.file}` : `Not used: ${plan.file}`, left); pv.set_name('backup-plan');
+            if (plan.ok && plan.changes.length) { const ub = button('Undo', () => flow.undo(), [], 'backup-undo'); ub.set_sensitive(!busy()); pv.set_header_suffix(ub); }
             for (const p of plan.problems.slice(0, MAX_SHOWN)) pv.add(textRow(p, '', 'backup-problem', ['error']));
-            if (plan.ok && !plan.changes.length) pv.add(textRow('Nothing to change', 'Every setting in the backup already has this value.', 'backup-nochange'));
+            if (plan.ok && !plan.changes.length) pv.add(textRow('Nothing to change', 'Every setting in the file already has this value', 'backup-nochange'));
             for (const c of plan.changes.slice(0, MAX_SHOWN)) pv.add(textRow(c.id, `${shortValue(c.before)}  →  ${shortValue(c.after)}`, `backup-change:${c.id}`));
             if (plan.changes.length > MAX_SHOWN) pv.add(textRow(`and ${plan.changes.length - MAX_SHOWN} more`, '', 'backup-more'));
-            const acts = new Gtk.Box({spacing: 8, halign: Gtk.Align.END, margin_top: 12});
-            const cancel = button('Cancel', () => flow.cancel(), [], 'backup-cancel'); cancel.set_sensitive(!busy());
-            const apply = button('Apply', () => flow.apply(), ['suggested-action'], 'backup-apply'); apply.set_sensitive(plan.ok && plan.changes.length > 0 && !busy());
-            apply.update_property([Gtk.AccessibleProperty.LABEL], ['Apply the imported settings']);
-            acts.append(cancel); acts.append(apply); body.append(acts);
         }
 
         if (S.busy) {
             const box = new Gtk.Box({spacing: 8, halign: Gtk.Align.CENTER}); box.set_name('backup-applying');
             box.append(new Gtk.Spinner({spinning: true}));
-            box.append(new Gtk.Label({label: S.busy === 'applying' ? 'Applying and checking each setting…' : S.busy === 'exporting' ? 'Exporting…' : 'Reading the backup…'}));
+            box.append(new Gtk.Label({label: S.busy === 'applying' ? 'Setting and checking each one…' : 'Exporting…'}));
             body.append(box);
         }
         stack.set_visible_child_name('main');
     }
 
-    const unsubscribe = flow.subscribe(render);
+    const unsubscribe = flow.subscribe(() => {
+        if (S.status?.kind === 'success') { const {text} = S.status; S.status = null; ctx.toast(text, S.applied?.changes.length ? () => flow.undo() : undefined, 'Undo'); }
+        render();
+    });
     const ensure = () => { if (loaded) return Promise.resolve(); loaded = true; render(); return flow.refresh(); };
     const holder = new Gtk.Box({vexpand: true}); holder.append(stack);
     holder.connect('map', () => { if (!loaded) ensure(); });

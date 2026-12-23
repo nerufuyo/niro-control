@@ -1,6 +1,6 @@
 // @ts-nocheck: GTK / libadwaita are untyped here
-// The Profiles page: the active profile and whether it was changed by hand, a card for each profile (apply, rename,
-// duplicate, update, export, delete), new and import, and the backups. Every change is previewed before it is applied.
+// The Profiles page: whether the active profile was changed by hand, and a card for each profile: a press applies it (Undo takes it back), its
+// menu renames, duplicates, updates, exports and deletes. Also the list of backups, which the Backup page shows.
 import Adw from 'gi://Adw?version=1';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -79,19 +79,18 @@ export function profilesPage(engine: ProfileEngine, ctx) {
             failure(`Couldn't apply "${name}"`,
                 `"${result.failed.title}" could not be written: ${result.failed.error}.\n` +
                 (result.rolledBack ? 'Everything written before it was put back, so nothing changed.' :
-                    `Some settings could not be put back: ${result.rollbackErrors.join('; ')}. Restore the backup "Before applying ${name}" under Backups.`));
+                    `Some settings could not be put back: ${result.rollbackErrors.join('; ')}. Restore the backup "Before applying ${name}" in Backup.`));
         }
         refresh();
     };
 
-    const apply = (profile) => {
-        const target = engine.settingsOf(profile);
+    /** `run` changes the settings to `target`. One press when there is nothing to warn about: Undo takes it back. */
+    const change = (question: string, verb: string, target, run: () => void) => {
         const changes = engine.preview(target);
-        const go = () => attempt('Apply failed', () => report(profile.name, engine.apply(profile.id)));
         const sum = summarize(changes, {...engine.capture(), ...target}, engine.items, ctx.stale ?? []);
-        // one click when there is nothing to warn about: Undo takes it back
-        if (!sum.conflicts.length && !sum.login) go(); else confirm(`Apply "${profile.name}"?`, changes, 'Apply', go, sum);
+        if (!sum.conflicts.length && !sum.login) run(); else confirm(question, changes, verb, run, sum);
     };
+    const apply = profile => change(`Apply "${profile.name}"?`, 'Apply', engine.settingsOf(profile), () => attempt('Apply failed', () => report(profile.name, engine.apply(profile.id))));
 
     const ask = (title: string, body: string, initial: string, verb: string, go: (text: string, menus: string[]) => void, scopes = false) => {
         const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 12});
@@ -141,9 +140,8 @@ export function profilesPage(engine: ProfileEngine, ctx) {
     // ---- The pieces of the page
     const status = new Adw.PreferencesGroup();
     const actions = new Gtk.Box({spacing: 8, halign: Gtk.Align.START});   // (in the group, under its rows)
-    const cards = new Gtk.FlowBox({selection_mode: Gtk.SelectionMode.NONE, max_children_per_line: 3, min_children_per_line: 1, column_spacing: 12, row_spacing: 12, homogeneous: true, valign: Gtk.Align.START});
-    const backupsGroup = new Adw.PreferencesGroup({title: 'Backups', description: 'A backup is made before every profile is applied or restored. The last 10 are kept.'});
-    const backupsExpander = new Adw.ExpanderRow({title: 'Backups', subtitle: 'Restore an earlier state of every setting'});
+    const cards = new Gtk.FlowBox({selection_mode: Gtk.SelectionMode.NONE, max_children_per_line: 2, min_children_per_line: 1, column_spacing: 12, row_spacing: 12, homogeneous: true, valign: Gtk.Align.START});
+    const backups = new Adw.PreferencesGroup({title: 'Backups', description: 'One is made before a profile or a backup is put to use. The last 10 are kept'});
     let backupRows = [];
 
     const newBtn = new Gtk.Button({label: 'Save current as profile…', css_classes: ['suggested-action']});
@@ -156,34 +154,30 @@ export function profilesPage(engine: ProfileEngine, ctx) {
         ctx.toast(`Imported "${profile.name}"${warnings.length ? ` with ${plural(warnings.length, 'note')}` : ''}`);
         if (warnings.length) failure(`Imported "${profile.name}", with notes`, warnings.map(w => `• ${w}`).join('\n'));
     })));
-    const backupBtn = new Gtk.Button({label: 'Back up now'});
+    const backupBtn = new Gtk.Button({label: 'Back up now', valign: Gtk.Align.CENTER, css_classes: ['suggested-action']});
     backupBtn.connect('clicked', () => attempt('Backup failed', () => { const b = engine.backup('Manual backup'); refresh(); ctx.toast(`Backed up ${plural(b.count, 'setting')}`); }));
-    [newBtn, importBtn, backupBtn].forEach(b => actions.append(b));
+    backups.set_header_suffix(backupBtn);
+    [newBtn, importBtn].forEach(b => actions.append(b));
 
     const card = (p, active: boolean, modified: boolean) => {
-        const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 8, margin_top: 12, margin_bottom: 12, margin_start: 12, margin_end: 12});
-        const head = new Gtk.Box({spacing: 8});
-        head.append(new Gtk.Label({label: p.name, xalign: 0, hexpand: true, css_classes: ['title-4'], ellipsize: 3, max_width_chars: 20}));
-        if (active) head.append(new Gtk.Label({label: modified ? 'Active · modified' : 'Active', css_classes: [modified ? 'warning' : 'success', 'caption-heading']}));
-        box.append(head);
+        const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 8});
+        box.append(new Gtk.Label({label: p.name, xalign: 0, css_classes: ['title-4'], ellipsize: 3, max_width_chars: 20, margin_end: 40}));   // (room for the menu)
         box.append(new Gtk.Label({label: p.description || 'No description', xalign: 0, wrap: true, css_classes: ['dim-label'], lines: 2, ellipsize: 3, vexpand: true, valign: Gtk.Align.START, max_width_chars: 26, width_chars: 22}));
         const own = Object.keys(p.settings).length;
-        const tags = [p.builtin ? 'Built-in' : 'Yours', p.extends ? `Based on ${(engine.get(p.extends)?.name ?? p.extends)}` : (own >= engine.items.length * 0.9 ? 'Complete' : `Partial · ${plural(own, 'setting')}`)];
-        box.append(new Gtk.Label({label: tags.join('  ·  '), xalign: 0, css_classes: ['caption', 'dim-label']}));
-        const row = new Gtk.Box({spacing: 6});
-        const applyBtn = new Gtk.Button({label: active && !modified ? 'Applied' : 'Apply', css_classes: active && !modified ? [] : ['suggested-action'], sensitive: !(active && !modified), hexpand: true});
-        applyBtn.connect('clicked', () => apply(p));
-        row.append(applyBtn);
+        const tags = [...(active ? [modified ? 'In use · changed by hand' : 'In use'] : []), p.builtin ? 'Built-in' : 'Yours', p.extends ? `Based on ${(engine.get(p.extends)?.name ?? p.extends)}` : (own >= engine.items.length * 0.9 ? 'Complete' : `Partial · ${plural(own, 'setting')}`)];
+        box.append(new Gtk.Label({label: tags.join('  ·  '), xalign: 0, css_classes: ['caption', 'dim-label'], ellipsize: 3}));
+        const button = new Gtk.ToggleButton({child: box, active, css_classes: ['niro-layout'], name: `profile-${p.id}`});
+        button.update_property([Gtk.AccessibleProperty.LABEL, Gtk.AccessibleProperty.DESCRIPTION], [`Apply ${p.name}`, tags.join(', ')]);
+        button.connect('clicked', () => { button.set_active(active); if (!active || modified) apply(p); });
         const menu = new Gio.Menu();
         menu.append('Rename…', `p.rename::${p.id}`); menu.append('Duplicate', `p.duplicate::${p.id}`);
         menu.append('Update from current settings', `p.update::${p.id}`); menu.append('Export…', `p.export::${p.id}`);
         menu.append('Delete', `p.delete::${p.id}`);
-        const more = new Gtk.MenuButton({icon_name: 'view-more-symbolic', css_classes: ['niro-round'], menu_model: menu, tooltip_text: 'More'});
+        const more = new Gtk.MenuButton({icon_name: 'view-more-symbolic', css_classes: ['niro-round', 'niro-quiet'], menu_model: menu, tooltip_text: 'More', halign: Gtk.Align.END, valign: Gtk.Align.START, margin_top: 4, margin_end: 4});
         more.update_property([Gtk.AccessibleProperty.LABEL], [`More actions for ${p.name}`]);
-        row.append(more);
-        box.append(row);
-        const frame = new Gtk.Frame({child: box, css_classes: active ? ['niro-card', 'niro-card-active'] : ['niro-card']});
-        return frame;
+        const both = new Gtk.Overlay({child: button});
+        both.add_overlay(more);
+        return both;
     };
 
     // actions of the card menus
@@ -219,7 +213,7 @@ export function profilesPage(engine: ProfileEngine, ctx) {
         const active = profiles.find(p => p.id === activeId);
 
         status.set_title(active ? `Active profile: ${active.name}` : 'No active profile');
-        status.set_description(!active ? 'Apply a profile to make it active.' : mods.length ? `${plural(mods.length, 'setting')} changed by hand since it was applied.` : 'The settings match this profile.');
+        status.set_description(!active ? 'Press one to put it to use.' : mods.length ? `${plural(mods.length, 'setting')} changed by hand since it was applied.` : 'The settings match this profile.');
         if (status._extra) status.remove(status._extra);
         status._extra = null;
         if (status._broken) status.remove(status._broken);
@@ -250,33 +244,32 @@ export function profilesPage(engine: ProfileEngine, ctx) {
         while ((child = cards.get_first_child())) cards.remove(child);
         for (const p of profiles) cards.append(card(p, p.id === activeId, p.id === activeId && mods.length > 0));
 
-        backupRows.forEach(r => backupsExpander.remove(r)); backupRows = [];
-        const backups = engine.backups();
-        backupsExpander.set_subtitle(backups.length ? `${plural(backups.length, 'backup')}, newest ${when(backups[0].createdAt)}` : 'None yet');
-        for (const b of backups) {
+        backupRows.forEach(r => backups.remove(r)); backupRows = [];
+        const made = engine.backups();
+        if (!made.length) { const none = new Adw.ActionRow({title: 'No backup yet', css_classes: ['dim-label']}); backups.add(none); backupRows.push(none); }
+        for (const b of made) {
             const row = new Adw.ActionRow({title: GLib.markup_escape_text(b.label, -1), subtitle: `${when(b.createdAt)} · ${plural(b.count, 'setting')}`});
             const restore = new Gtk.Button({label: 'Restore', valign: Gtk.Align.CENTER});
             restore.connect('clicked', () => attempt('Restore failed', () => {
                 const stored = JSON.parse(new TextDecoder().decode(GLib.file_get_contents(b.file)[1])).settings;
                 // only what a restore will write
                 const target = validateProfile({format: 'niro-profile', version: 1, name: 'backup', settings: stored}, CATALOG, true).profile.settings;
-                { const changes = engine.preview(target); confirm(`Restore "${b.label}"?`, changes, 'Restore', () => attempt('Restore failed', () => report('the backup', engine.restore(b.file))), summarize(changes, {...engine.capture(), ...target}, engine.items, ctx.stale ?? [], 'The settings as they are now are backed up first.')); }
+                change(`Restore "${b.label}"?`, 'Restore', target, () => attempt('Restore failed', () => report('the backup', engine.restore(b.file))));
             }));
             const del = new Gtk.Button({icon_name: 'user-trash-symbolic', css_classes: ['niro-round', 'niro-quiet'], valign: Gtk.Align.CENTER, tooltip_text: 'Delete this backup'});
             del.update_property([Gtk.AccessibleProperty.LABEL], [`Delete backup ${b.label}`]);
             del.connect('clicked', () => askFirst(ctx, `Delete the backup "${b.label}"?`, 'The file is removed for good. Your current settings are not changed.', 'Delete', () => attempt('Not deleted', () => { engine.deleteBackup(b.file); refresh(); })));
             row.add_suffix(restore); row.add_suffix(del);
-            backupsExpander.add_row(row); backupRows.push(row);
+            backups.add(row); backupRows.push(row);
         }
     }
 
     status.add(actions); root.append(status); root.append(cards);
-    const bg = new Adw.PreferencesGroup(); bg.add(backupsExpander); root.append(bg);
 
     // the settings can change from anywhere (the other pages, gsettings): look again a moment after the last change
     let timer = 0;
     const later = () => { if (timer) GLib.source_remove(timer); timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 350, () => { timer = 0; refresh(); return GLib.SOURCE_REMOVE; }); };
     for (const s of Object.values(engine.stores.by)) s?.connect('changed', later);
     refresh();
-    return {widget: scroller, refresh, apply, recover: () => attempt('Recovery failed', () => { report('the backup', engine.recover()); })};
+    return {widget: scroller, backups, refresh, apply, recover: () => attempt('Recovery failed', () => { report('the backup', engine.recover()); })};
 }

@@ -1,10 +1,10 @@
 // Permissions and Connectivity logic with fake backends: parsing (invalid entries dropped, history without arguments), the grant rules
-// (allowing needs confirmation, deny and revoke do not), error kinds, and the connectivity controller. Nothing real is touched.
+// (allowing needs confirmation, deny and revoke do not), error kinds, and what the Connections page reads. Nothing real is touched.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 
-import {createConnectivityFlow, ITEMS, parseAvailability, parseOutcome as connOutcome} from '../../control/build/connectivityLogic.js';
+import {parseVpns, parseWifi} from '../../control/build/connectivityLogic.js';
 import {
     CAPABILITIES, classifyError, createPermissionsFlow, givesMoreAccess, needsConfirmation, parseGrants, parseHistory, parseOutcome, SCOPES, validateGrant, whenText,
 } from '../../control/build/permissionsLogic.js';
@@ -104,33 +104,7 @@ test('outcome and time text', () => {
     assert.equal(whenText(1000, 1000 + 5 * 60000), '5 min ago');
 });
 
-test('connectivity: parsing, confirm gate, no state is invented', async () => {
-    assert.deepEqual(parseAvailability('{"available":false,"reason":"Bluetooth tools are not installed"}'), {available: false, reason: 'Bluetooth tools are not installed'});
-    assert.equal(parseAvailability('junk').available, false);
-    assert.equal(connOutcome('{"ok":true,"message":"Wi-Fi off"}').message, 'Wi-Fi off');
-    const ran = [];
-    const backend = {
-        availability: async id => id === 'system.bluetooth.toggle' ? {available: false, reason: 'no tools'} : {available: true, reason: null},
-        run: async id => { ran.push(id); return {ok: true, message: 'Wi-Fi off', code: '', error: ''}; },
-    };
-    let answer = false;
-    const f = createConnectivityFlow(backend, async () => answer);
-    await f.refresh();
-    assert.equal(f.state.view, 'ready');
-    assert.deepEqual(f.state.rows.map(r => r.available), [true, false, true]);
-    assert.ok(f.state.rows.every(r => r.last === null), 'no state before a toggle');
-    assert.equal(await f.toggle('wifi'), false); assert.deepEqual(ran, []);
-    answer = true;
-    assert.equal(await f.toggle('bluetooth'), false); assert.deepEqual(ran, [], 'unavailable never runs');
-    assert.equal(await f.toggle('wifi'), true); assert.deepEqual(ran, ['system.wifi.toggle']);
-    assert.equal(f.state.rows[0].last, 'Wi-Fi off');
-    assert.deepEqual(ITEMS.map(i => i.actionId), ['system.wifi.toggle', 'system.bluetooth.toggle', 'system.vpn.toggle']);
-});
-
-test('connectivity: Search absent', async () => {
-    const f = createConnectivityFlow({availability: async () => { throw new Error('ServiceUnknown'); }, run: async () => { throw new Error('x'); }}, async () => true);
-    await f.refresh();
-    assert.equal(f.state.view, 'unavailable');
-    assert.match(f.state.message, /not running/);
-    assert.equal(await f.toggle('wifi'), false);
+test('connections: what nmcli prints, read into switches', () => {
+    assert.deepEqual([parseWifi('enabled:enabled\n'), parseWifi('enabled:disabled'), parseWifi('missing:enabled'), parseWifi('')].map(w => [w.on, w.reason === null]), [[true, true], [false, true], [false, false], [false, false]]);
+    assert.deepEqual(parseVpns('11-aa:802-3-ethernet:yes:Cable\n22-bb:vpn:no:Office\\: Jakarta\n33-cc:wireguard:yes:home\n').map(v => [v.id, v.title, v.on]), [['vpn:22-bb', 'Office: Jakarta', false], ['vpn:33-cc', 'home', true]]);
 });

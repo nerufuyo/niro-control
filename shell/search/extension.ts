@@ -745,10 +745,12 @@ export default class NiroSearch extends Extension {
         // actions (the ones that need nothing more from the person)
         this._registry.find(q, {}, 8).filter(a => !(a.params ?? []).some(p => p.required) && !a.id.startsWith('settings.')).slice(0, LIMITS.Actions)
             .forEach(a => add('Actions', {...this._act(a), keywords: a.keywords}));
-        // the same kind of actions while their switch is off: shown with the reason, Enter opens the Search settings where it is switched on
+        // the same kind of actions while their switch is off: Enter turns it on, and the action then stands there to be run
         this._registry.find(q, {}, 3, true).filter(a => !a.id.startsWith('settings.')).slice(0, 2)
-            .forEach(a => add('Actions', {title: a.title, subtitle: (a.available?.({}) ?? '').replace(/^Off: switch on "(.+)" in .*$/, 'Off  ·  Needs “$1”'), iconName: ICON.Actions,
-                action: 'settings.open', args: {page: PAGE_OF.Search, query: ''}, score: 10}));
+            .forEach(a => {
+                const why = a.available?.({}) ?? '', first = INDEX.find(i => i.title === /^Off: switch on "(.+)" in /.exec(why)?.[1]);
+                add('Actions', {title: a.title, iconName: ICON.Actions, score: 10, ...(first && this._turn(first)) ?? {subtitle: why, action: 'settings.open', args: {page: PAGE_OF.Search, query: ''}}});
+            });
         // clipboard: only when asked for, so that what was copied never turns up in an ordinary search
         const m = /^(?:clip(?:board)?|copied|paste)\b\s*(.*)$/i.exec(q);
         if (m) {
@@ -1440,8 +1442,11 @@ export default class NiroSearch extends Extension {
 
     /** A result's row with what stands at its end: a setting's control, a switch, Join, an arrow into the panel, or in words what Enter does. */
     _row(r, typed) {
-        let end = null, step = null, needs = null;
-        if (r.setting) ({end, step, needs} = this._control(r));
+        let end = null, step = null, needs = null, to = true;
+        if (r.setting) {
+            ({end, step, needs, to} = this._control(r));
+            if (needs) Object.assign(r, this._turn(needs, to) ?? {subtitle: `Needs “${needs.title}”`});
+        }
         else if (r.on !== undefined) {
             let on = r.on, busy = false;
             const flip = async () => {
@@ -1459,9 +1464,19 @@ export default class NiroSearch extends Extension {
             step = dir => { if (dir > 0 !== on) flip(); };
         } else if (r.join) end = joinButton(r.title, () => this._activate(r));
         else if (r.page) end = chevron();
-        const row = resultRow(needs ? {...r, subtitle: `Needs “${needs}”`} : r, end, typed && r.action ? verb({action: r.action, permission: this._registry.get(r.action)?.permission}) : '');
+        const row = resultRow(r, end, typed && r.action ? verb({action: r.action, permission: this._registry.get(r.action)?.permission}) : '');
         row._step = step;
         return row;
+    }
+
+    /** Enter on what waits for the switch `item` to be on (or off, `to` false): it is switched here, and the list is drawn again with what can now be done. Null where it is no switch. */
+    _turn(item, to = true) {
+        const store = controlOf(item) === 'switch' ? openSetting(item) : null;
+        return store && {subtitle: `Needs “${item.title}”${to ? '' : ' off'}: Enter turns it ${to ? 'on' : 'off'}`, stay: true, run: () => {
+            if (!store.write(to)) return;
+            this._undo.push(() => store.write(!to));
+            this._refresh();
+        }};
     }
 
     /** The control of a setting that can be changed in its row, or the setting that has to be on first. */
@@ -1469,7 +1484,7 @@ export default class NiroSearch extends Extension {
         const store = controlOf(item) ? openSetting(item) : null;
         if (!store) return {};
         const on = item.depends && INDEX.find(i => i.id === item.depends.id), held = on ? openSetting(on)?.read() : undefined;
-        if (held !== undefined && dependencyBlocks(item, () => held)) return {needs: on.title};
+        if (held !== undefined && dependencyBlocks(item, () => held)) return {needs: on, to: item.depends.op !== 'off'};
         const control = settingControl(item, store, this._accent, before => {
             // a look made by hand is no longer the preset it started from
             const preset = item.source === 'niro' && PRESET_KEYS.includes(item.key) ? this._look.get_string('preset') : null;

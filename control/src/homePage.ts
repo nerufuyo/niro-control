@@ -1,6 +1,6 @@
 // @ts-nocheck: GTK / libadwaita are untyped here
-// Home, the first page (the desktop in small and the settings used most), About (health, parts, detail), and what both know of the desktop
-// right now: the active profile, how far the settings are from their defaults, and anything that needs attention.
+// About (health, parts, detail), and what it knows of the desktop right now: the active profile, how far the settings are from their
+// defaults, and anything that needs attention.
 import Adw from 'gi://Adw?version=1';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -8,9 +8,7 @@ import Gtk from 'gi://Gtk?version=4.0';
 
 import {CATALOG} from './catalog.js';
 import {settingsSelect} from './components.js';
-import {Desk} from './desk.js';
 import {assess, summary} from './health.js';
-import {MOST_USED, PARTS as DESKTOP, TOOLS} from './pageMap.js';
 import {page} from './pages.js';
 import {validateDependencies} from './profileLogic.js';
 import {EXTENSION_DIRS} from './store.js';
@@ -134,43 +132,6 @@ export function homeData(model, staleParts: string[]) {
 export function worst(health) {
     const row = ['recovery', 'restart', 'extensions', 'service'].map(id => health.find(h => h.id === id)).find(h => h && (h.state === 'attention' || h.state === 'recovery'));
     return row ? {text: row.id === 'recovery' || row.id === 'restart' ? `${row.detail}.`.replace(/\.\.$/, '.') : `${row.title}: ${row.detail}`, action: row.action ?? {kind: 'go', page: 'about', label: 'Details'}} : null;
-}
-
-/** The first page: the desktop in small, and the four settings used most of the part that is chosen in it. */
-export function homePage(model, ctx) {
-    const root = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 12, margin_top: 12, margin_bottom: 16, margin_start: 16, margin_end: 16, valign: Gtk.Align.START});
-    const name = new Gtk.Label({xalign: 0, hexpand: true, css_classes: ['niro-title'], accessible_role: Gtk.AccessibleRole.HEADING});
-    const all = new Gtk.Button();
-    all.set_name('all-settings');
-    const rows = new Gtk.Stack({transition_type: Gtk.StackTransitionType.CROSSFADE, transition_duration: ctx.motion?.() === false ? 0 : 160});
-    for (const {menu} of DESKTOP) {
-        const list = new Gtk.ListBox({selection_mode: Gtk.SelectionMode.NONE, css_classes: ['boxed-list', 'niro-short']});
-        list.update_property([Gtk.AccessibleProperty.LABEL], [`${menu}: the settings used most`]);
-        CATALOG.filter(i => i.menu === menu && i.group === MOST_USED).forEach(i => list.append(model.row(i, true)));
-        rows.add_named(list, menu);
-    }
-    let part = null;
-    const chosen = menu => {
-        part = menu;
-        name.set_label(menu);
-        all.set_label(`All ${CATALOG.filter(i => i.menu === menu).length} settings`);
-        all.update_property([Gtk.AccessibleProperty.LABEL], [`All ${CATALOG.filter(i => i.menu === menu).length} settings of ${menu}`]);
-        rows.set_visible_child_name(menu);
-    };
-    const desk = new Desk(model, chosen);
-    all.connect('clicked', () => ctx.list(part));
-    const head = new Gtk.Box({spacing: 8}); head.append(name); head.append(all);
-    // the pages that belong to no part, one button each and all of the same width
-    const foot = new Gtk.Box({spacing: 6, homogeneous: true, css_classes: ['niro-foot']});
-    for (const t of TOOLS.filter(x => !x.menu)) {
-        const b = new Gtk.Button({label: t.label, tooltip_text: t.sub});
-        b.set_name(`open-${t.id}`);
-        b.connect('clicked', () => ctx.go(t.id));
-        foot.append(b);
-    }
-    [desk, head, rows, foot].forEach(w => root.append(w));
-    desk.choose('Dock');
-    return {widget: new Adw.Clamp({child: root, maximum_size: 760, tightening_threshold: 760}), desk, choose: menu => desk.choose(menu), part: () => part, focus: () => desk.buttons.get(part).grab_focus()};
 }
 
 /** About: the version, how much detail the panel shows, what needs attention and the parts that are installed. Built when it is first opened. */

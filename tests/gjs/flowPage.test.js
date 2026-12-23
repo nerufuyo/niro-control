@@ -54,8 +54,8 @@ const tick = (ms = 20) => new Promise(r => GLib.timeout_add(GLib.PRIORITY_DEFAUL
 const settle = async () => { for (let i = 0; i < 4; i++) await tick(10); };
 const click = (root, name) => { need(root, name).emit('clicked'); };
 const shown = page => page.stack.get_visible_child_name();
-const toasts = [];
-const ctx = {confirm: (_t, _b, _v, go) => go(), toast: m => toasts.push(m), openLook: () => {}, go: () => {}, inhibitShortcuts: () => {}, takenShortcuts: () => [], window: null};
+const toasts = []; let undoToast = null;
+const ctx = {confirm: (_t, _b, _v, go) => go(), toast: (m, act) => { toasts.push(m); if (act) undoToast = act; }, openLook: () => {}, go: () => {}, inhibitShortcuts: () => {}, takenShortcuts: () => [], window: null};
 const make = async (b, load = true) => { const model = new Model(ctx); const page = flowPage(model, ctx, b); if (load) { await page.ensure(); await settle(); } return {page, model, root: page.widget}; };
 
 // ---- loading: the first thing seen, before the daemon answered
@@ -75,7 +75,7 @@ const make = async (b, load = true) => { const model = new Model(ctx); const pag
 {
     const b = fake();
     const {page, root} = await make(b);
-    need(root, 'flow-empty'); need(root, 'flow-template:coding-focus'); need(root, 'flow-new');
+    need(root, 'flow-template:coding-focus'); need(root, 'flow-new');
     if (need(root, 'flow-global').get_active() !== true) fail('the global switch does not show Flow on');
     page.dispose();
 }
@@ -99,13 +99,15 @@ const make = async (b, load = true) => { const model = new Model(ctx); const pag
 // ---- template, enable switch, preview (secrets masked), run, history, delete with confirmation
 {
     const b = fake();
+    b.enabled = false;
     const {page, root} = await make(b);
-    click(root, 'flow-use:coding-focus'); await settle();
-    if (b.workflows.length !== 1 || b.workflows[0].enabled !== false) fail('the template was not saved switched off');
+    need(root, 'flow-template:coding-focus').set_active(true); await settle();
+    if (b.workflows.length !== 1 || b.workflows[0].enabled !== true || !b.enabled) fail('one press on a template did not make it run');
     need(root, 'flow:coding-focus');
-    if (need(root, 'flow-enable:coding-focus').get_active()) fail('a template workflow starts switched off');
+    if (named(root, 'flow-template:coding-focus')) fail('the template is still offered next to its workflow');
+    need(root, 'flow-enable:coding-focus').set_active(false); await settle();
+    if (b.workflows[0].enabled !== false) fail('the switch did not reach the daemon');
     need(root, 'flow-enable:coding-focus').set_active(true); await settle();
-    if (b.workflows[0].enabled !== true) fail('the enable switch did not reach the daemon');
     click(root, 'flow-preview:coding-focus'); await settle();
     need(root, 'flow-preview-head:coding-focus');
     const text = texts(root).join('\n');
@@ -114,14 +116,11 @@ const make = async (b, load = true) => { const model = new Model(ctx); const pag
     click(root, 'flow-run:coding-focus'); await settle();
     if (!named(root, 'flow-run-row:coding-focus')) fail('no run in the history after Run now');
     if (!texts(root).some(t => /Succeeded/.test(t))) fail('the result is not shown');
-    // delete: asks first
+    // delete: gone at once, and Undo brings it back
     click(root, 'flow-delete:coding-focus'); await settle();
-    need(root, 'flow-delete-confirm:coding-focus');
-    if (b.workflows.length !== 1) fail('deleted without asking');
-    click(root, 'flow-keep:coding-focus'); await settle();
-    if (named(root, 'flow-delete-confirm:coding-focus')) fail('Keep did not close the question');
-    click(root, 'flow-delete:coding-focus'); await settle(); click(root, 'flow-delete-confirm:coding-focus'); await settle();
-    if (b.workflows.length !== 0) fail('not deleted'); need(root, 'flow-empty');
+    if (b.workflows.length !== 0) fail('not deleted'); need(root, 'flow-template:coding-focus');
+    undoToast(); await settle();
+    if (b.workflows[0]?.id !== 'coding-focus') fail('Undo did not bring the workflow back');
     page.dispose();
 }
 
@@ -160,7 +159,7 @@ const make = async (b, load = true) => { const model = new Model(ctx); const pag
     click(root, 'flow-form-save'); await settle();
     if (shown(page) !== 'main') fail('the editor stayed open after a good save');
     const wf = b.workflows[0];
-    if (JSON.stringify(wf.trigger) !== '{"type":"schedule","at":"22:15"}' || wf.steps[0].args.id !== 'everyday' || wf.allow.join() !== 'settings' || wf.enabled !== false) fail(`wrong workflow saved: ${JSON.stringify(wf)}`);
+    if (JSON.stringify(wf.trigger) !== '{"type":"schedule","at":"22:15"}' || wf.steps[0].args.id !== 'everyday' || wf.allow.join() !== 'settings' || wf.enabled !== true) fail(`wrong workflow saved: ${JSON.stringify(wf)}`);
     // edit it again: the form shows what was saved, the id cannot change
     click(root, 'flow-edit:night-mode'); await settle();
     if (need(root, 'flow-form-name').get_text() !== 'Night mode' || need(root, 'flow-form-id').get_sensitive()) fail('edit form does not show the saved workflow');
@@ -206,7 +205,7 @@ const make = async (b, load = true) => { const model = new Model(ctx); const pag
     if (need(root, 'flow:coding-focus').is_sensitive()) fail('the page can be used while a change is out');
     release(); b.gate = null; await done; await settle();
     if (need(root, 'flow-banner').get_title().includes('Working')) fail('"applying" stayed');
-    if (!/Flow is off/.test(need(root, 'flow-banner').get_title())) fail('no success message');
+    if (!toasts.some(t => /Flow is off/.test(t))) fail('no success message');
     page.dispose();
 }
 
@@ -255,7 +254,7 @@ for (const [error, title, rx] of [
     for (const id of ['home', 'look', 'studio', 'island', 'dock', 'windows', 'search', 'tiling', 'compat', 'profiles', 'about', 'flow', 'notifications', 'backup', 'permissions', 'connectivity']) {
         select(id);
         const want = placeOf(id) ?? fail(`"${id}" is no page any more`);
-        if ((where().tool ?? null) !== (want.tool ?? null) || (want.part && shared.home.part() !== want.part)) fail(`"${id}" opened ${JSON.stringify(where())}`);
+        if ((where().tool ?? null) !== (want.tool ?? null) || (want.part && where().menu !== want.part)) fail(`"${id}" opened ${JSON.stringify(where())}`);
     }
     if (!shared.flow?.flow) fail('the window has no Flow page');
     window.close();

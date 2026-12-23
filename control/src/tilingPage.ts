@@ -1,17 +1,19 @@
 // @ts-nocheck: GTK / libadwaita are untyped here
-// The Tiling module of the panel: Overview, Layouts (ten cards with a diagram each), Workspaces, Window Rules, Appearance, Shortcuts, Monitors,
-// Groups, Snapshots, Profiles and Advanced. It tells the extension what to do through TileBackend (D-Bus when the shell runs it, the settings otherwise) and
+// The Tiling module of the panel, one press for each section: Layouts (the switch and a card with a diagram for each), Screens (workspaces and
+// monitors), Rules, Groups, Snapshots, Profiles, Sizes, Advanced. It tells the extension what to do through TileBackend (D-Bus when the shell runs it, the settings otherwise) and
 // says in words when something fails.
 import Adw from 'gi://Adw?version=1';
+import Gdk from 'gi://Gdk?version=4.0';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk?version=4.0';
 
 import {askFirst, spinRow} from './components.js';
 import {CATALOG} from './catalog.js';
+import {Chips} from './listPage.js';
 import {page} from './pages.js';
 import {parseRules} from './tile/config.js';
-import {arrange, LAYOUTS, LAYOUT_IDS} from './tile/layouts.js';
+import {arrange, isWide, LAYOUTS, LAYOUT_IDS, WIDE_IDS} from './tile/layouts.js';
 import {profileDir, TileBackend} from './tileBackend.js';
 
 /** A card for what a button finds: not there while it is empty. */
@@ -20,20 +22,18 @@ const results = () => {
     list._rows = list.observe_children(); list._rows.connect('items-changed', () => list.set_visible(list._rows.get_n_items() > 0));
     return list;
 };
-const SECTIONS = ['Overview', 'Layouts', 'Workspaces', 'Window Rules', 'Advanced Rules', 'Appearance', 'Shortcuts', 'Monitors', 'Groups', 'Snapshots', 'Profiles', 'Advanced'];
 const TITLES = Object.fromEntries(LAYOUTS.map(([id, title]) => [id, title]));
 const group = (title, description = '') => new Adw.PreferencesGroup({title, description});
 
-/** Draws `layout` for four windows: the card's picture. Colours follow the theme. */
-function diagram(layout, current) {
-    const area = new Gtk.DrawingArea({content_width: 150, content_height: 92, css_classes: ['tile-diagram']});
-    area.update_property([Gtk.AccessibleProperty.LABEL], [`Diagram of the ${TITLES[layout]} layout`]);
+/** Draws `layout` for five windows: the card's picture. Colours follow the theme. */
+function diagram(layout) {
+    const area = new Gtk.DrawingArea({content_width: 150, content_height: 92, accessible_role: Gtk.AccessibleRole.PRESENTATION});
     area.set_draw_func((widget, cr, width, height) => {
         const fg = widget.get_color();
-        const rects = arrange(layout, 4, {x: 0, y: 0, width, height}, {gapInner: 4, gapOuter: 4, masterFactor: 0.55, columnWidth: 0.5, focus: 1});
+        const rects = arrange(layout, 5, {x: 0, y: 0, width, height}, {gapInner: 4, gapOuter: 4, masterFactor: 0.55, columnWidth: 0.5, focus: 1});
         rects.forEach((r, i) => {
             if (r.hidden) return;
-            const radius = 5;
+            const radius = 4;
             cr.newSubPath();
             cr.arc(r.x + r.width - radius, r.y + radius, radius, -Math.PI / 2, 0);
             cr.arc(r.x + r.width - radius, r.y + r.height - radius, radius, 0, Math.PI / 2);
@@ -61,19 +61,9 @@ export function tilingPage(model, ctx) {
     let state = null;
     const live = () => { state = attempt('Could not read the tiling', () => backend.state()); return state; };
 
-    // ---- Overview
+    // ---- What it does now
     const overview = () => {
-        const root = [];
-        if (!/GNOME/i.test(GLib.getenv('XDG_CURRENT_DESKTOP') ?? 'GNOME')) {
-            const banner = new Adw.Banner({title: 'This session is not GNOME. The tiling only moves windows under GNOME Shell and does nothing here.', revealed: true});
-            root.push(banner);
-        }
-        const g = group('Tiling', 'Arranges the windows of each monitor, none over another. Dialogs and full-screen windows are left alone.');
-        const on = new Adw.SwitchRow({title: 'Tile the windows', subtitle: 'Off: windows stay where they are'});
-        on.set_active(backend.settings.get_boolean('enabled'));
-        let syncing = false;
-        on.connect('notify::active', () => { if (!syncing) attempt('Could not switch tiling', () => backend.setEnabled(on.active)); });
-        g.add(on);
+        const g = group('Now');
         const layoutRow = new Adw.ActionRow({title: 'Layout', subtitle: '', css_classes: ['property']});
         const wsRow = new Adw.ActionRow({title: 'Active workspace', css_classes: ['property']});
         const monRow = new Adw.ActionRow({title: 'Monitors', css_classes: ['property']});
@@ -81,7 +71,6 @@ export function tilingPage(model, ctx) {
         const win = new Adw.ActionRow({title: 'Windows', css_classes: ['property']});
         [layoutRow, wsRow, monRow, win, sess].forEach(r => { r.set_subtitle_selectable?.(true); g.add(r); });
         const refresh = () => {
-            syncing = true; on.set_active(backend.settings.get_boolean('enabled')); syncing = false;
             const s = state ?? backend.settingsState();
             layoutRow.set_subtitle(`${TITLES[s.layout]} (general)${Object.keys(s.layoutMap?.workspaces ?? {}).length ? `, ${Object.keys(s.layoutMap.workspaces).length} workspace(s) with their own` : ''}`);
             if (state) {
@@ -98,14 +87,17 @@ export function tilingPage(model, ctx) {
             }
         };
         refreshers.push(refresh);
-        root.push(g);
-        return root;
+        return [g];
     };
 
-    // ---- Layouts: ten cards
+    // ---- Layouts: a card for each, one press puts it to use
     let scope = 0;   // 0 general, 1 this workspace, 2.. a monitor
     const layouts = () => {
-        const g = group('Layouts', 'Pick a layout. It applies to the windows right away.');
+        const g = group('');
+        const on = new Adw.SwitchRow({title: 'Arrange windows side by side', subtitle: 'Windows are arranged by the layout, none over another. Picking a layout turns it on', title_lines: 0, subtitle_lines: 0});
+        let syncing = false;
+        on.connect('notify::active', () => { if (!syncing) attempt('Could not switch tiling', () => backend.setEnabled(on.active)); });
+        g.add(on);
         const scopeRow = new Adw.ComboRow({title: 'Apply to', subtitle: 'All workspaces, only the one in front, or one monitor'});
         const scopes = () => {
             const names = ['All workspaces (general)', 'The active workspace'];
@@ -114,31 +106,44 @@ export function tilingPage(model, ctx) {
         };
         let shown = scopes();
         scopeRow.set_model(Gtk.StringList.new(shown));
-        scopeRow.connect('notify::selected', () => { scope = scopeRow.selected; });
+        scopeRow.connect('notify::selected', () => { scope = scopeRow.selected; mark(); });
         g.add(scopeRow);
-        const flow = new Gtk.FlowBox({selection_mode: Gtk.SelectionMode.NONE, max_children_per_line: 5, min_children_per_line: 1, homogeneous: true, column_spacing: 12, row_spacing: 12});
-        const buttons = new Map();
-        for (const [id, title, description] of LAYOUTS) {
-            const card = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 6, margin_top: 12, margin_bottom: 12, margin_start: 12, margin_end: 12});
-            card.append(diagram(id));
-            card.append(new Gtk.Label({label: title, css_classes: ['heading'], wrap: true, margin_top: 4}));
-            card.append(new Gtk.Label({label: description, css_classes: ['caption', 'dim-label'], wrap: true, max_width_chars: 22, lines: 4, ellipsize: 3, vexpand: true, xalign: 0.5, justify: Gtk.Justification.CENTER}));
-            const apply = new Gtk.Button({label: 'Apply'});
-            apply.update_property([Gtk.AccessibleProperty.LABEL], [`Apply the ${title} layout`]);
-            apply.connect('clicked', () => {
-                const target = scope === 0 ? {} : scope === 1 ? {workspace: (state?.workspaces.find(w => w.active)?.index) ?? 1} : {monitor: scope - 2};
-                if (attempt(`Could not apply ${title}`, () => backend.apply(id, target)) === false) toast(`${title} was not accepted`);
-                live(); refreshers.forEach(f => f());
-            });
-            card.append(apply);
-            buttons.set(id, apply);
-            flow.append(new Gtk.Frame({child: card, css_classes: ['niro-card']}));
-        }
+        g.add(model.row(model.item('tile.master-factor')));
+        // the screen the layouts are for: the monitor chosen, else the main one (without the extension: as GTK sees it)
+        const screen = () => state?.monitors.find((m, i) => (scope >= 2 ? i === scope - 2 : m.primary)) ?? Gdk.Display.get_default().get_monitors().get_item(0)?.get_geometry() ?? {width: 16, height: 9};
+        const cards = new Map(), pictures = [];
+        const set = (title, ids) => {
+            const flow = new Gtk.FlowBox({selection_mode: Gtk.SelectionMode.NONE, max_children_per_line: 3, min_children_per_line: 3, homogeneous: true, column_spacing: 12, row_spacing: 12});
+            for (const [id, name, description] of LAYOUTS.filter(l => ids.includes(l[0]))) {
+                const inside = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 8}), picture = diagram(id);
+                pictures.push(picture);
+                inside.append(picture); inside.append(new Gtk.Label({label: name}));
+                const card = new Gtk.ToggleButton({child: inside, css_classes: ['niro-layout'], tooltip_text: description, name: `layout-${id}`});
+                card.update_property([Gtk.AccessibleProperty.LABEL, Gtk.AccessibleProperty.DESCRIPTION], [name, description]);
+                card.connect('clicked', () => {
+                    const target = scope === 0 ? {} : scope === 1 ? {workspace: (state?.workspaces.find(w => w.active)?.index) ?? 1} : {monitor: scope - 2};
+                    const ok = attempt(`Could not apply ${name}`, () => { const done = backend.apply(id, target); if (done) backend.setEnabled(true); return done; });
+                    if (ok === false) toast(`${name} was not accepted`);
+                    live(); refreshers.forEach(f => f());
+                });
+                cards.set(id, card);
+                flow.append(card);
+            }
+            const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 12});
+            box.append(new Gtk.Label({label: title, xalign: 0, css_classes: ['niro-heading'], accessible_role: Gtk.AccessibleRole.HEADING})); box.append(flow);
+            return box;
+        };
+        const any = set('For every screen', LAYOUT_IDS.filter(id => !WIDE_IDS.includes(id))), wide = set('For an ultrawide screen', WIDE_IDS);
+        const sets = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 18}); sets.append(any); sets.append(wide);
         const mark = () => {
+            syncing = true; on.set_active(backend.settings.get_boolean('enabled')); syncing = false;
+            const m = screen(), height = Math.round(150 * Math.max(0.4, Math.min(0.62, m.height / m.width)));
+            pictures.forEach(p => p.set_content_height(height));
+            sets.reorder_child_after(wide, isWide(m) ? null : any);
             const s = state ?? backend.settingsState();
             const ws = state?.workspaces.find(w => w.active);
             const current = scope === 1 && ws ? ws.layout : scope >= 2 && state ? state.monitors[scope - 2]?.layout : s.layout;
-            for (const [id, b] of buttons) { b.set_label(id === current ? 'In use' : 'Apply'); b.set_sensitive(id !== current); if (id === current) b.add_css_class('suggested-action'); else b.remove_css_class('suggested-action'); }
+            for (const [id, card] of cards) card.set_active(id === current);
             // a new model resets the selection (and so `scope`): only when the choices changed, and the choice is put back.
             // No state (the shell did not answer this time) says nothing about the monitors.
             const names = scopes();
@@ -150,9 +155,10 @@ export function tilingPage(model, ctx) {
             }
         };
         refreshers.push(mark);
-        const wrap = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 12});
-        wrap.append(g); wrap.append(flow);
-        return [wrap];
+        const root = [g, sets];
+        if (!/GNOME/i.test(GLib.getenv('XDG_CURRENT_DESKTOP') ?? 'GNOME'))
+            root.unshift(new Adw.Banner({title: 'This session is not GNOME. The tiling only moves windows under GNOME Shell and does nothing here.', revealed: true}));
+        return root;
     };
 
     // ---- Workspaces
@@ -460,7 +466,7 @@ export function tilingPage(model, ctx) {
     // ---- Appearance, Shortcuts: the settings, as in the Windows page
     const items = ids => ids.map(id => CATALOG.find(i => i.id === id)).filter(Boolean);
     const appearance = () => {
-        const g1 = model.section('Gaps and motion', items(['tile.gap-inner', 'tile.gap-outer', 'tile.animate']));
+        const g1 = model.section('Sizes, gaps and motion', items(['tile.master-factor', 'tile.column-width', 'tile.gap-inner', 'tile.gap-outer', 'tile.animate']));
         const g2 = model.section('Corners, transparency and shadow', items(['corners.global-rounded-corner-settings.borderRadius', 'windows.opacity', 'corners.shadows']),
             'Rounded corners, shadow and opacity belong to the window effects of Niro; they are set here and in Windows. Opacity is set once, in Look.');
         const g3 = group('Borders', 'GNOME draws no border around tiled windows and this tiling does not add one, so there is nothing to set here.');
@@ -641,10 +647,6 @@ export function tilingPage(model, ctx) {
                 const detail = [];
                 const clearDetail = () => detail.splice(0).forEach(r => exp.remove(r));
                 const addDetail = r => { exp.add_row(r); detail.push(r); };
-                let previewed = false;
-                const restoreRow = new Adw.ActionRow({title: 'Restore the windows that are open', subtitle: 'Preview first. Only workspace and monitor are put back.'});
-                const restoreB = textButton('Restore…', () => {}, ['destructive-action']);
-                restoreB.set_sensitive(false);
                 const showPlan = r => {
                     clearDetail();
                     const c = r.counts;
@@ -656,21 +658,19 @@ export function tilingPage(model, ctx) {
                             row.add_suffix(textButton('Start', () => { const l = attempt(`Could not start ${i.appId}`, () => backend.launchFromSnapshot(s.id, i.appId)); if (l) toast(`Started ${l.launched}`); }));
                         addDetail(row);
                     }
-                    previewed = true;
-                    restoreB.set_sensitive((c.place ?? 0) - (r.items.filter(i => i.noop).length) > 0);
                 };
-                const previewB = textButton('Preview', () => { const r = attempt('Could not plan the restore', () => backend.restoreSnapshot(s.id, false)); if (r) showPlan(r); });
-                restoreB.connect('clicked', () => {
-                    if (!previewed) return;
-                    ask(`Move the windows to where they were in "${s.name}"?`, 'Windows that are open are moved to their workspace and monitor. Nothing is closed and no app is started.', 'Move windows', () => {
-                        const r = attempt('Could not restore', () => backend.restoreSnapshot(s.id, true));
-                        if (!r) return;
-                        toast(`Moved ${r.applied.length} window(s)${r.failed.length ? `, ${r.failed.length} could not be moved` : ''}`);
-                        live(); previewed = false; restoreB.set_sensitive(false); showPlan(attempt('Could not read the result', () => backend.restoreSnapshot(s.id, false)) ?? r);
-                    });
-                });
-                restoreRow.add_suffix(previewB); restoreRow.add_suffix(restoreB);
-                exp.add_row(restoreRow);
+                exp.add_suffix(textButton('Restore', () => {
+                    // where the windows are now is kept first: Undo puts them back there
+                    const now = attempt('Could not remember where the windows are now', () => backend.takeSnapshot(`Before “${s.name}”`, false, {max: 100, days: 3650}));   // (no clean-up: it could take this very one)
+                    const r = now && attempt('Could not restore', () => backend.restoreSnapshot(s.id, true));
+                    if (!r) return;
+                    ctx.toast(`Moved ${r.applied.length} window(s)${r.failed.length ? `, ${r.failed.length} could not be moved` : ''}`,
+                        () => { if (attempt('Could not undo', () => backend.restoreSnapshot(now.snapshot.id, true))) { toast('The windows are back'); live(); } }, 'Undo');
+                    live(); redraw(true);
+                }));
+                const plan = new Adw.ActionRow({title: 'What Restore would do', subtitle: 'Only workspace and monitor are put back; apps that are closed can be started here'});
+                plan.add_suffix(textButton('Preview', () => { const r = attempt('Could not plan the restore', () => backend.restoreSnapshot(s.id, false)); if (r) showPlan(r); }));
+                exp.add_row(plan);
                 const cmp = new Adw.ActionRow({title: 'Compare with now'});
                 cmp.add_suffix(textButton('Compare', () => {
                     const r = attempt('Could not compare', () => backend.diffSnapshots(s.id));
@@ -775,14 +775,20 @@ export function tilingPage(model, ctx) {
         return [checks, raw, log, stateGroup];
     };
 
-    const builders = {Overview: overview, Layouts: layouts, Workspaces: workspaces, 'Window Rules': rules, 'Advanced Rules': advancedRules, Appearance: appearance, Shortcuts: shortcuts, Monitors: monitors, Groups: groupsSection, Snapshots: snapshotsSection, Profiles: profiles, Advanced: advanced};
+    const SECTIONS = {Layouts: layouts, Screens: () => [...workspaces(), ...monitors()], Rules: () => [...rules(), ...advancedRules()], Groups: groupsSection, Snapshots: snapshotsSection,
+        Profiles: profiles, Sizes: () => [...appearance(), ...shortcuts()], Advanced: () => [...overview(), ...advanced()]};
     const stack = new Gtk.Stack({hexpand: true, vexpand: true, transition_type: Gtk.StackTransitionType.CROSSFADE, transition_duration: 120});
     live();
-    for (const s of SECTIONS) stack.add_named(page(...builders[s]()), s);
-    const picker = Gtk.DropDown.new_from_strings(SECTIONS); picker.set_name('tiling-section');
-    picker.set_margin_start(16); picker.set_margin_end(16); picker.set_margin_bottom(14);
+    const picker = new Chips({margin_start: 16, margin_end: 16, margin_bottom: 14, accessible_role: Gtk.AccessibleRole.RADIO_GROUP});
     picker.update_property([Gtk.AccessibleProperty.LABEL], ['Section']);
-    picker.connect('notify::selected', () => stack.set_visible_child_name(SECTIONS[picker.get_selected()]));
+    let first = null;
+    picker.fill(Object.entries(SECTIONS).map(([name, build]) => {
+        stack.add_named(page(...build()), name);
+        const b = new Gtk.ToggleButton({label: name, group: first, active: !first, name: `tiling-${name.toLowerCase().replaceAll(' ', '-')}`});
+        first ??= b;
+        b.connect('toggled', () => { if (b.get_active()) stack.set_visible_child_name(name); });
+        return b;
+    }));
     const outer = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL});
     outer.append(new Adw.Clamp({child: picker, maximum_size: 760, tightening_threshold: 760})); outer.append(stack);
 

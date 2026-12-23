@@ -1,4 +1,4 @@
-# The room inside every painted box of the island (cards, "All", pages, alerts, the assistant), left against right and top against bottom:
+# The room inside every painted box of the island (cards, pages, alerts, the assistant), left against right and top against bottom:
 # see padding.js. ALL=true says every box, not only the uneven ones.
 #   MONITOR=1366x768 [PART=cards|pages|alerts] tests/shell/island-session.sh tests/shell/island-steps-padding.sh <outdir>
 source "$HERE/island-steps-lib.sh"
@@ -18,7 +18,7 @@ case $PART in *cards*|*pages*)
 esac
 case $PART in *cards*)
     for p in $PAGES; do ev "$C.expand('$p', {card: true}); 1" > /dev/null; sleep 0.9; pad "card $p" "$C._cards"; done
-    ev "$C._showCard('all'); 1" > /dev/null; sleep 1.4; pad all "$C._cards"; ev "$C.collapse(); 1" > /dev/null; sleep 1;;
+    ev "$C.collapse(); 1" > /dev/null; sleep 1;;
 esac
 case $PART in *pages*)
     for p in $PAGES; do ev "$C.expand('$p'); 1" > /dev/null; sleep 1.3; pad "page $p" "$C._expanded"; pad "page $p under its header" "$C._expanded.page"; done; ev "$C.collapse(); 1" > /dev/null; sleep 1;;

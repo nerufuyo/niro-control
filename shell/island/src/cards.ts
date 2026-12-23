@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 zickrian
 
-// The open island at a glance: one card, 380 × 144, about one thing, always in the same four rows (whose it is, what it is, how far
-// along, what to do about it), and "All", every page as a tile. What a card says comes from cardModels.ts; its full page opens from
-// its heading.
+// The open island at a glance: one card about one thing, always in the same four rows (whose it is, what it is, how far along, what to do
+// about it), above the row of every page (pageStrip.ts). What a card says comes from cardModels.ts; its full page opens from its heading
+// or its lit icon.
 
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
@@ -13,16 +13,17 @@ import Pango from 'gi://Pango';
 import St from 'gi://St';
 
 import {CARDS} from './cardModels.js';
-import {TILES, shapeOf, tileRows} from './cardRules.js';
+import {TILES, shapeOf} from './cardRules.js';
 import {VERTICAL, px} from './compat.js';
 import {dur, motionOn} from './motion.js';
+import {PageStrip} from './pageStrip.js';
 import {Art, Slider, icon, iconButton, label, pillButton} from './widgets.js';
 
 const WIDTH = 380;
 /** With Settings → Size on Large. */
 const WIDTH_LARGE = 440;
-const HEIGHT = 144;
-const HEIGHT_ALL = 210;
+/** The card (140) and the row of pages with the room below it (32 + 16). */
+const HEIGHT = 188;
 const TICK_MS = 1000;
 /** What a press changed (a switch, a mode) shows once the system says so, about this soon. */
 const AFTER_PRESS_MS = 180;
@@ -202,27 +203,36 @@ const BODIES = {
     },
 };
 
-/** The view: the card of the page the open island is on, or "All". */
+/** The view: the card of the page the open island is on. */
 export const CardsView = GObject.registerClass({
     Signals: {
         // A card's heading: its page in full.
         'open-page': {param_types: [GObject.TYPE_STRING]},
-        // A tile of "All": that page's card.
+        // An icon of the row: that page's card.
         'show-card': {param_types: [GObject.TYPE_STRING]},
-        // Its height or colour changed (a card, or "All").
-        'changed': {},
     },
-}, class CardsView extends St.Widget {
+}, class CardsView extends St.BoxLayout {
     _init(daemon, expanded, settings) {
-        super._init({style_class: 'island-glances', layout_manager: new Clutter.BinLayout()});
+        super._init({...VERTICAL, style_class: 'island-glances'});
         this._daemon = daemon;
         this._expanded = expanded;
         this._settings = settings;
-        this._all = false;
         this._active = false;
         this._shape = null;
         this._parts = null;
         this._tick = this._soon = 0;
+        this._hint = '';
+        this._slot = new St.Bin({x_expand: true, y_expand: true});
+        this.add_child(this._slot);
+        const strip = new PageStrip(expanded);
+        strip.connect('picked', (_strip, name) => this.emit(name === expanded.page.name ? 'open-page' : 'show-card', name));
+        // The heading names the icon under the pointer.
+        strip.connect('pointed', (_strip, name) => {
+            this._hint = name;
+            this.refresh();
+        });
+        this.add_child(strip);
+        this.connect('captured-event', (_actor, event) => expanded.dropScrollCopies(event));
         this._changedId = daemon.connect('changed', () => this._refreshSoon());
         expanded.connectObject('page-changed', () => this._active && this.refresh(), this);   // either may be destroyed first
         this.connect('destroy', () => {
@@ -231,27 +241,13 @@ export const CardsView = GObject.registerClass({
         });
     }
 
-    /** "All" rather than one page's card. */
-    get all() {
-        return this._all;
-    }
-
-    set all(all) {
-        if (all === this._all)
-            return;
-        this._all = all;
-        this.refresh();
-        this.enter();
-        this.emit('changed');
-    }
-
     get preferredWidth() {
         return px(this._settings.get_string('open-size') === 'large' ? WIDTH_LARGE : WIDTH);
     }
 
     /** Below the room the island keeps above it, in stage pixels. */
     get contentHeight() {
-        return px(this._all ? HEIGHT_ALL : HEIGHT);
+        return px(HEIGHT);
     }
 
     /** The card's colour as CSS, and as RGB (0..1) for the island to be lit with. */
@@ -265,7 +261,7 @@ export const CardsView = GObject.registerClass({
             this._washOf = this.tint;
             this._wash = [1, 3, 5].map(i => parseInt(this.tint.slice(i, i + 2), 16) / 255);
         }
-        return this._all ? null : this._wash;
+        return this._wash;
     }
 
     /** Whether it is on screen (see `setActive`). */
@@ -315,22 +311,20 @@ export const CardsView = GObject.registerClass({
 
     /** Shows what is so now: the same card updated where it stands, another built. */
     refresh() {
-        const names = this._all ? this._expanded.pages.filter(page => page.available).map(page => page.name) : null;
         const page = this._expanded.page;
-        const model = this._all ? {all: names} : this._model(page);
+        const model = this._model(page);
         const shape = `${page?.name}|${shapeOf(model)}`;
         if (shape !== this._shape) {
             this._shape = shape;
             const another = page?.name !== this._shownPage;
             this._shownPage = page?.name;
             // Built with what it says: rebuilt under the pointer only when it became another card.
-            this.destroy_all_children();
-            this._parts = this._all ? this._buildAll(names) : this._build(model);
+            this._slot.destroy_all_children();
+            this._parts = this._build(model);
             if (another && this._active && this.mapped)
                 this.enter();
         }
-        if (!this._all)
-            this._update(model);
+        this._update(model);
     }
 
     _model(page) {
@@ -403,7 +397,7 @@ export const CardsView = GObject.registerClass({
                 lead === parts.foot ? null : new St.Widget({x_expand: true}), this._buttons(parts, 'buttons', model.buttons)));
         }
         const style = parts.line || parts.seek ? ' island-glance-tight' : model.body ? ' island-glance-own' : '';
-        this.add_child(box(`island-glance${style}`, {...VERTICAL, x_expand: true, y_expand: true}, ...parts.rows));
+        this._slot.set_child(box(`island-glance${style}`, {...VERTICAL, x_expand: true, y_expand: true}, ...parts.rows));
         return parts;
     }
 
@@ -442,7 +436,7 @@ export const CardsView = GObject.registerClass({
             if (actor && actor.text !== (text ?? ''))
                 actor.text = text ?? '';
         };
-        say(parts.source, model.source ?? TILES[this._expanded.page.name].title ?? TILES[this._expanded.page.name].label);
+        say(parts.source, this._hint || model.source || TILES[this._expanded.page.name].title || TILES[this._expanded.page.name].label);
         say(parts.note, model.note);
         say(parts.title, model.title);
         say(parts.sub, model.sub);
@@ -466,31 +460,6 @@ export const CardsView = GObject.registerClass({
             dot.style = `background-color: ${model.legend[i][0] ?? TRACK};`;
             say(name, model.legend[i][1]);
         });
-    }
-
-    _buildAll(names) {
-        const rows = tileRows(names).map(row => {
-            // Tiles of one width, a last row with fewer in the middle.
-            const line = box('', {x_align: Clutter.ActorAlign.CENTER});
-            for (const name of row) {
-                const {label: text, icon: glyph} = TILES[name];
-                const disc = new St.Widget({style_class: 'island-glance-tile-icon', layout_manager: new Clutter.BinLayout(), x_align: Clutter.ActorAlign.CENTER});
-                disc.add_child(new St.Icon({gicon: icon(glyph), icon_size: 16, x_expand: true, y_expand: true,
-                    x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER}));
-                // Something new waits there.
-                if (this._expanded.pageNamed(name).hasNews)
-                    disc.add_child(new St.Widget({style_class: 'island-glance-tile-news', x_expand: true, y_expand: true, x_align: Clutter.ActorAlign.END, y_align: Clutter.ActorAlign.START}));
-                const button = new St.Button({style_class: 'island-glance-tile', can_focus: true, accessible_name: text,
-                    child: box('island-glance-tile-box', {...VERTICAL, x_align: Clutter.ActorAlign.CENTER},
-                        disc,
-                        label(text, 'island-glance-tile-name', {x_align: Clutter.ActorAlign.CENTER}))});
-                button.connect('clicked', () => this.emit('show-card', name));
-                line.add_child(button);
-            }
-            return line;
-        });
-        this.add_child(box('island-glance-tiles', {...VERTICAL, x_expand: true, y_expand: true}, ...rows));
-        return {rows, lines: []};
     }
 
     /** The rows rise in one after another and the line fills up. */

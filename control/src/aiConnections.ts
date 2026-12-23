@@ -110,7 +110,7 @@ function refreshDaemon() {
 
 export function aiConnectionsGroup(model, ctx) {
     const group = new Adw.PreferencesGroup({title: 'Connections',
-        description: 'How the island reaches each AI. Claude, ChatGPT and Grok use the sign-in of their command line, and opencode the key it keeps for its Go plan, so nothing is typed here (Sign in opens a terminal on it); DeepSeek has no sign-in, only an API key.'});
+        description: 'How the island reaches each AI. Sign in opens a terminal on it; DeepSeek has no sign-in, only an API key.'});
     const island = model.stores.by.island;
     const row = (title, subtitle, ok) => {
         const r = new Adw.ActionRow({title, subtitle});
@@ -147,12 +147,12 @@ export function aiConnectionsGroup(model, ctx) {
     group.add(forgetRow);
 
     const sync = () => {
-        rows.claude.set_subtitle(exists(GLib.build_filenamev([claude, '.credentials.json'])) ? 'Signed in with Claude Code: the plan and its limits show' : 'Not signed in. Open Claude Code (`claude`) and sign in.');
+        rows.claude.set_subtitle(exists(GLib.build_filenamev([claude, '.credentials.json'])) ? 'Signed in with Claude Code: the plan and its limits show' : 'Not signed in. Press Sign in.');
         rows.chatgpt.set_subtitle(exists(GLib.build_filenamev([codex, 'auth.json'])) ? 'Signed in with Codex: the Plus or Pro limits (5 hours, week) show'
-            : 'Not signed in. Install Codex, run `codex login` and choose "Sign in with ChatGPT". No API key.');
-        rows.grok.set_subtitle(exists(GLib.build_filenamev([grok, 'auth.json'])) ? 'Signed in with Grok: its allowance shows' : 'Not signed in. Open the Grok command line and sign in.');
+            : 'Not signed in. Press Sign in and choose "Sign in with ChatGPT".');
+        rows.grok.set_subtitle(exists(GLib.build_filenamev([grok, 'auth.json'])) ? 'Signed in with Grok: its allowance shows' : 'Not signed in. Press Sign in.');
         rows.opencode.set_subtitle(opencodeGoSignedIn() ? 'Signed in to the Go plan with opencode: its 5-hour, weekly and monthly limits show'
-            : 'Not signed in to the Go plan. Install opencode, run `opencode auth login` and choose OpenCode Go.');
+            : 'Not signed in. Press Sign in and choose OpenCode Go.');
         signIn.claude.set_visible(!exists(GLib.build_filenamev([claude, '.credentials.json'])));
         signIn.chatgpt.set_visible(!exists(GLib.build_filenamev([codex, 'auth.json'])));
         signIn.grok.set_visible(!exists(GLib.build_filenamev([grok, 'auth.json'])));

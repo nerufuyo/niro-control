@@ -27,7 +27,7 @@ const STATUS = {
 
 /** The page. `backend` defaults to the daemon on the session bus; `ensure()` loads it now (it also loads the first time the page is shown). */
 export function flowPage(model, ctx, backend = new DBusFlowBackend()) {
-    const flow = createFlow(backend);
+    const flow = createFlow(backend, () => model.binding(model.item('niro.flow-events'))?.write(true));
     const S = flow.state;
     const expanded = new Set();
     const timers = new Set();
@@ -57,7 +57,6 @@ export function flowPage(model, ctx, backend = new DBusFlowBackend()) {
     banner.set_name('flow-banner');
     banner.connect('button-clicked', () => flow.dismissNotice());
 
-    const confirming = new Set();
     let rawGroup = null;
 
     const button = (label, fn, css = [], name = null) => {
@@ -90,14 +89,8 @@ export function flowPage(model, ctx, backend = new DBusFlowBackend()) {
         actions.append(button('Run now', () => flow.runNow(wf.id), [], `flow-run:${wf.id}`));
         if (S.running[wf.id]) actions.append(button('Cancel run', () => flow.cancel(wf.id), [], `flow-cancel:${wf.id}`));
         actions.append(button('Edit', () => openEditor(wf), [], `flow-edit:${wf.id}`));
-        if (confirming.has(wf.id)) {
-            actions.append(new Gtk.Label({label: 'Delete it for good?', css_classes: ['dim-label'], hexpand: true, xalign: 1}));
-            actions.append(button('Keep', () => { confirming.delete(wf.id); render(); }, [], `flow-keep:${wf.id}`));
-            actions.append(button('Delete', () => { confirming.delete(wf.id); flow.remove(wf.id); }, ['destructive-action'], `flow-delete-confirm:${wf.id}`));
-        } else {
-            actions.append(new Gtk.Box({hexpand: true}));
-            actions.append(button('Delete…', () => { confirming.add(wf.id); render(); }, [], `flow-delete:${wf.id}`));
-        }
+        actions.append(new Gtk.Box({hexpand: true}));
+        actions.append(button('Delete', async () => { if (await flow.remove(wf.id)) ctx.toast(`"${wf.name || wf.id}" deleted`, () => flow.putBack(wf), 'Undo'); }, ['destructive-action'], `flow-delete:${wf.id}`));
         const holder = new Adw.PreferencesRow({activatable: false, focusable: false, child: actions});
         row.add_row(holder);
 
@@ -137,34 +130,32 @@ export function flowPage(model, ctx, backend = new DBusFlowBackend()) {
         const content = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 18, sensitive: !S.busy});
         mainBody.append(content);
 
-        const g = new Adw.PreferencesGroup({title: 'Niro Flow', description: 'Workflows react to what happens on the desktop (an app opens, the battery runs low, a time of day) and apply a profile or a layout. They only use what each workflow allows, and never run a command. Flow is off until you turn it on.'});
-        const on = new Adw.SwitchRow({title: 'Turn Flow on', subtitle: S.enabled ? 'On: switched-on workflows can start by themselves (workspace, monitor, profile and app triggers also need "Tell Niro Flow about desktop events" in Search settings)' : 'Off: no timers, no events watched, nothing runs', active: S.enabled});
+        const g = new Adw.PreferencesGroup();
+        const on = new Adw.SwitchRow({title: 'Workflows run by themselves', subtitle: 'Switching one on below turns this on. Off: nothing runs', active: S.enabled, title_lines: 0, subtitle_lines: 0});
         on.set_name('flow-global');
         on.connect('notify::active', () => { if (on.get_active() !== S.enabled) flow.setGlobal(on.get_active()); });
         g.add(on);
         content.append(g);
 
-        const wg = new Adw.PreferencesGroup({title: 'Workflows', description: !S.enabled ? 'Flow is off: you can edit and preview, but nothing runs.' : ''});
-        const add = button('New workflow', () => openEditor(null), ['suggested-action'], 'flow-new');
-        wg.set_header_suffix(add);
-        if (!S.workflows.length) {
-            const empty = textRow('No workflows yet', 'Start from a template below, or make your own with New workflow.');
+        // a template is a workflow that is not there yet: its switch makes it. Each keeps its place when it is switched on.
+        const wg = new Adw.PreferencesGroup({title: 'Workflows'});
+        wg.set_header_suffix(button('New workflow', () => openEditor(null), ['suggested-action'], 'flow-new'));
+        const ready = new Set(S.templates.map(t => t.workflow.id));
+        for (const t of S.templates) {
+            const wf = flow.byId(t.workflow.id);
+            if (wf) { wg.add(workflowRow(wf)); continue; }
+            const r = new Adw.SwitchRow({title: esc(t.title), subtitle: esc(triggerSentence(t.workflow.trigger)), name: `flow-template:${t.id}`});
+            r.connect('notify::active', () => { if (r.active) flow.fromTemplate(t.id); });
+            wg.add(r);
+        }
+        S.workflows.filter(w => !ready.has(w.id)).forEach(wf => wg.add(workflowRow(wf)));
+        if (!S.templates.length && !S.workflows.length) {
+            const empty = textRow('No workflows yet', 'Make one with New workflow.');
             empty.set_name('flow-empty');
             wg.add(empty);
         }
-        S.workflows.forEach(wf => wg.add(workflowRow(wf)));
         content.append(wg);
 
-        if (S.templates.length) {
-            const tg = new Adw.PreferencesGroup({title: 'Start from a template', description: 'A template is saved switched off. Look it over, then switch it on.'});
-            for (const t of S.templates) {
-                const r = new Adw.ActionRow({title: esc(t.title), subtitle: esc(triggerSentence(t.workflow.trigger))});
-                r.set_name(`flow-template:${t.id}`);
-                r.add_suffix(button('Use', async () => { const id = await flow.fromTemplate(t.id); if (id) { const wf = flow.byId(id); if (wf) { expanded.add(id); render(); } } }, [], `flow-use:${t.id}`));
-                tg.add(r);
-            }
-            content.append(tg);
-        }
         if (S.actionsError) {
             const ag = new Adw.PreferencesGroup({title: 'Actions', description: 'Search did not answer, so new actions cannot be checked or added now.'});
             ag.add(textRow('Reason', S.actionsError));
@@ -230,7 +221,7 @@ export function flowPage(model, ctx, backend = new DBusFlowBackend()) {
         let idTouched = !draftIsNew || form.id !== '';
         name.connect('changed', () => { form.name = name.get_text(); if (!idTouched) { form.id = form.name.trim() ? uniqueId(form.name, S.workflows.map(w => w.id)) : ''; id.set_text(form.id); idTouched = false; } });
         id.connect('changed', () => { if (id.get_text() !== form.id) idTouched = true; form.id = id.get_text(); });
-        const enabled = new Adw.SwitchRow({title: 'Switched on', subtitle: 'A new workflow starts off, so you can preview it first', active: form.enabled, sensitive: !draftLossy.length}); enabled.set_name('flow-form-enabled');
+        const enabled = new Adw.SwitchRow({title: 'Switched on', active: form.enabled, sensitive: !draftLossy.length}); enabled.set_name('flow-form-enabled');
         enabled.connect('notify::active', () => (form.enabled = enabled.get_active()));
         basics.add(name); basics.add(id); basics.add(enabled);
         body.append(basics);
@@ -339,6 +330,7 @@ export function flowPage(model, ctx, backend = new DBusFlowBackend()) {
 
     // ---- Wiring
     const unsubscribe = flow.subscribe(() => {
+        if (S.notice?.kind === 'success') { ctx.toast(S.notice.text); S.notice = null; }   // (a banner stays for what went wrong)
         // an open editor keeps what the user typed: only its problem list follows the state
         if (draft && stack.get_visible_child_name() === 'editor') { showProblems(); return; }
         render();

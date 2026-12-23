@@ -12,7 +12,6 @@ if (!Gtk.init_check()) { print('permissionsPage: no display, skipped'); imports.
 Adw.init();
 
 const {DBusPermissionsBackend, SEARCH_BUS, SEARCH_PATH} = await import('../../control/build/permissionsBackend.js');
-const {DBusConnectivityBackend} = await import('../../control/build/connectivityBackend.js');
 const {permissionsPage} = await import('../../control/build/permissionsPage.js');
 const {connectivityPage} = await import('../../control/build/connectivityPage.js');
 const {PermError} = await import('../../control/build/permissionsLogic.js');
@@ -57,7 +56,7 @@ const backendChecks = async () => {
     const server = Gio.DBusConnection.new_for_address_sync(address, flags, null, null), client = Gio.DBusConnection.new_for_address_sync(address, flags, null, null);
     Gio.DBusExportedObject.wrapJSObject(XML, impl).export(server, SEARCH_PATH);
     const owner = Gio.bus_own_name_on_connection(server, SEARCH_BUS, Gio.BusNameOwnerFlags.NONE, null, null);
-    const perms = new DBusPermissionsBackend(client), conn = new DBusConnectivityBackend(client);
+    const perms = new DBusPermissionsBackend(client);
     const l = await perms.list();
     eq([l.enforced, l.grants.length], [true, 1], 'ListGrants');
     eq(await perms.grant('tool', 'file', 'always'), {ok: true, declined: false, error: ''}, 'Grant');
@@ -67,9 +66,6 @@ const backendChecks = async () => {
     eq(Object.keys(h[0]).sort(), ['at', 'capability', 'subject', 'verdict'], 'history keeps four fields');
     await perms.clearHistory();
     eq(seen.filter(s => s[0] === 'History')[0], ['History', 100], 'unsigned limit');
-    eq((await conn.availability('system.bluetooth.toggle')).available, false, 'Availability');
-    eq((await conn.run('system.wifi.toggle')).message, 'Wi-Fi off', 'RunAction');
-    eq(seen.find(s => s[0] === 'RunAction'), ['RunAction', 'system.wifi.toggle', '{}'], 'no arguments sent');
     Gio.bus_unown_name(owner);
     for (let i = 0; i < 20; i++) await tick(50);
     try { await perms.list(); fail('a missing Search did not throw'); } catch (e) { if (!(e instanceof PermError) || e.kind !== 'unavailable') fail(`a missing Search was ${e.kind}: ${e.message}`); }
@@ -128,25 +124,23 @@ const fakePerm = (init = []) => {
     page.dispose();
 }
 
-// ---- the Connectivity page
+// ---- the Connections page: what is on shows, one press switches it, a refusal is told and the switch goes back
 {
-    const ran = [];
-    const b = {availability: async id => id === 'system.bluetooth.toggle' ? {available: false, reason: 'Bluetooth tools are not installed'} : {available: true, reason: null},
-        run: async id => { ran.push(id); return {ok: true, message: 'Wi-Fi off', code: '', error: ''}; }};
-    let answer = false;
-    const page = connectivityPage(new Model(ctx), ctx, b, async () => answer);
-    await page.ensure(); await settle();
-    const root = page.widget;
-    if (!has(root, /Not available: Bluetooth tools are not installed/)) fail('unavailable reason not shown');
-    if (need(root, 'conn-toggle-bluetooth').get_sensitive()) fail('an unavailable switch is usable');
-    if (!has(root, /Search has no read-only action/)) fail('the limits are not stated');
-    need(root, 'conn-toggle-wifi').emit('clicked'); await settle();
-    if (ran.length) fail('a refused confirmation ran the action');
-    answer = true;
-    need(root, 'conn-toggle-wifi').emit('clicked'); await settle();
-    eq(ran, ['system.wifi.toggle'], 'confirmed toggle');
-    if (!has(root, /Wi-Fi off/)) fail('the answer is not shown');
-    page.dispose();
+    const now = {wifi: true, 'vpn:1': false}, asked = [];
+    let refuse = false;
+    const row = (id, title) => ({id, title, icon: 'x', on: now[id], reason: null});
+    const conn = connectivityPage(ctx, {
+        read: async () => [row('wifi', 'Wi-Fi'), {id: 'bluetooth', title: 'Bluetooth', icon: 'x', on: false, reason: 'no adapter'}, row('vpn:1', 'Office <1>')],
+        set: async (id, on) => { asked.push([id, on]); if (refuse) throw new Error('refused'); now[id] = on; },
+    });
+    await conn.refresh();
+    const sw = id => need(conn.widget, `conn-${id}`);
+    if (!sw('wifi').active || sw('vpn:1').active || sw('bluetooth').sensitive || sw('bluetooth').subtitle !== 'no adapter') fail('the switches do not show what is on');
+    if (asked.length) fail('reading switched something');
+    sw('vpn:1').set_active(true); await settle();
+    refuse = true; sw('wifi').set_active(false); await settle();
+    eq(asked, [['vpn:1', true], ['wifi', false]], 'one press each');
+    if (!sw('vpn:1').active || !sw('wifi').active) fail('the switches do not show what came of it');
 }
 
 // ---- the window: the page opens by the name it always had
@@ -159,9 +153,9 @@ const fakePerm = (init = []) => {
     for (const id of ['permissions', 'connectivity']) {
         select(id);
         const want = placeOf(id) ?? fail(`"${id}" is no page any more`);
-        if ((where().tool ?? null) !== (want.tool ?? null) || (want.part && shared.home.part() !== want.part)) fail(`"${id}" opened ${JSON.stringify(where())}`);
+        if ((where().tool ?? null) !== (want.tool ?? null) || (want.part && where().menu !== want.part)) fail(`"${id}" opened ${JSON.stringify(where())}`);
     }
-    if (!shared.permissions?.flow || !shared.connectivity?.flow) fail('the window lacks the pages');
+    if (!shared.permissions?.flow || !shared.connectivity?.widget) fail('the window lacks the pages');
     window.close();
 }
 print('permissionsPage: ok');

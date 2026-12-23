@@ -7,7 +7,7 @@ export const PARTS: {id: string; menu: Menu}[] = [{id: 'dock', menu: 'Dock'}, {i
     {id: 'windows', menu: 'Windows'}, {id: 'search', menu: 'Search'}];
 export const MOST_USED = 'Most used';
 
-export interface Tool {id: string; /** the part it belongs to; none: a button at the foot of the first page */ menu?: Menu; /** the group it stands in, else after the last */ group?: string;
+export interface Tool {id: string; /** the part it belongs to; none: a button at the foot of the window */ menu?: Menu; /** the group it stands in, else after the last */ group?: string;
     title: string; label: string; sub: string; words: string}
 /** What is more than a list of settings. Each opens as a page of its own; the ids are the pages of before. */
 export const TOOLS: Tool[] = [
@@ -21,17 +21,17 @@ export const TOOLS: Tool[] = [
     {id: 'compat', menu: 'Look', group: 'Where the look applies', title: 'Apps with their own look', label: 'Apps with their own look', sub: 'Exclude an app, or restyle GTK apps', words: 'compatibility gtk theme integration rules'},
     {id: 'notifications', menu: 'Island', group: 'Notifications', title: 'Notification rules', label: 'Rules for each app', sub: 'Hide, silence or snooze an app’s notifications', words: 'notifications hub quiet hours snooze'},
     {id: 'ai', menu: 'Island', group: 'AI use and agents', title: 'AI connections', label: 'Sign in to each AI', sub: 'Claude, ChatGPT, Grok, opencode, DeepSeek', words: 'connections api key login'},
-    {id: 'tiling', menu: 'Windows', group: 'Tiling', title: 'Tiling', label: 'Layouts, monitors and window groups', sub: 'A layout per workspace, rules, snapshots', words: 'tile workspaces monitors'},
+    {id: 'tiling', menu: 'Windows', group: 'Tiling', title: 'Window layouts', label: 'Layouts, monitors and window groups', sub: 'Eighteen of them, one per workspace or monitor', words: 'tiling tile workspaces monitors ultrawide wide screen rules snapshots'},
 ];
 
-/** `part` alone is the first page with that part chosen; `list` its settings ("all" without a part: every setting there is). */
-export interface Place {part?: Menu; list?: boolean; tool?: string}
+/** `part` is a part with all of its settings (none: the settings of every part). */
+export interface Place {part?: Menu; tool?: string}
 /** Where a page called `name` is now; null for a name the panel never had. */
 export function placeOf(name: string): Place | null {
-    if (name === 'home') return {};
-    if (name === 'all') return {list: true};
+    if (name === 'home') return {part: PARTS[0].menu};
+    if (name === 'all') return {};
     const part = PARTS.find(p => name === p.id || name === `${p.id}-all`);
-    if (part) return {part: part.menu, ...(name === part.id ? {} : {list: true})};
+    if (part) return {part: part.menu};
     return TOOLS.some(t => t.id === name) ? {tool: name} : null;
 }
 /** Every name `open-page` and NIRO_PAGE answer to, those of before included. */

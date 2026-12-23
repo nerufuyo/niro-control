@@ -124,12 +124,12 @@ export default class Tile extends Extension {
         // Drag and drop: moving a tiled window over another and letting go swaps their places
         this._signals.push([display, display.connect('grab-op-begin', (_d, win, op) => this._beginDrag(win, op))]);
         this._signals.push([display, display.connect('grab-op-end', (_d, win) => this._endDrag(win))]);
-        // Scrolling shows the columns around the focused window: its strip follows the focus
+        // Scrolling shows the columns around the focused window, Accordion opens it wide: both follow the focus
         this._signals.push([display, display.connect('notify::focus-window', () => {
             const win = display.focus_window;
             // (not with focus-follows-mouse: the columns sliding under a still pointer would hand the focus on, and on)
             if (win && Meta.prefs_get_focus_mode() === GDesktopEnums.FocusMode.CLICK && this._order.includes(win)
-                && this._layoutAt(win.get_monitor()) === 'scrolling')
+                && ['scrolling', 'accordion'].includes(this._layoutAt(win.get_monitor())))
                 this._schedule();
         })]);
         this._signals.push([this._settings, this._settings.connect('changed::layout-map', () => {
@@ -830,9 +830,9 @@ export default class Tile extends Extension {
     }
 
     /**
-     * `win` was resized by hand: what the new size says about the layout is kept, so the others follow. The main window of the Master
-     * layouts sets the master size, the columns of Scrolling set their width, and Dwindle, Horizontal and Vertical keep the shares.
-     * Grid, Three columns and Monocle have no sizes to set: the window goes back.
+     * `win` was resized by hand: what the new size says about the layout is kept, so the others follow. The main window of the Master and
+     * Center layouts and the open one of Accordion set the master size, the columns of Scrolling set their width, and Dwindle, Spiral,
+     * Horizontal and Vertical keep the shares. The grids, the equal columns and Monocle have no sizes to set: the window goes back.
      */
     _resized(win) {
         const monitor = win.get_monitor();
@@ -843,7 +843,7 @@ export default class Tile extends Extension {
             return;
         const layout = this._layoutAt(monitor);
         const area = Main.layoutManager.getWorkAreaForMonitor(monitor);
-        const opts = this._options(0, monitor, n);
+        const opts = this._options(i, monitor, n);
         const a = inner({x: area.x, y: area.y, width: area.width, height: area.height}, opts.gapOuter);
         const rects = arrange(layout, n, {x: area.x, y: area.y, width: area.width, height: area.height}, opts);
         const f = win.get_frame_rect();
@@ -861,14 +861,38 @@ export default class Tile extends Extension {
         switch (layout) {
         case 'master-left':
         case 'master-right':
+        case 'center-stage':
         case 'center-master': {
-            if (n < 2 || !dw)
+            if ((n < 2 && layout !== 'center-stage') || !dw)
                 break;
-            const centre = layout === 'center-master' && n >= 3;
+            const centre = layout === 'center-stage' || (layout === 'center-master' && n >= 3);
             const room = a.width - (centre ? 2 : 1) * gap;
             keep('master-factor', i === 0 ? f.width / room : 1 - (centre ? 2 : 1) * f.width / room, 0.1, 0.9);
             break;
         }
+        case 'center-pair': {
+            if (n < 3 || !dw)
+                break;
+            const sides = n === 3 ? 1 : 2;
+            const share = f.width / (a.width - (1 + sides) * gap);
+            keep('master-factor', i < 2 ? 2 * share : 1 - sides * share, 0.1, 0.9);
+            break;
+        }
+        case 'master-top': {
+            if (n < 2 || !dh)
+                break;
+            const share = f.height / (a.height - gap);
+            keep('master-factor', i === 0 ? share : 1 - share, 0.1, 0.9);
+            break;
+        }
+        case 'master-grid':   // (the ones in the grid have no size of their own to set)
+            if (n >= 2 && i === 0 && dw)
+                keep('master-factor', f.width / (a.width - gap), 0.1, 0.9);
+            break;
+        case 'accordion':
+            if (n >= 2 && dw)
+                keep('master-factor', f.width / (a.width - (n - 1) * gap), 0.1, 0.9);
+            break;
         case 'scrolling':
             if (dw)
                 keep('column-width', f.width / a.width, 0.2, 1);
@@ -881,10 +905,11 @@ export default class Tile extends Extension {
             if (dh)
                 remember(null, rects.map((r, k) => (k === i ? f.height : r.height)));
             break;
+        case 'spiral':
         case 'dwindle': {
             if (n < 2)
                 break;
-            const splits = dwindleSplits(n, a, gap, opts.ratios);
+            const splits = dwindleSplits(n, a, gap, opts.ratios, layout === 'spiral');
             const ratios = splits.map(sp => sp.share);
             if (i < n - 1) {   // the window is the first half of its own split
                 const sp = splits[i];
@@ -959,7 +984,7 @@ export default class Tile extends Extension {
         this._schedule();
     }
 
-    /** The quick layout switcher: the ten layouts over the active monitor; the one chosen goes to the active workspace. */
+    /** The quick layout switcher: every layout over the active monitor; the one chosen goes to the active workspace, and tiling comes on with it. */
     _openSwitcher() {
         if (this._switcher) {
             this._closeSwitcher();
@@ -973,6 +998,7 @@ export default class Tile extends Extension {
             closed: () => { this._switcher = null; },
             apply: layout => {
                 this.applyLayout(layout, {workspace});
+                this._settings.set_boolean('enabled', true);
                 this._osd(LAYOUTS.find(l => l[0] === layout)[1]);
             },
         });

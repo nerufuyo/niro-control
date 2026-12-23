@@ -2485,6 +2485,10 @@ export const INDEX = [
     "label": "Dwindle (BSP)"
    },
    {
+    "value": "spiral",
+    "label": "Spiral"
+   },
+   {
     "value": "master-left",
     "label": "Master left"
    },
@@ -2493,16 +2497,12 @@ export const INDEX = [
     "label": "Master right"
    },
    {
-    "value": "center-master",
-    "label": "Center master"
+    "value": "master-top",
+    "label": "Master top"
    },
    {
     "value": "grid",
     "label": "Grid"
-   },
-   {
-    "value": "three-columns",
-    "label": "Three columns"
    },
    {
     "value": "horizontal",
@@ -2513,12 +2513,44 @@ export const INDEX = [
     "label": "Vertical split"
    },
    {
-    "value": "scrolling",
-    "label": "Scrolling"
-   },
-   {
     "value": "monocle",
     "label": "Monocle"
+   },
+   {
+    "value": "center-master",
+    "label": "Center master"
+   },
+   {
+    "value": "center-stage",
+    "label": "Center stage"
+   },
+   {
+    "value": "center-pair",
+    "label": "Center pair"
+   },
+   {
+    "value": "master-grid",
+    "label": "Master and grid"
+   },
+   {
+    "value": "wide-grid",
+    "label": "Wide grid"
+   },
+   {
+    "value": "three-columns",
+    "label": "Three columns"
+   },
+   {
+    "value": "four-columns",
+    "label": "Four columns"
+   },
+   {
+    "value": "accordion",
+    "label": "Accordion"
+   },
+   {
+    "value": "scrolling",
+    "label": "Scrolling"
    }
   ],
   "depends": {
@@ -2551,7 +2583,7 @@ export const INDEX = [
   "menu": "Windows",
   "group": "Tiling",
   "title": "Size of the main window",
-  "help": "The share of the screen the main window takes in the Master layouts (0.1-0.9).",
+  "help": "The share of the screen the main window takes in the Master, Center and Accordion layouts (0.1-0.9).",
   "key": "master-factor",
   "kind": "stepper",
   "managed": false,

@@ -7,7 +7,7 @@ import Gtk from 'gi://Gtk?version=4.0';
 
 import {CATALOG} from './catalog.js';
 import {
-    askFirst, colorPicker, managedRow, settingsRow, settingsSection, settingsSelect, settingsSlider, settingsStepper, settingsSwitch, settingsText, shortcutRecorder,
+    askFirst, colorPicker, settingsRow, settingsSection, settingsSelect, settingsSlider, settingsStepper, settingsSwitch, settingsText, shortcutRecorder,
     resetControl, titleOf, tonePicker,
 } from './components.js';
 import type {Context} from './components.js';
@@ -170,24 +170,23 @@ export class Model {
         let first = blocked;
         for (let r = row.get_prev_sibling(); first && r; r = r.get_prev_sibling()) if (r._dep === item.depends.id && r.get_visible()) first = false;
         row._fix?.set_visible(first);
-        if (!row._short) row.set_subtitle((why && blocked ? why : row._sub) + (this.mode === 'advanced' ? `\n<span font_family="monospace" size="small">${item.id}</span>` : ''));
+        row.set_subtitle((why && blocked ? why : row._sub) + (this.mode === 'advanced' ? `\n<span font_family="monospace" size="small">${item.id}</span>` : ''));
         row.set_tooltip_text(why || row._tip);
     }
 
     // ---- Rows
-    /** `short`: the first page's row, one line and no reset. */
-    row(item: Item, short = false) {
-        const ctx = this.ctx, b = this.binding(item);
+    /** A managed setting has the control of the Look item that owns it: one value, changed in either place. */
+    row(entry: Item) {
+        const {id, title, label, help, detail, depends} = entry;
+        const item = entry.managed ? {...this.item(entry.managed), id, title, label, help, detail, depends} : entry;
+        const ctx = this.ctx, b = this.binding(entry);
         if (!b) {
             const gone = new Adw.ActionRow({name: item.id, title: GLib.markup_escape_text(titleOf(item), -1), subtitle: 'Not available: its extension is not installed'});
             gone.set_sensitive(false);
             return gone;
         }
         let row;
-        if (item.managed) {
-            row = managedRow(item, this.managedText(item), ctx);
-            b.subscribe(() => this.refreshManaged(row, item));
-        } else if (item.kind === 'shortcuts') {
+        if (item.kind === 'shortcuts') {
             row = new Adw.ExpanderRow({title: GLib.markup_escape_text(item.title, -1), subtitle: GLib.markup_escape_text(brief(item.help), -1)});
             row.set_name(item.id);
             b.forEach((one, i) => {
@@ -217,19 +216,18 @@ export class Model {
         } else {
             let control;
             if (item.id === 'niro.theme-schedule') control = this.lightOrDark(item, b);
-            else if (item.id === 'niro.accent') control = this.tones(item, b, short);
+            else if (item.id === 'niro.accent') control = this.tones(item, b);
             else switch (item.kind) {
             case 'switch': control = settingsSwitch(item, b, ctx); break;
             case 'slider': control = settingsSlider(item, b, ctx); break;
             case 'stepper': control = settingsStepper(item, b, ctx); break;
             case 'select': control = settingsSelect(item, b, ctx); break;
             case 'color': control = this.color(item, b); break;
-            case 'shortcut': control = shortcutRecorder(item.title, b, ctx); control.type.set_visible(!short); break;
+            case 'shortcut': control = shortcutRecorder(item.title, b, ctx); break;
             case 'list': control = settingsText(item, b, ctx, true); break;
             default: control = settingsText(item, b, ctx); break;
             }
-            row = settingsRow(item, control, b, ctx, short);
-            row._short = short;
+            row = settingsRow(item, control, b, ctx);
         }
         this.track(item, row);
         return row;
@@ -242,9 +240,9 @@ export class Model {
         return picker;
     }
 
-    tones(item: Item, b, short: boolean) {
-        const tint = this.binding(this.item('niro.tint')), own = short ? colorPicker(item, b, this.ctx, false, this.colorGate(item)) : this.color(item, b);
-        if (!short) lookPickers[item.id] = own;
+    tones(item: Item, b) {
+        const tint = this.binding(this.item('niro.tint')), own = this.color(item, b);
+        lookPickers[item.id] = own;
         return tonePicker(item, TONES, () => b.read(), (accent, t) => this.history.together(titleOf(item), () => { b.write(accent); tint.write(t); }), own.widget, b);
     }
 
@@ -265,15 +263,6 @@ export class Model {
         const v = this.read(item.id);
         if (v === undefined) return '';
         return valueText(item, v);
-    }
-
-    /** What a managed setting shows in place of a control. */
-    managedText(item: Item) {
-        return item.id === 'dock.custom-css' ? 'Follows the accent' : this.valueText(this.item(item.managed));
-    }
-
-    refreshManaged(row, item: Item) {
-        row._value.set_label(this.managedText(item));
     }
 
     /** Some settings as a group on a tool's page (Tiling has its own). */

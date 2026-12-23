@@ -1,5 +1,5 @@
 // @ts-nocheck: GTK / libadwaita are untyped here
-// All the settings: of one part of the desktop, or of all five. One list, built a part at a time the first time it is needed; a search, the
+// All the settings: of one part of the desktop, under the desktop in small, or of all five. One list, built a part at a time the first time it is needed; a search, the
 // Changed filter and the part only hide what does not fit, so a row (and what its signals hold) is made once.
 import Adw from 'gi://Adw?version=1';
 import Gdk from 'gi://Gdk?version=4.0';
@@ -10,13 +10,14 @@ import Graphene from 'gi://Graphene';
 import Gtk from 'gi://Gtk?version=4.0';
 
 import {CATALOG} from './catalog.js';
+import {Desk} from './desk.js';
 import {searchItems, suggestQuery} from './logic.js';
 import {groupsOf, MOST_USED, PARTS, searchTools, TOOLS} from './pageMap.js';
 import {contrastNote} from './pages.js';
 
 const GAP = 6;
 /** Buttons side by side, going on in the next row where there is no room. (Adw.WrapBox is newer than the oldest libadwaita Niro runs on.) */
-const Chips = GObject.registerClass(class NiroChips extends Gtk.Widget {
+export const Chips = GObject.registerClass(class NiroChips extends Gtk.Widget {
     constructor(params) { super(params); this.connect('destroy', () => this.fill([])); }
     place(width, put = null) {
         let x = 0, y = 0, row = 0;
@@ -46,10 +47,12 @@ const Chips = GObject.registerClass(class NiroChips extends Gtk.Widget {
 const heading = text => new Gtk.Label({label: text, xalign: 0, css_classes: ['niro-heading'], accessible_role: Gtk.AccessibleRole.HEADING});
 const rows = () => new Gtk.ListBox({selection_mode: Gtk.SelectionMode.NONE, css_classes: ['boxed-list']});
 
-/** `ctx.go(id)` opens a page; `ctx.list(menu, query)` this one. Returns {widget, show, count}: show({menu, query, changed}) filters it. */
+/** `ctx.go(id)` opens a page; `ctx.list(menu, query, changed)` this one. show({menu, query, changed}) filters it; recount() after a change. */
 export function listPage(model, ctx) {
-    const body = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 18, margin_top: 4, margin_bottom: 16, margin_start: 16, margin_end: 16});
+    const body = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 18, margin_top: 12, margin_bottom: 4, margin_start: 16, margin_end: 16});
     const widget = new Gtk.ScrolledWindow({child: new Adw.Clamp({child: body, maximum_size: 760, tightening_threshold: 760}), hscrollbar_policy: Gtk.PolicyType.NEVER, vexpand: true});
+    let at = {menu: null, query: '', changed: false};
+    const desk = new Desk(model, menu => { if (menu !== at.menu) ctx.list(menu); });
     const jump = new Chips(), sectionsBox = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 18});
     const nearby = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 12}), near = new Chips();
     nearby.append(heading('Nearby')); nearby.append(near);
@@ -57,7 +60,7 @@ export function listPage(model, ctx) {
     const nothingTitle = new Gtk.Label({css_classes: ['niro-title'], wrap: true, justify: Gtk.Justification.CENTER}), nothingText = new Gtk.Label({css_classes: ['dim-label'], wrap: true, justify: Gtk.Justification.CENTER});
     const nothingActions = new Gtk.Box({spacing: 8, halign: Gtk.Align.CENTER});
     [nothingTitle, nothingText, nothingActions].forEach(w => nothing.append(w));
-    [jump, nothing, sectionsBox, nearby].forEach(w => body.append(w));
+    [desk, jump, nothing, sectionsBox, nearby].forEach(w => body.append(w));
 
     const chip = (label, act, name = label) => {
         const b = new Gtk.Button({label});
@@ -71,6 +74,16 @@ export function listPage(model, ctx) {
         row.add_suffix(new Gtk.Image({icon_name: 'go-next-symbolic'}));
         row.connect('activated', () => ctx.go(tool.id));
         return row;
+    };
+
+    // what is not as it came, one press away and back
+    const only = new Gtk.ToggleButton({tooltip_text: 'Only what is not as it came', name: 'only-changed'});
+    only.connect('clicked', () => ctx.list(at.menu, at.query, !at.changed));
+    const recount = () => {
+        const n = CATALOG.filter(i => (!at.menu || i.menu === at.menu) && model.changed(i)).length;
+        only.set_label(at.changed ? 'Show all' : `Changed  ${n}`);
+        only.set_active(Boolean(at.changed));
+        only.set_visible(Boolean(n || at.changed));
     };
 
     // ---- the sections: a group of settings with the pages that belong to it; built when its part is first shown
@@ -112,6 +125,7 @@ export function listPage(model, ctx) {
     /** Shows the settings of `menu` (null: all five parts) that `query` finds, or only the changed ones. Returns what to say about it. */
     const show = ({menu = null, query = '', changed = false}) => {
         const q = query.trim(), menus = menu ? [menu] : PARTS.map(p => p.menu);
+        at = {menu, query, changed};
         [...menus, ...(menu ? [] : [null])].forEach(build);
         const all = CATALOG.filter(i => menus.includes(i.menu)), hits = q ? searchItems(CATALOG, q) : CATALOG;
         const rank = new Map(hits.map((i, n) => [i.id, n])), tools = q ? new Set(searchTools(q).map(t => t.id)) : null;
@@ -134,7 +148,12 @@ export function listPage(model, ctx) {
         shown = sorted.filter(s => s.on);
         const n = all.filter(fits).length, filtered = Boolean(q || changed);
 
-        jump.fill(!filtered && menu ? shown.filter(s => s.group !== MOST_USED).map(s => chip(s.items.length ? s.group : s.tools[0].tool.title, () => s.items.length ? scrollTo(s) : ctx.go(s.tools[0].tool.id))) : []);
+        desk.set_visible(Boolean(menu && !filtered));
+        if (menu) desk.choose(menu);
+        // to a group further down, then (with an arrow) the part's own pages
+        jump.fill([...(!filtered && menu ? [...shown.filter(s => s.group !== MOST_USED && s.items.length).map(s => chip(s.group, () => scrollTo(s))),
+            ...TOOLS.filter(t => t.menu === menu).map(t => chip(`${t.title}  ›`, () => ctx.go(t.id), t.title))] : []), only]);
+        recount();
         // filtered: what is close by, in other parts first, then this part's other groups
         const elsewhere = q && menu ? PARTS.filter(p => p.menu !== menu).map(p => [p, hits.filter(i => i.menu === p.menu && (!changed || model.changed(i))).length]).filter(([, c]) => c) : [];
         near.fill(!filtered || !menu ? [] : [...elsewhere.map(([p, c]) => chip(`${p.menu}  ${c}`, () => ctx.list(p.menu, q), `${c} in ${p.menu}`)),
@@ -157,5 +176,5 @@ export function listPage(model, ctx) {
     };
     /** Puts the keyboard on the first answer. */
     const focusFirst = () => shown[0]?.list.child_focus(Gtk.DirectionType.TAB_FORWARD) ?? false;
-    return {widget, show, focusFirst, ensureAll: () => [...PARTS.map(p => p.menu), null].forEach(build)};
+    return {widget, show, recount, focusFirst, desk, ensureAll: () => [...PARTS.map(p => p.menu), null].forEach(build)};
 }

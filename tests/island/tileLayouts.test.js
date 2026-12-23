@@ -2,15 +2,16 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
-import {arrange, LAYOUT_IDS, LAYOUTS} from '../../shell/tile/layouts.js';
+import {arrange, LAYOUT_IDS, LAYOUTS, WIDE_IDS} from '../../shell/tile/layouts.js';
 
 const AREA = {x: 0, y: 32, width: 2560, height: 1048};
 const OPT = {gapInner: 10, gapOuter: 12, masterFactor: 0.55, columnWidth: 0.5, focus: 0};
 const hit = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
-test('there are ten layouts, each named once', () => {
-    assert.equal(LAYOUTS.length, 10);
-    assert.equal(new Set(LAYOUT_IDS).size, 10);
+test('there are eighteen layouts, each named once, half of them for wide screens', () => {
+    assert.equal(LAYOUTS.length, 18);
+    assert.equal(new Set(LAYOUT_IDS).size, 18);
+    assert.equal(WIDE_IDS.length, 9);
 });
 
 for (const layout of LAYOUT_IDS) {
@@ -36,7 +37,7 @@ for (const layout of LAYOUT_IDS) {
 }
 
 test('a single window fills the area less the outer gap', () => {
-    for (const layout of LAYOUT_IDS.filter(l => l !== 'scrolling')) assert.deepEqual(arrange(layout, 1, AREA, OPT)[0], {x: 12, y: 44, width: 2536, height: 1024}, layout);
+    for (const layout of LAYOUT_IDS.filter(l => l !== 'scrolling' && l !== 'center-stage')) assert.deepEqual(arrange(layout, 1, AREA, OPT)[0], {x: 12, y: 44, width: 2536, height: 1024}, layout);
 });
 
 test('scrolling: a single window is one column wide', () => {
@@ -51,6 +52,37 @@ test('the master gets its share on the side the layout names', () => {
     assert.ok(Math.abs(left[0].width / (left[0].width + left[1].width) - 0.55) < 0.01);
     const centre = arrange('center-master', 3, AREA, OPT);
     assert.ok(centre[1].x > centre[0].x && centre[2].x < centre[0].x, 'the others sit on both sides of the centre');
+});
+
+test('on an ultrawide: the main window keeps the middle, a pair shares it, and the cells stay near square', () => {
+    const wide = {x: 0, y: 0, width: 3840, height: 1600}, opt = {...OPT, gapInner: 8, gapOuter: 8};
+    const middle = r => r.x + r.width / 2;
+    const alone = arrange('center-stage', 1, wide, opt)[0];
+    for (const n of [1, 2, 3, 6]) assert.deepEqual(arrange('center-stage', n, wide, opt)[0], alone, `the stage moves with ${n} windows`);
+    assert.ok(Math.abs(middle(alone) - 1920) <= 1 && alone.width < 2200);
+    const pair = arrange('center-pair', 6, wide, opt);
+    assert.ok(Math.abs(middle(pair[0]) + middle(pair[1]) - 3840) <= 2 && pair[0].width === pair[1].width, 'the pair is even about the middle');
+    assert.ok(pair[2].x > pair[1].x && pair[3].x < pair[0].x && pair[4].x === pair[2].x);
+    const cols = (layout, n) => new Set(arrange(layout, n, wide, opt).map(r => r.x)).size;
+    assert.deepEqual([3, 4, 8].map(n => cols('wide-grid', n)), [3, 4, 4]);
+    assert.equal(cols('four-columns', 9), 4);
+    const main = arrange('master-grid', 5, wide, opt);
+    assert.equal(new Set(main.slice(1).map(r => r.x)).size, 2, 'the other four are two by two');
+});
+
+test('accordion opens the focused window, and leaves the others a tenth of the screen', () => {
+    const r = arrange('accordion', 4, AREA, {...OPT, focus: 2});
+    assert.ok(r[2].width > 3 * r[0].width && r[0].width === r[1].width);
+    for (const n of [6, 9, 12]) {
+        const widths = arrange('accordion', n, AREA, OPT).map(x => x.width);
+        assert.ok(widths[0] >= widths[1] - 1 && widths[1] >= (2536 - 10 * (n - 1)) * Math.min(0.1, 1 / n) - 1, `${n}: ${widths}`);
+    }
+});
+
+test('spiral turns inwards: left, top, right, bottom', () => {
+    const r = arrange('spiral', 5, {x: 0, y: 0, width: 1600, height: 1000}, {gapInner: 0, gapOuter: 0});
+    assert.ok(r[0].x === 0 && r[1].y === 0 && r[1].x === 800);
+    assert.ok(r[2].x > r[3].x && r[3].y > r[4].y, JSON.stringify(r));
 });
 
 test('the gap between tiles is the inner gap', () => {
@@ -121,9 +153,10 @@ test('horizontal and vertical weights size the columns and rows in proportion', 
 
 test('searching the layouts: every word must be in the id, name or description', async () => {
     const {searchLayouts} = await import('../../shell/tile/layouts.js');
-    assert.equal(searchLayouts('').length, 10);
-    assert.deepEqual(searchLayouts('grid').map(l => l[0]), ['grid']);
-    assert.deepEqual(searchLayouts('MASTER').map(l => l[0]), ['master-left', 'master-right', 'center-master', 'three-columns'].filter(id => searchLayouts('master').some(l => l[0] === id)));
+    assert.equal(searchLayouts('').length, 18);
+    assert.deepEqual(searchLayouts('', true).slice(0, 9).map(l => l[0]), WIDE_IDS);
+    assert.deepEqual(searchLayouts('grid').map(l => l[0]), ['grid', 'master-grid', 'wide-grid']);
+    assert.deepEqual(searchLayouts('MASTER').map(l => l[0]), ['master-left', 'master-right', 'master-top', 'center-master', 'master-grid']);
     assert.ok(searchLayouts('master left').some(l => l[0] === 'master-left'));
     assert.deepEqual(searchLayouts('zzz'), []);
     const split = searchLayouts('split').map(l => l[0]);

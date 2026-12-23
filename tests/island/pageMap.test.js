@@ -42,7 +42,7 @@ test('each part shows four settings first, with short names of their own', () =>
 });
 
 test('the sixteen pages of before open where their content is now', () => {
-    const now = {home: {}, look: {part: 'Look'}, island: {part: 'Island'}, dock: {part: 'Dock'}, windows: {part: 'Windows'}, search: {part: 'Search'},
+    const now = {home: {part: 'Dock'}, look: {part: 'Look'}, island: {part: 'Island'}, dock: {part: 'Dock'}, windows: {part: 'Windows'}, search: {part: 'Search'},
         ...Object.fromEntries(['studio', 'tiling', 'flow', 'profiles', 'notifications', 'backup', 'permissions', 'connectivity', 'about', 'compat'].map(t => [t, {tool: t}]))};
     assert.equal(Object.keys(now).length, 16);
     for (const [old, want] of Object.entries(now)) {
@@ -107,7 +107,7 @@ test('a help text is cut where it can stop, and a default is said as the row say
 test('on the desk every part has a place of its own, whatever the dock, the window and the size are', () => {
     const inside = (s, w, h) => s.x >= 0 && s.y >= 0 && s.x + s.w <= w + 0.01 && s.y + s.h <= h + 0.01;
     const apart = (a, b) => a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
-    for (const [w, h] of [[588, 184], [760, 240], [560, 184]])
+    for (const [w, h] of [[588, 184], [588, 153], [728, 189], [560, 146]])
         for (const position of [0, 1, 2, 3])
             for (const iconSize of [16, 40, 128])
                 for (const extra of [{}, {bar: true}, {pill: true}, {tiled: true, gap: 40}, {radius: 40}]) {

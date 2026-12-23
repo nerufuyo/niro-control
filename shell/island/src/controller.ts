@@ -23,7 +23,7 @@ import {ClipboardHistory} from './clipboard.js';
 import {CompactView} from './compact.js';
 import {HAS_ACCENT, grabsKeyboard, inhibitScanout, isWayland, onUiScale, px, uiScale} from './compat.js';
 import {Daemon} from './daemon.js';
-import {BOTTOM_PADDING, ExpandedView, PAGE_HEIGHT} from './expanded.js';
+import {BELOW_PAGE, ExpandedView, PAGE_HEIGHT} from './expanded.js';
 import {Island} from './island.js';
 import {MirrorIsland} from './mirror.js';
 import {AudioOutputs} from './audio.js';
@@ -365,7 +365,6 @@ export class Controller {
         this._cards = new CardsView(this._daemon, this._expanded, this._settings);
         this._cards.connect('open-page', (_view, name) => this.expand(name));
         this._cards.connect('show-card', (_view, name) => this._showCard(name));
-        this._cards.connect('changed', () => this._presentation === 'expanded' && this._render());
         for (const view of [this._compact, ...this._peeks, this._expanded, this._cards, this._voice])
             this._island.addView(view);
         this._circles = new Circles(this._island, {onPress: page => this._showCard(page), progressOf: name => this._progressOf(name)});
@@ -1669,7 +1668,7 @@ export class Controller {
             const header = gap === null ? (this._onBar ? top : HEADER_WITHOUT_BAR * scale) : expandedInset + HEADER_WITHOUT_BAR * scale;
             size = {
                 width: this._expanded.preferredWidth,
-                height: header + (this._expanded.pageHeight + BOTTOM_PADDING) * scale,
+                height: header + (this._expanded.pageHeight + BELOW_PAGE) * scale,
                 radius: EXPANDED_RADIUS * scale,
                 shoulder: gap === null ? EXPANDED_SHOULDER * scale : 0,
             };
@@ -2296,26 +2295,19 @@ export class Controller {
             this._dismissAlert(false);
         this._expandWanted = true;
         this._asCard = card;
-        this._cards.all = false;
         // Closed once it is open, a command still waiting for Run or Deny waits its turn as an alert.
         if (this._voiceOpen)
             this._closeVoice();
         this._render();
     }
 
-    /** Opens the island on `name`'s card, or on "All"; a page with nothing to show now (its tab gone) opens "All". */
+    /** Opens the island on `name`'s card; with nothing to show there now (its tab gone), on the most useful one. */
     _showCard(name) {
-        const page = name === 'all' ? null : this._expanded.pageNamed(name);
-        if (page?.available) {
-            this.expand(name, {card: true});
-            // Picked by hand, it is what the island opens on for a while.
+        const available = Boolean(this._expanded.pageNamed(name)?.available);
+        this.expand(available ? name : null, {card: true});
+        // Picked by hand, it is what the island opens on for a while.
+        if (available)
             this._pagePickedAt = Date.now();
-            return;
-        }
-        const again = this._presentation === 'expanded' && this._asCard && this._cards.all;
-        if (!this._expandWanted || !this._asCard)
-            this.expand(null, {card: true});
-        this._cards.all = !again;
     }
 
     /** What runs now, whether the island shows it or not (see `circlesFor`). */
@@ -2362,15 +2354,12 @@ export class Controller {
         if (!this._circles || this._destroying)
             return;
         const most = this._besideMost, open = this._presentation === 'expanded';
-        const shown = open ? this._asCard && this._cards.all ? null : this._expanded.page?.name : this._compact.primary;
+        const shown = open ? this._expanded.page?.name : this._compact.primary;
         const {left, right} = most > 0 && this._presentation !== 'voice' ? circlesFor(this._liveThings(), shown, most) : {};
         const {inset, height} = this._closedShape(this._onBar);
         const size = Math.min(px(32), Math.max(px(20), 2 * Math.round((height - inset) / 2)));
         const room = this._circles.room;
-        // Open, they are even whatever runs: "All" on the right, what else runs on the left, or the switches.
-        const shows = open && most > 0 ? {left: right ?? ['controls', 'notifications'].find(name => name !== shown), right: 'all'} : {left, right};
-        this._circles.show(shows, {size, top: Math.round(inset + Math.max(0, height - inset - size) / 2),
-            chosen: open && this._asCard ? this._cards.all ? 'all' : shown : null});
+        this._circles.show({left, right}, {size, top: Math.round(inset + Math.max(0, height - inset - size) / 2)});
         if (this._onBar && this._circles.room !== room)
             this._topBar.reserveWidth(this._compact.preferredWidth + 2 * this._circles.room);
     }

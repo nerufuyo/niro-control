@@ -193,7 +193,7 @@ export const inversePlan = (plan: Plan): Plan => ({ok: true, problems: [], uncha
 // ---- the controller the page draws (and the command line reuses)
 
 export type BackupView = 'loading' | 'empty' | 'ready' | 'error';
-export type BackupBusy = null | 'exporting' | 'reading' | 'applying';
+export type BackupBusy = null | 'exporting' | 'applying';
 export interface BackupStatus {kind: 'success' | 'rollback' | 'error'; text: string}
 export interface BackupFiles {read(path: string): Promise<string> | string; write(path: string, text: string): Promise<void> | void}
 
@@ -230,31 +230,20 @@ export function createBackupFlow(env: BackupEnv, files: BackupFiles) {
         s.busy = null; emit();
     }
 
-    async function loadFile(path: string) {
+    /** Reads a file and puts it to use at once: `undo` takes it back. A file with a problem changes nothing and leaves its plan to show why. */
+    async function importFrom(path: string) {
         if (s.busy) return;
-        s.busy = 'reading'; s.status = null; s.plan = null; emit();
+        s.busy = 'applying'; s.status = null; s.plan = s.applied = null; emit();
         await tick();
         try {
-            const text = await files.read(path);
-            const p = parseBackup(text, env);
+            const p = parseBackup(await files.read(path), env);
             if (!p.ok) throw new Error(p.error);
-            s.plan = {...planImport(p.entries!, env), file: base(path)};
-        } catch (e) { s.status = {kind: 'error', text: `Could not read the backup: ${msg(e)}`}; }
-        s.busy = null; emit();
-    }
-
-    async function apply() {
-        if (s.busy || !s.plan) return;
-        const plan = s.plan;
-        if (!plan.ok || !plan.changes.length) return;
-        s.busy = 'applying'; s.status = null; emit();
-        await tick();
-        const r = applyPlan(plan, env);
-        if (r.ok) { s.status = {kind: 'success', text: `Imported: ${r.written} setting${r.written === 1 ? '' : 's'} changed.`}; s.applied = plan; s.plan = null; }
-        else {
-            s.status = {kind: 'rollback', text: `The import failed (${r.error}). ${r.restoreFailed?.length ? `${r.restoreFailed.length} setting(s) could not be put back: ${r.restoreFailed.slice(0, 3).join(', ')}.` : 'Everything was put back as it was.'}`};
-            s.plan = null;
-        }
+            const plan = {...planImport(p.entries!, env), file: base(path)};
+            if (!plan.ok) { s.plan = plan; throw new Error('nothing was changed, for the reasons below'); }
+            const r = applyPlan(plan, env);
+            if (r.ok) { s.applied = plan; s.status = {kind: 'success', text: r.written ? `Imported: ${r.written} setting${r.written === 1 ? '' : 's'} changed.` : 'Every setting in the file already has this value.'}; }
+            else s.status = {kind: 'rollback', text: `The import failed (${r.error}). ${r.restoreFailed?.length ? `${r.restoreFailed.length} setting(s) could not be put back: ${r.restoreFailed.slice(0, 3).join(', ')}.` : 'Everything was put back.'}`};
+        } catch (e) { s.status = {kind: 'error', text: `Could not import the file: ${msg(e)}`}; }
         s.busy = null; emit();
     }
 
@@ -268,13 +257,12 @@ export function createBackupFlow(env: BackupEnv, files: BackupFiles) {
         s.busy = null; emit();
     }
 
-    function cancel() { if (s.busy) return; s.plan = null; s.status = null; emit(); }
     function dismiss() { s.status = null; emit(); }
 
     return {
         get state() { return s; },
         subscribe(f: () => void) { listeners.add(f); return () => { listeners.delete(f); }; },
-        refresh, exportTo, loadFile, apply, undo, cancel, dismiss,
+        refresh, exportTo, importFrom, undo, dismiss,
     };
 }
 

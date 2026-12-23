@@ -225,8 +225,8 @@ takes the logical scale of 1 on Wayland. Check with a GTK 3 window (square botto
 
 `shell/tile/` (plain JS, no build step): `layouts.js` is pure (`arrange(layout, count, area, options)` returns one rectangle per window
 and is tested in `tests/island/tileLayouts.test.js`), `extension.js` places the windows. It is **off** until `enabled` is set: nothing is moved
-before that. Ten layouts: Dwindle, Master left/right, Center master, Grid, Three columns, Horizontal and Vertical split, Scrolling
-(columns that do not fit sit behind the nearest one in view) and Monocle. Dwindle is stateless: from the order of the windows, each one takes half of what is
+before that. 18 layouts (`LAYOUTS`); `WIDE_IDS` are the nine for a screen twice as wide as high (`isWide`), which the panel and the switcher
+put first there. In Scrolling, columns that do not fit sit behind the nearest one in view. Dwindle is stateless: from the order of the windows, each one takes half of what is
 left (the split follows the shape of the space), so it matches Hyprland's on the first windows but does not keep a tree.
 Tiled: normal, resizable windows, not minimized, full-screen, transient (dialogs) or on all workspaces (a window maximized before the tiling took it is unmaximized into a tile; one maximized after being tiled stays maximized: `_placed`; `allows_move()` and `allows_resize()` are false for a maximized window, so `resizeable` is what is asked then), and not floated (`Super+Alt+F`)
 or in `floating-apps`. The order is the order the windows came in; `Super+Alt+Return` moves the focused one first. The windows are looked at
@@ -236,7 +236,7 @@ Drag and drop with a preview: carrying a tiled window by its title (`grab-op-beg
 
 ### Tile as a layout manager (GNOME): the pieces
 
-The brief for a "window tiling layout manager" (ten layouts, panel with Overview / Layouts / Workspaces / Rules / Appearance / Shortcuts /
+The brief for a "window tiling layout manager" (ten layouts then, panel with Overview / Layouts / Workspaces / Rules / Appearance / Shortcuts /
 Monitors / Profiles / Advanced, quick switcher, CLI, profiles, rollback) is built for GNOME on Tile, not on Hyprland: it moves the
 real windows of this session. Layers: `shell/tile/config.js` (pure data: `layout-map`, `window-rules`, direction maths, tested in
 `tests/island/tileConfig.test.js`); `extension.js` (the engine, and `org.niro.Tile` on the session bus: `GetState`, `ListLayouts`,
@@ -260,20 +260,27 @@ Commands: `state`, `layouts`, `apply <layout> [--workspace N] [--monitor N]`, `c
 
 ### The panel's Tiling module
 
-`control/src/tilingPage.ts`, opened from Windows ("Layouts, monitors and window groups"): Overview (switch, layout, workspace, monitors, windows, session; a banner when the session is not GNOME),
-Layouts (ten cards, each with a diagram drawn from `arrange()`, and "Apply to": all workspaces, the active one, or a monitor), Workspaces and Monitors
-(a layout for each, "Default" clears it; both follow the shell every 1.5 s while shown, so a hotplug shows), Window Rules (list, add form with a picker of the open windows'
-classes), Appearance (gaps, animation, corner radius, opacity, shadow; there is no border setting because GNOME draws none and the tiling adds none), Shortcuts (the
-recorder with clash detection), Profiles (save, load, export, import, delete, undo, reset) and Advanced (checks, the two JSON documents with check-then-save, the log, the live
-state). A failure is a toast with the reason. Tested with a display by `tests/gjs/tilingPage.test.js`; without the extension running every page says so.
+`control/src/tilingPage.ts`, "Window layouts" in the panel's row of tools. Its parts are chips that are always in sight (`SECTIONS`): Layouts (the switch, the main
+window's size, "Apply to", and a card for each layout with a diagram drawn from `arrange()` in the monitor's shape: one click applies it and turns the tiling on), Screens (a
+layout for each workspace and monitor, "Default" clears it; both follow the shell every 1.5 s while shown, so a hotplug shows), Rules (list, add form with a picker of the open
+windows' classes), Groups, Snapshots (Restore keeps what is there now as "Before …" first, so Undo brings it back; Preview is there for who wants it), Profiles (save, load,
+export, import, delete, undo, reset), Sizes (gaps, animation, corner radius, opacity, shadow; there is no border setting because GNOME draws none and the tiling adds none) and
+Advanced (checks, the two JSON documents with check-then-save, the log, the live state). A failure is a toast with the reason. Tested with a display by `tests/gjs/tilingPage.test.js`; without the extension running every page says so.
+
+### One step in the panel
+
+What can be done in one step is one step: a click does it, a toast says what was done and has Undo, and a question comes only before what cannot be taken back. So the
+panel's parts and tools are two rows that are always there (`window.ts`), a profile is applied by a click on its card (`profilesPage.ts`), a workflow template is a switch
+that makes it, turns it on and turns Flow on (`flowPage.ts`), an application's notifications are a choice in its row that turns the rules on (`hubPage.ts`), a backup
+is restored or imported at once with Undo (`backupPage.ts`), and Wi-Fi, Bluetooth and each VPN are switches (`connectivityPage.ts`).
 
 ### The quick layout switcher and the real-window test
 
 `shell/tile/switcher.js`: `Super+Alt+Space` (`shortcut-switcher`; plain `Super+Space` is Niro Search's) opens a compact overlay over the monitor with the focused
-window: the ten layouts as cards with a diagram each, a search box (`searchLayouts()` in layouts.js: every word must be in the id, name or description), a larger preview
+window: the layouts as cards with a diagram each, a search box (`searchLayouts()` in layouts.js: every word must be in the id, name or description), a larger preview
 of the one chosen, arrows/Tab to move, Enter or a click to apply it to the active workspace, Escape or a click outside to leave. Keys are taken on their way down
 (`captured-event` on the backdrop) because the text field would otherwise keep arrows, Enter and Escape for itself. `tests/shell/tile.sh` (part of `run-staged.sh`) opens 1, 2, 3, 4, 6 and 10 real
-windows in a headless shell, applies each of the ten layouts, and compares every window's frame with `arrange()` (`tileExpect.mjs`); a window that cannot be as small as
+windows in a headless shell, applies each layout, and compares every window's frame with `arrange()` (`tileExpect.mjs`); a window that cannot be as small as
 its tile keeps its own minimum size at the tile's corner (`_holdMinimum`), which the check accepts. It then closes a window and checks the nine left are laid out again.
 It runs with its own settings file (keyfile backend) so `gsettings` and the extension see the same values.
 

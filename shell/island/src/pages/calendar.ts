@@ -1061,6 +1061,12 @@ export const CalendarPage = GObject.registerClass({
         this._refresh();
     }
 
+    /** The new event's field, ready to be typed in. */
+    _focusNew() {
+        this.emit('request-keyboard', true);
+        this._entry.grab_key_focus();
+    }
+
     /** The month before (-1) or after (1). */
     _moveMonth(step) {
         this._month = new Date(this._month.getFullYear(), this._month.getMonth() + step, 1);

@@ -30,7 +30,7 @@ const toasts = [];
 const ctx = {confirm: (_t, _b, _v, go) => go(), toast: m => toasts.push(m), openLook: () => {}, go: () => {}, inhibitShortcuts: () => {}, takenShortcuts: () => [], window: null};
 const ok = message => ({ok: true, message, error: '', code: ''});
 
-function fake({hub = true, apply = false, rules = {rules: [], quiet: null}} = {}) {
+function fake({hub = true, apply = hub, rules = {rules: [], quiet: null}} = {}) {
     const f = {
         hub, apply, files: rules, calls: [], fail: null, outcome: null, gate: null,
         settings: {hubOn: () => f.hub, applyOn: () => f.apply, setHub: v => { f.hub = v; }, setApply: v => { f.apply = v; }},
@@ -65,31 +65,34 @@ const shown = p => p.stack.get_visible_child_name();
     if (shown(page) !== 'status' || !has(root, /Looking for the Notification Hub/)) fail('no loading screen');
     release(); await settle();
     if (shown(page) !== 'main') fail('not ready');
-    need(root, 'hub-rule:org.a'); need(root, 'hub-app:org.a');
+    need(root, 'hub-app:org.a');
+    if (need(root, 'hub-rule:org.a').get_selected() !== 2) fail('the rule is not shown as chosen');
     if (!has(root, /Quiet from 22:00 to 07:00/)) fail('quiet hours not shown');
     if (need(root, 'hub-switch').get_active() !== true) fail('hub switch off');
+    // one press each: another choice for the application, none, and a snooze
+    need(root, 'hub-rule:org.a').set_selected(3); await settle();
+    need(root, 'hub-rule:org.a').set_selected(0); await settle();
+    need(root, 'hub-snooze:org.a').emit('clicked'); await settle();
+    eq(f.calls.slice(-3).map(c => c[1]), [{app: 'org.a', verdict: 'hide'}, {app: 'org.a', verdict: 'remove'}, {app: 'org.a', minutes: 30}], 'what a press sends');
     page.dispose();
 }
 
 // ---- empty
 {
     const {page, root} = await make(fake({rules: {rules: [], quiet: null}}));
-    need(root, 'hub-no-rules');
+    if (need(root, 'hub-rule:org.a').get_selected() !== 0) fail('an application without a rule is not "As usual"');
     if (!has(root, /Quiet hours are off/)) fail('no quiet-off text');
     page.dispose();
 }
 
-// ---- disabled: no call to Search, the switch is there, the rest is not; turning it on loads the page
+// ---- off: no call to Search, everything is there, and the switch turns both settings on
 {
     const f = fake({hub: false});
     const {page, root} = await make(f);
-    need(root, 'hub-disabled');
-    if (f.calls.length) fail('Search was called while the hub is off');
-    if (named(root, 'hub-rule-app')) fail('rule form shown while disabled');
-    if (need(root, 'hub-apply-switch').get_sensitive()) fail('apply switch usable while the hub is off');
-    need(root, 'hub-switch').set_active(true); await settle();
-    if (!f.hub) fail('the setting was not written');
+    if (f.calls.length) fail('Search was called while the rules are off');
     need(root, 'hub-rule-app');
+    need(root, 'hub-switch').set_active(true); await settle();
+    if (!f.hub || !f.apply) fail('the settings were not written');
     page.dispose();
 }
 
@@ -119,11 +122,11 @@ for (const [err, re] of [['org.freedesktop.DBus.Error.ServiceUnknown', /Search i
     release(); await settle();
     eq(f.calls.filter(c => c[0] === 'notifications.rule').map(c => c[1]), [{app: 'org.b', verdict: 'hide'}], 'rule sent');
     need(root, 'hub-rule:org.b');
-    if (!has(root, /org\.b: hide/)) fail('no success notice');
+    if (!toasts.some(t => /org\.b: hide/.test(t))) fail('no word that it worked');
     // remove it
     f.gate = null;
-    need(root, 'hub-remove:org.b').emit('clicked'); await settle();
-    if (named(root, 'hub-rule:org.b')) fail('rule row stays after removal');
+    need(root, 'hub-rule:org.b').set_selected(0); await settle();
+    if (named(root, 'hub-rule:org.b')) fail('the row stays after its rule is gone');
     page.dispose();
 }
 
@@ -132,12 +135,12 @@ for (const [err, re] of [['org.freedesktop.DBus.Error.ServiceUnknown', /Search i
     const f = fake();
     const {page, root} = await make(f);
     need(root, 'hub-quiet-from').set_text('25:00');
-    need(root, 'hub-quiet-set').emit('clicked'); await settle();
+    need(root, 'hub-quiet-switch').set_active(true); await settle();
     if (!has(root, /HH:MM in 24 hours/)) fail('no quiet validation');
     need(root, 'hub-quiet-from').set_text('22:00'); need(root, 'hub-quiet-to').set_text('07:00');
-    need(root, 'hub-quiet-set').emit('clicked'); await settle();
+    need(root, 'hub-quiet-switch').set_active(true); await settle();
     if (!has(root, /Quiet from 22:00 to 07:00/)) fail('quiet hours not shown after set');
-    need(root, 'hub-quiet-off').emit('clicked'); await settle();
+    need(root, 'hub-quiet-switch').set_active(false); await settle();
     if (!has(root, /Quiet hours are off/)) fail('quiet hours not cleared');
     need(root, 'hub-snooze-minutes').set_text('9999');
     need(root, 'hub-snooze-go').emit('clicked'); await settle();
@@ -255,7 +258,7 @@ if (proc) {
     for (const id of ['notifications']) {
         select(id);
         const want = placeOf(id) ?? fail(`"${id}" is no page any more`);
-        if ((where().tool ?? null) !== (want.tool ?? null) || (want.part && shared.home.part() !== want.part)) fail(`"${id}" opened ${JSON.stringify(where())}`);
+        if ((where().tool ?? null) !== (want.tool ?? null) || (want.part && where().menu !== want.part)) fail(`"${id}" opened ${JSON.stringify(where())}`);
     }
     if (!shared.hub?.hub) fail('the window has no hub page');
     window.close();

@@ -18,7 +18,7 @@ export function installFakeShell(TileBackend, {windows, version = 1} = {}) {
         focusWindows: () => {}, switchWorkspace: () => {},
         launch: appId => { shell.launched.push(appId); return {ok: true}; },
         load: name => (shell.files[name] ? JSON.parse(shell.files[name]) : null), save: (name, v) => { shell.files[name] = JSON.stringify(v); },
-        now: () => shell.now, recoveryEnabled: () => false,
+        now: () => shell.now++, recoveryEnabled: () => false,
     };
     const svc = createWorkspaceService({core: {groups, snapshot, monitors}, host});
     const reply = r => [JSON.stringify(shell.version === 1 ? r : {...r, api: shell.version})];
