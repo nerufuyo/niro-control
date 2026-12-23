@@ -2,7 +2,7 @@
 // niro-tile: the tiling from a terminal. It shares its backend with the panel.
 //
 //   niro-tile state [--json]                       the layout, workspaces, monitors and windows now
-//   niro-tile layouts [--json]                     the ten layouts
+//   niro-tile layouts [--json]                     the layouts
 //   niro-tile apply <layout> [--workspace N] [--monitor N]   a layout for the general setting, one workspace (from 1) or one monitor (from 0)
 //   niro-tile clear [--workspace N] [--monitor N]  take a workspace's or a monitor's own layout away
 //   niro-tile on | off | toggle                    tiling on or off
@@ -27,7 +27,7 @@ import {TileBackend} from './tileBackend.js';
 const HELP = `niro-tile: window tiling for GNOME (Niro)
 
   state [--json]            the layout, workspaces, monitors and windows now
-  layouts [--json]          the ten layouts: ${LAYOUT_IDS.join(', ')}
+  layouts [--json]          the layouts: ${LAYOUT_IDS.join(', ')}
   apply <layout> [--workspace N] [--monitor N]
   clear [--workspace N] [--monitor N]
   on | off | toggle

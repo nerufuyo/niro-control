@@ -86,7 +86,7 @@ test('the form makes the workflow the daemon wants, and reading it back is lossl
     assert.deepEqual(wf.steps[0], {kind: 'condition', id: 'if', expr: {op: 'cmp', var: 'battery', cmp: 'lt', value: 30}, then: 'a1', else: null});
     assert.equal(wf.steps[1].next, 'a2'); assert.equal(wf.steps[2].next, null);
     assert.deepEqual(wf.allow, ['settings', 'window'], 'the allow list is exactly what the actions need');
-    assert.equal(wf.enabled, false);
+    assert.equal(wf.enabled, true, 'a new workflow works once it is saved');
     const back = workflowToForm(wf, known());
     assert.deepEqual(back.lossy, []);
     assert.deepEqual(formToWorkflow(back.form, known()), wf);
@@ -239,14 +239,23 @@ test('save: a good form is saved; the daemon\'s refusal is shown in its words an
     assert.equal(s.view, 'unavailable');
 });
 
-test('a template becomes a new, switched-off workflow with a free id', async () => {
-    const {b, flow, s} = await ready({}, [TEMPLATE]);
+test('one step: a template becomes a workflow that is on, with Flow and the events it needs', async () => {
+    const b = fake(); let events = 0;
+    const flow = createFlow(b, () => events++), s = flow.state;
+    await flow.refresh();
     const id = await flow.fromTemplate('coding-focus');
-    assert.equal(id, 'coding-focus-2'); assert.equal(b.workflows.length, 2);
-    assert.equal(b.workflows.find(w => w.id === id).enabled, false);
+    assert.equal(id, 'coding-focus'); assert.equal(b.workflows[0].enabled, true); assert.equal(b.enabled, true, 'Flow is on'); assert.equal(events, 1);
+    assert.equal(await flow.fromTemplate('coding-focus'), 'coding-focus-2', 'a free id');
     assert.equal(await flow.fromTemplate('nope'), null); assert.match(s.notice.text, /not offered/);
     b.saveRefuse = ['no'];
     assert.equal(await flow.fromTemplate('coding-focus'), null); assert.match(s.notice.text, /refused/);
+    // switching one on turns Flow on again; switching one off leaves it
+    await flow.setGlobal(false); await flow.setWorkflowEnabled('coding-focus', false); assert.equal(b.enabled, false);
+    await flow.setWorkflowEnabled('coding-focus', true); assert.equal(b.enabled, true); assert.equal(events, 3);
+    // a deleted workflow comes back as it was
+    b.saveRefuse = null; const wf = flow.byId('coding-focus');
+    assert.equal(await flow.remove('coding-focus'), true); assert.equal(flow.byId('coding-focus'), null);
+    await flow.putBack(wf); assert.deepEqual(flow.byId('coding-focus'), wf);
 });
 
 test('preview does not run anything; run now needs Flow on and shows the result; delete removes', async () => {

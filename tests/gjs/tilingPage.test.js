@@ -19,27 +19,31 @@ const {TileBackend} = await import('../../control/build/tileBackend.js');
 
 const toasts = [];
 const asked = []; let agree = false;
-const ctx = {confirm: (t, _b, _l, done) => { asked.push(t); if (agree) done(); }, toast: m => toasts.push(m), openLook: () => {}, inhibitShortcuts: () => {}, takenShortcuts: e => model.takenShortcuts(e), window: null};
+let undoToast = null;
+const ctx = {confirm: (t, _b, _l, done) => { asked.push(t); if (agree) done(); }, toast: (m, act) => { toasts.push(m); if (act) undoToast = act; }, openLook: () => {}, inhibitShortcuts: () => {}, takenShortcuts: e => model.takenShortcuts(e), window: null};
 const model = new Model(ctx);
 const backend = new TileBackend(model.stores);
 const widget = tilingPage(model, ctx);
 
 const all = (w, test, out = []) => { if (test(w)) out.push(w); for (let c = w.get_first_child(); c; c = c.get_next_sibling()) all(c, test, out); return out; };
-const title = b => b.get_parent().get_first_child().get_next_sibling()?.label;
-const apply = name => all(widget, w => w instanceof Gtk.Button && (w.label === 'Apply' || w.label === 'In use') && title(w) === name)[0] ?? fail(`no card for ${name}`);
+const card = name => all(widget, w => w instanceof Gtk.ToggleButton && w.name === `layout-${name}`)[0] ?? fail(`no card for ${name}`);
 
-// ten cards, one of them in use
-const cards = all(widget, w => w instanceof Gtk.Button && (w.label === 'Apply' || w.label === 'In use') && title(w));
-if (cards.length !== 10) fail(`${cards.length} layout cards, wanted 10`);
-if (cards.filter(b => b.label === 'In use').length !== 1) fail('not exactly one layout in use');
-if (apply('Dwindle (BSP)').label !== 'In use') fail('the default layout is not marked in use');
-// ten diagrams, each with a label
-if (all(widget, w => w instanceof Gtk.DrawingArea).length !== 10) fail('not ten diagrams');
+// eighteen cards with a diagram each, one of them lit
+const cards = all(widget, w => w instanceof Gtk.ToggleButton && w.name.startsWith('layout-'));
+if (cards.length !== 18) fail(`${cards.length} layout cards, wanted 18`);
+if (cards.filter(b => b.active).length !== 1) fail('not exactly one layout in use');
+if (!card('dwindle').active) fail('the default layout is not marked in use');
+if (all(widget, w => w instanceof Gtk.DrawingArea).length !== 18) fail('not eighteen diagrams');
 
-// Apply writes the layout, and the card follows
-apply('Grid').emit('clicked');
+// one press on a card puts it to use: the layout is written, the tiling comes on, and the card follows
+card('grid').emit('clicked');
 if (backend.settings.get_string('layout') !== 'grid') fail(`layout is ${backend.settings.get_string('layout')}`);
-if (apply('Grid').label !== 'In use') fail('the card did not follow');
+if (!backend.settings.get_boolean('enabled')) fail('picking a layout did not turn the tiling on');
+if (!card('grid').active || card('dwindle').active) fail('the card did not follow');
+backend.setEnabled(false);
+// every section is one press away
+const chips = all(widget, w => w instanceof Gtk.ToggleButton && w.name.startsWith('tiling-'));
+if (chips.map(c => c.label).join() !== 'Layouts,Screens,Rules,Groups,Snapshots,Profiles,Sizes,Advanced') fail(`sections: ${chips.map(c => c.label)}`);
 
 // a rule is added through the form, shown, and removed
 const entry = all(widget, w => w instanceof Adw.EntryRow && w.title === 'Application (window class)')[0] ?? fail('no rule form');
@@ -278,21 +282,18 @@ if (!all(widget, w => w instanceof Adw.ActionRow && /extension is not running/.t
     if (backend.snapshots().snapshots.length !== 1) fail('the snapshot was not taken');
     shell.wins = [{id: 1, appId: 'org.a.Edit', title: 'one', workspace: 3, monitor: 0}];   // moved, and one app closed
     const snap = expanders().find(e => e.title === 'Morning') ?? fail('the snapshot is not listed');
-    const restoreB = all(snap, w => w instanceof Gtk.Button && w.label === 'Restore…')[0];
-    if (restoreB.sensitive) fail('Restore is enabled before a preview');
+    const restoreB = all(snap, w => w instanceof Gtk.Button && w.label === 'Restore')[0];
     shell.moved.length = 0;
     all(snap, w => w instanceof Gtk.Button && w.label === 'Preview')[0].emit('clicked');
     if (shell.moved.length) fail('a preview moved a window');
-    if (!restoreB.sensitive) fail('Restore stayed disabled after a preview with work to do');
     if (!all(snap, w => w instanceof Adw.ActionRow && /not running/.test(w.subtitle ?? '')).length) fail('the app that is not running is not listed');
     const startB = all(snap, w => w instanceof Gtk.Button && w.label === 'Start')[0] ?? fail('no Start button for an app that is not running');
     if (shell.launched.length) fail('something was launched before Start was pressed');
-    agree = false; asked.length = 0;
-    restoreB.emit('clicked');
-    if (shell.moved.length || !asked.length) fail('restore did not ask first');
-    agree = true;
+    // one press moves the windows, and Undo takes it back
     restoreB.emit('clicked');
     if (shell.moved.length !== 1 || shell.moved[0].workspace !== 1) fail(`restore moved ${JSON.stringify(shell.moved)}`);
+    undoToast();
+    if (shell.moved.length !== 2 || shell.moved[1].workspace !== 3) fail(`Undo moved ${JSON.stringify(shell.moved)}`);
     if (shell.launched.length) fail('restore launched an app');
     startB.emit('clicked');
     if (shell.launched.join() !== 'org.c.gone') fail(`Start launched ${shell.launched}`);

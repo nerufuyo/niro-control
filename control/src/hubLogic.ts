@@ -7,7 +7,7 @@ export const RULE_VERDICTS = ['show', 'silent', 'hide'] as const;
 export const MAX_RULES = 50, MAX_APP = 80, MAX_SNOOZE = 1440;
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-export type HubView = 'loading' | 'unavailable' | 'permission' | 'error' | 'disabled' | 'empty' | 'ready';
+export type HubView = 'loading' | 'unavailable' | 'permission' | 'error' | 'empty' | 'ready';
 export interface Rule {app: string; verdict: string}
 export interface Quiet {from: string; to: string}
 export interface Outcome {ok: boolean; message: string; error: string; code: string}
@@ -102,14 +102,14 @@ export function createHub(backend: HubBackend, settings: HubSettings) {
     const listeners = new Set<() => void>();
     const s = {
         view: 'loading' as HubView, message: '',
-        hubOn: false, applyOn: false,
+        on: false,
         seen: null as number | null, apps: [] as {app: string; count: number}[],
         rules: [] as Rule[], rulesKnown: true, ruleCount: null as number | null, quiet: null as Quiet | null,
         busy: null as string | null, notice: null as Notice | null,
     };
     const emit = () => listeners.forEach(fn => fn());
     const settle = () => {
-        s.view = !s.hubOn ? 'disabled' : (s.rules.length || s.quiet || s.seen || s.ruleCount) ? 'ready' : 'empty';
+        s.view = (s.rules.length || s.quiet || s.seen || s.ruleCount) ? 'ready' : 'empty';
         s.message = '';
     };
     const toView = (e: any) => {
@@ -119,15 +119,27 @@ export function createHub(backend: HubBackend, settings: HubSettings) {
         return f;
     };
 
+    const unavailable = (o: Outcome) => !o.ok && o.code === 'unavailable';
+    /** Turns the rules on when they are off: what is set here is meant to work. Search hears of the setting a moment after it is written. */
+    async function wake() {
+        if (settings.hubOn() && settings.applyOn()) return;
+        settings.setHub(true); settings.setApply(true);
+        s.on = true;
+        for (let i = 0; i < 20 && unavailable(await backend.run('notifications.summary', {})); i++) await new Promise(done => (globalThis as any).setTimeout(done, 100));
+    }
+
     /** Runs one change with the page in "applying" and tells the outcome. A refusal of Search is shown in its own words. */
     async function act(id: string, args: Record<string, unknown>, success: string, then: () => void = () => {}) {
         if (s.busy) return false;
         s.busy = 'applying'; s.notice = null; emit();
         try {
+            // taking something away has to reach Search too, but does not leave the rules on
+            const before = !(settings.hubOn() && settings.applyOn()) && (args.verdict === 'remove' || args.from === 'off') ? [settings.hubOn(), settings.applyOn()] : null;
+            await wake();
             const o = await backend.run(id, args);
+            if (before) { settings.setHub(before[0]); settings.setApply(before[1]); s.on = before[0] && before[1]; }
             if (o.ok) { then(); s.notice = {kind: 'success', text: success}; }
             else if (o.code === 'duplicate') s.notice = {kind: 'info', text: 'That was just sent. Give it a moment.'};
-            else if (o.code === 'unavailable') { s.view = 'disabled'; s.message = o.error; }
             else s.notice = {kind: 'error', text: o.error || 'Search refused it.'};
             return o.ok;
         } catch (e) {
@@ -142,25 +154,23 @@ export function createHub(backend: HubBackend, settings: HubSettings) {
         get state() { return s; },
         subscribe(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn); }; },
 
-        /** Reads the two settings, then (when the hub is on) the summary and the rules file. Idempotent. */
+        /** Reads the settings and the rules file, and what Search has counted when the rules are on. Idempotent. */
         async refresh() {
             const first = s.view === 'loading';
             if (!first && !s.busy) s.busy = 'applying';
             emit();
             try {
-                s.hubOn = settings.hubOn(); s.applyOn = settings.applyOn();
-                if (!s.hubOn) { s.seen = null; s.apps = []; settle(); return; }
-                const o = await backend.run('notifications.summary', {});
-                if (!o.ok) {
-                    if (o.code === 'unavailable') { s.view = 'disabled'; s.message = o.error; return; }
-                    throw new Error(o.error || 'Search refused the summary.');
+                s.on = settings.hubOn() && settings.applyOn();
+                const sum = {seen: null, apps: [], ruleCount: null, quiet: null} as Omit<ReturnType<typeof parseSummary>, 'applied'>;
+                if (settings.hubOn()) {
+                    const o = await backend.run('notifications.summary', {});
+                    if (o.ok) Object.assign(sum, parseSummary(o.message));
+                    else if (!unavailable(o)) throw new Error(o.error || 'Search refused the summary.');
                 }
-                const sum = parseSummary(o.message);
                 s.seen = sum.seen; s.apps = sum.apps; s.ruleCount = sum.ruleCount; s.quiet = sum.quiet;
                 const file = parseRules(await backend.readRules().catch(() => null));
-                s.rulesKnown = file !== null;
-                if (file) { s.rules = file.rules; s.quiet = file.quiet ?? sum.quiet; }
-                else s.rules = [];
+                s.rulesKnown = file !== null || !sum.ruleCount;
+                s.rules = file?.rules ?? []; s.quiet = file?.quiet ?? sum.quiet;
                 settle();
             } catch (e) {
                 const f = toView(e);
@@ -171,16 +181,10 @@ export function createHub(backend: HubBackend, settings: HubSettings) {
             }
         },
 
-        async setHub(on: boolean) {
-            try { settings.setHub(on); } catch (e: any) { s.notice = {kind: 'error', text: `Could not change the setting: ${e?.message ?? e}`}; emit(); return; }
-            s.notice = {kind: 'success', text: on ? 'Notification rules are on.' : 'Notification rules are off.'};
+        /** One switch for both settings: the hub that counts, and that the rules are applied. */
+        async setOn(on: boolean) {
+            try { settings.setHub(on); settings.setApply(on); } catch (e: any) { s.notice = {kind: 'error', text: `Could not change the setting: ${e?.message ?? e}`}; emit(); return; }
             await self.refresh();
-        },
-        async setApply(on: boolean) {
-            try { settings.setApply(on); } catch (e: any) { s.notice = {kind: 'error', text: `Could not change the setting: ${e?.message ?? e}`}; emit(); return; }
-            s.applyOn = settings.applyOn();
-            s.notice = {kind: 'success', text: on ? 'Rules now hide or silence notifications.' : 'Rules are only counted now.'};
-            emit();
         },
 
         /** Adds a rule, or replaces the one for the same application. Returns a problem sentence without calling Search when the input is wrong. */

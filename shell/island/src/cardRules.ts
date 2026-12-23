@@ -5,7 +5,7 @@
 // What the open island's cards and the circles beside it show: which page is which tile, what runs besides the one on show, and how a
 // card tells an update from another card. No GNOME here.
 
-/** Every page as the "All" card lists it, five to a row: its name there, its icon and its colour. */
+/** Every page: its short name, its icon and its colour. */
 export const TILES = {
     music: {label: 'Music', icon: 'island-music', tint: '#ff8fb1'},
     notifications: {label: 'Alerts', title: 'Notifications', icon: 'island-bell', tint: '#8fd3f0'},
@@ -23,16 +23,6 @@ export const TILES = {
     power: {label: 'Power', icon: 'island-power', tint: '#3ddc84'},
     controls: {label: 'Controls', icon: 'island-settings', tint: '#c3cbd4'},
 };
-export const TILES_PER_ROW = 5;
-
-/** The page names in tiles of `TILES_PER_ROW`, those not in `available` left out. */
-export function tileRows(available) {
-    const names = Object.keys(TILES).filter(name => available.includes(name));
-    const rows = [];
-    for (let i = 0; i < names.length; i += TILES_PER_ROW)
-        rows.push(names.slice(i, i + TILES_PER_ROW));
-    return rows;
-}
 
 /** What runs now, the most pressing first. */
 export const LIVE_ORDER = ['call', 'recording', 'meeting', 'music', 'focus', 'usage'];

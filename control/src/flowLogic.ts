@@ -102,6 +102,8 @@ export const TRIGGERS: TriggerDef[] = [
     {type: 'network_changed', label: 'The network goes on or off', hint: ''},
     {type: 'profile_changed', label: 'A profile is applied', hint: ''},
 ];
+/** Triggers that start from what Search tells of the desktop (its "flow-events" setting). */
+export const needsEvents = (type: string) => ['app_focused', 'app_launched', 'workspace_changed', 'monitor_connected', 'profile_changed'].includes(type);
 export const triggerDef = (type: string) => TRIGGERS.find(t => t.type === type) ?? TRIGGERS[0];
 
 /** Variables a condition can look at (what the daemon keeps of the desktop's state). */
@@ -131,7 +133,7 @@ export const ID_PATTERN = /^[A-Za-z0-9._-]{1,64}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export const emptyForm = (): Form => ({
-    id: '', name: '', enabled: false,
+    id: '', name: '', enabled: true,
     trigger: {type: 'manual', app: '', percent: '20', at: '22:00'},
     condition: {kind: 'none', var: 'battery', value: '', cmp: 'lt', from: '09:00', to: '17:00'},
     actions: [],
@@ -321,7 +323,8 @@ export interface FlowBackend {
 
 export interface Notice { kind: 'success' | 'error'; text: string; }
 
-export function createFlow(backend: FlowBackend) {
+/** `turnOnEvents` sets what `needsEvents` speaks of. */
+export function createFlow(backend: FlowBackend, turnOnEvents: () => void = () => {}) {
     const listeners = new Set<() => void>();
     const s = {
         view: 'loading' as FlowView, message: '', enabled: false, workflows: [] as any[], fileProblems: [] as {file: string; error: string}[],
@@ -344,7 +347,8 @@ export function createFlow(backend: FlowBackend) {
         s.busy = 'applying'; s.notice = null; emit();
         try {
             const value = await fn();
-            s.notice = {kind: 'success', text: typeof success === 'function' ? success(value) : success};
+            const text = typeof success === 'function' ? success(value) : success;
+            s.notice = text ? {kind: 'success', text} : null;
             return {ok: true, value};
         } catch (e) {
             const f = toView(e);
@@ -357,6 +361,12 @@ export function createFlow(backend: FlowBackend) {
     const settle = () => {
         s.view = !s.enabled ? 'disabled' : s.workflows.length ? 'ready' : 'empty';
         s.message = '';
+    };
+
+    /** What a workflow that is switched on needs to start by itself: Flow, and the desktop's events for some triggers. */
+    const wake = async (wf: any) => {
+        if (needsEvents(wf.trigger?.type)) turnOnEvents();
+        if (!s.enabled) await backend.setGlobalEnabled(true);
     };
 
     const self = {
@@ -393,7 +403,7 @@ export function createFlow(backend: FlowBackend) {
 
         async setWorkflowEnabled(id: string, on: boolean) {
             const w = self.byId(id);
-            const r = await apply(w?.name || id, () => backend.setEnabled(id, on), on ? 'Switched on.' : 'Switched off.');
+            const r = await apply(w?.name || id, async () => { await backend.setEnabled(id, on); if (on) await wake(w); }, `"${w?.name || id}" is ${on ? 'on' : 'off'}.`);
             if (!r.skipped) await self.refresh();
         },
 
@@ -404,31 +414,37 @@ export function createFlow(backend: FlowBackend) {
             const local = formProblems(form, s.actions, taken);
             if (local.length) { s.saveProblems = local; s.notice = {kind: 'error', text: 'Not saved: fix the problems listed.'}; emit(); return false; }
             const wf = formToWorkflow(form, s.actions);
-            const {ok, value: r} = await apply('Save', () => backend.save(wf), res => (res.ok ? `Saved "${wf.name}".` : 'Not saved.'));
+            const {ok, value: r} = await apply('Save', async () => { const res = await backend.save(wf); if (res.ok && wf.enabled) await wake(wf); return res; }, res => (res.ok ? `Saved "${wf.name}".` : 'Not saved.'));
             if (!ok) return false;
             if (!r.ok) { s.saveProblems = r.problems.length ? r.problems : ['The daemon refused the workflow without saying why.']; s.notice = {kind: 'error', text: 'The daemon did not save it: see the problems listed.'}; emit(); return false; }
             await self.refresh();
             return true;
         },
 
-        /** Saves a template as a new, switched-off workflow with a free id. Returns its id, or null. */
+        /** Makes a workflow of a template and switches it on. Returns its id, or null. */
         async fromTemplate(templateId: string) {
             const t = s.templates.find(x => x.id === templateId);
             if (!t) { s.notice = {kind: 'error', text: 'That template is not offered by the daemon.'}; emit(); return null; }
-            const id = uniqueId(t.workflow.id ?? t.id, s.workflows.map(w => w.id));
-            const wf = {...t.workflow, id, enabled: false};
-            const {ok, value: r} = await apply('Create from template', () => backend.save(wf), res => (res.ok ? `Created "${wf.name}", switched off. Check it, then switch it on.` : 'Not created.'));
+            const wf = {...t.workflow, id: uniqueId(t.workflow.id ?? t.id, s.workflows.map(w => w.id)), enabled: true};
+            const {ok, value: r} = await apply(wf.name, async () => { const res = await backend.save(wf); if (res.ok) await wake(wf); return res; }, `"${wf.name}" is on.`);
             if (!ok) return null;
             if (!r.ok) { s.notice = {kind: 'error', text: `The template was refused: ${r.problems.join(' ')}`}; emit(); return null; }
             await self.refresh();
-            return id;
+            return wf.id;
         },
 
         async remove(id: string) {
-            const w = self.byId(id);
-            const {ok, skipped} = await apply('Delete', () => backend.remove(id), `Deleted "${w?.name || id}".`);
+            const {ok, skipped} = await apply('Delete', () => backend.remove(id), '');   // (the page tells it, with the way back)
             if (ok) { delete s.history[id]; delete s.previews[id]; }
             if (!skipped) await self.refresh();
+            return ok;
+        },
+
+        /** Puts a deleted workflow back as it was. */
+        async putBack(wf: any) {
+            const {ok, value: r} = await apply('Undo', () => backend.save(wf), `"${wf.name || wf.id}" is back.`);
+            if (ok && !r.ok) { s.notice = {kind: 'error', text: `It was not put back: ${r.problems.join(' ')}`}; emit(); return; }
+            await self.refresh();
         },
 
         async dryRun(id: string) {

@@ -2942,7 +2942,7 @@ export const CATALOG: Item[] = [
   "group": "Tiling",
   "title": "Layout",
   "help": "How the windows share the screen.",
-  "detail": "How the windows are arranged: Dwindle (splits again and again), Master left/right, Center master, Grid, Three columns, Horizontal or Vertical split, Scrolling, Monocle.",
+  "detail": "How the windows are arranged. For any screen: Dwindle (splits again and again), Spiral, Master left, right or top, Grid, Horizontal or Vertical split, Monocle. For an ultrawide one: Center master, Center stage, Center pair, Master and grid, Wide grid, Three or Four columns, Accordion, Scrolling.",
   "source": "tile",
   "key": "layout",
   "type": "s",
@@ -2955,6 +2955,10 @@ export const CATALOG: Item[] = [
     "label": "Dwindle (BSP)"
    },
    {
+    "value": "spiral",
+    "label": "Spiral"
+   },
+   {
     "value": "master-left",
     "label": "Master left"
    },
@@ -2963,16 +2967,12 @@ export const CATALOG: Item[] = [
     "label": "Master right"
    },
    {
-    "value": "center-master",
-    "label": "Center master"
+    "value": "master-top",
+    "label": "Master top"
    },
    {
     "value": "grid",
     "label": "Grid"
-   },
-   {
-    "value": "three-columns",
-    "label": "Three columns"
    },
    {
     "value": "horizontal",
@@ -2983,12 +2983,44 @@ export const CATALOG: Item[] = [
     "label": "Vertical split"
    },
    {
-    "value": "scrolling",
-    "label": "Scrolling"
-   },
-   {
     "value": "monocle",
     "label": "Monocle"
+   },
+   {
+    "value": "center-master",
+    "label": "Center master"
+   },
+   {
+    "value": "center-stage",
+    "label": "Center stage"
+   },
+   {
+    "value": "center-pair",
+    "label": "Center pair"
+   },
+   {
+    "value": "master-grid",
+    "label": "Master and grid"
+   },
+   {
+    "value": "wide-grid",
+    "label": "Wide grid"
+   },
+   {
+    "value": "three-columns",
+    "label": "Three columns"
+   },
+   {
+    "value": "four-columns",
+    "label": "Four columns"
+   },
+   {
+    "value": "accordion",
+    "label": "Accordion"
+   },
+   {
+    "value": "scrolling",
+    "label": "Scrolling"
    }
   ],
   "depends": {
@@ -3023,8 +3055,8 @@ export const CATALOG: Item[] = [
   "menu": "Windows",
   "group": "Tiling",
   "title": "Size of the main window",
-  "help": "The share of the screen the main window takes in the Master layouts (0.1-0.9).",
-  "detail": "The share of the screen the main window takes in the Master layouts (0.1-0.9).",
+  "help": "The share of the screen the main window takes in the Master, Center and Accordion layouts (0.1-0.9).",
+  "detail": "The share of the screen the main window takes in the Master, Center and Accordion layouts (0.1-0.9).",
   "source": "tile",
   "key": "master-factor",
   "type": "d",
@@ -3274,7 +3306,7 @@ export const CATALOG: Item[] = [
   "group": "Blur behind windows",
   "title": "Glass opacity",
   "help": "For the island, the dock and search. It does not fade windows.",
-  "detail": "How see-through the glass of the island, dock and search is. Set in Look. It does not fade application windows: a window is see-through only if the application draws itself that way.",
+  "detail": "How see-through the glass of the island, dock and search is. Shared with Look. It does not fade application windows: a window is see-through only if the application draws itself that way.",
   "source": "niro",
   "key": "opacity",
   "type": "i",
@@ -3293,7 +3325,7 @@ export const CATALOG: Item[] = [
   "group": "Blur behind windows",
   "title": "Blur windows",
   "help": "Shows where a window is see-through by itself.",
-  "detail": "Frosted glass behind application windows. Set in Look. It shows only where a window is see-through itself (a GTK app with the GTK theme integration, a terminal with its own transparency).",
+  "detail": "Frosted glass behind application windows. Shared with Look. It shows only where a window is see-through itself (a GTK app with the GTK theme integration, a terminal with its own transparency).",
   "source": "niro",
   "key": "blur",
   "type": "b",
@@ -3308,7 +3340,7 @@ export const CATALOG: Item[] = [
   "group": "Blur behind windows",
   "title": "Blur strength",
   "help": "Behind windows and the dock. The island keeps its own.",
-  "detail": "How strong the blur is: the blur radius behind windows and the Shell parts, and the dock. The island keeps its own tuned blur. Set in Look.",
+  "detail": "How strong the blur is: the blur radius behind windows and the Shell parts, and the dock. The island keeps its own tuned blur. Shared with Look.",
   "source": "niro",
   "key": "blur-strength",
   "type": "i",

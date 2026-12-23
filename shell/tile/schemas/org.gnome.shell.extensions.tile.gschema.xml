@@ -9,19 +9,27 @@
     <key name="layout" type="s">
       <choices>
         <choice value="dwindle"/>
+        <choice value="spiral"/>
         <choice value="master-left"/>
         <choice value="master-right"/>
-        <choice value="center-master"/>
+        <choice value="master-top"/>
         <choice value="grid"/>
-        <choice value="three-columns"/>
         <choice value="horizontal"/>
         <choice value="vertical"/>
-        <choice value="scrolling"/>
         <choice value="monocle"/>
+        <choice value="center-master"/>
+        <choice value="center-stage"/>
+        <choice value="center-pair"/>
+        <choice value="master-grid"/>
+        <choice value="wide-grid"/>
+        <choice value="three-columns"/>
+        <choice value="four-columns"/>
+        <choice value="accordion"/>
+        <choice value="scrolling"/>
       </choices>
       <default>'dwindle'</default>
       <summary>Layout</summary>
-      <description>How the windows are arranged: Dwindle (splits again and again), Master left/right, Center master, Grid, Three columns, Horizontal or Vertical split, Scrolling, Monocle.</description>
+      <description>How the windows are arranged. For any screen: Dwindle (splits again and again), Spiral, Master left, right or top, Grid, Horizontal or Vertical split, Monocle. For an ultrawide one: Center master, Center stage, Center pair, Master and grid, Wide grid, Three or Four columns, Accordion, Scrolling.</description>
     </key>
     <key name="gap-inner" type="i">
       <range min="0" max="40"/>
@@ -39,7 +47,7 @@
       <range min="0.1" max="0.9"/>
       <default>0.55</default>
       <summary>Size of the main window</summary>
-      <description>The share of the screen the main window takes in the Master layouts (0.1-0.9).</description>
+      <description>The share of the screen the main window takes in the Master, Center and Accordion layouts (0.1-0.9).</description>
     </key>
     <key name="column-width" type="d">
       <range min="0.2" max="1.0"/>

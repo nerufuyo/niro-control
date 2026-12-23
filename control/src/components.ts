@@ -364,15 +364,15 @@ export function shortcutRecorder(title: string, binding: Binding, ctx: Context, 
     return {widget: box, focus: button, press, click: () => button.emit('clicked'), type};
 }
 
-// ---- SettingsRow: what it is on the left, what it does under it, the control on the right. `short`: one line, for the first page
+// ---- SettingsRow: what it is on the left, what it does under it, the control on the right
 export const titleOf = (item: Item) => item.label ?? item.title;
-export function settingsRow(item: Item, control: {widget: any; activatable?: any; focus?: any}, binding: Binding | null, ctx: Context, short = false) {
-    const row = new Adw.ActionRow({title: GLib.markup_escape_text(titleOf(item), -1), subtitle: short ? '' : GLib.markup_escape_text(brief(item.help), -1),
+export function settingsRow(item: Item, control: {widget: any; activatable?: any; focus?: any}, binding: Binding | null, ctx: Context) {
+    const row = new Adw.ActionRow({title: GLib.markup_escape_text(titleOf(item), -1), subtitle: GLib.markup_escape_text(brief(item.help), -1),
         subtitle_lines: 2, title_lines: 2});
     row.set_name(item.id);
     if (item.detail && item.detail !== item.help)
         row.set_tooltip_text(item.detail);
-    if (binding && !short)
+    if (binding)
         row.add_suffix(resetControl(binding, ctx, titleOf(item), defaultText(item)));
     row.add_suffix(control.widget);
     row._control = control.widget;
@@ -380,19 +380,6 @@ export function settingsRow(item: Item, control: {widget: any; activatable?: any
         row.set_activatable_widget(control.activatable);
     else if (control.focus && !(control.focus instanceof Gtk.ToggleButton))   // (a click on the row would press the first of the choices)
         row.set_activatable_widget(control.focus);
-    return row;
-}
-
-/** A setting Look writes: its current value, and the way to Look. Never a second place to change it. */
-export function managedRow(item: Item, value: string, ctx: Context) {
-    const row = new Adw.ActionRow({title: GLib.markup_escape_text(item.title, -1), subtitle: GLib.markup_escape_text(brief(item.help) || 'Set in Look', -1),
-        subtitle_lines: 2});
-    row.set_name(item.id);
-    row._value = new Gtk.Label({label: value, css_classes: ['dim-label', 'numeric']});
-    row.add_suffix(row._value);
-    const open = new Gtk.Button({label: 'Change in Look', valign: Gtk.Align.CENTER});
-    open.connect('clicked', () => ctx.openLook());
-    row.add_suffix(open);
     return row;
 }
 

@@ -3,7 +3,7 @@
 // Copyright (C) 2026 zickrian
 
 // The open island: a header row inside the top bar (whose page it is on the
-// left; live activity and the clock on the right) above one page at a time. See docs/product-spec.md, section 5.
+// left; live activity and the clock on the right) above one page at a time, and the row of every page below it (pageStrip.ts). See docs/product-spec.md, section 5.
 
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
@@ -15,6 +15,7 @@ import {VERTICAL, onUiScale, px, uiScale} from './compat.js';
 import {TILES} from './cardRules.js';
 import * as Format from './format.js';
 import * as Playback from './playback.js';
+import {PageStrip} from './pageStrip.js';
 import {watchClock} from './wallClock.js';
 import {dur, motionOn} from './motion.js';
 import {roomGate} from './surfaceMotion.js';
@@ -34,7 +35,9 @@ const STANDARD_PAGE_HEIGHT = 176;
 export const LARGE_WIDTH = 720;
 export const LARGE_PAGE_HEIGHT = 210;
 /** Room below the page, as at its sides (.island-page) and in a card (.island-glance): cards' 12 px corners concentric with the 28. */
-export const BOTTOM_PADDING = 16;
+const BOTTOM_PADDING = 16;
+/** What is below a page: 12 to the row of pages, that row (32) and the bottom's room (.island-strip). */
+export const BELOW_PAGE = 12 + 32 + BOTTOM_PADDING;
 
 /** The settings icon's, as bright as the sparkle's colour (0.6) beside it. */
 const SETTINGS_OPACITY = 153;
@@ -105,7 +108,7 @@ export const ExpandedView = GObject.registerClass({
         /** The scroll gesture over the header in progress: travel so far, and whether it turned a page. */
         this._gesture = {dx: 0, dy: 0, flipped: false, at: 0};
         // Before any page sees them (Usage steps through its providers by scrolls).
-        this.connect('captured-event', (_actor, event) => this._dropScrollCopies(event));
+        this.connect('captured-event', (_actor, event) => this.dropScrollCopies(event));
 
         this._header = this._buildHeader();
         // The open tab's name is only measured right once on the stage. Measured as soon as it is on one,
@@ -120,12 +123,13 @@ export const ExpandedView = GObject.registerClass({
         });
         this.add_child(this._header);
         this.add_child(this._buildPager());
-        const bottom = new St.Widget();
-        this.add_child(bottom);
-        onUiScale(bottom, scale => {
-            bottom.height = BOTTOM_PADDING * scale;
-            this._pagerArea.height = this.pageHeight * scale;
-        });
+        this._strip = new PageStrip(this);
+        this._strip.add_style_class_name('island-strip-below');
+        this._strip.connect('picked', (_strip, name) => name === this.page.name ? this.emit('card-requested', name) : this.showPage(name));
+        // The heading names the icon under the pointer.
+        this._strip.connect('pointed', (_strip, name) => (this._name.text = name || this._title));
+        this.add_child(this._strip);
+        onUiScale(this._pagerArea, scale => (this._pagerArea.height = this.pageHeight * scale));
 
         for (const page of pages) {
             page.connect('width-changed', () => {
@@ -164,7 +168,7 @@ export const ExpandedView = GObject.registerClass({
     _buildHeader() {
         // Reactive from the start (never toggled, no hover tracked): scrolls over it turn pages.
         const header = new St.Widget({layout_manager: new Clutter.BinLayout(), style_class: 'island-header', reactive: true});
-        header.connect('scroll-event', (_actor, event) => this._flipFromScroll(event));
+        header.connect('scroll-event', (_actor, event) => this.flipFromScroll(event));
         this._heading = this._buildHeading();
         header.add_child(this._heading);
 
@@ -240,8 +244,8 @@ export const ExpandedView = GObject.registerClass({
     /** Names the open page. */
     _syncHeading() {
         const {label: short, title: text = short, icon: glyph, tint} = TILES[this.page.name];
-        if (this._name.text !== text) {
-            this._name.text = text;
+        if (this._title !== text) {
+            this._title = this._name.text = text;
             this._mark.child.gicon = icon(glyph);
             this._mark.style = `background-color: ${tint};`;
             this._heading.accessible_name = `${text}: back to its card`;
@@ -517,7 +521,7 @@ export const ExpandedView = GObject.registerClass({
             this._gates = null;
             this._stopFade();
             this._fade = 1;
-            this._header.opacity = this._pagerArea.opacity = 255;
+            this._header.opacity = this._pagerArea.opacity = this._strip.opacity = 255;
             return;
         }
         const scale = uiScale();
@@ -544,7 +548,7 @@ export const ExpandedView = GObject.registerClass({
             return;
         const fade = motionOn() ? this._fade : 1;
         this._header.opacity = Math.round(255 * gates.header * fade);
-        this._pagerArea.opacity = Math.round(255 * gates.page * fade);
+        this._pagerArea.opacity = this._strip.opacity = Math.round(255 * gates.page * fade);
     }
 
     _startFade() {
@@ -674,14 +678,14 @@ export const ExpandedView = GObject.registerClass({
         this._unwatchClock = null;
     }
 
-    /** Pages change by the header alone (see `_flipFromScroll`): a scroll no list or lyrics took goes no further. */
+    /** Pages change by the header and the row below alone (see `flipFromScroll`): a scroll no list or lyrics took goes no further. */
     vfunc_scroll_event() {
         return Clutter.EVENT_STOP;
     }
 
-    /** A scroll over the tabs or the status beside them: down or right is the next page, up or left the one before. */
-    _flipFromScroll(event) {
-        // Click-style copies of smooth scrolls were dropped already (`_dropScrollCopies`).
+    /** A scroll over the header or the row of pages: down or right is the next page, up or left the one before. */
+    flipFromScroll(event) {
+        // Click-style copies of smooth scrolls were dropped already (`dropScrollCopies`).
         this._trackGesture(event);
         const gesture = this._gesture;
         const now = GLib.get_monotonic_time() / 1000;
@@ -747,7 +751,7 @@ export const ExpandedView = GObject.registerClass({
 
     /** Smooth scrolls also come as click-style copies (UP, DOWN...), not always marked as emulated: a page
      * counting both (Usage) moved two steps a swipe. Only a list, which steps on clicks alone, gets them. */
-    _dropScrollCopies(event) {
+    dropScrollCopies(event) {
         if (event.type() !== Clutter.EventType.SCROLL)
             return Clutter.EVENT_PROPAGATE;
         this._smoothScrolling ||= event.get_scroll_direction() === Clutter.ScrollDirection.SMOOTH;

@@ -1,13 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
-import {TILES, circlesFor, shapeOf, shares, tileRows, weekOf} from '../../shell/island/build/src/cardRules.js';
-
-test('every page has a tile, five to a row, those left out leaving no hole', () => {
-    assert.deepEqual(tileRows(Object.keys(TILES)).map(row => row.length), [5, 5, 5]);
-    assert.deepEqual(tileRows(['controls', 'music', 'power']), [['music', 'power', 'controls']]);
-    assert.deepEqual(tileRows([]), []);
-});
+import {circlesFor, shapeOf, shares, weekOf} from '../../shell/island/build/src/cardRules.js';
 
 test('the circles hold what runs besides the one on show, one a side', () => {
     assert.deepEqual(circlesFor(['music'], 'music', 2), {left: null, right: null, more: 0});

@@ -97,11 +97,14 @@ export const CARDS = {
         };
     },
 
-    reminders({daemon, state, open}) {
+    reminders({page, daemon, state, open}) {
         const tasks = state.tasks ?? [], left = tasks.filter(task => !task.done).sort((a, b) => a.id - b.id);
         const [soonest] = [...state.reminders ?? []].sort((a, b) => a.due_ms - b.due_ms);
         const foot = soonest ? `${clock(soonest.due_ms)}: ${oneLine(soonest.text)}` : left[1] ? `Next: ${oneLine(left[1].title)}` : '';
-        const add = {text: 'Add', run: open};
+        const add = {text: 'Add', run: () => {
+            open();
+            page._focusNew();
+        }};
         if (!left.length)
             return {title: tasks.length ? 'All done' : 'Nothing to do', sub: tasks.length ? plural(tasks.length, 'task') : 'Add what you must not forget', foot,
                 buttons: [{...add, main: true}]};
@@ -145,7 +148,10 @@ export const CARDS = {
                 label: text(day, {weekday: 'long', day: 'numeric', month: 'long'}), today: same(day, now),
                 busy: page._eventsOn(day).length > 0, run: show(day)}))},
             foot: next ? `${oneLine(next.title)}  ${at}${minutes < 60 ? `, in ${plural(Math.max(1, minutes), 'minute')}` : ''}` : today ? oneLine(today.title) : 'Nothing more today',
-            buttons: [{icon: 'island-plus-symbolic', name: 'Add an event', run: show(now)}],
+            buttons: [{icon: 'island-plus-symbolic', name: 'Add an event', run: () => {
+                show(now)();
+                page._focusNew();
+            }}],
         };
     },
 

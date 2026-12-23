@@ -152,7 +152,8 @@ export class TileBackend {
     restoreGroup(id, preview = false) { return this._groups('restore', {id, preview}); }
 
     snapshots() { return this._snapshots('list'); }
-    takeSnapshot(name = '', pinned = false) { return this._snapshots('take', {name, pinned}); }
+    /** `keep` ({max, days}): how many of the others stay; the shell's own numbers without it. */
+    takeSnapshot(name = '', pinned = false, keep = {}) { return this._snapshots('take', {name, pinned, ...keep}); }
     deleteSnapshot(id) { return this._snapshots('delete', {id}); }
     pinSnapshot(id, pinned = true) { return this._snapshots('pin', {id, pinned}); }
     diffSnapshots(a, b = null) { return this._snapshots('diff', b ? {a, b} : {a}); }

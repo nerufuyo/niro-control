@@ -98,27 +98,41 @@ if (!display) {
     const same = (got, want, what) => { if (JSON.stringify(got) !== JSON.stringify(want.map(i => i.id).sort())) fail(`${what}: ${got}`); };
     for (const q of ['blur', 'blu', 'blur']) {
         search.set_text(q); search.emit('search-changed');   // (GTK waits a moment for the next letter)
-        if (!where().list) fail('typing on the first page did not open the list');
+        if (where().menu !== null) fail('typing does not look in every part');
         same(rowsShown(), searchItems(CATALOG, q), `searching ${q}`);
     }
     if (rowsNow() !== rowsBefore) fail(`searching built the rows again (${rowsBefore} -> ${rowsNow()})`);
     search.set_text(''); search.emit('search-changed');
-    if (where().list) fail('an emptied search did not go back to the first page');
+    if (where().menu !== 'Dock') fail(`an emptied search did not go back to the part of before: ${JSON.stringify(where())}`);
     // every page of before opens, and a part's list holds all of its settings
     for (const [id, page] of [['tiling', 'tiling'], ['about', 'about'], ['notifications', 'notifications'], ['compat', 'compat'], ['studio', 'studio']]) { select(id); if (where().tool !== page) fail(`${id} opened ${JSON.stringify(where())}`); }
     for (const {id, menu} of PARTS) {
-        select(id); if (where().list || where().tool || shared.home.part() !== menu) fail(`${id} did not choose its part`);
-        select(`${id}-all`); same(rowsShown(), CATALOG.filter(i => i.menu === menu), `all of ${menu}`);
+        select(id); if (where().menu !== menu || shared.list.desk.part !== menu) fail(`${id} did not choose its part`);
+        same(rowsShown(), CATALOG.filter(i => i.menu === menu), `all of ${menu}`);
     }
     // a link from Search: the page and the title of a setting. Another part's setting is found all the same
     select('dock', 'Icon size'); if (where().menu !== 'Dock' || !rowsShown().includes('dock.icon-size')) fail(`the link to Icon size shows ${rowsShown()}`);
     select('dock', 'Emoji per row'); if (where().menu || !rowsShown().includes('emoji.nbcols')) fail(`the link to an emoji setting shows ${rowsShown()}`);
+    // a setting two parts share has its control in both, and they move together
+    const [glass, shown] = ['windows.opacity', 'niro.opacity'].map(id => model.binding(model.item(id)));
+    const rowOf = id => model.rows.get(id)[0]._control;
+    if (!rowOf('windows.opacity') || rowOf('windows.opacity').constructor !== rowOf('niro.opacity').constructor) fail('a shared setting has no control of its own');
+    glass.write(61); if (shown.read() !== 61) fail('the two places of the glass opacity hold two values');
+    model.history.undo();
     // Undo: a change in the window is taken back
     const size = model.binding(model.item('dock.icon-size')); size.write(64);
-    // "Changed" leaves only that one, and "All" brings the rest back
-    const press = text => { const find = w => { if (w instanceof Gtk.ToggleButton && w.label === text) return w; for (let c = w.get_first_child(); c; c = c.get_next_sibling()) { const got = find(c); if (got) return got; } return null; }; find(window).emit('clicked'); };
-    select('dock-all'); press('Changed'); same(rowsShown(), [{id: 'dock.icon-size'}], 'only the changed ones');
-    press('All'); same(rowsShown(), CATALOG.filter(i => i.menu === 'Dock'), 'all of them again');
+    // one press away from anywhere: the parts at the top and the tools at the foot, one of them lit
+    const button = test => { const find = w => { if (w instanceof Gtk.ToggleButton && test(w)) return w; for (let c = w.get_first_child(); c; c = c.get_next_sibling()) { const got = find(c); if (got) return got; } return null; }; return find(window); };
+    const press = name => button(w => w.name === name).emit('clicked');
+    const lit = () => ['dock', 'island', 'look', 'windows', 'search', 'profiles', 'flow', 'connectivity', 'backup', 'permissions', 'about'].filter(id => button(w => w.name === `open-${id}`).active);
+    press('open-backup'); if (where().tool !== 'backup' || String(lit()) !== 'backup') fail(`Backup is not one press away: ${lit()}`);
+    press('open-look'); if (where().menu !== 'Look' || String(lit()) !== 'look') fail(`Look is not one press away: ${lit()}`);
+    press('open-look'); if (String(lit()) !== 'look') fail('pressing the page that is open puts its light out');
+    select('tiling'); if (String(lit()) !== 'windows') fail(`Tiling stands in Windows, lit is ${lit()}`);
+    // "Changed" leaves only that one, and pressed again it brings the rest back
+    select('dock'); if (button(w => w.name === 'only-changed').label !== 'Changed  1') fail('the changed one is not counted');
+    press('only-changed'); same(rowsShown(), [{id: 'dock.icon-size'}], 'only the changed ones');
+    press('only-changed'); same(rowsShown(), CATALOG.filter(i => i.menu === 'Dock'), 'all of them again');
     model.history.undo();
     if (!size.isDefault()) fail('Undo did not put the icon size back');
     // a shortcut another setting uses is refused, and a setting's own shortcut is not a conflict with itself
@@ -226,11 +240,12 @@ if (display) {
 // The narrowest window holds every page, so nothing is cut off at the side
 if (display) {
     const {buildWindow} = await import('../../control/build/window.js');
-    const {PAGE_IDS} = await import('../../control/build/pageMap.js');
+    const {PAGE_IDS, placeOf} = await import('../../control/build/pageMap.js');
+    const PAGES = [...new Map(PAGE_IDS.map(id => [JSON.stringify(placeOf(id)), id])).values()];   // (several names open the same page: each page once)
     const app = new Adw.Application({application_id: 'org.niro.ControlWidthTest'});
     app.register(null);
     const {window, select} = buildWindow(app);
-    for (const id of PAGE_IDS) {
+    for (const id of PAGES) {
         select(id);
         const need = window.get_content().measure(Gtk.Orientation.HORIZONTAL, -1)[0];
         if (need > window.get_size_request()[0]) fail(`"${id}" needs ${need} px, the window can be ${window.get_size_request()[0]} px narrow`);
@@ -246,7 +261,7 @@ if (display) {
     const box = w => { const [, r] = w.compute_bounds(content); return {l: r.get_x(), r: content.get_width() - r.get_x() - r.get_width(), t: r.get_y(), b: r.get_y() + r.get_height()}; };
     const card = w => !w.get_ancestor(Gtk.ListBoxRow) && (w.has_css_class('boxed-list') || w.has_css_class('niro-card') || (w instanceof Gtk.ListBox && w.get_ancestor(Adw.PreferencesGroup)));
     let lines = 0, texts = 0;
-    for (const id of PAGE_IDS) {
+    for (const id of PAGES) {
         select(id); settle();
         const header = all(all(content, w => w instanceof Adw.HeaderBar)[0], w => w instanceof Gtk.Button).map(box);
         if (Math.min(...header.map(b => b.l)) !== 16 || Math.min(...header.map(b => b.r)) !== 16) fail(`the header of "${id}" is not 16 px from both sides`);

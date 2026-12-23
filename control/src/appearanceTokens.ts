@@ -118,8 +118,6 @@ window.niro-window:not(.maximized):not(.fullscreen):not(.tiled), window.niro-win
 .niro-window headerbar { background: transparent; box-shadow: none; min-height: 28px; padding: 16px 17px 0; }   /* (libadwaita draws it over the 1 px border) */
 .niro-window headerbar > windowhandle > box { padding: 0; }
 .niro-preview { border-radius: 12px; background-color: @niro_elevated; border: none; }
-.niro-card { border-radius: 12px; background-color: @niro_group; border: none; }
-.niro-card-active { background-color: alpha(@accent_bg_color, 0.22); }
 /* rows that belong together are one card, without lines between them */
 .niro-window .boxed-list, .niro-window preferencesgroup list { background-color: @niro_group; border: none; box-shadow: none; border-radius: 12px; padding: 3px 0; }
 .niro-window .boxed-list row, .niro-window preferencesgroup row { background-color: transparent; border: none; box-shadow: none; border-radius: 9px; padding: 0; margin: 0 3px; }
@@ -129,8 +127,6 @@ window.niro-window:not(.maximized):not(.fullscreen):not(.tiled), window.niro-win
 .niro-window row > box.header > box.title { margin-top: 6px; margin-bottom: 6px; border-spacing: 1px; }
 .niro-window row.entry > box.header { margin: 0 3px; }   /* (its text and its pencil have 6 px of their own) */
 .niro-window row.entry image { padding: 0; min-width: 16px; min-height: 16px; }
-.niro-window .niro-short row > box.header { min-height: 36px; }
-.niro-window .niro-short row > box.header > box.title { margin-top: 0; margin-bottom: 0; }
 .niro-window row .title { font-size: 13px; font-weight: 500; }
 .niro-window .dim-label, .niro-window .dimmed, .niro-window .caption, .niro-window .body, .niro-window row .subtitle { font-size: 12px; }
 .niro-window .title-4 { font-size: 15px; font-weight: 600; }
@@ -166,7 +162,6 @@ window.niro-window:not(.maximized):not(.fullscreen):not(.tiled), window.niro-win
 .niro-window windowcontrols { border-spacing: 6px; margin: 0; }
 .niro-window windowcontrols > button, .niro-window windowcontrols > button:hover { padding: 0; min-height: 28px; min-width: 28px; margin: 0; background: none; }
 .niro-window windowcontrols > button > image { padding: 6px; }
-.niro-window .niro-foot > button { padding: 0 6px; }
 .niro-segments { background-color: @niro_fill; border-radius: 999px; padding: 2px; }
 .niro-window .niro-segments > button { background: none; color: @niro_text_2; min-height: 24px; padding: 0 11px; }
 .niro-window .niro-segments > button:hover { background: none; color: @niro_text_1; }
@@ -175,6 +170,9 @@ window.niro-window:not(.maximized):not(.fullscreen):not(.tiled), window.niro-win
 .niro-window button.niro-part { background: none; padding: 0; min-height: 0; border-radius: 12px; }
 .niro-window button.niro-part:hover { background-color: rgba(255, 255, 255, 0.10); }
 .niro-window button.niro-part:focus-visible { outline-offset: -2px; }
+.niro-window button.niro-layout { padding: 10px; border-radius: 12px; background-color: @niro_group; }
+.niro-window button.niro-layout:hover { background-color: @niro_fill; }
+.niro-window button.niro-layout:checked { background-color: alpha(@accent_bg_color, 0.3); color: @niro_text_1; }
 .niro-window switch { min-width: 32px; min-height: 16px; padding: 2px; border-radius: 999px; background-color: @niro_fill_hover; }
 .niro-window switch:checked { background-color: @accent_bg_color; }
 .niro-window switch > slider { min-width: 16px; min-height: 16px; border-radius: 999px; background-color: #FFFFFF; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); }

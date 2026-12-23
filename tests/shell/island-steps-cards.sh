@@ -1,4 +1,4 @@
-# Every card of the open island, "All" and the circles beside it, a picture each, with their size and the texts that do not fit: to look
+# Every card of the open island and the circles beside it, a picture each, with their size and the texts that do not fit: to look
 # at after a change of style.
 #   MONITOR=1366x768 [THEME=black] tests/shell/island-session.sh tests/shell/island-steps-cards.sh <outdir>      (pictures card-<name>.png)
 source "$HERE/island-steps-lib.sh"
@@ -31,5 +31,4 @@ if [ -n "${DEMO:-}" ]; then
         echo "demo $p: $(ev "$C._expanded.page.name + ' ' + $C._cards.first_child?.get_preferred_height(-1)[1] + ' cut: ' + __cut($C._cards)" | tr -d '"')"
     done
 fi
-ev "$C._showCard('all'); 1" > /dev/null; sleep 1.6; shot card-all
 ev "$C.collapse(); 1" > /dev/null; sleep 1.5; shot closed-again

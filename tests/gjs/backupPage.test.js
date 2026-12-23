@@ -26,7 +26,8 @@ const texts = root => all(root, w => w instanceof Gtk.Label).map(l => l.get_labe
 const has = (root, re) => texts(root).some(t => re.test(t));
 const tick = (ms = 20) => new Promise(r => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => { r(); return GLib.SOURCE_REMOVE; }));
 const settle = async () => { for (let i = 0; i < 5; i++) await tick(10); };
-const ctx = {toast: () => {}, openLook: () => {}, go: () => {}, inhibitShortcuts: () => {}, takenShortcuts: () => [], window: null};
+const toasts = []; let undoToast = null;
+const ctx = {toast: (m, act) => { toasts.push(m); undoToast = act ?? null; }, openLook: () => {}, go: () => {}, inhibitShortcuts: () => {}, takenShortcuts: () => [], window: null};
 
 // ---- a fake settings backend (same contract as GioSettingsIO)
 const TYPES = {niro: {opacity: 'i', accent: 's', 'ai-api-key': 's', open: 'b'}};
@@ -65,7 +66,7 @@ const shown = p => p.stack.get_visible_child_name();
     await settle();
     if (shown(page) !== 'main') fail('not ready');
     need(root, 'backup-export'); need(root, 'backup-choose');
-    if (!has(root, /Never included/) || !has(root, /token/)) fail('the exclusion list is not shown');
+    if (!has(root, /Never keys or passwords/)) fail('what is left out is not said');
     if (Object.keys(files.store).length) fail('something was written without a request');
     page.dispose();
 }
@@ -90,31 +91,27 @@ const shown = p => p.stack.get_visible_child_name();
     need(root, 'backup-export').emit('clicked'); await settle();
     const out = files.store['/tmp/x/niro.json'] ?? fail('no file written');
     if (out.includes('sk-AAAA')) fail('a secret was exported');
-    need(root, 'backup-success');
-    if (!has(root, /Exported 3 settings/)) fail('no success text');
+    if (!/Exported 3 settings/.test(toasts.at(-1))) fail('no success text');
     if (!has(root, /Left out of the last export/) || !has(root, /ai-api-key/)) fail('the left-out secret is not named');
     page.dispose();
 }
-// ---- restore: preview with a per-key diff, Cancel, then Apply -> success -> Undo
+// ---- import: one press puts the file to use and shows what changed; Undo takes it back
 {
     const a = fakeEnv(initial()), text = exportSettings(a.env).text;
     const start = {niro: {...initial().niro, opacity: '30', accent: "'#000000'"}};
     const e = fakeEnv(start), files = fakeFiles({'/b.json': text});
     const {page, root} = await make(e, files, dialogs(null, '/b.json'));
     need(root, 'backup-choose').emit('clicked'); await settle();
-    need(root, 'backup-preview'); need(root, 'backup-change:niro.opacity'); need(root, 'backup-change:niro.accent');
+    if (e.store.niro.opacity !== '80') fail('the import did not write');
+    if (!/Imported: 2 settings changed/.test(toasts.at(-1)) || !undoToast) fail('no import success text with Undo');
+    need(root, 'backup-change:niro.opacity'); need(root, 'backup-change:niro.accent');
     if (!has(root, /30\s+→\s+80/)) fail('no before/after text');
-    if (!need(root, 'backup-apply').get_sensitive()) fail('Apply not usable on a good plan');
-    if (e.store.niro.opacity !== '30') fail('the preview wrote');
-    need(root, 'backup-cancel').emit('clicked'); await settle();
-    if (named(root, 'backup-preview')) fail('preview stays after Cancel');
-    need(root, 'backup-choose').emit('clicked'); await settle();
-    need(root, 'backup-apply').emit('clicked'); await settle();
-    if (e.store.niro.opacity !== '80') fail('Apply did not write');
-    need(root, 'backup-success');
-    if (!has(root, /Imported: 2 settings changed/)) fail('no import success text');
-    need(root, 'backup-undo').emit('clicked'); await settle();
+    undoToast(); await settle();
     if (e.store.niro.opacity !== '30') fail('Undo did not put it back');
+    if (named(root, 'backup-plan')) fail('what the import changed stays after Undo');
+    need(root, 'backup-choose').emit('clicked'); await settle();
+    need(root, 'backup-undo').emit('clicked'); await settle();
+    if (e.store.niro.opacity !== '30') fail('the button did not put it back');
     page.dispose();
 }
 // ---- applying state (gate), rollback, refused file, unreadable file
@@ -123,8 +120,7 @@ const shown = p => p.stack.get_visible_child_name();
     const start = {niro: {...initial().niro, opacity: '30'}};
     const e = fakeEnv(start, {failWrite: 'niro.opacity'}), files = fakeFiles({'/b.json': text});
     const {page, root} = await make(e, files, dialogs(null, '/b.json'));
-    need(root, 'backup-choose').emit('clicked'); await settle();
-    need(root, 'backup-apply').emit('clicked'); await tick(0);
+    need(root, 'backup-choose').emit('clicked'); await tick(0);
     if (!named(root, 'backup-applying') && !named(root, 'backup-rollback')) fail('neither applying nor rollback shown');
     await settle();
     need(root, 'backup-rollback');
@@ -141,7 +137,7 @@ const shown = p => p.stack.get_visible_child_name();
     if (!has(m.root, /No such file/)) fail('no missing-file text');
     m.page.dispose();
 }
-// ---- an unknown key is left out and named; a wrong type is refused: problem rows, Apply disabled
+// ---- an unknown key is left out and named; a wrong type is refused: problem rows, nothing written
 for (const [content, refused] of [[{nope: {type: 'b', value: 'true'}}, false], [{opacity: {type: 's', value: "'x'"}}, true]]) {
     const a = fakeEnv(initial()), doc = JSON.parse(exportSettings(a.env).text);
     doc.files[0].content = JSON.stringify(content); doc.files[0].hash = sha256(doc.files[0].content);
@@ -149,8 +145,8 @@ for (const [content, refused] of [[{nope: {type: 'b', value: 'true'}}, false], [
     const {page, root} = await make(e, files, dialogs(null, '/b.json'));
     need(root, 'backup-choose').emit('clicked'); await settle();
     if (!!named(root, 'backup-problem') !== refused) fail(`problem rows for ${JSON.stringify(content)}`);
-    if (refused && need(root, 'backup-apply').get_sensitive()) fail('Apply usable on a refused plan');
-    if (!refused && !has(root, /left out: .*nope/)) fail('the unknown setting is not named');
+    if (JSON.stringify(e.store) !== JSON.stringify(initial())) fail('something was written');
+    if (!refused && !has(root, /Left out, not on this computer: .*nope/)) fail('the unknown setting is not named');
     page.dispose();
 }
 
@@ -223,7 +219,7 @@ for (const [content, refused] of [[{nope: {type: 'b', value: 'true'}}, false], [
     for (const id of ['backup']) {
         select(id);
         const want = placeOf(id) ?? fail(`"${id}" is no page any more`);
-        if ((where().tool ?? null) !== (want.tool ?? null) || (want.part && shared.home.part() !== want.part)) fail(`"${id}" opened ${JSON.stringify(where())}`);
+        if ((where().tool ?? null) !== (want.tool ?? null) || (want.part && where().menu !== want.part)) fail(`"${id}" opened ${JSON.stringify(where())}`);
     }
     if (!shared.backup?.flow) fail('the window has no backup page');
     window.close();

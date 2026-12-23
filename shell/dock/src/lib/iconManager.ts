@@ -5,6 +5,7 @@ import GObject from "gi://GObject";
 import type Meta from "gi://Meta";
 import Shell from "gi://Shell";
 import St from "gi://St";
+import * as AppFavorites from "resource:///org/gnome/shell/ui/appFavorites.js";
 import * as BoxPointer from "resource:///org/gnome/shell/ui/boxpointer.js";
 import * as DND from "resource:///org/gnome/shell/ui/dnd.js";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
@@ -1619,7 +1620,8 @@ export class IconManager {
     if (info && typeof info.list_actions === "function") {
       for (const name of info.list_actions()) {
         const label = info.get_action_name(name);
-        if (!label || label === "New Window") continue;
+        // (by its id: the label is in the user's language)
+        if (!label || name === "new-window" || label === "New Window") continue;
         menuItems.push({ label, action: () => info.launch_action(name, null) });
       }
     }
@@ -1639,7 +1641,25 @@ export class IconManager {
       });
     }
 
-    menuItems.push({ label: "Close", action: () => this._closeApp(app) });
+    // GNOME's own list of pinned apps: it says what was done, with Undo.
+    const pins = AppFavorites.getAppFavorites();
+    const id = app.get_id();
+    // (a window without an application has nothing to pin)
+    if (!app.is_window_backed()) {
+      menuItems.push(
+        pins.isFavorite(id)
+          ? { label: "Unpin from dock", action: () => pins.removeFavorite(id) }
+          : { label: "Pin to dock", action: () => pins.addFavorite(id) },
+      );
+    }
+    menuItems.push({
+      label: "Dock settings",
+      action: () => Main.extensionManager.openExtensionPrefs("dock@niro.local", "", {}),
+    });
+
+    if (app.get_n_windows() > 0) {
+      menuItems.push({ label: "Close", action: () => this._closeApp(app) });
+    }
 
     for (const item of menuItems) {
       const menuItem = new PopupMenu.PopupMenuItem(item.label);

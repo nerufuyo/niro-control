@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 zickrian
 
-// The circles beside the island: what runs besides the thing it shows, one a side, each with how far along it is round its edge; while
-// the island is open, "All" is on the right. They come out of the island's edge and go back into it, and keep 8 px from it as it changes size.
+// The circles beside the island: what runs besides the thing it shows, one a side, each with how far along it is round its
+// edge. They come out of the island's edge and go back into it, and keep 8 px from it as it changes size.
 // shortcut: on the island itself only, not on its copies on other displays; add them to mirror.ts if someone misses them there.
 
 import Clutter from 'gi://Clutter';
@@ -25,13 +25,12 @@ const TICK_MS = 1000;
 /** Things with no page of their own open the nearest one. */
 const OTHERS = {
     recording: {label: 'Recording the screen', icon: 'island-record-symbolic', tint: '#ff453a', page: 'controls'},
-    all: {label: 'All', icon: 'island-apps', tint: '#ffffff', page: 'all'},
 };
 const metaOf = name => OTHERS[name] ?? {...TILES[name], page: name};
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
 
 export class Circles {
-    /** `onPress(page)` is called with the page to show ('all' for every page); `progressOf(name)` says how far along it is, 0..1. */
+    /** `onPress(page)` is called with the page to show; `progressOf(name)` says how far along it is, 0..1. */
     constructor(island, {onPress, progressOf}) {
         this._island = island;
         this._progressOf = progressOf;
@@ -70,8 +69,8 @@ export class Circles {
         return Object.values(this._slots).some(({shown}) => shown) ? this._size + px(GAP) : 0;
     }
 
-    /** Shows `names` ({left, right}: a live thing's name, 'all' or null) `size` px across, `top` px below the island's top. */
-    show(names, {size, top, chosen = null}) {
+    /** Shows `names` ({left, right}: a live thing's name or null) `size` px across, `top` px below the island's top. */
+    show(names, {size, top}) {
         this._size = size;
         this._top = top;
         for (const [key, slot] of Object.entries(this._slots)) {
@@ -84,7 +83,6 @@ export class Circles {
                 slot.button.accessible_name = label;
             }
             slot.ring.resize(size / px(1));
-            slot.button.checked = Boolean(name) && metaOf(name).page === chosen;
             slot.glass.look = name || slot.button.visible ? Theme.blur() : null;
             this._setShown(slot, Boolean(name));
         }

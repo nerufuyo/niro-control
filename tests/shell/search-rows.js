@@ -66,6 +66,32 @@ const LEFT = 0xff51, UP = 0xff52, RIGHT = 0xff53, DOWN = 0xff54, ESC = 0xff1b, Z
     await key(Z, true);
     check('Ctrl+Z puts the choice back', dock.get_value(place.key).deepUnpack() === was);
 
+    // ---- what waits for a switch that is off: Enter turns it on in place, and what waited stands there
+    const niro = new Gio.Settings({schema_id: 'org.niro.control'}), magnify = 'magnification-enabled';
+    dock.set_boolean(magnify, false);
+    await type('magnification');
+    i = s._results.findIndex(r => r.setting?.depends?.id === 'dock.' + magnify);
+    const waits = s._results[i]?.setting.title;
+    check('and the row says so', all(s._rows[i], 'niro-search-description')[0]?.text.endsWith('Enter turns it on'), all(s._rows[i], 'niro-search-description')[0]?.text);
+    s._select(i); await enter(); await sleep(400);
+    check('Enter turns on what a setting needs, and the palette stays open', i >= 0 && dock.get_boolean(magnify) && s._live() && s._rows[at(waits)]._step, waits);
+    await key(Z, true);
+    check('and Ctrl+Z turns it off again', !dock.get_boolean(magnify));
+    dock.reset(magnify);
+    const isl = ext('island').getSettings('org.gnome.shell.extensions.island');
+    isl.set_boolean('hide-top-bar', true);
+    await type('top bar');
+    i = s._results.findIndex(r => r.setting?.depends?.id === 'island.hide-top-bar' && r.setting.depends.op === 'off' && !r.setting.depends.unverified);
+    if (i >= 0) { s._select(i); await enter(); }
+    check('and off what has to be off', i >= 0 && !isl.get_boolean('hide-top-bar'), s._results.map(r => r.title).join(', '));
+    isl.reset('hide-top-bar');
+    niro.set_boolean('smart-clipboard', false);
+    const off = s._registry.list().find(a => /Keep secrets/.test(a.available?.({}) ?? '') && !(a.params ?? []).some(p => p.required));
+    await type(off.title);
+    i = at(off.title); s._select(i); await enter(); await sleep(400);
+    check('Enter turns on what an action needs, and the action is there to run', niro.get_boolean('smart-clipboard') && s._live() && s._results[at(off.title)]?.action === off.id, off.title + ': ' + s._results[at(off.title)]?.subtitle);
+    niro.reset('smart-clipboard');
+
     // ---- the same room on both sides: 6 px at the panel's four edges and between its parts, 8 px at both ends of a row and of the field
     const edges = a => { const e = a.get_transformed_extents(); return [e.get_x(), e.get_y(), e.get_x() + e.get_width(), e.get_y() + e.get_height()]; };
     const room = (outer, first, last) => { const o = edges(outer), f = edges(first), l = edges(last); return [f[0] - o[0], f[1] - o[1], o[2] - l[2], o[3] - l[3]].map(Math.round); };

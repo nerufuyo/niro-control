@@ -40,9 +40,9 @@ All sizes are logical pixels.
 | Notice | fits its content, up to 440 wide (560 with buttons), as tall as the closed island | its ends round | 13 | One line: badge · title · words · value, level bar or button |
 | Message (a notification with words) | 300 to 440 wide (560 with buttons) × 48 | 24 | 13 | Round badge (32) · who over what it says · its buttons |
 | Asks (Allow or Deny) | 380 to 440 wide (560 with buttons), as tall as it needs; 12 px round the badge, 16 px round one lit along its edges | 28 | 13 | Badge · title/subtitle · code · small buttons under the words, on the right |
-| Card | 380 × 144 (All: 380 × 210), 440 wide on Large | 28 | 13 | One page at a glance: its mark and name, one big line, a bar, what is next and at most three buttons |
-| Circles | as tall as the closed island (32 beside the open one), 8 px from its ends | round | – | What else runs, each with its progress round it; open, All on the right |
-| Expanded | at least 600 × (P + 166) on every page; wider when its heading and status need room; 720 for lyrics. With Settings → Appearance → Size on Large, 720 wide (840 for lyrics) × (P + 230): every page 210 tall, each laid out for the room (the cover and the timer's ring 146 px, the month's days 24 px (22 with six weeks), more rows of notifications and reminders, the call's window copy larger), the type its usual size and the clipboard's cards theirs (107 px, from the top) | 28 | 22 | Header row (whose page it is) · page, 16 px in from the sides and the bottom |
+| Card | 380 × 188, 440 wide on Large | 28 | 13 | One page at a glance: its mark and name, one big line, a bar, what is next and at most three buttons; below it the row of pages |
+| Circles | as tall as the closed island (32 beside the open one), 8 px from its ends | round | – | What else runs, each with its progress round it |
+| Expanded | at least 600 × (P + 236) on every page; wider when its heading and status need room; 720 for lyrics. With Settings → Appearance → Size on Large, 720 wide (840 for lyrics) × (P + 270): every page 210 tall, each laid out for the room (the cover and the timer's ring 146 px, the month's days 24 px (22 with six weeks), more rows of notifications and reminders, the call's window copy larger), the type its usual size and the clipboard's cards theirs (107 px, from the top) | 28 | 22 | Header row (whose page it is) · page · the row of pages, 16 px in from the sides and the bottom |
 
 Every width is even, so the island sits centred on its display to the pixel.
 
@@ -204,20 +204,21 @@ place, dimmed, so the layout never jumps.
 | Two-finger swipe up / down on an alert | Put it away / open it | – |
 | Super+V (GNOME's calendar shortcut) | Open the Calendar page, held open (Settings → Island → Shortcuts may give it to the clipboard history instead, search ready, pressed on the Shelf's row; with the page it opens left out of the island, it opens the other one) | Close; on another page, turn to this one |
 | Super+I (Settings: any shortcut) | Ask the assistant; typing while it listens types the request instead | Speak again |
-| Click a circle | Open that thing's card | Turn to that thing's card; All: every page as a tile, and back |
+| Click a circle | Open that thing's card | Turn to that thing's card |
+| Click an icon in the row of pages | – | Turn to that page, as a card or in full as it is now; the lit one changes between the card and the full page |
 | Click a card's heading | – | Open the page in full; the full page's heading leads back to the card |
 | Ctrl+Tab, Ctrl+Shift+Tab (or Ctrl+Page Down / Up), held open from the keyboard | – | The next or previous page, as a card or in full as it is now, round from the last to the first |
 | Ctrl+1 … Ctrl+9, held open from the keyboard | – | The first … ninth page shown |
 | A page's own shortcut (Settings → Island → Shortcuts; none at first) | Open on that page, held open as with Super+V | Close; on another page, turn to that one |
 
 Shortcuts are set in one place, Settings → Island → Shortcuts, one a page: Super+V shows on the row of the page it opens (the Shelf's clipboard or the Calendar). Given another shortcut there, that page lets go of Super+V, which then opens nothing; Super+V pressed in the sheet that asks for either row's shortcut takes it back: GNOME takes the keys before any window sees them, so Island hands them to the sheet while it waits. One GNOME or Island already uses is refused, saying which. A row's × takes off what it shows (its own shortcut, or else Super+V, which then opens nothing until given again); the sheet that asks for a shortcut fits what it says, no scrolling, with Esc to cancel and Backspace to remove. The Clipboard page says which shortcut opens the history.
-| Scroll, or swipe with two fingers, over the header | – | Change page: down or right the next, up or left the one before; one page a swipe, one a wheel click (at most one every 0.2 s while it spins); stops at the first and last page |
+| Scroll, or swipe with two fingers, over the header or the row of pages | – | Change page: down or right the next, up or left the one before; one page a swipe, one a wheel click (at most one every 0.2 s while it spins); stops at the first and last page |
 | Scroll, or swipe with two fingers, over a page | – | Lists, lyrics and the calendar's events scroll; the page never changes |
 | ← → Enter (search field) | – | Choose a clipboard card; Enter pastes it into the window in front |
 | Esc | – | Clear the search, stop typing or renaming; then close when opened with Super+V |
 
 **Default page on open**, first match wins: the page of the alert being
-shown → the page picked by hand (a tile, a circle, or the Shelf after a file
+shown → the page picked by hand (an icon, a circle, or the Shelf after a file
 was dragged onto the island), remembered for 5 minutes and forgotten when a
 call starts → Call during a call → Notifications if some arrived unseen
 (during Do Not Disturb) → Music if something plays → Timer if the timer
@@ -307,19 +308,21 @@ with the wheel or touchpad and never show a scrollbar.
 
 Opened by the pointer or a click, the island shows the page as a **card**: what matters and what can be done now, in
 one size for every page (the views are in `cards.ts`, what each says in `cardModels.ts`). The page's colour glows from
-the card's lower left. **All**, in the circle on the right, lays every page out as a tile, five to a row, a red dot on
-one with news. A shortcut, an alert or a card's heading opens the page in full.
+the card's lower left. A shortcut, an alert or a card's heading opens the page in full.
+
+**The row of pages** (`pageStrip.ts`) is at the bottom of the card and of the full page: every page as an icon, the open
+one lit, a red dot on one with news. One click goes to any page; the heading says the name of the icon under the pointer.
 
 Every full page shares the header row inside the top bar. On the left the page's mark and name with a ‹: a click goes
 back to its card. On the right a red "● 0:42" pill while the screen records (click to stop), the privacy
 dots, the music bars, the assistant's sparkle, `[timer ring] Tue 20 Oct 12:26` and the gear. The heading, the gear's
 icon and the pages' contents share the same 16 px edges. The Call page only shows during a call, and the
-Devices page only while a Bluetooth device is connected. Scrolling or swiping over the header changes
+Devices page only while a Bluetooth device is connected. Scrolling or swiping over the header or the row of pages changes
 the page (see §3).
 
 **Circles** (Settings → Appearance → Circles beside it: none, one or two; two by default): closed, what runs besides
 what the island itself shows, in this order: call, recording, meeting, music, timer, a plan nearly used up,
-each with its progress as a ring. The pointer on one opens its card. Open, there is always one on each side.
+each with its progress as a ring. The pointer on one opens its card.
 
 Pages sit 16 px in from the island's sides and from its bottom (cards' 12 px corners concentric with
 the island's 28); on each page rows and columns line up on shared edges, and buttons and switches

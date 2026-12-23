@@ -1,9 +1,17 @@
 #!/bin/bash
 # The tiling against a real GNOME Shell (headless): every layout, with 1, 2, 3, 4, 6 and 10 real windows, must put the windows where the layout
 # says (the geometry `arrange()` computes), none over another; then a window closed, and one moved to another workspace, re-tile the rest.
+# Two shells beside each other: PART=any (the layouts for every screen, and what happens to the windows) and PART=wide (those for an ultrawide, on one).
 # Needs the staged extensions (tests/shell/run-staged.sh) or the installed package.
 set -u
 cd "$(dirname "$0")/../.."
+if [ -z "${PART:-}" ]; then
+  PART=any "$0" & A=$!; PART=wide "$0" & B=$!
+  rc=0; wait $A || rc=1; wait $B || rc=1; exit $rc
+fi
+SIZE=2560x1440 WANTED=57; [ "$PART" = wide ] && SIZE=3840x1600 WANTED=54
+LAYOUTS=$(node -e 'import("./shell/tile/layouts.js").then(m => console.log(m.LAYOUT_IDS.filter(l => m.WIDE_IDS.includes(l) === (process.env.PART === "wide")).join(" ")))')
+export PART SIZE LAYOUTS
 # The test must not write the real ~/.local/share (Search's audit log, snips): run-staged.sh already isolates it, a direct run does here.
 [ -n "${NIRO_TEST_ISOLATED:-}" ] || { export XDG_DATA_HOME; XDG_DATA_HOME=$(mktemp -d); }
 LOG=$(mktemp); WORK=$(mktemp -d); RUNTIME=$(mktemp -d); chmod 700 "$RUNTIME"; trap 'rm -f "$LOG"; rm -rf "$WORK" "$RUNTIME"' EXIT
@@ -23,7 +31,7 @@ export WORK LOG
 # its own settings file: the extension and `gsettings` (separate processes) must see the same values, which the memory backend cannot do
 export GSETTINGS_BACKEND=keyfile XDG_CONFIG_HOME="$WORK/cfg"
 timeout 280 dbus-run-session -- bash -c '
-gnome-shell --headless --wayland --no-x11 --unsafe-mode --wayland-display=niro-tiletest --virtual-monitor 2560x1440 > "$LOG" 2>&1 &
+gnome-shell --headless --wayland --no-x11 --unsafe-mode --wayland-display=niro-tiletest --virtual-monitor $SIZE > "$LOG" 2>&1 &
 sleep 16
 ev() { gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell --method org.gnome.Shell.Eval "$1" 2>&1; }
 TS="gsettings set org.gnome.shell.extensions.tile"
@@ -34,7 +42,7 @@ R="JSON.stringify({area: (function(){const a=Main.layoutManager.getWorkAreaForMo
 opened=0
 for n in 1 2 3 4 6 10; do
   while [ $opened -lt $n ]; do opened=$((opened+1)); (WAYLAND_DISPLAY=niro-tiletest GDK_BACKEND=wayland gjs "$WORK/app.js" $opened >/dev/null 2>&1 & echo $! >> "$WORK/app.pids"); sleep 2.5; ev "Main.overview.hide(); 1" >/dev/null; done
-  for layout in dwindle master-left master-right center-master grid three-columns horizontal vertical scrolling monocle; do
+  for layout in $LAYOUTS; do
     $TS layout $layout; sleep 1.6
     ev "$R" | python3 tests/shell/tileState.py $layout > "$WORK/state.json"
     PROBLEMS=$(node tests/shell/tileExpect.mjs < "$WORK/state.json" 2>/dev/null)
@@ -42,6 +50,7 @@ for n in 1 2 3 4 6 10; do
     if [ -z "$PROBLEMS" ] && [ "$COUNT" = "$n" ]; then echo "ok   $layout with $n windows"; else echo "FAIL $layout with $n windows (saw $COUNT): $PROBLEMS"; fi
   done
 done
+[ "$PART" = wide ] && { kill $(cat "$WORK/app.pids") %1 2>/dev/null; exit; }
 # a window closed: the rest are laid out again
 $TS layout master-left; sleep 1.5
 ev "global.get_window_actors().map(a=>a.meta_window).find(w=>w.title===\"w10\").delete(global.get_current_time()); 1" >/dev/null; sleep 3
@@ -64,5 +73,5 @@ if [ -z "$PROBLEMS" ] && [ "$COUNT" = "8" ]; then echo "ok   ...and the other ei
 [ -s "$WORK/app.pids" ] && kill $(cat "$WORK/app.pids") 2>/dev/null; kill %1' 2>&1 | grep -E "^(ok|FAIL)" | tee "$WORK/out.txt"
 FAILS=$(grep -c "^FAIL" "$WORK/out.txt"); OKS=$(grep -c "^ok" "$WORK/out.txt")
 echo
-[ "$OKS" -ge 63 ] || { echo "FAIL only $OKS checks ran, wanted 63"; FAILS=$((FAILS+1)); }
-[ "$FAILS" = 0 ] && echo "tile checks: all passed ($OKS)" || { echo "tile checks: $FAILS failed"; exit 1; }
+[ "$OKS" -ge $WANTED ] || { echo "FAIL only $OKS checks ran, wanted $WANTED"; FAILS=$((FAILS+1)); }
+[ "$FAILS" = 0 ] && echo "tile checks ($PART): all passed ($OKS)" || { echo "tile checks ($PART): $FAILS failed"; exit 1; }

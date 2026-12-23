@@ -41,10 +41,18 @@ RCLICK() { E "(function(){ const t = imports.gi.GLib.get_monotonic_time(), C = i
 RCLICK; sleep 1.5
 OPEN=$(E "!!$T.im()._contextMenu"); N=$(grep -c "ignoreRelease" "$WORK/shell.log")
 ok "a right click opens the menu, and nothing is logged" "$([ "$OPEN" = true ] && [ "$N" = 0 ] && echo 1 || echo 0)" "menu open $OPEN, $N lines about ignoreRelease"
-# ---- a real click on its "Close" (Calculator is not running: nothing to close), then the next menu: it was destroyed mid-click, and the next one met it
-read IX IY <<< "$(E "$T.ctr($T.im()._contextMenu._getMenuItems().find(i => i.label?.text === 'Close')).join(' ')")"
+# ---- a real click on its "Unpin from dock" (the icon goes with it), then the next menu: it was destroyed mid-click, and the next one met it
+FAV="new imports.gi.Gio.Settings({schema_id: 'org.gnome.shell'})"; PINS=$(E "$FAV.get_strv('favorite-apps').join()")
+ITEMS=$(E "$T.im()._contextMenu._getMenuItems().map(i => i.label?.text).join()")
+ok "an app that is not running has no Close, a pinned one can be unpinned, and the dock's settings are there" "$([[ $ITEMS == *"Unpin from dock,Dock settings" ]] && echo 1 || echo 0)" "$ITEMS"
+TWICE=$(E "(function(){ const app = imports.gi.Shell.AppSystem.get_default().lookup_app('org.gnome.Nautilus.desktop'); $T.im()._showContextMenu($T.im()._icons.get('org.gnome.Nautilus.desktop'), {get_app_info: () => ({list_actions: () => ['new-window'], get_action_name: () => 'Jendela Baru'}), get_id: () => app.get_id(), is_window_backed: () => false, get_n_windows: () => 0}); return $T.im()._contextMenu._getMenuItems().map(i => i.label?.text).join(); })()")
+ok "a launcher's own New Window, in any language, is not there twice" "$([ "$TWICE" = "New Window,Unpin from dock,Dock settings" ] && echo 1 || echo 0)" "$TWICE"
+M 500 300; sleep .3; E "$T.click(); 1" > /dev/null; sleep 1; M $CX $YB; sleep 1; RCLICK; sleep 1.5
+read IX IY <<< "$(E "$T.ctr($T.im()._contextMenu._getMenuItems().find(i => i.label?.text === 'Unpin from dock')).join(' ')")"
 M $IX $IY; sleep .5; E "$T.click(); 1" > /dev/null; sleep 1
-LEFT=$(E "!!$T.im()._contextMenu")
+LEFT=$(E "!!$T.im()._contextMenu"); NOW=$(E "$FAV.get_strv('favorite-apps').join()")
+ok "one press unpins it" "$([ -n "$NOW" ] && [ "$NOW" != "$PINS" ] && [ "${#NOW}" -lt "${#PINS}" ] && echo 1 || echo 0)" "$PINS -> $NOW"
+E "$FAV.set_strv('favorite-apps', '$PINS'.split(',')); 1" > /dev/null; sleep 1
 M $CX $YB; sleep 1; RCLICK; sleep 1.5; M 500 300; sleep .3; E "$T.click(); 1" > /dev/null; sleep 1
 N=$(grep -c "already disposed" "$WORK/shell.log")
 ok "a click on a menu item closes the menu, and the next menu uses nothing disposed" "$([ "$LEFT" = false ] && [ "$N" = 0 ] && echo 1 || echo 0)" "menu left open $LEFT, $N 'already disposed' lines"

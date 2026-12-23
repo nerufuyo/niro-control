@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The quick layout switcher: a compact overlay with the ten layouts, a search box, and a preview of the one chosen. Type to search, arrows to
+// The quick layout switcher: a compact overlay with every layout, a search box, and a preview of the one chosen. Type to search, arrows to
 // move, Enter (or a click) to apply, Escape to leave. It applies the layout to the active workspace through the `apply` it is given.
 import Clutter from 'gi://Clutter';
 import Shell from 'gi://Shell';
@@ -7,9 +7,8 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {arrange, searchLayouts} from './layouts.js';
+import {arrange, isWide, searchLayouts} from './layouts.js';
 
-const COLUMNS = 5;
 const OPEN_MS = 180;
 
 const box = (vertical, props = {}) => {
@@ -20,13 +19,13 @@ const box = (vertical, props = {}) => {
     }
 };
 
-/** A picture of `layout` for four windows, in the colour of the text around it. */
+/** A picture of `layout` for five windows on a screen of this shape, in the colour of the text around it. */
 function diagram(layout, width, height, strong) {
     const area = new St.DrawingArea({style_class: 'tile-switcher-diagram', width, height});
     area.connect('repaint', () => {
         const cr = area.get_context();
         const [w, h] = area.get_surface_size();
-        const rects = arrange(layout, 4, {x: 0, y: 0, width: w, height: h}, {gapInner: Math.round(w / 30), gapOuter: Math.round(w / 30), masterFactor: 0.55, columnWidth: 0.5, focus: 1});
+        const rects = arrange(layout, 5, {x: 0, y: 0, width: w, height: h}, {gapInner: Math.round(w / 30), gapOuter: Math.round(w / 30), masterFactor: 0.55, columnWidth: 0.5, focus: 1});
         rects.forEach((r, i) => {
             if (r.hidden)
                 return;
@@ -57,12 +56,16 @@ export class LayoutSwitcher {
         this._workspace = workspace;
         this._apply = apply;
         this._closedCallback = closed;
-        this._visible = searchLayouts('');
-        this._index = Math.max(0, this._visible.findIndex(l => l[0] === current));
         this._closed = false;
     }
 
     open(monitor) {
+        // half of the layouts are made for wide screens: nine in a row there, theirs above the others
+        this._wide = isWide(monitor);
+        this._columns = this._wide ? 9 : 6;
+        this._shape = Math.max(0.4, Math.min(0.62, monitor.height / monitor.width));
+        this._visible = searchLayouts('', this._wide);
+        this._index = Math.max(0, this._visible.findIndex(l => l[0] === this._current));
         this._backdrop = new St.Bin({style_class: 'tile-switcher-backdrop', reactive: true, x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER});
         this._backdrop.set_position(monitor.x, monitor.y);
         this._backdrop.set_size(monitor.width, monitor.height);
@@ -84,7 +87,7 @@ export class LayoutSwitcher {
         panel.add_child(this._previewBox);
 
         this._entry.clutter_text.connect('text-changed', () => {
-            this._visible = searchLayouts(this._entry.get_text());
+            this._visible = searchLayouts(this._entry.get_text(), this._wide);
             this._index = 0;
             this._render();
         });
@@ -141,10 +144,10 @@ export class LayoutSwitcher {
             if (n) this._index = (this._index - 1 + n) % n;
             break;
         case Clutter.KEY_Down:
-            if (n) this._index = Math.min(n - 1, this._index + COLUMNS);
+            if (n) this._index = Math.min(n - 1, this._index + this._columns);
             break;
         case Clutter.KEY_Up:
-            if (n) this._index = Math.max(0, this._index - COLUMNS);
+            if (n) this._index = Math.max(0, this._index - this._columns);
             break;
         case Clutter.KEY_Tab:
             if (n) this._index = (this._index + 1) % n;
@@ -171,7 +174,7 @@ export class LayoutSwitcher {
         } else {
             let row = null;
             this._visible.forEach(([id, title], i) => {
-                if (i % COLUMNS === 0) {
+                if (i % this._columns === 0) {
                     row = box(false, {style_class: 'tile-switcher-row'});
                     this._grid.add_child(row);
                 }
@@ -181,7 +184,7 @@ export class LayoutSwitcher {
                 if (id === this._current)
                     card.add_style_class_name('current');
                 const inner = box(true, {style_class: 'tile-switcher-card-inner'});
-                inner.add_child(diagram(id, 104, 66, i === this._index));
+                inner.add_child(diagram(id, 104, Math.round(104 * this._shape), i === this._index));
                 inner.add_child(new St.Label({text: title, style_class: 'tile-switcher-card-title'}));
                 card.set_child(inner);
                 card.connect('clicked', () => this._choose(i));
@@ -200,7 +203,7 @@ export class LayoutSwitcher {
         this._previewBox.destroy_all_children();
         const pick = this._visible[this._index];
         if (pick) {
-            this._previewBox.add_child(diagram(pick[0], 190, 118, true));
+            this._previewBox.add_child(diagram(pick[0], 190, Math.round(190 * this._shape), true));
             const text = box(true, {style_class: 'tile-switcher-preview-text', y_align: Clutter.ActorAlign.CENTER});
             text.add_child(new St.Label({text: pick[1], style_class: 'tile-switcher-preview-title'}));
             const note = new St.Label({text: pick[2], style_class: 'tile-switcher-preview-note'});

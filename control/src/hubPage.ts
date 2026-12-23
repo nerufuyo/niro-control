@@ -1,7 +1,7 @@
 // @ts-nocheck: GTK / libadwaita are untyped here
 // Notifications: the hub's rules, quiet hours, snoozing and history, in the panel. The page draws the state of hubLogic's controller
-// (loading, empty, ready, disabled, unavailable, permission, error, and "applying" while a call is out). It changes things only through
-// Search's actions (via a backend it is given, so tests pass a fake); the two switches are the catalog's own settings. It shows application ids
+// (loading, empty, ready, unavailable, permission, error, and "applying" while a call is out). It changes things only through
+// Search's actions (via a backend it is given, so tests pass a fake); its switch writes two of the catalog's own settings. It shows application ids
 // and counts, never a notification's title or text.
 import Adw from 'gi://Adw?version=1';
 import GLib from 'gi://GLib';
@@ -20,6 +20,7 @@ const STATUS = {
     error: ['dialog-error-symbolic', 'The hub could not be read', ''],
 };
 const VERDICT_TEXT = {show: 'Show', silent: 'Silent (no banner)', hide: 'Hide'};
+const CHOICES = ['', ...RULE_VERDICTS];   // ('' is no rule)
 
 /** Settings through the panel's model (the catalog's niro.notification-hub and niro.notification-hub-apply). */
 function modelSettings(model) {
@@ -52,7 +53,7 @@ export function hubPage(model, ctx, backend = new DBusHubBackend(), settings = m
     const banner = new Adw.Banner({revealed: false}); banner.bind_property('revealed', banner, 'visible', GObject.BindingFlags.SYNC_CREATE);   // (hidden it still takes the space between two parts) banner.set_name('hub-banner');
     banner.connect('button-clicked', () => hub.dismissNotice());
     // typed values survive a redraw (a rule added, a refresh) so a half-written form is not wiped
-    const form = {app: '', verdict: 0, from: '22:00', to: '07:00', snoozeApp: '', minutes: '30'};
+    const form = {app: '', verdict: 2, from: '22:00', to: '07:00', snoozeApp: '', minutes: '30'};
     const problems = {rule: '', quiet: '', snooze: ''};
 
     const button = (label, fn, css = [], name = null) => {
@@ -74,7 +75,7 @@ export function hubPage(model, ctx, backend = new DBusHubBackend(), settings = m
 
     function render() {
         if (disposed) return;
-        if (!['ready', 'empty', 'disabled'].includes(S.view)) {
+        if (!['ready', 'empty'].includes(S.view)) {
             const [icon, title, text] = STATUS[S.view];
             status.set_icon_name(icon); status.set_title(title); status.set_description(esc(S.message || text));
             statusSpinner.set_visible(S.view === 'loading'); statusSpinner.set_spinning(S.view === 'loading');
@@ -87,47 +88,30 @@ export function hubPage(model, ctx, backend = new DBusHubBackend(), settings = m
         if (S.notice) { banner.set_title(esc(S.notice.text)); banner.set_button_label('Dismiss'); }
         body.append(banner);
 
-        // ---- switches (the catalog's own settings)
-        const sw = group('Notification Hub', 'Off by default. When on, Search counts which application sent each notification and how urgent it was, never the title or the text, only in memory.');
-        const hubRow = new Adw.ActionRow({title: 'Apply notification rules', subtitle: S.hubOn ? 'On' : 'Off', title_lines: 0, subtitle_lines: 0}); hubRow.set_name('hub-row');
-        const hubSwitch = new Gtk.Switch({valign: Gtk.Align.CENTER, active: S.hubOn, sensitive: !busy()}); hubSwitch.set_name('hub-switch');
-        hubSwitch.update_property([Gtk.AccessibleProperty.LABEL], ['Apply notification rules']);
-        hubSwitch.connect('state-set', (_s, on) => { if (on !== S.hubOn) hub.setHub(on); return false; });
-        hubRow.add_suffix(hubSwitch); hubRow.set_activatable_widget(hubSwitch); sw.add(hubRow);
-        const applyRow = new Adw.ActionRow({title: 'Hide or silence notifications by rule', title_lines: 0, subtitle_lines: 0,
-            subtitle: S.applyOn ? 'Rules change what you see. Urgent notifications are never hidden.' : 'Off: rules are only counted and nothing is changed.'});
-        applyRow.set_name('hub-apply-row');
-        const applySwitch = new Gtk.Switch({valign: Gtk.Align.CENTER, active: S.applyOn, sensitive: S.hubOn && !busy()}); applySwitch.set_name('hub-apply-switch');
-        applySwitch.update_property([Gtk.AccessibleProperty.LABEL], ['Hide or silence notifications by rule']);
-        applySwitch.connect('state-set', (_s, on) => { if (on !== S.applyOn) hub.setApply(on); return false; });
-        applyRow.add_suffix(applySwitch); applyRow.set_activatable_widget(applySwitch); sw.add(applyRow);
+        // ---- the switch, and a row with a choice for each application that sent something or has a rule
+        const top = group('');
+        const on = new Adw.SwitchRow({title: 'Notification rules', active: S.on, sensitive: !busy(), title_lines: 0, subtitle_lines: 0, name: 'hub-switch',
+            subtitle: 'Choosing something below turns them on. Urgent notifications always show; only names and counts are kept, never a text'});
+        on.connect('notify::active', () => { if (on.active !== S.on) hub.setOn(on.active); });
+        top.add(on);
 
-        if (S.view === 'disabled') {
-            const off = new Adw.StatusPage({icon_name: 'notifications-disabled-symbolic', title: 'The hub is off', description: esc(S.message || 'Turn on "Apply notification rules" above to set rules, quiet hours and snoozing here.'), vexpand: false});
-            off.set_name('hub-disabled'); body.append(off);
-            stack.set_visible_child_name('main');
-            return;
+        const rules = group('Applications', S.seen ? `${S.seen} notification${S.seen === 1 ? '' : 's'} so far` : '');
+        const clear = button('Clear…', () => askFirst(ctx, 'Clear what was seen?', 'The counts start again from nothing. The rules stay.', 'Clear', () => hub.clearHistory()), [], 'hub-clear');
+        clear.set_visible(Boolean(S.seen)); rules.set_header_suffix(clear);
+        if (!S.rulesKnown) rules.add(new Adw.ActionRow({title: 'The list of rules could not be read', subtitle: `Search reports ${S.ruleCount}. You can still add one: it replaces the rule of the same application.`, subtitle_lines: 0}));
+        const count = app => S.apps.find(a => a.app === app)?.count ?? 0;
+        for (const app of new Set([...S.rules.map(r => r.app), ...S.apps.map(a => a.app)])) {
+            const rule = S.rules.find(r => r.app === app)?.verdict ?? '';
+            const r = new Adw.ActionRow({title: app === '*' ? 'Every application' : esc(app), subtitle: count(app) ? `${count(app)} notification${count(app) === 1 ? '' : 's'}` : ''}); r.set_name(`hub-app:${app}`);
+            const quiet = new Gtk.Button({icon_name: 'alarm-symbolic', valign: Gtk.Align.CENTER, css_classes: ['niro-round', 'niro-quiet'], tooltip_text: 'Snooze for 30 minutes', visible: app !== '*', sensitive: !busy(), name: `hub-snooze:${app}`});
+            quiet.update_property([Gtk.AccessibleProperty.LABEL], [`Snooze ${app} for 30 minutes`]);
+            quiet.connect('clicked', () => hub.snooze(app, 30));
+            const pick = new Gtk.DropDown({model: Gtk.StringList.new(CHOICES.map(v => VERDICT_TEXT[v] ?? 'As usual')), selected: CHOICES.indexOf(rule), valign: Gtk.Align.CENTER, sensitive: !busy(), name: `hub-rule:${app}`});
+            pick.update_property([Gtk.AccessibleProperty.LABEL], [`What happens to the notifications of ${app}`]);
+            pick.connect('notify::selected', () => { const v = CHOICES[pick.get_selected()]; if (v) hub.addRule(app, v); else hub.removeRule(app); });
+            r.add_suffix(quiet); r.add_suffix(pick); rules.add(r);
         }
-
-        // ---- what the hub has seen
-        const seen = group('Seen so far', 'Application ids and counts since the hub was switched on (the last 200).');
-        const seenRow = new Adw.ActionRow({title: S.seen === null ? 'Not counted yet' : `${S.seen} notification${S.seen === 1 ? '' : 's'}`, subtitle: S.apps.length ? '' : 'Nothing has arrived yet.', subtitle_lines: 0}); seenRow.set_name('hub-seen');
-        seen.add(seenRow);
-        S.apps.forEach(a => { const r = new Adw.ActionRow({title: esc(a.app), subtitle: `${a.count} notification${a.count === 1 ? '' : 's'}`}); r.set_name(`hub-app:${a.app}`); seen.add(r); });
-        seen.set_header_suffix(button('Clear…', () => askFirst(ctx, 'Clear what was seen?', 'The counts start again from nothing. The rules stay.', 'Clear', () => hub.clearHistory()), [], 'hub-clear'));
-
-        // ---- rules
-        const rules = group('Rules', 'What happens to an application\'s notifications. * means every application.');
-        if (!S.rulesKnown) rules.add(new Adw.ActionRow({title: 'The list of rules could not be read', subtitle: S.ruleCount === null ? 'Search keeps them in notification-rules.json.' : `Search reports ${S.ruleCount} rule${S.ruleCount === 1 ? '' : 's'}. You can still add or remove one by its application id.`, subtitle_lines: 0, title_lines: 0}));
-        else if (!S.rules.length) { const r = new Adw.ActionRow({title: 'No rules yet', subtitle: 'Every notification shows as usual.'}); r.set_name('hub-no-rules'); rules.add(r); }
-        for (const rule of S.rules) {
-            const r = new Adw.ActionRow({title: esc(rule.app), subtitle: VERDICT_TEXT[rule.verdict] ?? rule.verdict}); r.set_name(`hub-rule:${rule.app}`);
-            const rm = button('Remove', () => askFirst(ctx, `Remove the rule for ${rule.app}?`, 'Its notifications show as they do without a rule.', 'Remove', () => hub.removeRule(rule.app)), ['destructive-action'], `hub-remove:${rule.app}`);
-            rm.set_sensitive(!busy());
-            rm.update_property([Gtk.AccessibleProperty.LABEL], [`Remove the rule for ${rule.app}`]);
-            r.add_suffix(rm); rules.add(r);
-        }
-        const addRow = new Adw.ActionRow({title: 'Add a rule', title_lines: 0}); addRow.set_name('hub-add-row');
+        const addRow = new Adw.ActionRow({title: 'Another application', title_lines: 0}); addRow.set_name('hub-add-row');
         const appEntry = entry('hub-rule-app', 'app', 'Application id or *');
         const verdict = new Gtk.DropDown({model: Gtk.StringList.new(RULE_VERDICTS.map(v => VERDICT_TEXT[v])), selected: form.verdict, valign: Gtk.Align.CENTER}); verdict.set_name('hub-rule-verdict');
         verdict.update_property([Gtk.AccessibleProperty.LABEL], ['What happens']);
@@ -139,18 +123,24 @@ export function hubPage(model, ctx, backend = new DBusHubBackend(), settings = m
         rules.add(problemRow('rule', 'hub-rule-problem'));
 
         // ---- quiet hours
-        const quiet = group('Quiet hours', 'No banners between two times each day. Urgent notifications still show.');
-        const qState = new Adw.ActionRow({title: S.quiet ? `Quiet from ${S.quiet.from} to ${S.quiet.to}` : 'Quiet hours are off', title_lines: 0}); qState.set_name('hub-quiet-state');
-        if (S.quiet) qState.add_suffix(button('Turn off', () => hub.clearQuiet(), [], 'hub-quiet-off'));
-        quiet.add(qState);
-        const qRow = new Adw.ActionRow({title: S.quiet ? 'Change the hours' : 'Set the hours', subtitle: 'HH:MM, 24 hours', title_lines: 0}); qRow.set_name('hub-quiet-row');
-        const setQ = button('Set', async () => { problems.quiet = await hub.setQuiet(form.from, form.to) ?? ''; render(); }, ['suggested-action'], 'hub-quiet-set');
-        setQ.set_sensitive(!busy());
-        qRow.add_suffix(entry('hub-quiet-from', 'from', 'From (22:00)', 6)); qRow.add_suffix(entry('hub-quiet-to', 'to', 'To (07:00)', 6)); qRow.add_suffix(setQ);
+        const quiet = group('Quiet hours', 'No banners between two times each day (24 hours, Enter to change)');
+        const from = S.quiet?.from ?? form.from, to = S.quiet?.to ?? form.to;
+        const qRow = new Adw.ActionRow({title: S.quiet ? `Quiet from ${from} to ${to}` : 'Quiet hours are off', title_lines: 0, name: 'hub-quiet-row'});
+        const setQ = async () => { problems.quiet = await hub.setQuiet(form.from, form.to) ?? ''; render(); };
+        for (const [key, value, label] of [['from', from, 'From (22:00)'], ['to', to, 'To (07:00)']]) {
+            form[key] = value;
+            const e = entry(`hub-quiet-${key}`, key, label, 5); e.set_max_width_chars(5);
+            e.connect('activate', setQ);
+            qRow.add_suffix(e);
+        }
+        const qOn = new Gtk.Switch({valign: Gtk.Align.CENTER, active: S.quiet !== null, sensitive: !busy(), name: 'hub-quiet-switch'});
+        qOn.update_property([Gtk.AccessibleProperty.LABEL], ['Quiet hours']);
+        qOn.connect('notify::active', () => { if (qOn.active) setQ(); else hub.clearQuiet(); });
+        qRow.add_suffix(qOn);
         quiet.add(qRow); quiet.add(problemRow('quiet', 'hub-quiet-problem'));
 
         // ---- snooze
-        const snooze = group('Snooze an application', 'Silences one application for a while (1 to 1440 minutes). Urgent notifications still show. Snoozes are forgotten when the shell restarts.');
+        const snooze = group('Snooze an application', 'No banners from one application for 1 to 1440 minutes, or until you log out');
         const sRow = new Adw.ActionRow({title: 'Snooze', title_lines: 0}); sRow.set_name('hub-snooze-row');
         const goS = button('Snooze', async () => { problems.snooze = await hub.snooze(form.snoozeApp, Number(form.minutes)) ?? ''; render(); }, ['suggested-action'], 'hub-snooze-go');
         goS.set_sensitive(!busy());
@@ -161,7 +151,10 @@ export function hubPage(model, ctx, backend = new DBusHubBackend(), settings = m
         stack.set_visible_child_name('main');
     }
 
-    const unsubscribe = hub.subscribe(render);
+    const unsubscribe = hub.subscribe(() => {
+        if (S.notice?.kind === 'success') { ctx.toast(S.notice.text); S.notice = null; }   // (a banner stays for what went wrong)
+        render();
+    });
     const ensure = () => { if (loaded) return Promise.resolve(); loaded = true; render(); return hub.refresh(); };
     const holder = new Gtk.Box({vexpand: true}); holder.append(stack);
     holder.connect('map', () => { if (!loaded) ensure(); else hub.refresh(); });

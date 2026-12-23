@@ -1,7 +1,7 @@
 // @ts-nocheck: GTK / libadwaita are untyped here
 // The window of Niro Control: the one control panel for the look of the desktop. Runs under `gjs -m`.
-// Three kinds of page in one stack: the first page (the desktop in small), the list of settings, and the tools (a page of their own each).
-// The header keeps the search and Undo in reach of all of them.
+// Two rows stay on every page: the five parts of the desktop on top, the pages that belong to no part at the foot. Each is one click away
+// from anywhere, and a part shows all of its settings at once. The header keeps the search and Undo in reach.
 import Adw from 'gi://Adw?version=1';
 import Gdk from 'gi://Gdk?version=4.0';
 import Gio from 'gi://Gio';
@@ -23,7 +23,7 @@ import {compatPage} from './compatPage.js';
 import {connectivityPage} from './connectivityPage.js';
 import {permissionsPage} from './permissionsPage.js';
 import {flowPage} from './flowPage.js';
-import {aboutPage, homeData, homePage, worst} from './homePage.js';
+import {aboutPage, homeData, worst} from './homePage.js';
 import {hubPage} from './hubPage.js';
 import {profilesPage} from './profilesPage.js';
 import {tilingPage} from './tilingPage.js';
@@ -69,7 +69,7 @@ export function buildWindow(app) {
     Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_USER + 50);
 
     const overlay = new Adw.ToastOverlay();
-    const window = new Adw.ApplicationWindow({application: app, title: 'Niro Control', default_width: 620, default_height: 518, css_classes: ['niro-window']});
+    const window = new Adw.ApplicationWindow({application: app, title: 'Niro Control', default_width: 620, default_height: 600, css_classes: ['niro-window']});
     // the widest pages (the Look studio's buttons) need 603 px: a narrower window cuts them off on the right
     window.set_size_request(610, 438);
     const size = (GLib.getenv('NIRO_SIZE') ?? '').match(/^(\d+)x(\d+)$/); // to look at the panel at another size
@@ -127,7 +127,6 @@ export function buildWindow(app) {
     ctx.motion = () => motion.get_boolean('enable-animations');
     const shared = {};
     shared.profiles = profilesPage(model.engine, ctx);
-    shared.home = homePage(model, ctx);
     shared.list = listPage(model, ctx);
     shared.about = aboutPage(model, ctx, shared.profiles);
     shared.compat = compatPage(model, ctx);
@@ -135,85 +134,91 @@ export function buildWindow(app) {
     shared.flow = flowPage(model, ctx);
     shared.notifications = hubPage(model, ctx);
     shared.hub = shared.notifications;
-    shared.backup = backupPage(model, ctx);
+    shared.backup = backupPage(model, ctx, undefined, undefined, undefined, shared.profiles.backups);
     shared.permissions = permissionsPage(model, ctx);
-    shared.connectivity = connectivityPage(model, ctx);
+    shared.connectivity = connectivityPage(ctx);
     shared.ai = {widget: page(aiConnectionsGroup(model, ctx))};
     shared.tiling = {widget: tilingPage(model, ctx)};
-    window.connect('close-request', () => { for (const k of ['studio', 'flow', 'hub', 'backup', 'permissions', 'connectivity']) shared[k].dispose(); return false; });
+    window.connect('close-request', () => { for (const k of ['studio', 'flow', 'hub', 'backup', 'permissions']) shared[k].dispose(); return false; });
 
     const content = new Gtk.Stack({hexpand: true, vexpand: true, hhomogeneous: false, vhomogeneous: false, transition_type: Gtk.StackTransitionType.CROSSFADE});
     // reduced motion: GNOME's animations switch also stops the panel's crossfade
     const syncMotion = () => content.set_transition_duration(ctx.motion() ? 140 : 0);
     syncMotion(); motion.connect('changed::enable-animations', syncMotion);
-    content.add_named(shared.home.widget, 'home');
     content.add_named(shared.list.widget, 'list');
     for (const t of TOOLS) content.add_named(shared[t.id].widget, t.id);
 
-    // ---- the line under the header: back, the name of the page, how many settings, and All or only the changed ones
+    // ---- the two rows that are always there
+    const row = (name, entries) => {
+        const box = new Gtk.Box({css_classes: ['niro-segments'], homogeneous: true, accessible_role: Gtk.AccessibleRole.NAVIGATION});
+        box.update_property([Gtk.AccessibleProperty.LABEL], [name]);
+        const buttons = new Map(entries.map(([id, label, tooltip_text]) => {
+            const b = new Gtk.ToggleButton({label, tooltip_text, name: `open-${id}`});
+            b.connect('clicked', () => select(id));
+            box.append(b);
+            return [id, b];
+        }));
+        return {widget: new Adw.Clamp({child: box, maximum_size: 760, tightening_threshold: 760, margin_start: 16, margin_end: 16}), buttons};
+    };
+    const top = row('Parts of the desktop', PARTS.map((p, i) => [p.id, p.menu, `${p.menu} (Ctrl+${i + 1})`]));
+    const foot = row('More than settings', TOOLS.filter(t => !t.menu).map(t => [t.id, t.label, t.sub]));
+    top.widget.set_margin_top(12); foot.widget.set_margin_top(12); foot.widget.set_margin_bottom(16);
+
+    // ---- the line over a tool or a search: back, its name, and what it is or how many it found
     const back = new Gtk.Button({icon_name: 'go-previous-symbolic', css_classes: ['niro-round'], valign: Gtk.Align.CENTER, tooltip_text: 'Back (Esc)'});
     const title = new Gtk.Label({css_classes: ['niro-title'], accessible_role: Gtk.AccessibleRole.HEADING}), count = new Gtk.Label({css_classes: ['dim-label'], xalign: 0, hexpand: true, ellipsize: 3, valign: Gtk.Align.CENTER});
-    const which = new Gtk.Box({css_classes: ['niro-segments'], valign: Gtk.Align.CENTER, accessible_role: Gtk.AccessibleRole.RADIO_GROUP});
-    which.update_property([Gtk.AccessibleProperty.LABEL], ['Which settings']);
-    const every = new Gtk.ToggleButton({label: 'All', active: true}), onlyChanged = new Gtk.ToggleButton({label: 'Changed', group: every, tooltip_text: 'Only what is not as it came'});
-    which.append(every); which.append(onlyChanged);
-    const line = new Gtk.Box({spacing: 10, margin_start: 16, margin_end: 16, margin_top: 12, margin_bottom: 8, height_request: 28});
-    [back, title, count, which].forEach(w => line.append(w));
+    const line = new Gtk.Box({spacing: 10, margin_start: 16, margin_end: 16, margin_top: 12, height_request: 28});
+    [back, title, count].forEach(w => line.append(w));
     const lineClamp = new Adw.Clamp({child: line, maximum_size: 760, tightening_threshold: 760});
 
-    // ---- where the panel is: {tool} | {list, menu} | the first page. `query` and `changed` only narrow the list.
-    let at = {}, before = {}, silent = false;
+    // ---- where the panel is: {menu} a part with all of its settings (null: every part) | {tool}. A search and `changed` only narrow the list.
+    let at = {menu: PARTS[0].menu}, part = at.menu, before = null, silent = false;
     const setQuery = text => { silent = true; search.set_text(text); silent = false; };
     const render = () => {
-        const name = at.tool ?? (at.list ? 'list' : 'home');
-        content.set_visible_child_name(name);
-        lineClamp.set_visible(name !== 'home');
-        which.set_visible(name === 'list');
-        if (name === 'home') return;
-        const tool = TOOLS.find(t => t.id === at.tool);
+        const tool = TOOLS.find(t => t.id === at.tool), query = search.get_text();
+        const said = tool ? tool.sub : shared.list.show({menu: at.menu, query, changed: at.changed});
+        part = tool ? tool.menu ?? part : at.menu ?? part;
+        content.set_visible_child_name(at.tool ?? 'list');
+        line.set_margin_bottom(tool ? 8 : 0);   // (the list has its own room above)
+        lineClamp.set_visible(Boolean(tool || query.trim() || !at.menu));
         title.set_label(tool?.title ?? at.menu ?? 'All settings');
-        count.set_label(tool ? tool.sub : shared.list.show({menu: at.menu ?? null, query: search.get_text(), changed: onlyChanged.get_active()}));
+        count.set_label(said);
+        for (const [id, b] of top.buttons) b.set_active(PARTS.find(p => p.id === id).menu === (tool ? tool.menu : at.menu));
+        for (const [id, b] of foot.buttons) b.set_active(id === at.tool);
     };
     const openList = (menu, query = '', changed = false) => {
-        at = {list: true, menu}; before = {};
-        setQuery(query); (changed ? onlyChanged : every).set_active(true);
+        at = {menu: menu ?? null, changed}; before = null;
+        setQuery(query);
         render();
-        back.grab_focus();
+        // (the button that was pressed may be gone with its page)
+        (lineClamp.get_visible() ? back : top.buttons.get(PARTS.find(p => p.menu === menu).id)).grab_focus();
     };
-    onlyChanged.connect('toggled', () => { if (at.list) render(); });   // (not All's: GTK lets go of All before Changed is on)
     /** Opens a page by any name it ever had, with a search typed in: over that part when it has an answer, else over everything. */
     const select = (id, query = '') => {
-        const place = placeOf(id) ?? {};
-        if (place.list || query) { openList(!query || searchItems(CATALOG, query).some(i => i.menu === place.part) ? place.part ?? null : null, query); return; }
-        before = place.tool && at.list ? at : {};
-        at = place.tool ? {tool: place.tool} : {};
+        const place = placeOf(id) ?? {part};
+        if (!place.tool) { openList(!query || searchItems(CATALOG, query).some(i => i.menu === place.part) ? place.part ?? null : null, query); return; }
+        at = {tool: place.tool}; before = null;
         setQuery('');
-        if (place.part) shared.home.choose(place.part);
         render();
-        place.tool ? back.grab_focus() : shared.home.focus();
+        (foot.buttons.get(place.tool) ?? back).grab_focus();
     };
-    const goBack = () => {
-        if (search.get_text() && at.list && !at.searching) setQuery('');
-        else { const from = before; before = {}; const part = at.menu ?? TOOLS.find(t => t.id === at.tool)?.menu; at = from; setQuery(''); if (!at.list && part) shared.home.choose(part); }
-        render();
-        if (!at.list && !at.tool) shared.home.focus();
-    };
+    const goBack = () => { const to = before ?? {menu: part}; before = null; setQuery(''); at = to; render(); };
     back.connect('clicked', goBack);
-    // typed on the first page or a tool, the search is over everything; in a part it is over that part, with the others close by
+    // what is typed is looked for in every part; emptied, the page of before is there again
     const find = query => {
         if (silent) return;
-        if (query.trim() && !at.list) { before = at; at = {list: true, menu: null, searching: true}; every.set_active(true); }
-        else if (!query.trim() && at.searching) { at = before; before = {}; }
+        if (query.trim() && !before) { before = at; at = {menu: null}; }
+        else if (!query.trim() && before) { at = before; before = null; }
         render();
     };
     const search = settingsSearch(find, CATALOG.length);
-    search.connect('stop-search', () => { if (search.get_text() || at.list || at.tool) goBack(); });
-    search.connect('activate', () => { if (at.list) shared.list.focusFirst(); });
+    search.connect('stop-search', () => goBack());
+    search.connect('activate', () => { if (!at.tool) shared.list.focusFirst(); });
     search.set_key_capture_widget(window);   // typing anywhere searches
 
     // ---- Undo: the last change made in this window
     const undo = new Gtk.Button({icon_name: 'edit-undo-symbolic', css_classes: ['niro-round'], valign: Gtk.Align.CENTER});
-    const syncUndo = () => { const last = model.history.entries.at(-1); undo.set_sensitive(Boolean(last)); undo.set_tooltip_text(last ? `Undo: ${last.title} (Ctrl+Z)` : 'Nothing to undo'); };
+    const syncUndo = () => { const last = model.history.entries.at(-1); undo.set_sensitive(Boolean(last)); undo.set_tooltip_text(last ? `Undo: ${last.title} (Ctrl+Z)` : 'Nothing to undo'); shared.list.recount(); };
     const takeBack = entry => { try { const what = model.history.undo(entry); if (what) ctx.toast(`Put back: ${what}`); } catch (e) { ctx.toast(`Couldn't undo: ${e.message}`); } };
     undo.update_property([Gtk.AccessibleProperty.LABEL], ['Undo the last change']);
     undo.connect('clicked', () => takeBack());
@@ -226,7 +231,7 @@ export function buildWindow(app) {
     const banner = new Adw.Banner({revealed: false, css_classes: ['niro-banner']});
     let onBanner = () => {};
     banner.connect('button-clicked', () => onBanner());
-    [banner, lineClamp, content].forEach(w => box.append(w));   // in the page, not a top bar: a banner that wraps would cover the first rows
+    [banner, top.widget, lineClamp, content, foot.widget].forEach(w => box.append(w));   // in the page, not a top bar: a banner that wraps would cover the first rows
     const view = new Adw.ToolbarView({content: box, css_classes: ['niro-content']}); view.add_top_bar(header);
     overlay.set_child(view);
     window.set_content(overlay);
@@ -240,15 +245,15 @@ export function buildWindow(app) {
         return GLib.SOURCE_REMOVE;
     });
 
-    // keyboard: Ctrl+F searches, Ctrl+1…5 choose a part, Ctrl+Z takes the last change back, Esc goes back
+    // keyboard: Ctrl+F searches, Ctrl+1…5 open a part, Ctrl+Z takes the last change back, Esc goes back
     const keys = new Gtk.ShortcutController({scope: Gtk.ShortcutScope.GLOBAL});
     const key = (trigger, act) => keys.add_shortcut(new Gtk.Shortcut({trigger: Gtk.ShortcutTrigger.parse_string(trigger), action: Gtk.CallbackAction.new(act)}));
     key('<Control>f', () => { search.grab_focus(); return true; });
-    PARTS.forEach((p, i) => key(`<Control>${i + 1}`, () => { select(p.id); shared.home.focus(); return true; }));
+    PARTS.forEach((p, i) => key(`<Control>${i + 1}`, () => { select(p.id); return true; }));
     window.add_controller(keys);
     const quiet = new Gtk.ShortcutController();   // (not global: a text field keeps its own Ctrl+Z, and a dialog or a recorder its Esc)
     quiet.add_shortcut(new Gtk.Shortcut({trigger: Gtk.ShortcutTrigger.parse_string('<Control>z'), action: Gtk.CallbackAction.new(() => { takeBack(); return true; })}));
-    quiet.add_shortcut(new Gtk.Shortcut({trigger: Gtk.ShortcutTrigger.parse_string('Escape'), action: Gtk.CallbackAction.new(() => { if (!at.list && !at.tool) return false; goBack(); return true; })}));
+    quiet.add_shortcut(new Gtk.Shortcut({trigger: Gtk.ShortcutTrigger.parse_string('Escape'), action: Gtk.CallbackAction.new(() => { if (at.menu && !at.changed && !search.get_text()) return false; goBack(); return true; })}));
     window.add_controller(quiet);
     model.setMode(model.mode, false);
     render();

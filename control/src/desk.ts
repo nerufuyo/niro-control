@@ -108,7 +108,8 @@ export const Desk = GObject.registerClass(class NiroDesk extends Gtk.Widget {
     vfunc_get_request_mode() { return Gtk.SizeRequestMode.HEIGHT_FOR_WIDTH; }
     vfunc_measure(orientation, size) {
         if (orientation === Gtk.Orientation.HORIZONTAL) return [320, 588, -1, -1];
-        return [96, Math.max(96, Math.round((size < 0 ? 588 : size) * 0.6)), -1, -1];   // low in a low window, the shape of a screen when there is room
+        const h = Math.max(96, Math.round((size < 0 ? 588 : size) * 0.26));   // (low: the settings are to be in sight under it)
+        return [h, h, -1, -1];
     }
     vfunc_size_allocate(w, h) {
         this.plan = deskLayout(w, h, this.values());

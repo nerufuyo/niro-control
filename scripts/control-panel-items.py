@@ -365,16 +365,16 @@ def managed(niro_key, title, help):
     return it
 
 items += [
-    managed('blur', 'Blur windows', 'Frosted glass behind application windows. Set in Look. It shows only where a window is see-through itself (a GTK app with the GTK theme integration, a terminal with its own transparency).'),
+    managed('blur', 'Blur windows', 'Frosted glass behind application windows. Shared with Look. It shows only where a window is see-through itself (a GTK app with the GTK theme integration, a terminal with its own transparency).'),
     win('blur', 'enable-all', 'Blur every app by default', 'Off: only the apps listed under "Only blur these".'),
     win('blur', 'whitelist', 'Only blur these apps', 'Window classes, used when "every app" is off.', advanced=True),
     win('blur', 'blacklist', 'Never blur these apps', 'Window classes: video players and the like.', advanced=True),
-    managed('opacity', 'Glass opacity', 'How see-through the glass of the island, dock and search is. Set in Look. It does not fade application windows: a window is see-through only if the application draws itself that way.'),
+    managed('opacity', 'Glass opacity', 'How see-through the glass of the island, dock and search is. Shared with Look. It does not fade application windows: a window is see-through only if the application draws itself that way.'),
     win('blur', 'dynamic-opacity', 'Keep the focused window opaque', 'On: no blur behind the window you are using, so it stays crisp and costs less. Off: it is blurred like the others.'),
     win('blur', 'unblur-when-fullscreen', 'Unblur full-screen apps', 'No blur behind a full-screen window (a game, a video).'),
     win('blur', 'blur-menus', 'Blur application menus', 'GTK popovers and the like.'),
     win('blur', 'blur-on-overview', 'Blur apps in the overview', 'Keep the blur behind windows while the Overview is open.'),
-    managed('blur-strength', 'Blur strength', 'How strong the blur is: the blur radius behind windows and the Shell parts, and the dock. The island keeps its own tuned blur. Set in Look.'),
+    managed('blur-strength', 'Blur strength', 'How strong the blur is: the blur radius behind windows and the Shell parts, and the dock. The island keeps its own tuned blur. Shared with Look.'),
 ]
 G = 'global-rounded-corner-settings'
 def corner(path, title, kind, typ, default, **extra):
@@ -412,7 +412,9 @@ for name, k in schema_keys('tile').items():
     items.append(build('tile', name, k))
 OPTION_LABELS = {'island.open-on': {'hover': 'Point at it', 'click': 'Click it'}, 'island.beside-clock': {'none': 'None', 'one': 'One', 'two': 'Up to two'}}
 LAYOUT_LABELS = {'dwindle': 'Dwindle (BSP)', 'master-left': 'Master left', 'master-right': 'Master right', 'center-master': 'Center master', 'grid': 'Grid',
-                 'three-columns': 'Three columns', 'horizontal': 'Horizontal split', 'vertical': 'Vertical split', 'scrolling': 'Scrolling', 'monocle': 'Monocle'}
+                 'three-columns': 'Three columns', 'horizontal': 'Horizontal split', 'vertical': 'Vertical split', 'scrolling': 'Scrolling', 'monocle': 'Monocle',
+                 'spiral': 'Spiral', 'master-top': 'Master top', 'center-stage': 'Center stage', 'center-pair': 'Center pair', 'master-grid': 'Master and grid',
+                 'wide-grid': 'Wide grid', 'four-columns': 'Four columns', 'accordion': 'Accordion'}
 for it in items:
     if it['id'] == 'tile.layout':
         for o in it['options']: o['label'] = LAYOUT_LABELS[o['value']]

@@ -7,7 +7,7 @@ import {checkQuiet, checkRule, checkSnooze, classifyHubError, createHub, MAX_RUL
 const ok = message => ({ok: true, message, error: '', code: ''});
 const refuse = (code, error) => ({ok: false, message: '', error, code});
 
-function fake({hub = true, apply = false, rules = null, quietSummary = '', seen = 0} = {}) {
+function fake({hub = true, apply = hub, rules = null, quietSummary = '', seen = 0} = {}) {
     const f = {
         hub, apply, files: rules, calls: [], fail: null, outcome: null, gate: null,
         settings: {hubOn: () => f.hub, applyOn: () => f.apply, setHub: v => { f.calls.push(['setHub', v]); f.hub = v; }, setApply: v => { f.calls.push(['setApply', v]); f.apply = v; }},
@@ -69,21 +69,29 @@ test('classifyHubError: unreachable, refused, other', () => {
     assert.equal(classifyHubError(new Error('GDBus.Error:org.x.Y: boom')).message, 'boom');
 });
 
-test('states: disabled when the hub setting is off, without calling Search', async () => {
-    const f = fake({hub: false});
+test('off: the stored rules show and Search is not called', async () => {
+    const f = fake({hub: false, rules: {rules: [{app: 'org.a', verdict: 'hide'}]}});
     const h = createHub(f.backend, f.settings);
     assert.equal(h.state.view, 'loading');
     await h.refresh();
-    assert.equal(h.state.view, 'disabled');
+    assert.equal(h.state.view, 'ready'); assert.equal(h.state.on, false);
+    assert.deepEqual(h.state.rules, [{app: 'org.a', verdict: 'hide'}]);
     assert.equal(f.calls.length, 0);
 });
 
-test('states: disabled when Search itself says the action is unavailable', async () => {
-    const f = fake(); f.outcome = refuse('unavailable', 'turn on Notification Hub');
-    const h = createHub(f.backend, f.settings);
+test('one step: a rule set while they are off turns them on, and waits until Search has heard of it', async () => {
+    const f = fake({hub: false});
+    const h = createHub({readRules: f.backend.readRules, run: async (id, args) => {
+        const asked = f.calls.filter(c => c[0] === 'notifications.summary').length;
+        return id === 'notifications.summary' && asked < 2 ? (await f.backend.run(id, args), refuse('unavailable', 'turn on Notification Hub')) : f.backend.run(id, args);
+    }}, f.settings);
     await h.refresh();
-    assert.equal(h.state.view, 'disabled');
-    assert.match(h.state.message, /Notification Hub/);
+    assert.equal(await h.addRule('org.a', 'hide'), null);
+    assert.equal(h.state.on, true); assert.ok(f.hub && f.apply);
+    assert.deepEqual(f.calls.map(c => c[0]), ['setHub', 'setApply', 'notifications.summary', 'notifications.summary', 'notifications.summary', 'notifications.rule']);
+    // taking a rule away while they are off does not leave them on
+    await h.setOn(false); await h.removeRule('org.a');
+    assert.equal(h.state.on, false); assert.ok(!f.hub && !f.apply); assert.deepEqual(h.state.rules, []);
 });
 
 test('states: empty, then ready with rules, quiet hours and counts', async () => {
@@ -115,8 +123,7 @@ test('states: unavailable, permission and error on first load; an error later is
 });
 
 test('rules file missing: the list is "unknown", the count from the summary still shows', async () => {
-    const f = fake({rules: null});
-    f.files = null;
+    const f = fake({rules: {rules: [{app: 'org.a', verdict: 'hide'}]}});
     const h = createHub({run: f.backend.run, readRules: async () => null}, f.settings);
     await h.refresh();
     assert.equal(h.state.rulesKnown, false);
@@ -182,17 +189,15 @@ test('a refusal from Search is shown in its own words; a duplicate is not an err
     assert.equal(h.state.notice.kind, 'info');
 });
 
-test('switches: the hub switch writes the setting and reloads; the apply switch writes only its own setting', async () => {
+test('the switch writes both settings and reloads', async () => {
     const f = fake({hub: false});
     const h = createHub(f.backend, f.settings);
     await h.refresh();
-    await h.setHub(true);
-    assert.deepEqual(f.calls[0], ['setHub', true]);
-    assert.equal(h.state.view, 'empty');
-    await h.setApply(true);
-    assert.equal(h.state.applyOn, true);
+    await h.setOn(true);
+    assert.deepEqual(f.calls.slice(0, 2), [['setHub', true], ['setApply', true]]);
+    assert.equal(h.state.view, 'empty'); assert.equal(h.state.on, true);
     f.settings.setHub = () => { throw new Error('read-only'); };
-    await h.setHub(false);
+    await h.setOn(false);
     assert.match(h.state.notice.text, /read-only/);
 });
 
