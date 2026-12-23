@@ -18,7 +18,7 @@ fi
 # A key that cannot sign (no rpmsign, no secret key, no passphrase) must stop here, not after the GitHub release exists.
 if [ -n "${NIRO_GPG_KEY:-}" ]; then
     command -v rpmsign >/dev/null || { echo "NIRO_GPG_KEY is set but rpmsign is not installed (dnf install rpm-sign)"; exit 1; }
-    echo test | gpg --local-user "$NIRO_GPG_KEY" --detach-sign >/dev/null || { echo "cannot sign with $NIRO_GPG_KEY"; exit 1; }
+    gpg --local-user "$NIRO_GPG_KEY" --detach-sign <<<test >/dev/null || { echo "cannot sign with $NIRO_GPG_KEY"; exit 1; }
 fi
 if [ -n "${NIRO_KEYSTORE:-}" ]; then
     [ -f "$NIRO_KEYSTORE" ] || { echo "NIRO_KEYSTORE: no such file: $NIRO_KEYSTORE"; exit 1; }

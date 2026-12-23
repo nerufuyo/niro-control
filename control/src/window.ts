@@ -70,8 +70,8 @@ export function buildWindow(app) {
 
     const overlay = new Adw.ToastOverlay();
     const window = new Adw.ApplicationWindow({application: app, title: 'Niro Control', default_width: 620, default_height: 600, css_classes: ['niro-window']});
-    // the widest pages (the Look studio's buttons) need 603 px: a narrower window cuts them off on the right
-    window.set_size_request(610, 438);
+    // the row of tools at the foot needs 612 px (Adwaita Sans 11): a narrower window cuts it off on the right
+    window.set_size_request(620, 438);
     const size = (GLib.getenv('NIRO_SIZE') ?? '').match(/^(\d+)x(\d+)$/); // to look at the panel at another size
     if (size) window.set_default_size(Number(size[1]), Number(size[2]));
 
