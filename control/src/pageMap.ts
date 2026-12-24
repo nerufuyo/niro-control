@@ -7,21 +7,22 @@ export const PARTS: {id: string; menu: Menu}[] = [{id: 'dock', menu: 'Dock'}, {i
     {id: 'windows', menu: 'Windows'}, {id: 'search', menu: 'Search'}];
 export const MOST_USED = 'Most used';
 
-export interface Tool {id: string; /** the part it belongs to; none: a button at the foot of the window */ menu?: Menu; /** the group it stands in, else after the last */ group?: string;
+export interface Tool {id: string; /** the part it belongs to, where it stands after the most used settings; none: a name of its own at the left */ menu?: Menu;
     title: string; label: string; sub: string; words: string}
 /** What is more than a list of settings. Each opens as a page of its own; the ids are the pages of before. */
 export const TOOLS: Tool[] = [
+    {id: 'start', title: 'Start here', label: 'Start here', sub: 'What is where, and what to choose first', words: 'welcome setup begin help tour first guide'},
     {id: 'profiles', title: 'Profiles', label: 'Profiles', sub: 'The whole desktop in one click', words: 'preset everyday deep work creative gaming import export duplicate rename'},
     {id: 'flow', title: 'Workflows', label: 'Workflows', sub: 'When something happens, do something', words: 'niro flow automation trigger template'},
     {id: 'connectivity', title: 'Connections', label: 'Connections', sub: 'Wi-Fi, Bluetooth and VPN', words: 'connectivity network'},
     {id: 'backup', title: 'Backup', label: 'Backup', sub: 'Go back, or move to another computer', words: 'backups & restore export import file'},
     {id: 'permissions', title: 'Permissions', label: 'Permissions', sub: 'What each program may do through Search', words: 'grants audit allow'},
-    {id: 'about', title: 'About', label: 'About', sub: 'Version, health, Simple or Advanced', words: 'settings health diagnostics parts extensions simple advanced'},
+    {id: 'about', title: 'About', label: 'About', sub: 'Version, updates, health, Simple or Advanced', words: 'update upgrade settings health diagnostics parts extensions simple advanced'},
     {id: 'studio', menu: 'Look', title: 'Appearance Studio', label: 'Try a whole look first', sub: 'A draft you apply or cancel', words: 'preview palette motion'},
-    {id: 'compat', menu: 'Look', group: 'Where the look applies', title: 'Apps with their own look', label: 'Apps with their own look', sub: 'Exclude an app, or restyle GTK apps', words: 'compatibility gtk theme integration rules'},
-    {id: 'notifications', menu: 'Island', group: 'Notifications', title: 'Notification rules', label: 'Rules for each app', sub: 'Hide, silence or snooze an app’s notifications', words: 'notifications hub quiet hours snooze'},
-    {id: 'ai', menu: 'Island', group: 'AI use and agents', title: 'AI connections', label: 'Sign in to each AI', sub: 'Claude, ChatGPT, Grok, opencode, DeepSeek', words: 'connections api key login'},
-    {id: 'tiling', menu: 'Windows', group: 'Tiling', title: 'Window layouts', label: 'Layouts, monitors and window groups', sub: 'Eighteen of them, one per workspace or monitor', words: 'tiling tile workspaces monitors ultrawide wide screen rules snapshots'},
+    {id: 'compat', menu: 'Look', title: 'Apps with their own look', label: 'Apps with their own look', sub: 'Exclude an app, or restyle GTK apps', words: 'compatibility gtk theme integration rules'},
+    {id: 'notifications', menu: 'Island', title: 'Notification rules', label: 'Rules for each app', sub: 'Hide, silence or snooze an app’s notifications', words: 'notifications hub quiet hours snooze'},
+    {id: 'ai', menu: 'Island', title: 'AI connections', label: 'Sign in to each AI', sub: 'Claude, ChatGPT, Grok, opencode, DeepSeek', words: 'connections api key login'},
+    {id: 'tiling', menu: 'Windows', title: 'Window layouts', label: 'Layouts, monitors and window groups', sub: 'Eighteen of them, one per workspace or monitor', words: 'tiling tile workspaces monitors ultrawide wide screen rules snapshots'},
 ];
 
 /** `part` is a part with all of its settings (none: the settings of every part). */

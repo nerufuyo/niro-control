@@ -1,6 +1,6 @@
-# The room inside every painted box of the island (cards, pages, alerts, the assistant), left against right and top against bottom:
+# The room inside every painted box of the island (pages, alerts, the assistant), left against right and top against bottom:
 # see padding.js. ALL=true says every box, not only the uneven ones.
-#   MONITOR=1366x768 [PART=cards|pages|alerts] tests/shell/island-session.sh tests/shell/island-steps-padding.sh <outdir>
+#   MONITOR=1366x768 [PART=pages|alerts] tests/shell/island-session.sh tests/shell/island-steps-padding.sh <outdir>
 source "$HERE/island-steps-lib.sh"
 isl_set string auto-hide "'off'"
 isl_set string island-shape "'${SHAPE:-pill}'"
@@ -10,15 +10,11 @@ BOX="(() => { const s = $C._island._stage, [x, y] = s.get_transformed_position()
 pad() { ev "__pad($2, {box: $BOX, all: ${ALL:-false}})" | tr -d '"' | sed 's/ ; /\n/g' | sed "s/^/$1: /" | grep -E "even|UNEVEN|rror" | tee -a "$OUT/padding.txt"; }
 D() { gdbus call --session --dest org.niro.island.Daemon --object-path /org/niro/island/Daemon --method "org.niro.island.$@" > /dev/null 2>&1; }
 : > "$OUT/padding.txt"
-PART=${PART:-cards pages alerts}
-case $PART in *cards*|*pages*)
+PART=${PART:-pages alerts}
+case $PART in *pages*)
     start_player; sleep 2; PLAY Play; sleep 1
     D Todo1.Add 'Send the invoice'; D Todo1.Add 'Water the plants'; D Pomodoro1.Start; sleep 1
     PAGES=$(ev "$C._expanded._pages.filter(p => !p.hidden).map(p => p.name).join(' ')" | tr -d '"');;
-esac
-case $PART in *cards*)
-    for p in $PAGES; do ev "$C.expand('$p', {card: true}); 1" > /dev/null; sleep 0.9; pad "card $p" "$C._cards"; done
-    ev "$C.collapse(); 1" > /dev/null; sleep 1;;
 esac
 case $PART in *pages*)
     for p in $PAGES; do ev "$C.expand('$p'); 1" > /dev/null; sleep 1.3; pad "page $p" "$C._expanded"; pad "page $p under its header" "$C._expanded.page"; done; ev "$C.collapse(); 1" > /dev/null; sleep 1;;

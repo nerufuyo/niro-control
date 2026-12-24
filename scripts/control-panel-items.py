@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the control panel's catalog from the schemas: docs/control-panel-items.{md,csv} and control/src/catalog.ts.
 
-Every setting the panel shows is one item here (244 in all). The schemas are the source of truth for keys, types, ranges and
+Every setting the panel shows is one item here (251 in all). The schemas are the source of truth for keys, types, ranges and
 defaults; this script adds what a person sees (title, help, group), the control to use, and a few UI-only hints
 (advanced, managed by Look, depends on). Run it again after a schema changes (`make catalog`)."""
 import csv, json, re, xml.etree.ElementTree as ET
@@ -19,7 +19,7 @@ SCHEMAS = {
     'emoji': (next((EXT / 'emoji/schemas').glob('*.gschema.xml')), 'org.gnome.shell.extensions.emoji-copy'),
 }
 INTERNAL = {'system-alerts', 'update-shown', 'prefs-page', 'focus-dnd-owned', 'focus-dnd-declined', 'agents-announced', 'app-usage-clear',
-            'event-calendar', 'clipboard-ignored-apps', 'check-updates'}
+            'event-calendar', 'clipboard-ignored-apps', 'check-updates', 'welcomed'}
 UNITS = {'icon-size': 'px', 'dock-border-radius': 'px', 'preview-scale': 'px', 'animation-duration': 'ms', 'hover-delay': 'ms',
          'notch-depth': 'px', 'auto-hide-delay': 's', 'event-alert-minutes': 'min', 'show-threshold': 'px', 'icon-spacing': 'px', 'dock-padding': 'px',
          'magnification-falloff': 'px', 'usage-warn': '%', 'usage-critical': '%', 'dock-opacity': '%', 'glass-tint': '%',
@@ -106,6 +106,7 @@ LAYOUT = {
          'island.gnome-banners island.privacy-indicators island.call-activity island.call-preview island.chimes island.focus-dnd '
          'island.track-peek niro.notification-hub niro.notification-hub-apply niro.dnd-schedule niro.dnd-from niro.dnd-until'),
         ('Size and clock', 'island.island-theme island.open-size island.clock-date island.clock-format island.glass-tint island.motion-preset island.island-monitor'),
+        ('Corners of the screen', ' '.join(f'island.corner-{k}' for k in ('ai', 'own', 'event', 'network', 'processor', 'battery', 'date'))),
         ('Opening and hiding', 'island.hover-delay island.auto-hide island.auto-hide-delay island.fullscreen-reveal'),
         ('Pages', 'island.hidden-pages island.app-usage island.devices-page island.niro-device-page island.world-clocks '
          'island.lyrics-online island.clipboard-history'),
@@ -233,6 +234,9 @@ HELP = {
     'island.call-activity': 'With mute, and a way back to the call.',
     'niro.notification-hub': 'Counts who sent what, never the title or the text, and only in memory.',
     'island.open-size': '600 pixels wide, or 720 with taller pages.',
+    'island.corner-ai': 'How full each plan is, or the money left.',
+    'island.corner-own': 'What a program of yours prints, at ~/.config/niro-control/corner.',
+    'island.corner-event': 'With a time, within a week. Hidden while you share the screen.',
     'island.clock-date': 'Like "Fri 6", while the island shows the clock alone.',
     'island.clock-format': 'As GNOME\'s own clock, 24 hours, or AM and PM.',
     'island.motion-preset': 'Its springs stay the same. GNOME\'s "reduce animations" turns them all off.',
@@ -463,7 +467,7 @@ for id_, menu, group in places:
     items.append(it)
 
 # ---- checks
-assert len(items) == 244, f'expected 244 items, got {len(items)}'
+assert len(items) == 251, f'expected 251 items, got {len(items)}'
 for i in items:
     assert '&' not in re.sub(r'&\s', '', i['title'] + i['help']) or '&apos;' not in i['title'], i
 

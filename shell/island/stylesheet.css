@@ -416,20 +416,18 @@
 #islandIsland .island-voice-entry:focus:hover { border: 1px solid rgba(255, 255, 255, 0.16) !important; }
 #islandIsland .island-voice-entry StLabel.hint-text { color: rgba(255, 255, 255, 0.46) !important; }
 .island-compact-warning { color: #ff453a; }
-.island-header-mic { padding: 4px; color: rgba(255, 255, 255, 0.55); }
-.island-header-mic:hover { color: #ffffff; }
 
 /* ── Expanded: frame ──────────────────────────────────── */
 
-/* What shows lines up with the pages' 16 px edges, the cards' own: the heading's 10 px and the settings icon's 4 make up the rest. */
-.island-header { padding: 0 12px 0 6px; }
+/* What shows lines up with the pages' 16 px edges: the names' 8 px and the settings icon's 4 make up the rest. */
+.island-header { padding: 0 12px 0 8px; }
 .island-header-clock { spacing: 8px; }
 
-/* Whose page it is, as on its card, and the way back to it. */
-.island-heading { padding: 4px 10px; border-radius: 999px; color: #ffffff; transition-duration: 150ms; }
-.island-heading:hover, .island-heading:focus { background-color: rgba(255, 255, 255, 0.12); }
-.island-heading-box { spacing: 8px; }
-.island-heading-name { font-size: 13px; font-weight: 600; }
+/* The names of the group's pages, the open one lit; the assistant's Ask is one of the same. */
+.island-heading { spacing: 2px; }
+.island-heading-name { font-size: 13px; font-weight: 600; padding: 4px 8px; border-radius: 999px; color: rgba(255, 255, 255, 0.55); transition-duration: 150ms; }
+.island-heading-name:hover, .island-heading-name:focus { color: #ffffff; background-color: rgba(255, 255, 255, 0.12); }
+.island-heading-name:checked { color: #ffffff; }
 .island-header-date { font-size: 13px; color: #ffffff; }
 .island-header-time { font-size: 13px; font-weight: 600; }
 .island-header-time-box { spacing: 3px; }
@@ -1229,8 +1227,9 @@
 #islandIsland.island-translucent .island-chat-time { color: rgba(255, 255, 255, 0.64); }
 #islandIsland.island-translucent .island-voice-action { color: rgba(255, 255, 255, 0.8); }
 #islandIsland.island-translucent .island-voice-action:hover { color: #ffffff; }
-#islandIsland.island-translucent .island-header-mic { color: rgba(255, 255, 255, 0.7); }
-#islandIsland.island-translucent .island-header-mic:hover { color: #ffffff; }
+#islandIsland.island-translucent .island-heading-name { color: rgba(255, 255, 255, 0.7); }
+#islandIsland.island-translucent .island-heading-name:hover, #islandIsland.island-translucent .island-heading-name:focus,
+#islandIsland.island-translucent .island-heading-name:checked { color: #ffffff; }
 #islandIsland.island-translucent .island-header-settings { color: rgba(255, 255, 255, 0.7); }
 #islandIsland.island-translucent .island-header-settings:hover { color: #ffffff; }
 #islandIsland.island-translucent .island-player-modes .island-button { color: rgba(255, 255, 255, 0.8); }
@@ -1907,85 +1906,26 @@
 #islandIsland.island-translucent .island-shelf-remove { background-color: rgba(255, 255, 255, 0.14); }
 #islandIsland.island-translucent .island-shelf-remove:hover { background-color: rgba(255, 255, 255, 0.26); }
 
-/* ── At a glance: one thing's card, and "All" (cards.ts); the circles beside the island (circles.ts) ── */
+/* ── The row of groups (pageStrip.ts); the circles beside the island (circles.ts) ── */
 
-/* The same room on every side of a card. */
-.island-glance { padding: 16px 16px 12px; spacing: 14px; }
-.island-glance-tight { spacing: 6px; }
-.island-glance-own { spacing: 9px; }
-.island-glance-head { height: 18px; border-radius: 8px; color: rgba(255, 255, 255, 0.7); }
-.island-glance-head-box { spacing: 7px; }
-.island-glance-mark { width: 18px; height: 18px; border-radius: 6px; color: #101114; }
-.island-glance-source { font-size: 12px; font-weight: 600; }
-.island-glance-note { font-size: 12px; font-weight: 500; color: rgba(255, 255, 255, 0.55); font-feature-settings: "tnum"; }
-.island-glance-more { color: rgba(255, 255, 255, 0.46); }
-.island-glance-head:hover, .island-glance-head:hover .island-glance-more, .island-glance-head:focus { color: #ffffff; }
-.island-glance-middle { spacing: 12px; height: 38px; }
-.island-glance-text { spacing: 1px; }
-.island-glance-title { font-size: 15px; font-weight: 600; letter-spacing: -0.2px; }
-.island-glance-sub { font-size: 12px; color: rgba(255, 255, 255, 0.55); font-feature-settings: "tnum"; }
-.island-glance-value { font-size: 30px; font-weight: 600; letter-spacing: -0.9px; font-feature-settings: "tnum"; }
-.island-glance-line { height: 4px; border-radius: 2px; background-color: rgba(255, 255, 255, 0.18); margin: 3px 0; }
-.island-glance-line-part { border-radius: 2px; }
-.island-glance-foot { spacing: 8px; height: 28px; }
-.island-glance-foot-text { font-size: 12px; color: rgba(255, 255, 255, 0.55); font-feature-settings: "tnum"; }
-.island-glance-buttons { spacing: 6px; }
-.island-glance-button { height: 28px; padding: 0 13px; font-size: 12px; font-weight: 600; color: #ffffff; background-color: rgba(255, 255, 255, 0.14); }
-.island-glance-button:hover { background-color: rgba(255, 255, 255, 0.22); }
-.island-glance-button:active { background-color: rgba(255, 255, 255, 0.3); }
-.island-glance-round { width: 28px; padding: 0; }
-#islandIsland .island-glance-main { color: #000000; background-color: #ffffff; }
-#islandIsland .island-glance-main:hover, #islandIsland .island-glance-main:focus { color: #000000; background-color: rgba(255, 255, 255, 0.86); }
-#islandIsland .island-glance-main:active { background-color: rgba(255, 255, 255, 0.72); }
-#islandIsland .island-glance-lit { background-color: #E8472B; }
-.island-glance-unit { font-size: 12px; font-weight: 500; color: rgba(255, 255, 255, 0.7); padding: 7px 0 0 3px; }
-.island-glance-legend { spacing: 14px; }
-.island-glance-legend-item { spacing: 6px; }
-.island-glance-dot { width: 6px; height: 6px; border-radius: 3px; }
-.island-glance-seek { height: 10px; }
-
-.island-glance-week { height: 48px; }
-.island-glance-day { height: 48px; border-radius: 12px; color: #ffffff; }
-.island-glance-day:hover { background-color: rgba(255, 255, 255, 0.1); }
-.island-glance-day-name { font-size: 12px; color: rgba(255, 255, 255, 0.55); padding-top: 5px; }
-.island-glance-day-number { font-size: 13px; font-weight: 600; }
-.island-glance-day-dot { width: 4px; height: 4px; border-radius: 2px; margin-top: 1px; background-color: #E8472B; }
-#islandIsland .island-glance-day:checked { background-color: #E8472B; }
-.island-glance-day:checked .island-glance-day-name { color: #ffffff; }
-.island-glance-day:checked .island-glance-day-dot { background-color: #ffffff; }
-
-.island-glance-toggle-box { spacing: 4px; }
-.island-glance-toggle { width: 36px; height: 36px; border-radius: 18px; color: #ffffff; background-color: rgba(255, 255, 255, 0.14); transition-duration: 150ms; }
-.island-glance-toggle:hover { background-color: rgba(255, 255, 255, 0.22); }
-#islandIsland .island-glance-toggle:checked { background-color: #E8472B; }
-.island-glance-toggle-name { font-size: 12px; color: rgba(255, 255, 255, 0.7); }
-.island-glance-sliders { spacing: 8px; height: 20px; margin-top: 2px; }
-.island-glance-slider-icon { color: rgba(255, 255, 255, 0.7); }
-
-.island-glance-columns { spacing: 18px; height: 48px; }
-.island-glance-column { spacing: 5px; }
-.island-glance-number { font-size: 22px; font-weight: 600; letter-spacing: -0.4px; font-feature-settings: "tnum"; }
-.island-glance-rows { spacing: 12px; }
-.island-glance-row { spacing: 4px; }
-.island-glance-row-text { spacing: 8px; }
-.island-glance-row-name { font-size: 13px; font-weight: 600; font-feature-settings: "tnum"; }
-.island-glance-people { spacing: 12px; height: 48px; }
-.island-glance-person { spacing: 9px; }
-.island-glance-letter { width: 32px; height: 32px; border-radius: 16px; font-size: 13px; font-weight: 600; }
-
-/* The row of every page: 32 high (3 + 26 + 3), as far in as what is above it. */
-.island-strip { height: 26px; margin: 0 16px 16px; }
-.island-strip-below { margin-top: 12px; }
+/* 32 high (3 + 26 + 3), as far in as what is above it. */
+.island-strip { height: 26px; margin: 12px 16px 16px; }
+.island-strip-item { spacing: 6px; }
+.island-strip-name { font-size: 12px; font-weight: 600; }
 .island-strip .island-segment { padding: 0; }
 .island-strip-news { width: 5px; height: 5px; border-radius: 3px; background-color: #E8472B; }
 
+/* The corners of the screen (corners.ts): on the wallpaper itself, so a shadow makes them read on a light one. */
+.island-corner-item { padding: 0 6px; margin: 4px 0; border-radius: 999px; transition-duration: 150ms; }
+.island-corner-item:hover, .island-corner-item:focus { background-color: rgba(255, 255, 255, 0.16); }
+.island-corner-parts { spacing: 12px; }
+.island-corner-part { spacing: 6px; color: #ffffff; icon-shadow: 0 0 4px rgba(0, 0, 0, 0.75); text-shadow: 0 0 4px rgba(0, 0, 0, 0.75); }
+.island-corner-part.warn { color: #ff9f0a; }
+.island-corner-part.bad { color: #ff6961; }
+.island-corner-part.quiet { color: rgba(255, 255, 255, 0.6); }
+.island-corner-text { font-size: 13px; font-weight: 600; max-width: 220px; }
+.island-corner-detail { font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, 0.85); }
 .island-circle { border-radius: 999px; color: #ffffff; background-color: #000000; transition-duration: 150ms; }
 .island-circle:hover, .island-circle:focus { background-color: #2c2c2e; }
 #islandIsland.island-translucent .island-circle { background-color: rgba(31, 33, 38, 0.3); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1); }
 #islandIsland.island-translucent .island-circle:hover, #islandIsland.island-translucent .island-circle:focus { background-color: rgba(255, 255, 255, 0.16); }
-#islandIsland.island-translucent .island-glance-sub,
-#islandIsland.island-translucent .island-glance-note,
-#islandIsland.island-translucent .island-glance-day-name,
-#islandIsland.island-translucent .island-glance-foot-text { color: rgba(255, 255, 255, 0.7); }
-#islandIsland.island-translucent .island-glance-day:checked .island-glance-day-name { color: #ffffff; }
-#islandIsland.island-translucent .island-glance-more { color: rgba(255, 255, 255, 0.64); }

@@ -141,10 +141,22 @@ window.niro-window:not(.maximized):not(.fullscreen):not(.tiled), window.niro-win
 .niro-window flowboxchild { padding: 0; }
 .niro-window preferencesgroup > box > box.header { min-height: 0; margin: 0; }
 .niro-window preferencesgroup > box { border-spacing: 12px; }
-/* a bare pictogram does not make a heading's line higher, and at the end of a line it stands on the edge the others stand on */
-.niro-head > button.niro-quiet { margin: -7px -6px -7px 0; }
+/* a bare pictogram at the end of a line stands on the edge the others stand on */
  .niro-window row button.niro-quiet:last-child, .niro-window row menubutton.niro-quiet:last-child, .niro-window row.entry button.flat:last-child, .niro-window row.entry > box.header > .editable-area:last-child { margin-right: -6px; }
 .niro-heading, .niro-window preferencesgroup .heading.h4 { font-size: 12px; font-weight: 600; color: @niro_text_2; }
+/* the list of pages, and a group of settings that opens in place: its name, what it holds, its rows */
+.niro-sidebar { background-color: @niro_sidebar; }
+.niro-window .sidebar-pane { background: none; }
+.niro-window overlay-split-view > .background { background-color: ${dark ? '#1E1F25' : '#CFD1DA'}; }   /* (over the page, in a narrow window) */
+.niro-window .niro-nav > button { background: none; border-radius: 9px; min-height: 32px; padding: 0 12px; font-size: 13px; font-weight: 500; }
+.niro-window .niro-nav > button:hover { background-color: @niro_hover; }
+.niro-window .niro-nav > button:checked { background-color: #FFFFFF; color: #17181D; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); }
+.niro-fold { background-color: @niro_group; border-radius: 12px; }
+.niro-window .niro-fold .boxed-list { background: none; }
+.niro-window button.niro-fold-head { background: none; border-radius: 12px; min-height: 44px; }
+.niro-window button.niro-fold-head:hover { background-color: @niro_hover; }
+.niro-fold-name { font-size: 13px; font-weight: 600; }
+.niro-window .niro-fold-head .dim-label { font-weight: 400; }
 /* the desktop in small */
 .niro-desk { border-radius: 12px; background: linear-gradient(120deg, #23676C, #6B5A3C 55%, #B5452B); }
 .niro-part-name { font-size: 12px; font-weight: 600; color: #17181D; background-color: #FFFFFF; border-radius: 999px; padding: 4px 11px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); }

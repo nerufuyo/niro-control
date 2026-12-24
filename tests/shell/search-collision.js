@@ -34,7 +34,7 @@ global.__searchCollision = 'running';
     if (!isl) { global.__searchCollision = JSON.stringify(out); return; }
     const settleIsland = async () => { await sleep(1300); };
     const collapse = async () => { C().collapse(); await settleIsland(); };
-    // (a page in full: the card it opens as ends above Search, so there is nothing to stay clear of)
+    // (a page tall enough to reach Search)
     const expand = async () => { C().expand('controls'); await settleIsland(); };
     const gap = (s) => ext(s._box).y - ext(isl).b;
     const detail = () => { const s = S(), b = ext(s._box), i = ext(isl); return 'monitor ' + monW + 'x' + monH + ' scale ' + scale + ' island bottom ' + i.b.toFixed(1) + ' search top ' + b.y.toFixed(1) + ' default ' + s._defaultY + ' dodge ' + s._motion.dodge.value.toFixed(2); };

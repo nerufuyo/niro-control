@@ -27,10 +27,10 @@ S="Main.extensionManager.lookup(\"search@niro.local\").stateObj"; C="Main.extens
 gjs -m commercial/capture/fake-player.js "$ROOT/commercial/assets/album.png" > /dev/null 2>&1 & MP=$!; sleep 2
 gdbus call --session --dest org.mpris.MediaPlayer2.niro_demo --object-path /org/mpris/MediaPlayer2 --method org.mpris.MediaPlayer2.Player.Play > /dev/null 2>&1
 gdbus call --session --dest org.niro.island.Daemon --object-path /org/niro/island/Daemon --method org.niro.island.Pomodoro1.Start > /dev/null 2>&1; sleep 2
-ev "$C.expand(\"music\", {card: true}); 1" > /dev/null; sleep 1; shot island-active; ev "$C.collapse(); 1" > /dev/null; sleep 1
+ev "$C.expand(\"music\"); 1" > /dev/null; sleep 1; shot island-active; ev "$C.collapse(); 1" > /dev/null; sleep 1
 ev "$S._open(); 1" > /dev/null; shot search-open; ev "$S._close(); 1" > /dev/null
 kill $MP; sleep 1
-for page in home profiles look-all island dock; do panel $page; shot panel-${page%-all}; unpanel; done
+for page in start home profiles look-all island about dock; do panel $page; shot panel-${page%-all}; unpanel; done
 panel home
 for q in "dock position" "2*pi+17" "profile"; do case "$q" in dock*) n=settings;; 2*) n=calculator;; *) n=profiles;; esac
   ev "$S._open(); $S._entry.set_text(\"$q\"); 1" > /dev/null; sleep 1; shot search-$n; ev "$S._close(); 1" > /dev/null; sleep 0.5

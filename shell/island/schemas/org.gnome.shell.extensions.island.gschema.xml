@@ -64,6 +64,46 @@
       <summary>Circles beside the island</summary>
       <description>What runs besides the thing the island shows (music, a timer, a call) gets a circle of its own beside it: two, one a side; one, on the right; or none, the second then shows inside the island.</description>
     </key>
+    <key name="corner-ai" type="b">
+      <default>true</default>
+      <summary>AI plans</summary>
+      <description>How full each AI plan is you are signed in to: its fullest limit, or for DeepSeek the money left. Orange and red as &quot;Warn at&quot; and &quot;Critical at&quot; say.</description>
+    </key>
+    <key name="corner-own" type="b">
+      <default>true</default>
+      <summary>Your own line</summary>
+      <description>What a program of yours prints: put any executable file at ~/.config/niro-control/corner. It runs every half minute, and its first line is shown. JSON does more: {&quot;text&quot;: &quot;Jobs&quot;, &quot;detail&quot;: &quot;3 left&quot;, &quot;icon&quot;: &quot;mail-send-symbolic&quot;, &quot;tone&quot;: &quot;warn&quot;, &quot;open&quot;: &quot;https://…&quot;}. Hidden while the screen is shared.</description>
+    </key>
+    <key name="corner-event" type="b">
+      <default>true</default>
+      <summary>The next event</summary>
+      <description>The next event or reminder with a time, within a week. Hidden while the screen is shared.</description>
+    </key>
+    <key name="corner-network" type="b">
+      <default>true</default>
+      <summary>Network speed</summary>
+      <description>What comes in and goes out each second.</description>
+    </key>
+    <key name="corner-processor" type="b">
+      <default>true</default>
+      <summary>Processor</summary>
+      <description>How busy it is, and how warm.</description>
+    </key>
+    <key name="corner-battery" type="b">
+      <default>true</default>
+      <summary>Battery</summary>
+      <description>Its level, on a laptop.</description>
+    </key>
+    <key name="corner-date" type="b">
+      <default>true</default>
+      <summary>The date</summary>
+      <description>The weekday, the day and the month.</description>
+    </key>
+    <key name="welcomed" type="b">
+      <default>false</default>
+      <summary>Internal: Niro Control has opened by itself once</summary>
+      <description>The first time Niro runs, the control panel opens on its first page, which says what is where.</description>
+    </key>
     <key name="clock-date" type="b">
       <default>false</default>
       <summary>The day beside the closed island's clock</summary>

@@ -53,6 +53,13 @@ Island,Size and clock,The island's clock,select,System / 24h / 12h,system,"As GN
 Island,Size and clock,Glass tint,slider,0–100,0,"With the Glass look: how dark the glass is, from 0 (clear, what is behind shows through) to 100 (dark frosted glass).",glass-tint,island.glass-tint
 Island,Size and clock,How fast the island's fades and slides run,select,Default / Off / Minimal / Smooth / Dynamic / Cinematic,default,"Its springs stay the same. GNOME's ""reduce animations"" turns them all off.",motion-preset,island.motion-preset
 Island,Size and clock,Display the island is on,select,Primary / Active / All,primary,"The main one, the one you are using, or all of them.",island-monitor,island.island-monitor
+Island,Corners of the screen,AI plans,switch,,true,"How full each plan is, or the money left.",corner-ai,island.corner-ai
+Island,Corners of the screen,Your own line,switch,,true,"What a program of yours prints, at ~/.config/niro-control/corner.",corner-own,island.corner-own
+Island,Corners of the screen,The next event,switch,,true,"With a time, within a week. Hidden while you share the screen.",corner-event,island.corner-event
+Island,Corners of the screen,Network speed,switch,,true,What comes in and goes out each second.,corner-network,island.corner-network
+Island,Corners of the screen,Processor,switch,,true,"How busy it is, and how warm.",corner-processor,island.corner-processor
+Island,Corners of the screen,Battery,switch,,true,"Its level, on a laptop.",corner-battery,island.corner-battery
+Island,Corners of the screen,The date,switch,,true,"The weekday, the day and the month.",corner-date,island.corner-date
 Island,Opening and hiding,"How long the pointer rests before the island opens, in milliseconds",stepper,60–1000,120,,hover-delay,island.hover-delay
 Island,Opening and hiding,Auto-hide the closed island,select,Off / Always / Top bar / Windows,off,"Alerts still show while it is hidden, and pointing at its place brings it back.",auto-hide,island.auto-hide
 Island,Opening and hiding,"How long the closed island waits before hiding, in seconds",stepper,1–60,3,,auto-hide-delay,island.auto-hide-delay

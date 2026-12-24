@@ -53,10 +53,6 @@ test('the sixteen pages of before open where their content is now', () => {
     for (const id of PAGE_IDS) assert.ok(placeOf(id), id);
 });
 
-test('a tool with a group stands in one the part has', () => {
-    for (const t of TOOLS.filter(t => t.group)) assert.ok(CATALOG.some(i => i.menu === t.menu && i.group === t.group), `${t.id} in ${t.group}`);
-});
-
 test('the links of Search: every page it may ask for is one the panel has, and every menu of its index has a page', () => {
     const pages = JSON.parse(/export const PAGES = (\[[^\]]*\])/.exec(read('shell/search/actions.ts'))[1].replaceAll("'", '"'));
     for (const p of pages) assert.ok(placeOf(p), p);
@@ -77,7 +73,7 @@ test('a link to a setting by the title it had still finds it, first', () => {
 
 test('the names of the pages of before are found by the search', () => {
     for (const [word, id] of [['Appearance Studio', 'studio'], ['Compatibility', 'compat'], ['Notifications', 'notifications'], ['Tiling', 'tiling'], ['Niro Flow', 'flow'], ['Profiles', 'profiles'],
-        ['Backup', 'backup'], ['Permissions', 'permissions'], ['Connectivity', 'connectivity'], ['About', 'about']])
+        ['Backup', 'backup'], ['Permissions', 'permissions'], ['Connectivity', 'connectivity'], ['About', 'about'], ['Welcome', 'start'], ['Update', 'about']])
         assert.ok(searchTools(word).some(t => t.id === id), word);
     assert.deepEqual(searchTools(''), []);
 });

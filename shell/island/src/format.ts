@@ -63,6 +63,14 @@ export function shortDate(dateTime = GLib.DateTime.new_now_local()) {
     return dateTime.format('%a %-d');
 }
 
+/** When something at `ms` is, in a word or two: "20:00", "Tomorrow 09:00", "Mon 09:00". */
+export function whenShort(ms, now = GLib.DateTime.new_now_local()) {
+    const at = GLib.DateTime.new_from_unix_local(Math.floor(ms / 1000));
+    const days = date => Math.floor(Date.UTC(date.get_year(), date.get_month() - 1, date.get_day_of_month()) / 86400000);
+    const ahead = days(at) - days(now);
+    return `${ahead <= 0 ? '' : ahead === 1 ? 'Tomorrow ' : at.format('%a ')}${timeOfDay(at)}`;
+}
+
 /** Formats a duration as "3:07" or "1:02:07". */
 export function duration(ms) {
     const total = Math.max(0, Math.round(ms / 1000));

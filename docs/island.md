@@ -174,7 +174,8 @@ bar that leaves your windows uncovered.
 | Swipe up or down on an alert (touchpad) | Put it away, or open it |
 | Right-click the notch | Put an alert away; else bring the call, or the music player, to the front |
 | Super+V | Open the Calendar page (or the clipboard history, search ready, Enter pastes: Settings → Island → Shortcuts) |
-| Ctrl+Tab, Ctrl+1–9 | In the island opened from the keyboard: the next page, or the first to ninth tab |
+| Ctrl+Tab, Ctrl+1–6 | In the island opened from the keyboard: the next page, or the first to sixth group |
+| Click something in a corner of the screen | Open the island on the page about it (AI plans, the next event, network, processor, battery, date) |
 | Your own shortcut for a page | Open the island on that page from anywhere (Settings → Island → Shortcuts) |
 | Drag a file towards the notch | Open the files tray to drop it |
 | Super+I | Ask the voice assistant; press again to finish speaking, or after an answer to ask more. Start typing (or click the keyboard) to type the request instead |
@@ -232,8 +233,7 @@ Click the gear right of the clock in the open island (or Island's gear in the
 - **AI Usage:** on or off, which plans to show, and when to warn; and
   under **AI Agents**, a switch for each of Claude Code and Codex that is
   installed (on by default; none listed when neither is).
-- **About:** the version and whether it is up to date (with how to update,
-  and the switch for asking GitHub every six hours), help, a bug report to copy
+- **About:** the version, a link to the updates (in Niro Control → About), help, a bug report to copy
   (`island-daemon --report`), and resetting every setting.
 
 ## Voice assistant
@@ -557,9 +557,9 @@ for more details.
 
 The bundled [Inter](https://rsms.me/inter/) typeface (`data/fonts`) is under
 the [SIL Open Font License 1.1](data/fonts/Inter-LICENSE.txt). Lyrics come
-from [LRCLIB](https://lrclib.net). The Claude and OpenAI logos on the AI usage page
+from [LRCLIB](https://lrclib.net). The Claude, OpenAI and DeepSeek logos on the AI usage page
 come from [Simple Icons](https://simpleicons.org) (CC0); they are trademarks of
-Anthropic and OpenAI, shown only to name their plans. The assistant's face
+Anthropic, OpenAI and DeepSeek, shown only to name their plans. The assistant's face
 takes its expressions from [bloub](https://github.com/jeremy-prt/bloub) by
 Jérémy Perret, under the MIT License
 ([notice](gnome-extension/NOTICE-bloub.txt)). The calendar icon takes its shape

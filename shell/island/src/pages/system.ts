@@ -9,6 +9,7 @@ import GObject from 'gi://GObject';
 import St from 'gi://St';
 
 import {VERTICAL} from '../compat.js';
+import {cpuLoad, cpuTimes, netTotals} from '../cornerRules.js';
 import {celsius, findCpuTempPath, findGpu, readText} from '../sensors.js';
 import {label} from '../widgets.js';
 import {Page} from './page.js';
@@ -144,22 +145,13 @@ class SystemPage extends Page {
     }
 
     _sampleCpu() {
-        const line = readText('/proc/stat').split('\n', 1)[0].trim().split(/\s+/).slice(1).map(Number);
-        if (line.length < 5)
+        const now = cpuTimes(readText('/proc/stat')), usage = cpuLoad(this._cpuPrev, now);
+        this._cpuPrev = now;
+        if (usage === null)
             return;
-        const idle = line[3] + (line[4] ?? 0);
-        const total = line.reduce((a, b) => a + b, 0);
-        if (this._cpuPrev) {
-            const dTotal = total - this._cpuPrev.total;
-            const dIdle = idle - this._cpuPrev.idle;
-            if (dTotal > 0) {
-                const usage = 1 - dIdle / dTotal;
-                show(this._cells.cpu, Math.round(usage * 100), '%');
-                this._cells.cpu.meter.share = usage;
-                this._cells.cpu.detail.text = this._threads ? `${this._threads} threads` : 'Processor';
-            }
-        }
-        this._cpuPrev = {total, idle};
+        show(this._cells.cpu, Math.round(usage * 100), '%');
+        this._cells.cpu.meter.share = usage;
+        this._cells.cpu.detail.text = this._threads ? `${this._threads} threads` : 'Processor';
     }
 
     _sampleMemory() {
@@ -222,15 +214,7 @@ class SystemPage extends Page {
     }
 
     _sampleNet() {
-        let rx = 0, tx = 0;
-        for (const row of readText('/proc/net/dev').split('\n').slice(2)) {
-            const [name, rest] = row.split(':');
-            if (!rest || name.trim() === 'lo')
-                continue;
-            const f = rest.trim().split(/\s+/).map(Number);
-            rx += f[0] || 0;
-            tx += f[8] || 0;
-        }
+        const {rx, tx} = netTotals(readText('/proc/net/dev'));
         const now = GLib.get_monotonic_time() / 1e6;
         if (this._netPrev) {
             const dt = now - this._netPrev.time;

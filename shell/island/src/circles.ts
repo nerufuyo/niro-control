@@ -10,7 +10,7 @@ import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 
-import {TILES} from './cardRules.js';
+import {TILES} from './pageRules.js';
 import {px} from './compat.js';
 import {GlassBackdrop} from './glass.js';
 import {dur, motionOn} from './motion.js';

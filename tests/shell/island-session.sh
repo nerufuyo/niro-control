@@ -69,6 +69,7 @@ cleanup() { for p in $(cat "$WORK/pids" 2>/dev/null); do kill "$p" 2>/dev/null; 
 trap cleanup EXIT
 # Hermetic: every location the shell or the daemon may write is under $WORK, set on the environment of the bus itself.
 export HOME="$WORK/home" XDG_CONFIG_HOME="$WORK/config" XDG_CACHE_HOME="$WORK/cache" XDG_DATA_HOME="$WORK/data" XDG_STATE_HOME="$WORK/state"
+unset CODEX_HOME CLAUDE_CONFIG_DIR DEEPSEEK_API_KEY   # they point past the empty HOME, at the real AI accounts
 export XDG_RUNTIME_DIR="$WORK/run" GSETTINGS_BACKEND=keyfile NIRO_RESTORE_MARKER="$WORK/state/restored" LC_ALL=C.UTF-8
 timeout "${SESSION_TIMEOUT:-420}" dbus-run-session -- bash "$0" --inner 2>&1 | grep -vE "dbus-daemon|island_daemon|Gdk-Message|Gtk-WARNING|portal|goa-|evolution|fusermount|fuse|keyring|SSH_AUTH|discover_other|^$"
 echo "out: $OUT"
