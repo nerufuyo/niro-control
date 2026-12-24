@@ -1,5 +1,5 @@
 // The daily update the rpm ships: a timer that is installed but off, a helper that turns it on and off through pkexec, and the polkit
-// action that names exactly that helper. Settings offers the switch only where the helper is.
+// action that names exactly that helper. The panel offers the switch only where the helper is.
 import assert from 'node:assert/strict';
 import {readFileSync, statSync} from 'node:fs';
 import {test} from 'node:test';
@@ -39,19 +39,19 @@ test('"Update now" runs the same one-package script, through its own polkit acti
     const policy = read('data/auto-update/org.niro.control.auto-update.policy');
     assert.match(policy, /<action id="org\.niro\.control\.update-now">/);
     assert.match(policy, /exec\.path">\/usr\/libexec\/niro-control\/auto-update</);
-    const prefs = read('shell/island/prefs.ts');
-    assert.match(prefs, /'pkexec', UPDATE_SCRIPT/);
-    assert.match(prefs, /UPDATE_SCRIPT = '\/usr\/libexec\/niro-control\/auto-update'/);
+    const shared = read('shell/shared/update.js');
+    assert.match(shared, /'pkexec', UPDATE_SCRIPT\]/);
+    assert.match(shared, /UPDATE_SCRIPT = '\/usr\/libexec\/niro-control\/auto-update'/);
 });
 
-test('the rpm carries all of it, and Settings uses the helper through pkexec', () => {
+test('the rpm carries all of it, and the panel uses the helper through pkexec', () => {
     const spec = read('packaging/rpm/niro-control.spec');
     for (const path of ['niro-control-update.service', 'niro-control-update.timer', '%{_prefix}/libexec/niro-control', 'org.niro.control.auto-update.policy'])
         assert.ok(spec.includes(path), `the spec lacks ${path}`);
     const build = read('packaging/build-rpm.sh');
     for (const name of ['auto-update', 'auto-update-switch', 'org.niro.control.auto-update.policy'])
         assert.ok(build.includes(name), `build-rpm.sh does not stage ${name}`);
-    const prefs = read('shell/island/prefs.ts');
-    assert.match(prefs, /'pkexec', AUTO_SWITCH/);
-    assert.match(prefs, /AUTO_SWITCH = '\/usr\/libexec\/niro-control\/auto-update-switch'/);
+    const panel = read('control/src/updates.ts');
+    assert.match(panel, /'pkexec', AUTO_SWITCH/);
+    assert.match(panel, /AUTO_SWITCH = '\/usr\/libexec\/niro-control\/auto-update-switch'/);
 });

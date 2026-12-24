@@ -134,7 +134,7 @@ export function worst(health) {
     return row ? {text: row.id === 'recovery' || row.id === 'restart' ? `${row.detail}.`.replace(/\.\.$/, '.') : `${row.title}: ${row.detail}`, action: row.action ?? {kind: 'go', page: 'about', label: 'Details'}} : null;
 }
 
-/** About: the version, how much detail the panel shows, what needs attention and the parts that are installed. Built when it is first opened. */
+/** About: the version, its updates, how much detail the panel shows, what needs attention and the parts that are installed. Built when it is first opened. */
 export function aboutPage(model, ctx, profilesApi) {
     const body = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 18});
     const widget = page(body);
@@ -160,6 +160,9 @@ export function aboutPage(model, ctx, profilesApi) {
         add(top, d.config.differing ? `${plural(d.config.differing, 'setting')} changed` : 'Nothing is changed', d.config.differing ? 'Not as they came' : 'Every setting is as it came',
             d.config.differing ? button('Show them', () => ctx.list(null, '', true)) : null);
         body.append(top);
+
+        ctx.updates.widget.get_parent()?.remove(ctx.updates.widget);
+        body.append(ctx.updates.widget);
 
         // one row per thing that can go wrong, with the way to fix it
         const hg = new Adw.PreferencesGroup({title: 'Health', description: summary(d.health)});

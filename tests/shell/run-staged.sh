@@ -15,6 +15,8 @@ mkdir -p "$STATE/data"; export XDG_DATA_HOME="$STATE/data" NIRO_TEST_ISOLATED=1
 mkdir -m 700 "$STATE/run"; export XDG_RUNTIME_DIR="$STATE/run"
 # Nor may their daemon link the phones paired for real (~/.config/niro-control/phone) and show their notifications.
 mkdir -p "$STATE/config"; export XDG_CONFIG_HOME="$STATE/config"
+# Nor read the real AI accounts: these point past an empty HOME, and a picture would show their real usage.
+unset CODEX_HOME CLAUDE_CONFIG_DIR DEEPSEEK_API_KEY
 export PATH="$P/bin:$PATH"
 export NIRO_BUILTIN_DIR="$P/share/niro-control/profiles"
 export NIRO_EXT_ROOT="$P/share/gnome-shell/extensions" XDG_DATA_DIRS="$P/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"

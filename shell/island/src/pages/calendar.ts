@@ -639,6 +639,17 @@ export const CalendarPage = GObject.registerClass({
         return events.sort((a, b) => (b.allDay - a.allDay) || (a.start - b.start));
     }
 
+    /** The next event with a time that is not over yet, today or in the `days` after; null for none. */
+    nextTimed(days) {
+        const now = new Date();
+        for (let ahead = 0; ahead <= days; ahead++) {
+            const next = this._eventsOn(addDays(startOfDay(now), ahead)).find(event => !event.allDay && !event.pending && (event.end ?? event.start) > now);
+            if (next)
+                return next;
+        }
+        return null;
+    }
+
     /** The days of the month shown that have events, as day numbers. */
     _busyDays() {
         const begin = this._month;
@@ -1059,12 +1070,6 @@ export const CalendarPage = GObject.registerClass({
             this._month = new Date(day.getFullYear(), day.getMonth(), 1);
         this._requestRange();
         this._refresh();
-    }
-
-    /** The new event's field, ready to be typed in. */
-    _focusNew() {
-        this.emit('request-keyboard', true);
-        this._entry.grab_key_focus();
     }
 
     /** The month before (-1) or after (1). */

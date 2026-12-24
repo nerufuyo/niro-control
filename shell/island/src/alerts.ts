@@ -733,16 +733,30 @@ export function agentRefused(provider, reason) {
     };
 }
 
-/** A newer Island is out; `open` shows Settings' Update. `packaged`: installed system-wide (.deb, .rpm, AUR). */
-export function update(version, open, packaged = false) {
+/** A newer Niro Control is out; `install` updates it, or shows how where this computer can't by itself. */
+export function update(version, install, byItself) {
     return {
         key: 'update',
         icon: 'software-update-available-symbolic',
         motion: 'bounce',
-        title: `Island ${version} is out`,
-        subtitle: packaged ? 'Update its package to get it' : 'Download it from GitHub; your things stay',
+        title: `Niro Control ${version} is out`,
+        subtitle: byItself ? 'It asks for your password' : 'See how to get it',
         tone: 'good',
-        action: {label: 'Update', callback: open},
+        action: {label: 'Update', callback: install},
+        duration: REMINDER_DURATION,
+    };
+}
+
+/** It is installed: GNOME Shell loads it at the next login. */
+export function updated(version, logOut) {
+    return {
+        key: 'update',
+        icon: 'object-select-symbolic',
+        motion: 'bounce',
+        title: `Niro Control ${version} is installed`,
+        subtitle: 'Log out and back in to finish',
+        tone: 'good',
+        action: {label: 'Log out', callback: logOut},
         duration: REMINDER_DURATION,
     };
 }

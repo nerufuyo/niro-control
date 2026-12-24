@@ -1,17 +1,20 @@
 // @ts-nocheck: GTK / libadwaita are untyped here
 // The window of Niro Control: the one control panel for the look of the desktop. Runs under `gjs -m`.
-// Two rows stay on every page: the five parts of the desktop on top, the pages that belong to no part at the foot. Each is one click away
-// from anywhere, and a part shows all of its settings at once. The header keeps the search and Undo in reach.
+// One list at the left stays on every page: Start here, the five parts of the desktop, then the pages that belong to no part. Each is one click
+// away from anywhere. A narrow window (half of a laptop's screen) keeps the list behind a button. The header has the search and Undo in reach.
 import Adw from 'gi://Adw?version=1';
 import Gdk from 'gi://Gdk?version=4.0';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import GObject from 'gi://GObject';
 import Gtk from 'gi://Gtk?version=4.0';
 
 import {CATALOG} from './catalog.js';
 import {settingsSearch} from './components.js';
 import {listPage} from './listPage.js';
 import {searchItems} from './logic.js';
+import {startPage} from './startPage.js';
+import {updates} from './updates.js';
 import {PAGE_IDS, PARTS, placeOf, TOOLS} from './pageMap.js';
 import {Model, page} from './pages.js';
 import {detectPreset, effective, PRESET_KEYS, PRESETS} from './appearance.js';
@@ -69,8 +72,7 @@ export function buildWindow(app) {
     Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_USER + 50);
 
     const overlay = new Adw.ToastOverlay();
-    const window = new Adw.ApplicationWindow({application: app, title: 'Niro Control', default_width: 620, default_height: 600, css_classes: ['niro-window']});
-    // the row of tools at the foot needs 612 px (Adwaita Sans 11): a narrower window cuts it off on the right
+    const window = new Adw.ApplicationWindow({application: app, title: 'Niro Control', default_width: 860, default_height: 620, css_classes: ['niro-window']});
     window.set_size_request(620, 438);
     const size = (GLib.getenv('NIRO_SIZE') ?? '').match(/^(\d+)x(\d+)$/); // to look at the panel at another size
     if (size) window.set_default_size(Number(size[1]), Number(size[2]));
@@ -86,6 +88,7 @@ export function buildWindow(app) {
         openLook: () => openList('Look'),
         go: id => select(id),
         list: (menu, query = '', changed = false) => openList(menu, query, changed),
+        group: (menu, group) => { openList(menu); shared.list.reveal(menu, group); },
         together: (title, act) => model.history.together(title, act),
         /** A change made around the model (a profile, a backup), with the way to take it back. */
         undoable: (title, undo) => { const entry = model.history.add(title, undo); return () => takeBack(entry); },
@@ -128,6 +131,8 @@ export function buildWindow(app) {
     const shared = {};
     shared.profiles = profilesPage(model.engine, ctx);
     shared.list = listPage(model, ctx);
+    shared.start = startPage(model, ctx);
+    shared.updates = ctx.updates = updates(model, ctx, stale);
     shared.about = aboutPage(model, ctx, shared.profiles);
     shared.compat = compatPage(model, ctx);
     shared.studio = appearanceStudioPage(model, ctx);
@@ -139,7 +144,7 @@ export function buildWindow(app) {
     shared.connectivity = connectivityPage(ctx);
     shared.ai = {widget: page(aiConnectionsGroup(model, ctx))};
     shared.tiling = {widget: tilingPage(model, ctx)};
-    window.connect('close-request', () => { for (const k of ['studio', 'flow', 'hub', 'backup', 'permissions']) shared[k].dispose(); return false; });
+    window.connect('close-request', () => { for (const k of ['studio', 'flow', 'hub', 'backup', 'permissions']) shared[k].dispose(); shared.updates.monitor.cancel(); return false; });
 
     const content = new Gtk.Stack({hexpand: true, vexpand: true, hhomogeneous: false, vhomogeneous: false, transition_type: Gtk.StackTransitionType.CROSSFADE});
     // reduced motion: GNOME's animations switch also stops the panel's crossfade
@@ -148,21 +153,19 @@ export function buildWindow(app) {
     content.add_named(shared.list.widget, 'list');
     for (const t of TOOLS) content.add_named(shared[t.id].widget, t.id);
 
-    // ---- the two rows that are always there
-    const row = (name, entries) => {
-        const box = new Gtk.Box({css_classes: ['niro-segments'], homogeneous: true, accessible_role: Gtk.AccessibleRole.NAVIGATION});
-        box.update_property([Gtk.AccessibleProperty.LABEL], [name]);
-        const buttons = new Map(entries.map(([id, label, tooltip_text]) => {
-            const b = new Gtk.ToggleButton({label, tooltip_text, name: `open-${id}`});
+    // ---- the list that is always there
+    const nav = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 2, css_classes: ['niro-nav'], margin_start: 16, margin_end: 16, margin_top: 12, margin_bottom: 16, accessible_role: Gtk.AccessibleRole.NAVIGATION});
+    nav.update_property([Gtk.AccessibleProperty.LABEL], ['Pages']);
+    const [start, ...tools] = TOOLS.filter(t => !t.menu).map(t => [t.id, t.label, t.sub]), names = new Map();
+    for (const entries of [[start], PARTS.map((p, i) => [p.id, p.menu, `${p.menu} (Ctrl+${i + 1})`]), tools]) {
+        entries.forEach(([id, label, tooltip_text], i) => {
+            const b = new Gtk.ToggleButton({child: new Gtk.Label({label, xalign: 0}), tooltip_text, name: `open-${id}`, margin_top: !i && id !== start[0] ? 14 : 0});
             b.connect('clicked', () => select(id));
-            box.append(b);
-            return [id, b];
-        }));
-        return {widget: new Adw.Clamp({child: box, maximum_size: 760, tightening_threshold: 760, margin_start: 16, margin_end: 16}), buttons};
-    };
-    const top = row('Parts of the desktop', PARTS.map((p, i) => [p.id, p.menu, `${p.menu} (Ctrl+${i + 1})`]));
-    const foot = row('More than settings', TOOLS.filter(t => !t.menu).map(t => [t.id, t.label, t.sub]));
-    top.widget.set_margin_top(12); foot.widget.set_margin_top(12); foot.widget.set_margin_bottom(16);
+            nav.append(b);
+            names.set(id, b);
+        });
+    }
+    const split = new Adw.OverlaySplitView({min_sidebar_width: 176, max_sidebar_width: 176});
 
     // ---- the line over a tool or a search: back, its name, and what it is or how many it found
     const back = new Gtk.Button({icon_name: 'go-previous-symbolic', css_classes: ['niro-round'], valign: Gtk.Align.CENTER, tooltip_text: 'Back (Esc)'});
@@ -180,18 +183,20 @@ export function buildWindow(app) {
         part = tool ? tool.menu ?? part : at.menu ?? part;
         content.set_visible_child_name(at.tool ?? 'list');
         line.set_margin_bottom(tool ? 8 : 0);   // (the list has its own room above)
-        lineClamp.set_visible(Boolean(tool || query.trim() || !at.menu));
+        lineClamp.set_visible(Boolean(tool || query.trim() || at.changed || !at.menu));
+        back.set_visible(!tool || Boolean(tool.menu));   // (a page with a name at the left needs no way back)
+        changed.set_visible(!tool);
         title.set_label(tool?.title ?? at.menu ?? 'All settings');
         count.set_label(said);
-        for (const [id, b] of top.buttons) b.set_active(PARTS.find(p => p.id === id).menu === (tool ? tool.menu : at.menu));
-        for (const [id, b] of foot.buttons) b.set_active(id === at.tool);
+        for (const [id, b] of names) b.set_active(id === at.tool || (tool ? Boolean(tool.menu) : true) && PARTS.some(p => p.id === id && p.menu === (tool ?? at).menu));
+        if (split.get_collapsed()) split.set_show_sidebar(false);
     };
     const openList = (menu, query = '', changed = false) => {
         at = {menu: menu ?? null, changed}; before = null;
         setQuery(query);
         render();
         // (the button that was pressed may be gone with its page)
-        (lineClamp.get_visible() ? back : top.buttons.get(PARTS.find(p => p.menu === menu).id)).grab_focus();
+        (lineClamp.get_visible() ? back : names.get(PARTS.find(p => p.menu === menu).id)).grab_focus();
     };
     /** Opens a page by any name it ever had, with a search typed in: over that part when it has an answer, else over everything. */
     const select = (id, query = '') => {
@@ -200,7 +205,7 @@ export function buildWindow(app) {
         at = {tool: place.tool}; before = null;
         setQuery('');
         render();
-        (foot.buttons.get(place.tool) ?? back).grab_focus();
+        (names.get(place.tool) ?? back).grab_focus();
     };
     const goBack = () => { const to = before ?? {menu: part}; before = null; setQuery(''); at = to; render(); };
     back.connect('clicked', goBack);
@@ -225,20 +230,42 @@ export function buildWindow(app) {
     model.history.onChange = syncUndo; syncUndo();
 
     // the window buttons (close, minimise, maximise) sit at the left, whatever the system layout says
-    const header = new Adw.HeaderBar({title_widget: search, decoration_layout: 'close,minimize,maximize:', centering_policy: Adw.CenteringPolicy.STRICT});
-    header.pack_end(undo);
+    const layout = {decoration_layout: 'close,minimize,maximize:', centering_policy: Adw.CenteringPolicy.STRICT};
+    const header = new Adw.HeaderBar({title_widget: search, ...layout});
+    const menu = new Gtk.Button({icon_name: 'open-menu-symbolic', css_classes: ['niro-round'], valign: Gtk.Align.CENTER, tooltip_text: 'All pages'});
+    menu.connect('clicked', () => split.set_show_sidebar(true));
+    split.bind_property('collapsed', menu, 'visible', GObject.BindingFlags.SYNC_CREATE);
+    const changed = new Gtk.Box({valign: Gtk.Align.CENTER}); changed.append(shared.list.only);
+    header.pack_start(menu); header.pack_end(undo); header.pack_end(changed);
     const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL});
     const banner = new Adw.Banner({revealed: false, css_classes: ['niro-banner']});
     let onBanner = () => {};
     banner.connect('button-clicked', () => onBanner());
-    [banner, top.widget, lineClamp, content, foot.widget].forEach(w => box.append(w));   // in the page, not a top bar: a banner that wraps would cover the first rows
+    [banner, lineClamp, content].forEach(w => box.append(w));   // in the page, not a top bar: a banner that wraps would cover the first rows
     const view = new Adw.ToolbarView({content: box, css_classes: ['niro-content']}); view.add_top_bar(header);
-    overlay.set_child(view);
+    const side = new Adw.ToolbarView({content: new Gtk.ScrolledWindow({child: nav, hscrollbar_policy: Gtk.PolicyType.NEVER}), css_classes: ['niro-sidebar']});
+    side.add_top_bar(new Adw.HeaderBar({show_title: false, ...layout}));
+    split.set_sidebar(side); split.set_content(view);
+    overlay.set_child(split);
     window.set_content(overlay);
+    const narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse('max-width: 780px'));
+    narrow.add_setter(split, 'collapsed', true);
+    window.add_breakpoint(narrow);
+    // a newer Niro Control: one press installs it. Only when nothing else needs the banner
+    let offering = false;
+    const offerUpdate = () => {
+        const version = shared.updates.waiting();
+        if (offering || !banner.get_revealed()) {
+            offering = Boolean(version);
+            if (version) { banner.set_title(GLib.markup_escape_text(`Niro Control ${version} is out`, -1)); banner.set_button_label('Update'); onBanner = () => { banner.set_revealed(false); shared.updates.install(); }; }
+            banner.set_revealed(offering);
+        }
+    };
+    if (!GLib.getenv('NIRO_NOBANNER')) shared.updates.subscribe(offerUpdate);
     // what needs attention is asked over D-Bus: after the window is there
     if (!GLib.getenv('NIRO_NOBANNER')) GLib.idle_add(GLib.PRIORITY_LOW, () => {
         const bad = worst(homeData(model, stale).health);
-        if (!bad) return GLib.SOURCE_REMOVE;
+        if (!bad) { offerUpdate(); return GLib.SOURCE_REMOVE; }
         banner.set_title(GLib.markup_escape_text(bad.text, -1)); banner.set_button_label(bad.action.label);
         onBanner = () => { banner.set_revealed(false); if (bad.action.kind === 'recover') shared.profiles.recover(); else if (bad.action.kind === 'logout') ctx.logout(); else select(bad.action.page); };
         banner.set_revealed(true);
@@ -261,5 +288,5 @@ export function buildWindow(app) {
     const scheme = GLib.getenv('NIRO_SCHEME'); // light / dark: to look at the other appearance
     if (scheme) Adw.StyleManager.get_default().set_color_scheme(scheme === 'light' ? Adw.ColorScheme.FORCE_LIGHT : Adw.ColorScheme.FORCE_DARK);
     select(GLib.getenv('NIRO_PAGE') ?? 'home', GLib.getenv('NIRO_SEARCH') ?? '');
-    return {window, model, search, select, shared, undo, where: () => at, ensureAll: () => { shared.list.ensureAll(); shared.compat.ensure(); }};
+    return {window, model, search, select, shared, undo, split, where: () => at, ensureAll: () => { shared.list.ensureAll(); shared.compat.ensure(); }};
 }

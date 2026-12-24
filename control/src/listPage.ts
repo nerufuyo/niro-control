@@ -1,6 +1,7 @@
 // @ts-nocheck: GTK / libadwaita are untyped here
-// All the settings: of one part of the desktop, under the desktop in small, or of all five. One list, built a part at a time the first time it is needed; a search, the
-// Changed filter and the part only hide what does not fit, so a row (and what its signals hold) is made once.
+// All the settings: of one part of the desktop, under the desktop in small, or of all five. The most used are in sight; every other group is a
+// card that says what it holds and opens in place. Built a part at a time the first time it is needed; a search, the Changed filter and the part
+// only hide what does not fit (and open what does), so a row (and what its signals hold) is made once.
 import Adw from 'gi://Adw?version=1';
 import Gdk from 'gi://Gdk?version=4.0';
 import Gio from 'gi://Gio';
@@ -53,14 +54,14 @@ export function listPage(model, ctx) {
     const widget = new Gtk.ScrolledWindow({child: new Adw.Clamp({child: body, maximum_size: 760, tightening_threshold: 760}), hscrollbar_policy: Gtk.PolicyType.NEVER, vexpand: true});
     let at = {menu: null, query: '', changed: false};
     const desk = new Desk(model, menu => { if (menu !== at.menu) ctx.list(menu); });
-    const jump = new Chips(), sectionsBox = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 18});
+    const sectionsBox = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 8});
     const nearby = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 12}), near = new Chips();
-    nearby.append(heading('Nearby')); nearby.append(near);
+    nearby.append(heading('In other parts')); nearby.append(near);
     const nothing = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 12, margin_top: 28, margin_bottom: 16});
     const nothingTitle = new Gtk.Label({css_classes: ['niro-title'], wrap: true, justify: Gtk.Justification.CENTER}), nothingText = new Gtk.Label({css_classes: ['dim-label'], wrap: true, justify: Gtk.Justification.CENTER});
     const nothingActions = new Gtk.Box({spacing: 8, halign: Gtk.Align.CENTER});
     [nothingTitle, nothingText, nothingActions].forEach(w => nothing.append(w));
-    [desk, jump, nothing, sectionsBox, nearby].forEach(w => body.append(w));
+    [desk, nothing, sectionsBox, nearby].forEach(w => body.append(w));
 
     const chip = (label, act, name = label) => {
         const b = new Gtk.Button({label});
@@ -80,24 +81,42 @@ export function listPage(model, ctx) {
     const only = new Gtk.ToggleButton({tooltip_text: 'Only what is not as it came', name: 'only-changed'});
     only.connect('clicked', () => ctx.list(at.menu, at.query, !at.changed));
     const recount = () => {
+        for (const s of sections) s.syncReset();
         const n = CATALOG.filter(i => (!at.menu || i.menu === at.menu) && model.changed(i)).length;
         only.set_label(at.changed ? 'Show all' : `Changed  ${n}`);
         only.set_active(Boolean(at.changed));
         only.set_visible(Boolean(n || at.changed));
     };
 
-    // ---- the sections: a group of settings with the pages that belong to it; built when its part is first shown
+    // ---- the sections: a group of settings, a card that opens in place; built when its part is first shown
     const groups = groupsOf(CATALOG), sections = [];
     const add = (menu, group, items, tools) => {
-        const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 12}), head = new Gtk.Box({spacing: 8, css_classes: ['niro-head']}), title = heading(group), list = rows();
-        title.set_hexpand(true); head.append(title);
-        if (items.some(i => !i.managed)) {
-            const reset = new Gtk.Button({icon_name: 'edit-undo-symbolic', css_classes: ['niro-round', 'niro-quiet'], valign: Gtk.Align.CENTER, tooltip_text: `Reset ${group}`});
-            reset.connect('clicked', () => model.confirmReset(group, items));
-            head.append(reset);
-        }
-        box.append(head); box.append(list);
-        const s = {menu, group, box, title, list, items: items.map(item => ({item, row: model.row(item)})), tools: tools.map(tool => ({tool, row: toolRow(tool)}))};
+        const list = rows(), first = group === MOST_USED;
+        const name = new Gtk.Label({css_classes: ['niro-fold-name'], xalign: 0});
+        const holds = new Gtk.Label({label: items.slice(0, 4).map(i => i.label ?? i.title).join(', '), css_classes: ['dim-label'], xalign: 0, hexpand: true, ellipsize: 3});
+        const arrow = new Gtk.Image({icon_name: 'go-next-symbolic'});
+        const line = new Gtk.Box({spacing: 10}); [name, holds, arrow].forEach(w => line.append(w));
+        const fold = new Gtk.Button({child: line, css_classes: ['niro-fold-head'], hexpand: true, name: `fold:${menu}/${group}`});
+        const reset = new Gtk.Button({label: 'Reset', valign: Gtk.Align.CENTER, margin_end: 12, tooltip_text: `Put ${group} back as it came`});
+        reset.connect('clicked', () => model.confirmReset(group, items));
+        const head = new Gtk.Box(); head.append(fold); head.append(reset);
+        const revealer = new Gtk.Revealer({child: list});
+        const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, css_classes: ['niro-fold']}); box.append(head); box.append(revealer);
+        const s = {menu, group, box, list, open: first || !menu, items: items.map(item => ({item, row: model.row(item)})), tools: tools.map(tool => ({tool, row: toolRow(tool)}))};
+        s.syncReset = () => reset.set_visible(revealer.get_reveal_child() && items.some(i => !i.managed && model.changed(i)));
+        /** `found`: under a search or a filter every group that has an answer stands open, with its name as a heading. */
+        s.sync = (found, title) => {
+            const open = found || s.open;
+            head.set_visible(found || !(first && at.menu));
+            name.set_label(title); holds.set_visible(!open); arrow.set_visible(!found); name.set_hexpand(open);
+            arrow.set_from_icon_name(open ? 'pan-down-symbolic' : 'go-next-symbolic');
+            fold.set_can_target(!found); fold.set_can_focus(!found);
+            fold.update_state([Gtk.AccessibleState.EXPANDED], [Number(open)]);   // (GTK reads this one as an integer)
+            revealer.set_transition_duration(found ? 0 : 180);   // (GTK jumps when GNOME's animations are off)
+            revealer.set_reveal_child(open);
+            s.syncReset();
+        };
+        fold.connect('clicked', () => { s.open = !s.open; s.sync(false, name.get_label()); if (s.open) scrollTo(s); });
         s.items.forEach(x => { list.append(x.row); if (x.item.id === 'niro.accent') list.append(s.note = contrastNote(model)); });
         s.tools.forEach(x => list.append(x.row));
         sectionsBox.append(box);
@@ -108,17 +127,25 @@ export function listPage(model, ctx) {
         if (built.has(menu)) return;
         built.add(menu);
         if (!menu) { add(null, 'More', [], TOOLS.filter(t => !t.menu)); return; }
-        for (const g of groups.filter(x => x.menu === menu)) add(menu, g.group, g.items, TOOLS.filter(t => t.menu === menu && t.group === g.group));
-        const loose = TOOLS.filter(t => t.menu === menu && !t.group);
-        if (loose.length) add(menu, 'More', [], loose);
+        for (const g of groups.filter(x => x.menu === menu)) add(menu, g.group, g.items, g.group === MOST_USED ? TOOLS.filter(t => t.menu === menu) : []);
     };
 
+    /** Brings an opened group in sight: as little as it takes, its name never out at the top. */
     const scrollTo = s => {
-        const [ok, at] = s.box.compute_point(body, new Graphene.Point({x: 0, y: 0}));
+        const [ok, from] = s.box.compute_point(body, new Graphene.Point({x: 0, y: 0}));
         if (!ok) return;
-        const adj = widget.get_vadjustment(), target = Adw.PropertyAnimationTarget.new(adj, 'value');
-        (widget._scroll = new Adw.TimedAnimation({widget, value_from: adj.get_value(), value_to: Math.min(at.y, adj.get_upper() - adj.get_page_size()), duration: 260, target})).play();
-        s.list.child_focus(Gtk.DirectionType.TAB_FORWARD);
+        const adj = widget.get_vadjustment(), now = adj.get_value(), whole = s.box.measure(Gtk.Orientation.VERTICAL, s.box.get_width())[1] + s.list.measure(Gtk.Orientation.VERTICAL, s.box.get_width())[1];
+        const target = Math.min(from.y - 12, Math.max(now, from.y + whole + 16 - adj.get_page_size()));
+        // (it grows as it opens: the end it scrolls to is not there yet when it starts)
+        const move = Adw.CallbackAnimationTarget.new(v => adj.set_value(v));
+        (widget._scroll = new Adw.TimedAnimation({widget, value_from: now, value_to: target, duration: 220, target: move})).play();
+    };
+    /** Opens one group of a part that is shown. */
+    const reveal = (menu, group) => {
+        const s = sections.find(x => x.menu === menu && x.group === group);
+        if (!s) return;
+        s.open = true; s.sync(false, group);
+        GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => { scrollTo(s); s.list.child_focus(Gtk.DirectionType.TAB_FORWARD); return GLib.SOURCE_REMOVE; });
     };
 
     let shown = [];
@@ -138,7 +165,7 @@ export function listPage(model, ctx) {
             s.items.forEach(x => x.item.depends && x.row.get_visible() && model.applyDependency(x.item, x.row));
             s.on = s.best < Infinity;
             s.box.set_visible(s.on);
-            s.title.set_label(menu || !s.menu ? s.group : `${s.menu} › ${s.group}`);
+            s.sync(Boolean(q || changed), menu || !s.menu ? s.group : `${s.menu} › ${s.group}`);
             if (s.note && !(mine && rank.has('niro.accent') && !changed)) s.note.set_visible(false);
         }
         // the best answer first; without a search, the order of the parts and of their groups
@@ -150,14 +177,10 @@ export function listPage(model, ctx) {
 
         desk.set_visible(Boolean(menu && !filtered));
         if (menu) desk.choose(menu);
-        // to a group further down, then (with an arrow) the part's own pages
-        jump.fill([...(!filtered && menu ? [...shown.filter(s => s.group !== MOST_USED && s.items.length).map(s => chip(s.group, () => scrollTo(s))),
-            ...TOOLS.filter(t => t.menu === menu).map(t => chip(`${t.title}  ›`, () => ctx.go(t.id), t.title))] : []), only]);
         recount();
-        // filtered: what is close by, in other parts first, then this part's other groups
+        // what the other parts have
         const elsewhere = q && menu ? PARTS.filter(p => p.menu !== menu).map(p => [p, hits.filter(i => i.menu === p.menu && (!changed || model.changed(i))).length]).filter(([, c]) => c) : [];
-        near.fill(!filtered || !menu ? [] : [...elsewhere.map(([p, c]) => chip(`${p.menu}  ${c}`, () => ctx.list(p.menu, q), `${c} in ${p.menu}`)),
-            ...sorted.filter(s => s.menu === menu && !s.on && s.items.length).map(s => chip(s.group, () => { ctx.list(menu, ''); GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => { scrollTo(s); return GLib.SOURCE_REMOVE; }); }))]);
+        near.fill(elsewhere.map(([p, c]) => chip(`${p.menu}  ${c}`, () => ctx.list(p.menu, q), `${c} in ${p.menu}`)));
         nearby.set_visible(near.get_visible());
 
         nothing.set_visible(!shown.length);
@@ -176,5 +199,5 @@ export function listPage(model, ctx) {
     };
     /** Puts the keyboard on the first answer. */
     const focusFirst = () => shown[0]?.list.child_focus(Gtk.DirectionType.TAB_FORWARD) ?? false;
-    return {widget, show, recount, focusFirst, desk, ensureAll: () => [...PARTS.map(p => p.menu), null].forEach(build)};
+    return {widget, show, reveal, recount, only, focusFirst, desk, ensureAll: () => [...PARTS.map(p => p.menu), null].forEach(build)};
 }

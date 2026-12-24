@@ -71,11 +71,14 @@ Run in a normal GNOME Wayland session after logging in with the current package 
 | 65 | More recurring reminders | Add `standup /weekdays` and `rent /monthly` | After a Friday's, the next one comes on Monday; the monthly one on the same day next month |
 | 66 | Adaptive profile suggestion | Niro Control → Search → Search Behaviour: switch on the profile suggestion; open a code editor, press Super+Space | The first row reads "Switch to Deep Work?" with the reason; Enter applies it; opening Search again within 30 minutes does not repeat it |
 | 67 | One-click layouts | Niro Control → Window layouts: click a layout's picture with two windows open; on an ultrawide screen look at the set shown first | The windows take the layout at once and tiling turns on; the ultrawide set comes first there |
-| 68 | Row of pages in the island | Open the island; click any icon in the bottom row; click the lit one | One click shows that page's card; the lit icon opens the page in full, and again goes back |
+| 68 | The open island | Point at the island; click each name in the bottom row, then a name in the heading | It opens in full at once; one click opens a group, one more another page of it |
 | 69 | Connections | Niro Control → Connections: switch Bluetooth (and Wi-Fi, a VPN) off and on | It changes at once and the row follows; the gear opens GNOME Settings |
 | 70 | Workflow templates, notification rules | Workflows: switch a template on. Notification rules: pick "Silent" for an application | Both work at once: Flow and the rules turn themselves on; Undo in the toast takes a deleted workflow back |
 | 71 | Dock: pin and settings | Right-click a running application that is not pinned | "Pin to dock" keeps it there, GNOME's notice has Undo; "Dock settings" opens the dock's settings |
 | 72 | Search: a switch that is off | Search: a tool whose switch is off (for example the clipboard cleaner), Enter | Its switch turns on, the palette stays open and the action can be run; Ctrl+Z turns it off |
+| 73 | Corners of the screen | Look at both top corners; click each thing; open the island on a small screen; switch one off (Niro Control → Island → Corners of the screen) | Each click opens the island's page about it; what has no room beside the open island fades out and comes back; the switched off one goes |
+| 74 | Start here | Install the package on a new account and log in | Niro Control opens once on "Start here"; it never does again by itself |
+| 75 | Update | With an older package and the repository added: About → Update now (or Update in the island's notice) | The password is asked, the new version installs, and "Log out" is offered |
 
 Nothing in this list has been run by the author yet; the report says so.
 

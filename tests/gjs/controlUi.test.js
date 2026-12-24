@@ -121,14 +121,26 @@ if (!display) {
     model.history.undo();
     // Undo: a change in the window is taken back
     const size = model.binding(model.item('dock.icon-size')); size.write(64);
-    // one press away from anywhere: the parts at the top and the tools at the foot, one of them lit
+    // one press away from anywhere: the list at the left, one of its names lit
     const button = test => { const find = w => { if (w instanceof Gtk.ToggleButton && test(w)) return w; for (let c = w.get_first_child(); c; c = c.get_next_sibling()) { const got = find(c); if (got) return got; } return null; }; return find(window); };
     const press = name => button(w => w.name === name).emit('clicked');
-    const lit = () => ['dock', 'island', 'look', 'windows', 'search', 'profiles', 'flow', 'connectivity', 'backup', 'permissions', 'about'].filter(id => button(w => w.name === `open-${id}`).active);
+    const lit = () => ['start', 'dock', 'island', 'look', 'windows', 'search', 'profiles', 'flow', 'connectivity', 'backup', 'permissions', 'about'].filter(id => button(w => w.name === `open-${id}`).active);
     press('open-backup'); if (where().tool !== 'backup' || String(lit()) !== 'backup') fail(`Backup is not one press away: ${lit()}`);
     press('open-look'); if (where().menu !== 'Look' || String(lit()) !== 'look') fail(`Look is not one press away: ${lit()}`);
-    press('open-look'); if (String(lit()) !== 'look') fail('pressing the page that is open puts its light out');
+    press('open-start'); if (where().tool !== 'start' || String(lit()) !== 'start') fail(`Start here is not one press away: ${lit()}`);
+    press('open-look'); press('open-look'); if (String(lit()) !== 'look') fail('pressing the page that is open puts its light out');
     select('tiling'); if (String(lit()) !== 'windows') fail(`Tiling stands in Windows, lit is ${lit()}`);
+    // a group further down is a card that opens in place; under a search every group with an answer stands open
+    const find = (w, test) => { if (test(w)) return w; for (let c = w.get_first_child(); c; c = c.get_next_sibling()) { const got = find(c, test); if (got) return got; } return null; };
+    const fold = name => find(window, w => w.name === `fold:${name}`), stands = name => find(fold(name).get_parent().get_parent(), w => w instanceof Gtk.Revealer).get_reveal_child();
+    select('dock');
+    if (!stands('Dock/Most used') || fold('Dock/Most used').get_parent().get_visible()) fail('the most used settings are not simply there');
+    if (stands('Dock/Icons')) fail('a group further down is open before it is asked for');
+    fold('Dock/Icons').emit('clicked'); if (!stands('Dock/Icons')) fail('a press did not open the group');
+    fold('Dock/Icons').emit('clicked'); if (stands('Dock/Icons')) fail('a second press did not close the group');
+    select('dock', 'Icon theme'); if (!stands('Dock/Icons')) fail('the group a search finds is closed');
+    select('dock'); if (stands('Dock/Icons')) fail('a search left its group open');
+    shared.list.reveal('Dock', 'Shortcuts'); if (!stands('Dock/Shortcuts')) fail('a link to a group did not open it');
     // "Changed" leaves only that one, and pressed again it brings the rest back
     select('dock'); if (button(w => w.name === 'only-changed').label !== 'Changed  1') fail('the changed one is not counted');
     press('only-changed'); same(rowsShown(), [{id: 'dock.icon-size'}], 'only the changed ones');
@@ -244,27 +256,36 @@ if (display) {
     const PAGES = [...new Map(PAGE_IDS.map(id => [JSON.stringify(placeOf(id)), id])).values()];   // (several names open the same page: each page once)
     const app = new Adw.Application({application_id: 'org.niro.ControlWidthTest'});
     app.register(null);
-    const {window, select} = buildWindow(app);
+    const {window, select, split} = buildWindow(app);
+    // the list at the left goes behind a button at 780 px: from there on the page has the window for itself, just above it 176 less
+    const least = Math.min(window.get_size_request()[0], 781 - split.get_max_sidebar_width());
     for (const id of PAGES) {
         select(id);
-        const need = window.get_content().measure(Gtk.Orientation.HORIZONTAL, -1)[0];
-        if (need > window.get_size_request()[0]) fail(`"${id}" needs ${need} px, the window can be ${window.get_size_request()[0]} px narrow`);
+        const need = split.get_content().measure(Gtk.Orientation.HORIZONTAL, -1)[0];
+        if (need > least) fail(`"${id}" needs ${need} px, the page can be ${least} px narrow`);
     }
     print('controlUi: narrow widths ok');
 
     // As much room at the left as at the right, and above as below: measured where the widgets stand, on every page
     window.present();
-    const content = window.get_content();
+    const content = split.get_content();
     const settle = (ms = 150) => { const loop = new GLib.MainLoop(null, false); GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => { loop.quit(); return false; }); loop.run(); };
     for (let i = 0; i < 40 && !content.get_width(); i++) settle();
+    settle(1000);   // (Niro Tile moves a new window to its place)
     const all = (w, test, out = []) => { if (!w.get_mapped() || !w.get_width()) return out; if (test(w)) out.push(w); for (let c = w.get_first_child(); c; c = c.get_next_sibling()) all(c, test, out); return out; };
     const box = w => { const [, r] = w.compute_bounds(content); return {l: r.get_x(), r: content.get_width() - r.get_x() - r.get_width(), t: r.get_y(), b: r.get_y() + r.get_height()}; };
-    const card = w => !w.get_ancestor(Gtk.ListBoxRow) && (w.has_css_class('boxed-list') || w.has_css_class('niro-card') || (w instanceof Gtk.ListBox && w.get_ancestor(Adw.PreferencesGroup)));
+    const card = w => !w.get_ancestor(Gtk.ListBoxRow) && (w.has_css_class('boxed-list') || w.has_css_class('niro-fold') || w.has_css_class('niro-card') || (w instanceof Gtk.ListBox && w.get_ancestor(Adw.PreferencesGroup)));
     let lines = 0, texts = 0;
     for (const id of PAGES) {
-        select(id); settle();
-        const header = all(all(content, w => w instanceof Adw.HeaderBar)[0], w => w instanceof Gtk.Button).map(box);
-        if (Math.min(...header.map(b => b.l)) !== 16 || Math.min(...header.map(b => b.r)) !== 16) fail(`the header of "${id}" is not 16 px from both sides`);
+        select(id);
+        // (every group open: what is folded has no place to measure)
+        const folds = []; const heads = w => { if (w.name?.startsWith('fold:')) folds.push(w); for (let c = w.get_first_child(); c; c = c.get_next_sibling()) heads(c); }; heads(content);
+        folds.filter(f => f.get_mapped()).forEach(f => f.emit('clicked'));
+        settle(folds.length ? 350 : 150);
+        for (let i = 0; i < 20 && !content.get_mapped(); i++) settle();   // (out of sight for a moment when a tiling window manager makes the window narrow)
+        const ends = (w, side) => Math.min(...all(all(w, c => c instanceof Adw.HeaderBar)[0], c => c instanceof Gtk.Button).map(b => box(b)[side]));
+        const left = split.get_collapsed() ? content : split.get_sidebar(), [, pane] = left.compute_bounds(content);   // (a tiled window may be too narrow for the list)
+        if (ends(left, 'l') - pane.get_x() !== 16 || ends(content, 'r') !== 16) fail(`the header of "${id}" is not 16 px from both sides`);
         const at = new Map();   // the cards that stand beside each other count as one line
         for (const b of all(content, w => card(w) && !card(w.get_parent())).map(box)) at.set(Math.round(b.t), [...(at.get(Math.round(b.t)) ?? []), b]);
         for (const [y, bs] of at) {

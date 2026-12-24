@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 zickrian
 
-// The open island: a header row inside the top bar (whose page it is on the
-// left; live activity and the clock on the right) above one page at a time, and the row of every page below it (pageStrip.ts). See docs/product-spec.md, section 5.
+// The open island: a header row inside the top bar (the names of the open group's pages on the
+// left; status and the clock on the right) above one page at a time, and the row of groups below it (pageStrip.ts). See docs/product-spec.md, section 5.
 
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
@@ -12,7 +12,7 @@ import St from 'gi://St';
 
 import {timerColor} from './compact.js';
 import {VERTICAL, onUiScale, px, uiScale} from './compat.js';
-import {TILES} from './cardRules.js';
+import {GROUPS, TILES, groupOf, pageToOpen} from './pageRules.js';
 import * as Format from './format.js';
 import * as Playback from './playback.js';
 import {PageStrip} from './pageStrip.js';
@@ -34,12 +34,12 @@ const STANDARD_PAGE_HEIGHT = 176;
  * five or six weeks whole. */
 export const LARGE_WIDTH = 720;
 export const LARGE_PAGE_HEIGHT = 210;
-/** Room below the page, as at its sides (.island-page) and in a card (.island-glance): cards' 12 px corners concentric with the 28. */
+/** Room below the page, as at its sides (.island-page): its boxes' 12 px corners concentric with the 28. */
 const BOTTOM_PADDING = 16;
-/** What is below a page: 12 to the row of pages, that row (32) and the bottom's room (.island-strip). */
+/** What is below a page: 12 to the row of groups, that row (32) and the bottom's room (.island-strip). */
 export const BELOW_PAGE = 12 + 32 + BOTTOM_PADDING;
 
-/** The settings icon's, as bright as the sparkle's colour (0.6) beside it. */
+/** The settings icon's, as bright as the words beside it. */
 const SETTINGS_OPACITY = 153;
 
 /** The music bars' opacity while the song is paused, as on the closed island. */
@@ -79,12 +79,10 @@ export const ExpandedView = GObject.registerClass({
         'tint-changed': {},
         // The current page's 'aura' tint moved: time (s), level (0..1).
         'tint-motion': {param_types: [GObject.TYPE_DOUBLE, GObject.TYPE_DOUBLE]},
-        // The mic button: open the voice assistant.
+        // Ask: open the voice assistant.
         'voice-requested': {},
         // The gear by the clock: Island's settings.
         'settings-requested': {},
-        // The heading: that page's card.
-        'card-requested': {param_types: [GObject.TYPE_STRING]},
     },
 }, class ExpandedView extends St.BoxLayout {
     /** `privacy` and `call` feed the header's status; `pages` are built by the island, in tab order. */
@@ -97,6 +95,8 @@ export const ExpandedView = GObject.registerClass({
         this._pages = pages;
         // Some pages (Call) have no tab until there is something on them.
         this._index = Math.max(0, pages.findIndex(page => page.available));
+        /** The page last shown of each group, by the group's name. */
+        this._lastIn = new Map();
         this._active = false;
         this._width = px(EXPANDED_WIDTH);
         /** How far the content's fade-in has got (1: not waiting for room), and its timeline: see `followSurface`. */
@@ -124,10 +124,6 @@ export const ExpandedView = GObject.registerClass({
         this.add_child(this._header);
         this.add_child(this._buildPager());
         this._strip = new PageStrip(this);
-        this._strip.add_style_class_name('island-strip-below');
-        this._strip.connect('picked', (_strip, name) => name === this.page.name ? this.emit('card-requested', name) : this.showPage(name));
-        // The heading names the icon under the pointer.
-        this._strip.connect('pointed', (_strip, name) => (this._name.text = name || this._title));
         this.add_child(this._strip);
         onUiScale(this._pagerArea, scale => (this._pagerArea.height = this.pageHeight * scale));
 
@@ -164,7 +160,7 @@ export const ExpandedView = GObject.registerClass({
         this.connect('destroy', () => this._onDestroy());
     }
 
-    /** Whose page it is on the left, status and clock on the right. */
+    /** The group's pages on the left, status and clock on the right. */
     _buildHeader() {
         // Reactive from the start (never toggled, no hover tracked): scrolls over it turn pages.
         const header = new St.Widget({layout_manager: new Clutter.BinLayout(), style_class: 'island-header', reactive: true});
@@ -172,8 +168,7 @@ export const ExpandedView = GObject.registerClass({
         this._heading = this._buildHeading();
         header.add_child(this._heading);
 
-        // Right: a running recording (click to stop), privacy dots, music, the focus ring and the clock.
-        // A call has its own green tab on the left.
+        // Right: a running recording (click to stop), privacy dots, the assistant and the clock.
         const status = this._status = new St.BoxLayout({style_class: 'island-header-status', x_expand: true, x_align: Clutter.ActorAlign.END, y_align: Clutter.ActorAlign.CENTER});
         const recordingBox = new St.BoxLayout({style_class: 'island-recording-pill-box'});
         recordingBox.add_child(new RecordingDot());
@@ -192,9 +187,9 @@ export const ExpandedView = GObject.registerClass({
         status.add_child(this._recordingButton);
         status.add_child(this._privacyDots);
         status.add_child(this._headerBars);
-        // The assistant, as AI rather than a microphone: it listens, and it can be typed to.
-        this._micButton = iconButton('island-sparkle-symbolic', 'island-button-flat island-header-mic',
-            () => this.emit('voice-requested'), {size: 15, accessibleName: 'AI assistant'});
+        this._micButton = new St.Button({style_class: 'island-heading-name', label: 'Ask', can_focus: true, accessible_name: 'Ask the assistant',
+            y_align: Clutter.ActorAlign.CENTER});
+        this._micButton.connect('clicked', () => this.emit('voice-requested'));
         status.add_child(this._micButton);
 
         const clock = new St.BoxLayout({y_align: Clutter.ActorAlign.CENTER, style_class: 'island-header-clock'});
@@ -212,7 +207,7 @@ export const ExpandedView = GObject.registerClass({
         status.add_child(clock);
         const settings = iconButton('island-settings', 'island-button-flat island-header-settings',
             () => this.emit('settings-requested'), {size: 15, accessibleName: 'Settings'});
-        // Its icon is an image, which takes no CSS colour: dimmed as the sparkle beside it, lit under the pointer.
+        // Its icon is an image, which takes no CSS colour: dimmed as the word beside it, lit under the pointer.
         settings.child.opacity = SETTINGS_OPACITY;
         settings.connect('notify::hover', () => settings.child.ease({opacity: settings.hover ? 255 : SETTINGS_OPACITY, duration: dur(120)}));
         status.add_child(settings);
@@ -220,35 +215,39 @@ export const ExpandedView = GObject.registerClass({
         return header;
     }
 
-    /** Whether the voice assistant is on, to show its mic button. */
+    /** Whether the voice assistant is on, to show its button. */
     set voiceEnabled(enabled) {
         this._micButton.visible = enabled;
         // The header's width goes with it: an open island fits it now, as it would opened anew.
         this._syncWidth();
     }
 
-    /** Whose page it is, as on its card, and the way back to that card. */
+    /** The names of the open group's pages, the open one lit: a press goes to it. */
     _buildHeading() {
-        this._mark = new St.Bin({style_class: 'island-glance-mark', y_align: Clutter.ActorAlign.CENTER, child: new St.Icon({icon_size: 11})});
-        this._name = label('', 'island-heading-name');
-        const box = new St.BoxLayout({style_class: 'island-heading-box'});
-        box.add_child(new St.Icon({gicon: icon('island-chevron-left-symbolic'), icon_size: 12, y_align: Clutter.ActorAlign.CENTER}));
-        box.add_child(this._mark);
-        box.add_child(this._name);
-        const heading = new St.Button({style_class: 'island-heading', child: box, can_focus: true, x_expand: true, x_align: Clutter.ActorAlign.START,
-            y_align: Clutter.ActorAlign.CENTER});
-        heading.connect('clicked', () => this.emit('card-requested', this.page.name));
+        const heading = new St.BoxLayout({style_class: 'island-heading', x_expand: true, x_align: Clutter.ActorAlign.START, y_align: Clutter.ActorAlign.CENTER});
+        this._names = this._pages.map(page => {
+            const button = new St.Button({style_class: 'island-heading-name', label: TILES[page.name].label, can_focus: true});
+            button.connect('clicked', () => this.showPage(page.name));
+            heading.add_child(button);
+            return {page, button};
+        });
         return heading;
     }
 
-    /** Names the open page. */
+    /** Names the open group's pages. */
     _syncHeading() {
-        const {label: short, title: text = short, icon: glyph, tint} = TILES[this.page.name];
-        if (this._title !== text) {
-            this._title = this._name.text = text;
-            this._mark.child.gicon = icon(glyph);
-            this._mark.style = `background-color: ${tint};`;
-            this._heading.accessible_name = `${text}: back to its card`;
+        const group = groupOf(this.page.name);
+        for (const {page, button} of this._names) {
+            button.visible = page.available && group.pages.includes(page.name);
+            button.checked = page === this.page;
+            button.label = page.hasNews && page !== this.page ? `${TILES[page.name].label} •` : TILES[page.name].label;
+        }
+        this._lastIn.set(group.label, this.page.name);
+        const {tint} = TILES[this.page.name];
+        // The same array for the same colour: another one would light the island anew.
+        if (this._washOf !== tint) {
+            this._washOf = tint;
+            this._wash = [1, 3, 5].map(i => parseInt(tint.slice(i, i + 2), 16) / 255);
         }
         this._syncWidth();
     }
@@ -334,14 +333,14 @@ export const ExpandedView = GObject.registerClass({
         return Math.ceil(heading + status + this._header.get_theme_node().get_horizontal_padding() + px(HEADER_GAP));
     }
 
-    /** RGB colour to wash the island with, or null. */
+    /** RGB colour to wash the island with: the page's own of the moment (a song's cover), else the one it always has. */
     get tint() {
-        return this.page.tint ?? null;
+        return this.page.tint ?? this._wash;
     }
 
     /** How `tint` colours the island; see `Island.setTint`. */
     get tintStyle() {
-        return this.page.tintStyle;
+        return this.page.tint ? this.page.tintStyle : 'pool';
     }
 
     /** The pages, in order. */
@@ -494,11 +493,21 @@ export const ExpandedView = GObject.registerClass({
             this.showPage(index);
     }
 
-    /** The `n`th tab shown (from 1; Ctrl+1…9): the tabs that come and go (a call's) are counted as they show. */
+    /** Shows the page the group called `label` opens on (see `pageToOpen`); the open group stays as it is. */
+    showGroup(label) {
+        const group = GROUPS.find(each => each.label === label);
+        if (group === groupOf(this.page.name))
+            return;
+        const page = pageToOpen(group.pages.map(name => this.pageNamed(name)), this._lastIn.get(label));
+        if (page)
+            this.showPage(page.name);
+    }
+
+    /** The `n`th group shown (from 1; Ctrl+1…6). */
     showTab(n) {
-        const index = this._pages.map((page, i) => page.available ? i : -1).filter(i => i >= 0)[n - 1];
-        if (index !== undefined)
-            this.showPage(index);
+        const group = GROUPS.filter(({pages}) => pages.some(name => this.pageNamed(name).available))[n - 1];
+        if (group)
+            this.showGroup(group.label);
     }
 
     /** The first page from `index` on in `direction` (±1) that has a tab, or null. */
@@ -614,7 +623,9 @@ export const ExpandedView = GObject.registerClass({
     /** Focus ring, music bars, privacy dots and the recording pill. */
     _updateHeader() {
         const {nowPlaying, pomodoro} = this._daemon.state;
-        const timerActive = pomodoro && pomodoro.phase !== 'idle';
+        // What runs besides this page has a circle beside the island; here only with those left out (Settings).
+        const here = this._settings.get_string('beside-clock') === 'none';
+        const timerActive = here && pomodoro && pomodoro.phase !== 'idle';
         this._headerRing.visible = Boolean(timerActive);
         if (timerActive) {
             const remaining = pomodoro.running ? Math.max(0, pomodoro.ends_at_ms - Format.nowMs()) : pomodoro.remaining_ms;
@@ -624,7 +635,7 @@ export const ExpandedView = GObject.registerClass({
         const playing = Playback.isPlaying(nowPlaying);
         // There for as long as there is a song, dimmed while paused as on the closed island: play and
         // pause never change the header's width.
-        this._headerBars.visible = Playback.showsClosed(nowPlaying) && !this.pageNamed('music')?.hidden;
+        this._headerBars.visible = here && Playback.showsClosed(nowPlaying) && !this.pageNamed('music')?.hidden;
         this._headerBars.opacity = playing ? 255 : PAUSED_BARS_OPACITY;
         this._headerBars.playing = this._active && playing;
 
@@ -664,6 +675,7 @@ export const ExpandedView = GObject.registerClass({
     _tickClock() {
         const now = GLib.DateTime.new_now_local();
         this._date.text = Format.longDate(now);
+        this._date.visible = !this._settings.get_boolean('corner-date');   // the corner of the screen says it already
         const {time, meridiem} = Format.clockParts(now);
         this._time.text = time;
         this._meridiem.text = meridiem;
@@ -683,7 +695,7 @@ export const ExpandedView = GObject.registerClass({
         return Clutter.EVENT_STOP;
     }
 
-    /** A scroll over the header or the row of pages: down or right is the next page, up or left the one before. */
+    /** A scroll over the header or the row of groups: down or right is the next page, up or left the one before. */
     flipFromScroll(event) {
         // Click-style copies of smooth scrolls were dropped already (`dropScrollCopies`).
         this._trackGesture(event);
