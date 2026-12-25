@@ -5,7 +5,7 @@
     <string name="set_title">Island</string>
     <string name="set_back">Back</string>
     <string name="set_sec_preview">Preview</string>
-    <string name="set_preview_note">Tap one to see it on the real island for a few seconds.</string>
+    <string name="set_preview_note">Tap one to see it on the real island for a few seconds.\n\nOn a card, a tap opens the app, a swipe down shows all of it, a swipe up puts it away and a swipe sideways goes to the next.</string>
     <string name="chip_open">Open</string>
     <string name="chip_idle">Idle</string>
     <string name="chip_music">Music</string>
@@ -194,6 +194,7 @@
     <string name="isl_event">Event</string>
     <string name="isl_starts_at">Starts at %s</string>
     <string name="isl_arrives">Arrives %s</string>
+    <string name="isl_last_estimate">Last estimate %s</string>
     <string name="isl_order">Order in progress</string>
     <string name="isl_join">Join</string>
     <string name="ob_step">Step %1$d of %2$d</string>

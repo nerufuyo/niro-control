@@ -173,6 +173,26 @@ class BridgeTest {
         assertNull(Delivery.drawn(emptyList()))
     }
 
+    @Test fun anOrderKeepsSayingWhenOnceTheDriverHasIt() {
+        // The sentence is one Grab's app has for food that was collected; which view carries it was not seen.
+        for ((words, at) in listOf("Arriving by 18:20" to "18:20", "Estimated arrival time: 6:20 PM" to "6:20 PM", "Tiba sekitar pukul 18.20" to "18.20", "Perkiraan tiba 18:05 - 18:20" to "18:20",
+            "8 mins away" to "8 min", "Tiba dalam 1 jam 5 menit" to "65 min", "18:20" to "18:20", "Ordered at 17:40" to null, "Arriving soon. Ordered at 17:40" to null, "Total Rp 18.500" to null))
+            assertEquals(words, at, Delivery.arrival(words))
+        val order = Delivery.drawn(listOf("tv_live_activity_header_title" to "Arriving by 18:20", "tv_live_activity_content_text" to "Driver is on the way to you · 8 min"))!!
+        assertEquals(listOf("Driver is on the way to you", "18:20", ""), listOf(order.status, order.arrival, order.window))
+        assertTrue(order.about.isEmpty())
+        assertEquals("Arriving by 18:20", Delivery.drawn(listOf("tv_live_activity_small_content_title" to "Arriving by 18:20"))!!.status)
+        // Kept for an update that no longer says it.
+        assertEquals(listOf("18:20", "00:03", "18:20"), listOf(Delivery.clock("8 min", 18 * 60 + 12), Delivery.clock("8 min", 23 * 60 + 55), Delivery.clock("18:20", 0)))
+    }
+
+    @Test fun whatAnAppAsksToKeepInSightIsKept() {
+        fun live(promoted: Boolean, ongoing: Boolean) = Live.Signals("a.b", null, "", false, 0, 0, 0, false, ongoing, null, "Boarding", "Gate 4", "", "", promoted)
+        assertEquals(Live.Kind.PROGRESS, Live.kind(live(promoted = true, ongoing = true)))
+        assertTrue(Live.progress(live(promoted = true, ongoing = true)).indeterminate)
+        assertNull(Live.kind(live(promoted = false, ongoing = true))) // a service that only runs is no news
+    }
+
     @Test fun aShopsOwnAppIsReadForPickingUp() {
         val shop = Delivery.SHOPS.first()
         assertTrue(shop in Delivery.APPS)
@@ -218,6 +238,22 @@ class BridgeTest {
         assertEquals(-1, Rain.soon(listOf(20, 40), code = 3))
         assertEquals(-1, Rain.soon(listOf(90, 90), code = 63)) // it rains already
         assertEquals(51.51, Rain.round(51.5074), 0.0)
+    }
+
+    @Test fun aQuietUpdateOpensNoCard() {
+        assertTrue(Live.quiet(said = true, once = true, group = null))
+        assertTrue(!Live.quiet(said = false, once = true, group = null)) // the first time is news
+        assertTrue(!Live.quiet(said = true, once = false, group = "chats")) // a new message in the same chat
+        assertTrue(Live.quiet(said = false, once = false, group = "silent"))
+    }
+
+    @Test fun aCardOpenedWholeSaysAllOfIt() {
+        val chat = (1..8).map { "Rani" to "pesan $it" }
+        assertEquals((3..8).map { "pesan $it" }, Live.full(chat, group = false, lines = listOf("x"), long = "y"))
+        assertEquals(listOf("Rani: halo", "ya"), Live.full(listOf("Rani" to "halo", "" to "ya", "Budi" to ""), group = true, lines = emptyList(), long = ""))
+        assertEquals(listOf("satu", "dua"), Live.full(emptyList(), group = false, lines = listOf("satu", " ", "dua"), long = "y"))
+        assertEquals(listOf("panjang"), Live.full(emptyList(), group = false, lines = emptyList(), long = "panjang"))
+        assertEquals(emptyList<String>(), Live.full(emptyList(), group = false, lines = emptyList(), long = " "))
     }
 
     @Test fun aChargeSaysWhatItGave() {

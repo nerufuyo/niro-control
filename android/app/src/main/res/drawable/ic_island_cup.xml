@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Niro Control, 2026: drawn for the phone island (AGPL-3.0-or-later). -->
+<!-- Niro's glass icons: a frosted part and a solid one. Changed by Niro Control, 2026, from Material Symbols Rounded "local_cafe", Copyright Google LLC, Apache License 2.0 (android/LICENSES/Apache-2.0.txt). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:pathData="M6,8 H18 L16.7,20.5 H7.3 Z M4.5,8 H19.5 M7.5,8 L8.3,4.5 H15.7 L16.5,8 M6.7,13 H17.3" />
+    android:width="24dp" android:height="24dp" android:viewportWidth="960" android:viewportHeight="960">
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.5"
+        android:pathData="M200,840Q183,840 171.5,828.5Q160,817 160,800Q160,783 171.5,771.5Q183,760 200,760L760,760Q777,760 788.5,771.5Q800,783 800,800Q800,817 788.5,828.5Q777,840 760,840L200,840Z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M320,680Q254,680 207,633Q160,586 160,520L160,200Q160,167 183.5,143.5Q207,120 240,120L800,120Q833,120 856.5,143.5Q880,167 880,200L880,320Q880,353 856.5,376.5Q833,400 800,400L720,400L720,520Q720,586 673,633Q626,680 560,680L320,680ZM720,320L800,320Q800,320 800,320Q800,320 800,320L800,200Q800,200 800,200Q800,200 800,200L720,200L720,320Z" />
 </vector>

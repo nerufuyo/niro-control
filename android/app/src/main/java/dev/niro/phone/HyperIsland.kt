@@ -77,7 +77,7 @@ object HyperIsland {
     private const val TICK = "miui.focus.pic_tick"
     private const val ACTION = "miui.focus.action_"
     private const val BLUE = "#007AFF"
-    private const val GREEN = "#34C759"
+    private const val GREEN = "#52CFA0" // IslandTokens.SUCCESS
     /** The island of a route or a timer outlives the system's default hour (HyperBridge's own value for these). */
     private const val PERSISTENT = 86_400_000
 

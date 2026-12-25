@@ -256,7 +256,7 @@ class AgentsActivity : NiroScreen() {
     private fun colour(agent: JSONObject) = when (agent.optString("state")) {
         "blocked", "waiting" -> if (dark) 0xFFFF9F0A.toInt() else 0xFF9A5B00.toInt()
         "working" -> if (dark) 0xFF409CFF.toInt() else 0xFF0A62C9.toInt()
-        else -> if (dark) 0xFF30D158.toInt() else 0xFF1D7A37.toInt()
+        else -> if (dark) IslandTokens.SUCCESS else 0xFF1D7A37.toInt()
     }
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
