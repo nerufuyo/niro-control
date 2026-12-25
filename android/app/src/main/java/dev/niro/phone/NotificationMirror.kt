@@ -323,14 +323,14 @@ class NotificationMirror : NotificationListenerService() {
         fire(action.actionIntent, fill)
     }
 
-    /** Sends a reply to the conversation of [n], or null when it takes none. */
-    internal fun replyTo(key: String, n: Notification): ((String) -> Unit)? {
+    /** Sends a reply to the conversation of [n] and says whether its app took it; null when it takes none. */
+    internal fun replyTo(key: String, n: Notification): ((String) -> Boolean)? {
         val action = replyAction(n) ?: return null
         return { text ->
             runCatching { answer(key, action, replyInputs(action), text) }.onFailure {
                 android.util.Log.w("Niro", "island: reply failed: $it")
                 android.widget.Toast.makeText(this, "Niro couldn't send the reply", android.widget.Toast.LENGTH_LONG).show()
-            }
+            }.isSuccess
         }
     }
 

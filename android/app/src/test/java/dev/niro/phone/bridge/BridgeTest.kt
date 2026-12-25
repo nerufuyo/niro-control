@@ -256,6 +256,21 @@ class BridgeTest {
         assertEquals(emptyList<String>(), Live.full(emptyList(), group = false, lines = emptyList(), long = " "))
     }
 
+    @Test fun aMessageNotReadWaitsOnThePill() {
+        val w = Waiting<Long>(3) { it }
+        w.closed(listOf("a" to 1L, "b" to 2L))
+        assertEquals(2L, w.newest)
+        w.seen("b"); w.closed(listOf("a" to 1L, "b" to 2L)) // b was opened, a only stood behind it
+        assertEquals(listOf("a" to 1L), w.all)
+        w.closed(listOf("b" to 5L)) // it wrote again: news, whatever was read before
+        assertEquals(5L, w.newest)
+        assertTrue(w.update("a", 6L) && !w.update("z", 9L))
+        assertEquals(listOf("b", "a"), w.all.map { it.first })
+        w.add("c", 7L); w.add("d", 8L) // one too many: the oldest goes
+        assertEquals(listOf("a", "c", "d"), w.all.map { it.first })
+        assertTrue(w.remove("c") && !w.remove("c") && "c" !in w)
+    }
+
     @Test fun aChargeSaysWhatItGave() {
         assertEquals("+35% in 48 min", Charge.gained(47, 82, 48 * 60_000L))
         assertEquals("+60% in 1 h 5 min", Charge.gained(20, 80, 65 * 60_000L))

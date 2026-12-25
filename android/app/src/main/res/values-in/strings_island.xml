@@ -6,7 +6,7 @@
     <string name="set_title">Island</string>
     <string name="set_back">Kembali</string>
     <string name="set_sec_preview">Pratinjau</string>
-    <string name="set_preview_note">Ketuk untuk melihatnya di island asli selama beberapa detik.\n\nPada kartu: ketuk membuka aplikasinya, usap ke bawah menampilkan semuanya, usap ke atas menutupnya, usap ke samping ke kartu berikutnya.</string>
+    <string name="set_preview_note">Ketuk untuk melihatnya di island asli selama beberapa detik.\n\nPada kartu: ketuk membuka aplikasinya, usap ke bawah menampilkan semuanya, usap ke atas menutupnya, usap ke samping ke kartu berikutnya.\n\nPada island yang tertutup: tahan untuk aksi cepat. Kalau ada dua hal berjalan, ketuk lingkaran di sampingnya untuk menukarnya. Pesan yang belum dibaca menunggu di sana: ketuk untuk membaca, usap ke atas untuk menyingkirkannya.</string>
     <string name="chip_open">Terbuka</string>
     <string name="chip_idle">Diam</string>
     <string name="chip_music">Musik</string>
@@ -197,6 +197,8 @@
     <string name="isl_arrives">Tiba %s</string>
     <string name="isl_last_estimate">Perkiraan terakhir %s</string>
     <string name="isl_order">Pesanan berjalan</string>
+    <string name="isl_now">baru saja</string>
+    <string name="isl_reply">Balas…</string>
     <string name="isl_join">Gabung</string>
     <string name="ob_step">Langkah %1$d dari %2$d</string>
     <string name="ob_skip">Lewati</string>

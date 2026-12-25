@@ -63,6 +63,7 @@ import dev.niro.phone.bridge.SmartActionsConfig
 import dev.niro.phone.bridge.SmartActionType
 import dev.niro.phone.bridge.SmartActionsExtractor
 import dev.niro.phone.bridge.Sources
+import dev.niro.phone.bridge.Waiting
 import kotlin.math.abs
 
 /**
@@ -112,6 +113,8 @@ class Island(private val service: NotificationMirror) {
         private const val FOCUS_MIN = 25L
         private const val BREAK_MIN = 5L
         private const val ALERT_MS = 4500L
+        /** How long the pill says that a reply went out. */
+        private const val SENT_MS = 1600L
         /** How many alerts said at once a swipe goes through. */
         private const val STACK_MAX = 5
         /** A card with buttons stays longer: time to read it and reach one. */
@@ -156,15 +159,32 @@ class Island(private val service: NotificationMirror) {
             enter(card)
         }
         private fun enter(card: IslandCard) { card.tap?.invoke() ?: card.open?.let { service.launch(it) } }
-        /** The circle's card comes to the front at once: what was only said gives way to it. */
-        override fun tapSecond() { second?.let { chosen = it; main.removeCallbacks(clearAlert); stack.clear(); expand() } }
+        /** The circle's thing takes the pill, and keeps it while it lasts; open, its card comes to the front at once. A message opens: reading it is what it is there for. */
+        override fun tapSecond() {
+            val key = second ?: return
+            sampleNow()?.let { (first, other) -> if (other?.key == key) { sampled = other to first; return update() } }
+            val open = opened()
+            close()
+            if (reopen(key)) return
+            chosen = key
+            if (open) holdOpen() else update()
+        }
         override fun expand() {
             val said = alert
             if (shown == null) quick()
-            else if (said == null || said.key == QUICK || said.key != shown?.key) holdOpen()
-            else { whole = said.key; main.removeCallbacks(clearAlert); update() }
+            else if (said != null && said.key != QUICK && said.key == shown?.key) readWhole(said.key)
+            else if (!reopen(shown?.key)) holdOpen()
         }
-        override fun collapse() { main.removeCallbacks(clearAlert); stack.clear(); openUntil = 0; update() }
+        /** On the closed pill it opens the quick actions, whatever goes on. */
+        override fun hold() { if (opened()) expand() else quick() }
+        override fun collapse() { (alert ?: shown)?.let { waiting.seen(it.key) }; close(); openUntil = 0; update() }
+        override fun later() { val left = alert?.takeIf(::keeps); close(); left?.let { waiting.add(it.key, it) }; openUntil = 0; update() }
+        override fun sent(card: IslandCard) {
+            waiting.seen(card.key); close(); openUntil = 0
+            sent = IslandCard("sent", card.icon, card.title, accent = DONE, pill = listOf("✓"))
+            main.removeCallbacks(sentOver); main.postDelayed(sentOver, SENT_MS)
+            update()
+        }
         override fun outside() { if (alert?.key == QUICK) unquick() else if (whole != null || (alert == null && openUntil > 0)) collapse() }
         // Not whenever a player exists: many phones have one that plays nothing, and it would swallow the taps.
         override fun song() = shown?.let { it.key.startsWith("music") || second == "music" } == true
@@ -176,8 +196,8 @@ class Island(private val service: NotificationMirror) {
             if (alert != null) { // among the unseen ones, or away
                 if (stack.size < 2) return collapse()
                 java.util.Collections.rotate(stack, step)
-                expire(BUTTONS_MS)
-                return update()
+                if (whole != null) alert?.let { readWhole(it.key) } else { expire(BUTTONS_MS); update() }
+                return
             }
             chosen = Activities.next(ordered(), step) ?: return
             if (opened()) holdOpen() else update()
@@ -216,6 +236,35 @@ class Island(private val service: NotificationMirror) {
         }
     /** The alert opened whole (swiped down or pressed long): it stays until it is put away. */
     private var whole: String? = null
+    private fun readWhole(key: String) { whole = key; waiting.seen(key); main.removeCallbacks(clearAlert); update() }
+
+    /** Messages not read when their cards closed. Only where the pill takes a tap to read them and a swipe to put them away. */
+    private val waiting: Waiting<IslandCard> = Waiting(STACK_MAX) { it.time }
+    private fun keeps(card: IslandCard) = card.kind == HyperIsland.Kind.MESSAGE && card.key.startsWith("n:") &&
+        mode(service) == Mode.OVERLAY && (IslandOnTop.instance != null || settings.below)
+
+    /** The cards of what was said close: a message not read yet waits on the pill. */
+    private fun close() {
+        main.removeCallbacks(clearAlert)
+        waiting.closed(stack.filter(::keeps).map { it.key to it })
+        stack.clear()
+    }
+
+    /** Opens the messages that wait, [key]'s on top, until they are put away. False when it is none of them. */
+    private fun reopen(key: String?): Boolean {
+        if (key == null || key !in waiting) return false
+        stack.clear(); stack.addAll(waiting.all.map { it.second }.sortedBy { it.key == key })
+        readWhole(key)
+        return true
+    }
+
+    /** What waits, as the closed pill shows it: who wrote last, or how many chats. */
+    private fun waitingCard(): IslandCard? = waiting.newest?.takeIf { stack.isEmpty() }?.also { it.chats = waiting.size }
+
+    /** A reply that just went out: said on the pill for a moment, in place of the card it was written on. */
+    private var sent: IslandCard? = null
+    private val sentOver = Runnable { sent = null; update() }
+
     /** The alert whose time ran out, and when: a tap that comes as it closes still means it. */
     private var gone: IslandCard? = null
     private var goneAt = 0L
@@ -337,7 +386,7 @@ class Island(private val service: NotificationMirror) {
 
     private val clearAlert: Runnable = Runnable {
         gone = alert?.takeIf { it.tap != null || it.open != null }; goneAt = SystemClock.uptimeMillis()
-        stack.clear() // the older ones do not come back by themselves: "+2 more" said they were there
+        close() // the older ones do not come back by themselves: the pill says that messages wait
         update()
     }
     private val refresh = Runnable { update() }
@@ -608,7 +657,8 @@ class Island(private val service: NotificationMirror) {
         Quiet.apply(service, false)
     }
 
-    fun posted(sbn: StatusBarNotification) {
+    /** [again]: it is only read once more (the phone was unlocked), and opens nothing. */
+    fun posted(sbn: StatusBarNotification, again: Boolean = false) {
         if (sbn.packageName == service.packageName && sbn.id == HyperIsland.ID) return // our own island
         if (!settings.allows(sbn.packageName)) return
         val n = sbn.notification
@@ -628,6 +678,7 @@ class Island(private val service: NotificationMirror) {
         if (live(sbn, hidden, senderOnly)) return
         // Ongoing (music) and group summaries aren't alerts; a secret one says it shows nothing.
         if (sbn.isOngoing || n.flags and Notification.FLAG_GROUP_SUMMARY != 0 || n.visibility == Notification.VISIBILITY_SECRET) return
+        if (service.justReplied(sbn.key) && waiting.remove("n:${sbn.key}")) update() // answered, here or on the computer
         if (!settings.on(Feature.ALERTS) || service.justReplied(sbn.key)) return
         if (!ranked ||
             ranking.importance < android.app.NotificationManager.IMPORTANCE_DEFAULT || !ranking.matchesInterruptionFilter()) return
@@ -639,11 +690,11 @@ class Island(private val service: NotificationMirror) {
         if (title.isBlank() && text.isBlank()) return
         val before = seen.put(sbn.key, "$title\u0000$text")
         val picture = if (hidden) null else picture(n)
+        val reply = if (hidden || locked) null else service.replyTo(sbn.key, n)
         val read = if (hidden || locked) null else n.actions.orEmpty().firstOrNull { it.semanticAction == Notification.Action.SEMANTIC_ACTION_MARK_AS_READ && it.actionIntent != null }
         val buttons = (if (hidden || senderOnly) emptyList() else smartButtons(title, text, extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString().orEmpty())) +
-            listOfNotNull(read?.let { IslandButton(it.title?.toString().orEmpty().ifBlank { "Mark as read" }, GREY) { service.launch(it.actionIntent); drop("n:${sbn.key}") } })
+            listOfNotNull(read?.let { IslandButton(it.title?.toString().orEmpty().ifBlank { "Mark as read" }, GREY, if (reply == null) 0 else R.drawable.ic_set_check) { service.launch(it.actionIntent); drop("n:${sbn.key}") } })
         val message = n.category == Notification.CATEGORY_MESSAGE || extras.getString(Notification.EXTRA_TEMPLATE).orEmpty().contains("MessagingStyle")
-        val reply = if (hidden || locked) null else service.replyTo(sbn.key, n)
         // A chat's notification is posted again with each message: the same card counts them instead of a new one each time.
         val count = if (!message || hidden) 0 else maxOf(extras.getParcelableArray(Notification.EXTRA_MESSAGES)?.size ?: 0, n.number)
         val named = if (count > 1 && !shownTitle.trimEnd().endsWith(")")) "$shownTitle ($count)" else shownTitle
@@ -651,11 +702,13 @@ class Island(private val service: NotificationMirror) {
             kind = if (message) HyperIsland.Kind.MESSAGE else HyperIsland.Kind.TEXT, buttons = buttons, reply = reply,
             replies = if (reply == null) emptyList() else (service.choices(n) + (if (ranked) ranking.smartReplies.map { it.toString() } else emptyList()) + ANSWERS).distinct().take(6),
             app = appName(sbn.packageName), time = sbn.postTime, accent = IslandTokens.onDark(n.color, Color.WHITE),
+            pill = if (message) listOf(shownTitle.substringBefore(':').trim().substringBefore(' '), "${count.coerceAtLeast(1)}").filter { it.isNotEmpty() } else emptyList(),
             full = if (hidden || senderOnly) "" else full(sbn.packageName, extras, title))
-        if (before != "$title\u0000$text" && !Live.quiet(before != null, n.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0, n.group)) return alert(card)
+        if (!again && before != "$title\u0000$text" && !Live.quiet(before != null, n.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0, n.group)) return alert(card)
         // Its card says the new words (or has the reply that came after them) while it is up; none opens for them.
         val at = stack.indexOfFirst { it.key == card.key }
-        if (at >= 0) { stack[at] = card; update() }
+        if (at >= 0) stack[at] = card
+        if (waiting.update(card.key, card) || at >= 0) update()
     }
 
     /** All a notification says: a chat's last messages, a mail app's lines or its long text, each masked as its short text is. */
@@ -677,7 +730,7 @@ class Island(private val service: NotificationMirror) {
         else {
             val was = lives.remove(sbn.key) != null
             val said = stack.removeAll { it.key == "n:${sbn.key}" || (was && it.key == "live:${sbn.key}") }
-            if (was || said) update()
+            if (waiting.remove("n:${sbn.key}") || was || said) update()
         }
     }
 
@@ -750,8 +803,9 @@ class Island(private val service: NotificationMirror) {
                     app = if (hidden || senderOnly) "" else app, glyph = glyph, symbol = arrow != null, percent = nav.percent, persistent = true, accent = color, fraction = if (nav.percent < 0) -1f else nav.percent / 100f, buttons = buttons)
             }
         }
-        val fresh = lives.remove(sbn.key) == null
-        lives[sbn.key] = LiveCard(kind, card, SystemClock.uptimeMillis())
+        val old = lives[sbn.key]
+        val fresh = old == null
+        lives[sbn.key] = LiveCard(kind, card, old?.at ?: SystemClock.uptimeMillis()) // since it began: two downloads would take the pill from each other at each step
         // One island, one card: a new timer or route behind a more urgent one is said once, then waits its turn.
         if (alert?.key == key) alert = card
         if (fresh && kind != Live.Kind.PROGRESS && (live() !== card || mode(service) == Mode.OVERLAY)) alert(card) else update()
@@ -799,11 +853,12 @@ class Island(private val service: NotificationMirror) {
             kind = HyperIsland.Kind.PROGRESS, percent = stage?.let { (it.fraction * 100).toInt() } ?: -1, finished = done, persistent = !done, eta = arrival, buttons = if (hidden) emptyList() else actionButtons(n),
             accent = if (done) DONE else IslandTokens.onDark(n.color, EMBER), fraction = stage?.fraction ?: -1f, app = app,
             stages = if (stage != null) Delivery.STEPS else 0, glyph = if (hidden) null else glyph(stage))
-        val fresh = lives.remove(sbn.key) == null
+        val old = lives[sbn.key]
+        val fresh = old == null
         val at = stage?.name ?: words.filterNot { it.isDigit() } // minutes counting down are no news
         val moved = stages.put(sbn.key, at) != at
-        if (done) { if (moved) alert(card) else update(); return true } // said once, and the order is over
-        lives[sbn.key] = LiveCard(Live.Kind.DELIVERY, card, SystemClock.uptimeMillis())
+        if (done) { lives.remove(sbn.key); if (moved) alert(card) else update(); return true } // said once, and the order is over
+        lives[sbn.key] = LiveCard(Live.Kind.DELIVERY, card, old?.at ?: SystemClock.uptimeMillis())
         if (fresh || moved) alert(card) else update()
         return true
     }
@@ -1024,9 +1079,12 @@ class Island(private val service: NotificationMirror) {
     private fun holdOpen() { peek(); update() }
 
     private fun alert(card: IslandCard) {
-        // Nobody sees it with the screen off, and a call has the island already. In full screen it is dropped, not kept for later.
-        if (call != null || !service.getSystemService(PowerManager::class.java).isInteractive) return
-        if (immersed() && !urgent(card)) return update() // what it says may still colour the dot
+        // Nobody sees it with the screen off, and a call has the island already; in full screen only what is urgent shows. A message then waits on the pill.
+        val unseen = call != null || !service.getSystemService(PowerManager::class.java).isInteractive
+        if (unseen || (immersed() && !urgent(card))) {
+            if (keeps(card)) waiting.add(card.key, card)
+            return if (unseen) Unit else update() // what it says may still colour the dot
+        }
         alert = card
         expire(if (card.buttons.isEmpty() && card.reply == null) ALERT_MS else BUTTONS_MS)
         update()
@@ -1047,6 +1105,7 @@ class Island(private val service: NotificationMirror) {
         wellness.card()?.let { add(Activities.Item(it.key, Activities.Weight.TIMER, 0, it)) }
         stopwatchCard()?.let { add(Activities.Item("stopwatch", Activities.Weight.TIMER, 0, it)) }
         torchCard()?.let { add(Activities.Item("torch", Activities.Weight.TORCH, 0, it)) }
+        waitingCard()?.let { add(Activities.Item(it.key, Activities.Weight.MESSAGE, 0, it)) }
         music()?.let { add(Activities.Item("music", Activities.Weight.MUSIC, 0, it)) }
         addAll(sources.items())
     }, chosen)
@@ -1118,17 +1177,20 @@ class Island(private val service: NotificationMirror) {
 
     /** What a touch on the empty pill opens: things one reaches for, each closing the panel. */
     private fun quick() {
-        fun go(label: String, icon: Int, run: () -> Unit) = IslandButton(label, GREY, icon) { unquick(); run() }
+        fun go(label: String, icon: Int, on: Boolean = false, run: () -> Unit) = IslandButton(label, if (on) EMBER else GREY, icon) { unquick(); run() }
         fun open(intent: Intent) = runCatching { service.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
-        alert(IslandCard(QUICK, appIcon(service.packageName), "Quick actions", (worn.values.map { (name, level) -> "$name $level%" } + wellness.stepsLine()).filter { it.isNotBlank() }.joinToString(" · "), buttons = listOfNotNull(
-            go(if (torchSince > 0) "Flashlight off" else "Flashlight", R.drawable.ic_island_torch) { setTorch(torchSince == 0L) }.takeIf { flashCamera() != null },
+        val battery = battery()
+        val power = battery?.let(::percent)?.takeIf { it >= 0 }?.let { "Battery $it%" + if (battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0) ", charging" else "" }.orEmpty()
+        val today = android.text.format.DateUtils.formatDateTime(service, System.currentTimeMillis(), android.text.format.DateUtils.FORMAT_SHOW_WEEKDAY or android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_NO_YEAR)
+        alert(IslandCard(QUICK, appIcon(service.packageName), today, (listOf(power) + worn.values.map { (name, level) -> "$name $level%" } + wellness.stepsLine()).filter { it.isNotBlank() }.joinToString(" · "), buttons = listOfNotNull(
+            go(if (torchSince > 0) "Flashlight off" else "Flashlight", R.drawable.ic_island_torch, torchSince > 0) { setTorch(torchSince == 0L) }.takeIf { flashCamera() != null },
             // The clock app runs it: it rings when the phone sleeps, and its notification is the island's timer card.
             go("Timer, 5 minutes", R.drawable.ic_island_timer) {
                 if (!open(Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, 300).putExtra(AlarmClock.EXTRA_SKIP_UI, true)))
                     alert(IslandCard("no-timer", service.getDrawable(R.drawable.ic_island_timer), "Timer", "No clock app here takes timers", accent = AMBER))
             },
-            go(if (stopwatch == null) "Stopwatch" else "Stopwatch reset", R.drawable.ic_island_stopwatch) { stopwatch = if (stopwatch == null) Stopwatch(System.currentTimeMillis()) else null; update() },
-            go(if (pomo == null) "Focus timer" else "Stop focus", R.drawable.ic_island_focus) { pomodoro(pomo == null) },
+            go(if (stopwatch == null) "Stopwatch" else "Stopwatch reset", R.drawable.ic_island_stopwatch, stopwatch != null) { stopwatch = if (stopwatch == null) Stopwatch(System.currentTimeMillis()) else null; update() },
+            go(if (pomo == null) "Focus timer" else "Stop focus", R.drawable.ic_island_focus, pomo != null) { pomodoro(pomo == null) },
             go("Camera", R.drawable.ic_island_camera) { open(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) },
             go("Internet", R.drawable.ic_island_wifi) { open(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY)) },
             go("Bluetooth", R.drawable.ic_island_bluetooth) { open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
@@ -1142,7 +1204,7 @@ class Island(private val service: NotificationMirror) {
 
     /** Takes the card of [key] away, said or waiting. */
     private fun drop(key: String) {
-        if (stack.removeAll { it.key == key }) update()
+        if (waiting.remove(key) or stack.removeAll { it.key == key }) update()
     }
 
     // MARK: Calibrating
@@ -1186,7 +1248,7 @@ class Island(private val service: NotificationMirror) {
                 "A sample message, to see how one reads here before a real one comes.", kind = HyperIsland.Kind.MESSAGE,
                 app = "Sample app", time = now - 120_000, accent = IslandTokens.SUCCESS,
                 open = PendingIntent.getActivity(service, 0, Intent(service, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE), // its app is Niro
-                reply = {}, replies = ANSWERS, buttons = listOf(IslandButton("Mark as read", GREY) {})) to null
+                reply = { true }, replies = ANSWERS, buttons = listOf(IslandButton("Mark as read", GREY, R.drawable.ic_set_check) {})) to null
             "timer" -> timer to null
             "route" -> IslandCard("sample-route", d(R.drawable.ic_turn_ahead), "Continue on Sample Street", "", kind = HyperIsland.Kind.NAV,
                 app = "Sample maps", distance = "200 m", eta = "12 min", percent = 35, fraction = 0.35f, accent = IslandTokens.INFO, glyph = d(R.drawable.ic_turn_arrive)) to null
@@ -1238,7 +1300,7 @@ class Island(private val service: NotificationMirror) {
         }
         if (away && IslandOnTop.instance != null && mode(service) == Mode.OVERLAY) return show(null, null)
         val items = ordered()
-        val said = alert?.also { it.more = if (stack.size > 1) "+${stack.size - 1} more" else "" }
+        val said = alert?.also { it.more = if (stack.size > 1) "+${stack.size - 1}" else "" }
         // Full screen and the like: only what is urgent, else a dot or nothing (no empty pill either); what goes on is kept for after.
         if (immersed()) {
             val urgent = (call ?: said)?.takeIf(::urgent)
@@ -1253,7 +1315,7 @@ class Island(private val service: NotificationMirror) {
         if (systemIsland() && mode(service) == Mode.OVERLAY && !opened()) return show(null, null)
         sampleNow()?.let { (first, second) -> return show(first, second?.let { Activities.Item(it.key, Activities.Weight.TIMER, 0, it) }) }
         // A call that is only going on gives way to what the person chose over it.
-        val first = call?.takeIf { it.ringing || said != null || chosen == null } ?: said ?: items.firstOrNull()?.card ?: previewCard()
+        val first = call?.takeIf { it.ringing || said != null || chosen == null } ?: said ?: sent ?: items.firstOrNull()?.card ?: previewCard()
         show(first, items.firstOrNull { it.card.key != first?.key }) // the first other thing going on, never the same one twice
     }
 
@@ -1305,6 +1367,6 @@ class Island(private val service: NotificationMirror) {
     /** The screen turned or the settings changed: the window is made again for what is there now. */
     fun redraw() { overlay.detach(); sources.watch(); again(); update() }
 
-    /** What goes on is drawn once more: the profile, or the lock screen, may hide now what it showed. */
-    private fun again() = runCatching { service.activeNotifications }.getOrNull().orEmpty().filter { it.key in lives }.forEach(::posted)
+    /** What goes on, and the messages that wait, are read once more: the profile, or the lock screen, may hide now what it showed. */
+    private fun again() = runCatching { service.activeNotifications }.getOrNull().orEmpty().filter { it.key in lives || "n:${it.key}" in waiting }.forEach { posted(it, again = true) }
 }
