@@ -141,6 +141,10 @@ Island settings with a line on what Niro does with the steps.
 
 ## Build and install
 
+Each release from 1.22.0 on has the app as `Niro-Control.apk`. Android installs an update only when the same key signed it;
+the certificate's SHA-256 (`apksigner verify --print-certs Niro-Control.apk`) is
+`d58f8d7d000e6c388a0d7d5d1166536fce2346b99ec0acb85809d7d091e8acb5`. To build it yourself:
+
 ```sh
 cd android
 echo "sdk.dir=$HOME/Android/Sdk" > local.properties   # once, in a new clone
@@ -148,7 +152,7 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties   # once, in a new clone
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The phones run the debug build (`dev.niro.phone.dev`), so `install -r` keeps their data. When another build
+The debug build is an app of its own, "Niro Control Dev" (`dev.niro.phone.dev`), beside the released one: use the island of one of them. `install -r` keeps its data. When another build
 with a higher versionCode is on the phone, add `-d`.
 
 HyperOS sets "Display over other apps" back to ignore a few seconds after each adb install. Wait, then:

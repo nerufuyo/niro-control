@@ -5,7 +5,7 @@ It talks to the **Niro phone app** in [`android/`](../../android) (Niro's rebran
 app), with no Wireless debugging needed. Licensed AGPL-3.0-or-later as a port; see [NOTICE](NOTICE).
 
 ```sh
-niro-phone pair          # shows a QR code: scan it with the phone's camera, tap Pair in the Niro app; again for another phone
+niro-phone pair          # shows a QR code: scan it with the phone's camera, tap Pair in the Niro Control app; again for another phone
 niro-phone list          # the paired phones: id and name
 niro-phone run [ID]      # keeps the link to one open: its messages on stdout, JSON lines on stdin go to it
 niro-phone forget [ID]

@@ -29,7 +29,7 @@ test-android:
 apk:
 	@[ -f "$$NIRO_KEYSTORE" ] || { echo "NIRO_KEYSTORE: the phone app's signing key"; exit 1; }
 	NIRO_KEYSTORE="$$(realpath "$$NIRO_KEYSTORE")" $(MAKE) --no-print-directory test-android TASKS=assembleRelease
-	mkdir -p out && cp android/app/build/outputs/apk/release/app-release.apk out/Niro-phone.apk
+	mkdir -p out && cp android/app/build/outputs/apk/release/app-release.apk out/Niro-Control.apk
 
 test-shell:           # a headless GNOME Shell against this checkout (needs the daemon built); no installed package required
 	tests/shell/run-staged.sh

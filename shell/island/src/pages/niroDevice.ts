@@ -210,7 +210,7 @@ class NiroDevicePage extends Page {
                 this._list.add_child(this._watchCard(view.watch));
         }
         if (!phones.length && !pairing) {
-            this._list.add_child(this._text('No phone yet. Install the Niro app on your phones and add each one: their status, ' +
+            this._list.add_child(this._text('No phone yet. Install the Niro Control app on your phones and add each one: their status, ' +
                 'notifications and screens show here.', 'island-nd-note'));
         }
         // The servers in ~/.config/niro-control/servers.json, read every minute (island-daemon's servers.rs).
@@ -258,7 +258,7 @@ class NiroDevicePage extends Page {
         code.rows = this._code.rows;
         card.add_child(code);
         const steps = new St.BoxLayout({...VERTICAL, style_class: 'island-nd-steps', x_expand: true, y_align: Clutter.ActorAlign.CENTER});
-        for (const step of ['Same Wi-Fi as this computer, with the Niro app installed', 'Scan the code with the camera',
+        for (const step of ['Same Wi-Fi as this computer, with the Niro Control app installed', 'Scan the code with the camera',
             this._owner ? 'Your own phone: it gets this computer’s screen, servers and clipboard'
                 : 'A guest’s phone: its notifications show here; it gets nothing of this computer’s'])
             steps.add_child(this._text(step, 'island-nd-hint'));

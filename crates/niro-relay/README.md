@@ -67,7 +67,7 @@ niro-phone screen on     # [PORT], 3389 by default; `niro-phone screen off` stop
 ```
 
 `niro-screen.service` then keeps the remote desktop waiting at the relay, in a room made from this
-computer's key. Each phone hears of it the next time it links, and the Niro app shows **Screen** beside
+computer's key. Each phone hears of it the next time it links, and the Niro Control app shows **Screen** beside
 the computer: it opens Windows App (Microsoft's remote desktop app) at 127.0.0.1:13389 on the phone.
 The app passes that port straight to the computer while the two are on the same network, and through
 the relay otherwise. Sign in with the remote desktop's own user name and password.

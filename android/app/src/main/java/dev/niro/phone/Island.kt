@@ -918,7 +918,7 @@ class Island(private val service: NotificationMirror) {
         val now = SystemClock.uptimeMillis()
         if (now - lastLinked < LINKED_EVERY_MS) return
         lastLinked = now
-        alert(IslandCard("niro", appIcon(service.packageName), "Niro", "Connected to your computer"))
+        alert(IslandCard("niro", appIcon(service.packageName), "Niro Control", "Connected to your computer"))
     }
 
     private fun call(sbn: StatusBarNotification) {

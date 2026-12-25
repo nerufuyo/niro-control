@@ -15,7 +15,7 @@ android {
             commandLine("git", "rev-list", "--count", "HEAD")
             isIgnoreExitValue = true
         }.standardOutput.asText.get().trim().toIntOrNull() ?: 1
-        versionName = "0.6.5"
+        versionName = rootDir.resolve("../VERSION").readText().trim() // Niro's own, raised with scripts/set-version.sh
     }
 
     // Release key, from the environment of scripts/release.sh (never stored in the repo). Without it,
@@ -36,13 +36,13 @@ android {
         release {
             isMinifyEnabled = false
             if (releaseKeystore != null) signingConfig = signingConfigs.getByName("release")
-            manifestPlaceholders["appLabel"] = "Niro"
+            manifestPlaceholders["appLabel"] = "Niro Control"
         }
-        // "Niro Dev": installs beside the released app, so a development build never replaces the
+        // "Niro Control Dev": installs beside the released app, so a development build never replaces the
         // phone app used day to day.
         debug {
             applicationIdSuffix = ".dev"
-            manifestPlaceholders["appLabel"] = "Niro Dev"
+            manifestPlaceholders["appLabel"] = "Niro Control Dev"
         }
     }
 

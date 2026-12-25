@@ -316,7 +316,8 @@ if (display) {
         for (const b of all(content, w => card(w) && !card(w.get_parent())).map(box)) at.set(Math.round(b.t), [...(at.get(Math.round(b.t)) ?? []), b]);
         for (const [y, bs] of at) {
             const l = Math.min(...bs.map(b => b.l)), r = Math.min(...bs.map(b => b.r));
-            if (Math.abs(l - r) > 0.5) fail(`"${id}": the cards at ${y} have ${l} px at the left and ${r} at the right`);
+            if (Math.abs(l - r) > ((l + r) % 2 ? 1 : 0.5)) fail(   // (an odd rest cannot be halved in whole pixels)
+                `"${id}": the cards at ${y} have ${l} px at the left and ${r} at the right`);
             lines++;
         }
         for (const row of all(content, w => w instanceof Adw.ActionRow && !(w instanceof Adw.ExpanderRow))) {

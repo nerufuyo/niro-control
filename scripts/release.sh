@@ -1,7 +1,7 @@
 #!/bin/bash
 # Publishes a release of the version in VERSION: builds the RPM, makes the GitHub release v<VERSION> with it attached (this is what the
 # island's "a newer version is out" looks for), and puts the RPM in the dnf repository.
-# With the phone app's key (NIRO_KEYSTORE, NIRO_KEYSTORE_PASS; docs/MAINTAINING.md) the signed Niro-phone.apk is attached too.
+# With the phone app's key (NIRO_KEYSTORE, NIRO_KEYSTORE_PASS; docs/MAINTAINING.md) the signed Niro-Control.apk is attached too.
 # usage: NOTES="what changed" scripts/release.sh      (from an up-to-date main; raise VERSION first: scripts/set-version.sh X.Y.Z)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -32,7 +32,7 @@ RPM=$(ls -t out/niro-control-"$VER"-*.rpm | head -1)
 FILES=("$RPM")
 if [ -n "${NIRO_KEYSTORE:-}" ]; then
     make apk
-    FILES+=(out/Niro-phone.apk)
+    FILES+=(out/Niro-Control.apk)
 else
     echo "NIRO_KEYSTORE is not set: this release has no phone app"
 fi

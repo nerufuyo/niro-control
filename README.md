@@ -29,7 +29,7 @@ On Ubuntu and Debian you [build the package](#install) with two commands.
 | **Glass** | Clear glass on the dock, Search, menus and notifications, frosted glass and round corners on your windows. |
 | **Desktop widgets** | Clock and weather, calendar, system and music, under your windows. Drag them where you like. |
 | **Snip** | `Super+Shift+S` takes a screenshot into an editor that copies its text and hides private details. |
-| **Your phones** | Battery, notifications and screen of your Android phones, over your own network. Off until you pair one. |
+| **Your phones** | Battery, notifications and screen of your Android phones, over your own network, with the Niro Control app: `Niro-Control.apk` in the [newest release](https://github.com/nerufuyo/niro-control/releases/latest). Off until you pair one. |
 | **Profiles** | Save the whole desktop and switch it with one action. Preview before, roll back after. |
 
 Every part has its own switch, so you can keep only the ones you want. The details, shortcuts and limits of each are in [docs/FEATURES.md](docs/FEATURES.md).
