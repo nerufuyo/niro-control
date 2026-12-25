@@ -60,7 +60,7 @@ object Delivery {
 
     // An Indonesian number plate: area letters, up to four figures, up to three letters ("B 1234 XYZ").
     private val PLATE = Regex("""\b([A-Z]{1,2}) ?(\d{1,4}) ?([A-Z]{1,3})\b""")
-    private val MINUTES = Regex("""(\d{1,3}) ?(?:min(?:ute)?s?|menit|mnt)\b""", RegexOption.IGNORE_CASE)
+    private val MINUTES = Regex("""(?:(\d{1,2}) ?(?:hours?|hrs?|h|jam) ?)?(\d{1,3}) ?(?:min(?:ute)?s?|menit|mnt)\b""", RegexOption.IGNORE_CASE)
 
     /** The driver's plate when an order's words carry one, as "B 1234 XYZ". */
     fun plate(text: String): String? = PLATE.find(text)?.destructured?.let { (area, n, end) -> "$area $n $end" }
@@ -68,6 +68,8 @@ object Delivery {
     private const val CLOCK = """\d{1,2}[:.]\d{2}(?: ?[AaPp][Mm])?"""
     private val WINDOW = Regex("""($CLOCK) ?[-–—] ?($CLOCK)""")
     private val TIME = Regex("""\b$CLOCK""")
+    /** A time inside a sentence counts only where the words before it say it is the arrival: "Arriving by 18:20", not "Ordered at 17:40". */
+    private val BY = Regex("""\b(?:arriv(?:e|es|ing|al)|eta|estimat\w*|estimasi|perkiraan|tiba|sampai|latest by|deliver(?:y|ed|ing)? by)\b[ :]+(?:\p{L}+[ :]+){0,3}($CLOCK)""", RegexOption.IGNORE_CASE)
 
     /**
      * An order whose app draws its own notification: [status] in the app's words, [arrival] the latest it says
@@ -81,16 +83,26 @@ object Delivery {
     /** The order in the [lines] a drawn notification shows (each with its view's name), or null when none says how it goes. */
     fun drawn(lines: List<Pair<String, String>>): Order? {
         val own = lines.filter { (id, text) -> !OFFER.containsMatchIn(id) && !promo(text) }
-        val (times, words) = own.partition { (_, text) -> WINDOW.containsMatchIn(text) || MINUTES.containsMatchIn(text) || TIME.matches(text) }
+        val (times, words) = own.partition { (_, text) -> stage(text) == null && arrival(text) != null }
         val said = words.firstOrNull { stage(it.second) != null } ?: words.firstOrNull { it.first.endsWith("content_text") }
-            ?: times.firstOrNull { it.first.endsWith("content_title") } ?: return null
+            ?: times.firstOrNull { it.first.endsWith("content_title") } ?: times.firstOrNull() ?: return null
         val parts = said.second.split(" · ", " • ").filter { it.isNotBlank() }
         val status = parts.firstOrNull { stage(it) != null } ?: parts.last()
-        val window = times.firstOrNull()?.second.orEmpty()
-        val arrival = eta(window) ?: WINDOW.find(window)?.groupValues?.get(2) ?: TIME.find(window)?.value.orEmpty()
-        return Order(status, arrival, window.takeIf { it != status }.orEmpty(), parts - status, words.firstOrNull { it.first.endsWith("mex_name") }?.second.orEmpty())
+        val window = own.firstNotNullOfOrNull { WINDOW.find(it.second)?.value }.orEmpty()
+        val arrival = (times + words).firstNotNullOfOrNull { arrival(it.second) }.orEmpty()
+        return Order(status, arrival, window.takeIf { it != status }.orEmpty(), (parts - status).filter { arrival(it) == null }, words.firstOrNull { it.first.endsWith("mex_name") }?.second.orEmpty())
     }
 
     /** Minutes to arrival when the words say them ("tiba dalam 8 menit"), as "8 min". */
-    fun eta(text: String): String? = MINUTES.find(text)?.groupValues?.get(1)?.let { "$it min" }
+    fun eta(text: String): String? = minutes(text)?.let { "$it min" }
+
+    private fun minutes(text: String): Int? = MINUTES.find(text)?.destructured?.let { (h, m) -> (h.toIntOrNull() ?: 0) * 60 + m.toInt() }
+
+    /** When it comes, as the words say it: the minutes left, the end of "18:05 - 18:20", a time that is all they say, or one they call the arrival. */
+    fun arrival(text: String): String? =
+        eta(text) ?: WINDOW.find(text)?.groupValues?.get(2) ?: TIME.matchEntire(text.trim())?.value ?: BY.find(text)?.groupValues?.get(1)
+
+    /** An [arrival] said at [minuteOfDay], as a time that stays true: "8 min" said at 18:12 is "18:20". */
+    fun clock(arrival: String, minuteOfDay: Int): String =
+        minutes(arrival)?.let { ((minuteOfDay + it) % 1440).let { at -> "%02d:%02d".format(at / 60, at % 60) } } ?: arrival
 }

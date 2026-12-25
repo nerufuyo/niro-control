@@ -80,6 +80,8 @@ internal class IslandCard(
     val accent: Int = Color.WHITE, val fraction: Float = -1f,
     /** Sends a reply to the conversation, when its notification takes one. */
     val reply: ((String) -> Unit)? = null,
+    /** Ready answers, sent with one press once the reply is open. */
+    val replies: List<String> = emptyList(),
     /** A call that rings: open until it is answered. */
     val ringing: Boolean = false,
     /** Where it came from and when, for a notification's card ("WhatsApp · 2 min"). */
@@ -98,6 +100,8 @@ internal class IslandCard(
     val symbol: Boolean = icon is android.graphics.drawable.VectorDrawable,
     /** What the closed pill's right end says, the first of these that fits (a speed, long and short); empty: [IslandOverlay.short] picks. */
     val pill: List<String> = emptyList(),
+    /** All a notification says, for its card opened whole; empty: [sub] is all of it. */
+    val full: String = "",
 ) {
     /** Set when others wait behind it ("+2 more"). */
     var more: String = ""
@@ -109,9 +113,9 @@ internal class IslandCard(
 /**
  * The island Niro draws itself: a black pill around the camera with what is going on at its two ends, a
  * second thing in a bubble beside it, and a card below the status bar (never over its icons) when opened.
- * One shape does all of it, moved on the desktop island's spring (shell/island/src/spring.ts: k 155, c 18),
- * and at once when the system's animations are off. The window only changes size before and after a move,
- * never during one, so the move is drawn and nothing is laid out. Main thread only.
+ * One shape does all of it, moved on one spring ([SPRING_K]), and at once when the system's animations are off.
+ * The window only changes size before and after a move, never during one, so the move is drawn and nothing is
+ * laid out. Main thread only.
  */
 @SuppressLint("ClickableViewAccessibility") // every gesture has a button or a tap that does the same
 internal class IslandOverlay(private val context: Context, private val events: Events) {
@@ -133,8 +137,10 @@ internal class IslandOverlay(private val context: Context, private val events: E
     }
 
     private companion object {
-        const val SPRING_K = 155f
-        const val SPRING_C = 20f // damping ratio 0.8: about 1.5% past the target, no bounce
+        const val SPRING_K = 400f // nine tenths of the way in 1/6 s, at rest in 1/2 s
+        const val SPRING_C = 34f // damping ratio 0.85: under 1% past the target, no bounce
+        /** A card just opened takes no tap this long: it was meant for what was there before it. */
+        const val ARMED_MS = 300L
         /** About the camera's size: what it grows from and goes back to. */
         const val SEED_W = 60
         const val GAP = 6
@@ -163,10 +169,13 @@ internal class IslandOverlay(private val context: Context, private val events: E
         var target = value
         private var velocity = 0f
 
-        /** Whether it still moves. shortcut: explicit Euler, steady only for frames under 1/30 s (the caller caps them). */
+        /** Whether it still moves. In quarters of a frame, so that 60 and 120 Hz give the same path. */
         fun step(dt: Float): Boolean {
-            velocity += (SPRING_K * (target - value) - SPRING_C * velocity) * dt
-            value += velocity * dt
+            val h = dt / 4
+            repeat(4) {
+                velocity += (SPRING_K * (target - value) - SPRING_C * velocity) * h
+                value += velocity * h
+            }
             if (abs(target - value) < 0.5f && abs(velocity) < 5f) snap()
             return value != target
         }
@@ -531,25 +540,27 @@ internal class IslandOverlay(private val context: Context, private val events: E
 
     private val gestures = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent) = true
-        /** Asked once a tap: what it opens may change the answer before the second. */
+        /** A second tap would pause the song. Asked at the first, which opens the card at once: it waits for no second. */
         private var twice = false
         override fun onSingleTapUp(e: MotionEvent): Boolean {
-            twice = events.song()
-            // On a card still opening it was meant for the pill, a second time: it would close what the first one opened.
-            if (!twice && !(open && mix.value != mix.target)) events.tap()
+            twice = !open && events.song()
+            if (!(open && e.downTime - since < ARMED_MS)) events.tap()
             return true
         }
-        override fun onSingleTapConfirmed(e: MotionEvent): Boolean { if (twice) events.tap(); return true }
         override fun onDoubleTap(e: MotionEvent): Boolean { if (twice) events.doubleTap(); return true }
         override fun onLongPress(e: MotionEvent) { feel(body, android.view.HapticFeedbackConstants.LONG_PRESS); events.expand() }
         override fun onFling(from: MotionEvent?, to: MotionEvent, vx: Float, vy: Float): Boolean {
-            if (abs(vx) > abs(vy)) { feel(body, android.view.HapticFeedbackConstants.CLOCK_TICK); events.swipe(if (vx < 0) 1 else -1) } else if (vy < 0) events.collapse() else events.expand()
+            if (abs(vx) > abs(vy)) { feel(body, android.view.HapticFeedbackConstants.CLOCK_TICK); events.swipe(if (vx < 0) 1 else -1) } else if (vy < 0) events.collapse() else if (open || below || !shade()) events.expand()
             return true
         }
     })
 
+    /** The notification shade, as a swipe down anywhere on the status bar opens it: here the pill lies over the bar and takes the swipe. */
+    private fun shade() = IslandOnTop.instance?.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS) == true
+
     init {
-        body.setOnTouchListener { _, event -> gestures.onTouchEvent(event) }
+        // By the place on the screen: the window grows between the two taps of a double one.
+        body.setOnTouchListener { _, event -> MotionEvent.obtain(event).run { setLocation(event.rawX, event.rawY); gestures.onTouchEvent(this).also { recycle() } } }
         body.setOnClickListener { events.tap() } // a screen reader's press: a finger's goes to the gestures
     }
 
@@ -579,6 +590,10 @@ internal class IslandOverlay(private val context: Context, private val events: E
     private var attached = false
     private var hiding = false
     private var open = false
+    /** The open card says all it has, not its first lines. */
+    private var whole = false
+    /** When the open card came. */
+    private var since = 0L
     private var shown: IslandCard? = null
     private var bound = ""
     /** The camera's width at the top middle (0 without one there), and how far under the pill's top a card starts. */
@@ -596,7 +611,7 @@ internal class IslandOverlay(private val context: Context, private val events: E
     /** Puts the pill under the status bar, where it takes taps: the bar keeps those on its own line. */
     var below = false
 
-    fun show(card: IslandCard, second: IslandCard?, opened: Boolean): Boolean {
+    fun show(card: IslandCard, second: IslandCard?, opened: Boolean, whole: Boolean = false): Boolean {
         if (composing) return true
         if (!attached && !attach()) return false
         undot()
@@ -607,8 +622,10 @@ internal class IslandOverlay(private val context: Context, private val events: E
             fresh.set(0f); far.set(0f)
         }
         fresh.target = 1000f; far.target = card.part().coerceAtLeast(0f) * 1000; mix.target = if (opened) 1000f else 0f
+        if (opened && (another || !open)) since = SystemClock.uptimeMillis()
         shown = card
         open = opened
+        this.whole = whole
         frosted = Build.VERSION.SDK_INT >= 31 && glass != null && IslandGlass.works(wm)
         bindEnds(card)
         // Closing onto something else, the card goes as it was: its words do not change on the way out.
@@ -896,7 +913,7 @@ internal class IslandOverlay(private val context: Context, private val events: E
         if (!seen || still) return
         view.animate().cancel()
         view.alpha = 0f; view.translationY = dpf(6f)
-        view.animate().alpha(1f).translationY(0f).setDuration(260).setInterpolator(DecelerateInterpolator()).start()
+        view.animate().alpha(1f).translationY(0f).setDuration(160).setInterpolator(DecelerateInterpolator()).start()
     }
 
     private fun bindCard(card: IslandCard, seen: Boolean) {
@@ -908,11 +925,11 @@ internal class IslandOverlay(private val context: Context, private val events: E
         say(title, card.title, seen)
         // An order's status and a turn are sentences: two lines, not cut short. A file's name keeps both its ends.
         val file = card.kind == HyperIsland.Kind.PROGRESS && card.stages <= 1 && card.percent >= 0
-        val long = !file && (largeWords || card.kind == HyperIsland.Kind.PROGRESS || card.kind == HyperIsland.Kind.NAV)
+        val long = !file && (whole || largeWords || card.kind == HyperIsland.Kind.PROGRESS || card.kind == HyperIsland.Kind.NAV)
         if (long == title.isSingleLine) { title.isSingleLine = !long; if (long) title.maxLines = if (largeWords) 3 else 2 }
         if (largeWords == source.isSingleLine) { source.isSingleLine = !largeWords; if (largeWords) source.maxLines = 2 }
         title.ellipsize = if (file) TextUtils.TruncateAt.MIDDLE else TextUtils.TruncateAt.END
-        sub.maxLines = if (card.kind == HyperIsland.Kind.MESSAGE) 5 else 2
+        sub.maxLines = if (whole) 12 else if (card.kind == HyperIsland.Kind.MESSAGE) 5 else 2
         source.text = if (card.app.isEmpty()) "" else card.app + if (card.time > 0) " · " + android.text.format.DateUtils.getRelativeTimeSpanString(
             card.time, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS, android.text.format.DateUtils.FORMAT_ABBREV_RELATIVE) else ""
         source.visibility = if (card.app.isEmpty()) View.GONE else View.VISIBLE
@@ -941,6 +958,7 @@ internal class IslandOverlay(private val context: Context, private val events: E
         clock(sub, card, when {
             card.finished -> "Complete"
             nav -> (listOf(card.eta) + card.sub.split(" • ")).filter { it.isNotBlank() && it != card.distance }.distinct().plus(card.more).filter { it.isNotBlank() }.joinToString(" · ")
+            whole && card.full.isNotEmpty() -> listOf(card.full, card.more).filter { it.isNotBlank() }.joinToString("\n")
             else -> listOf(card.sub, card.more).filter { it.isNotBlank() }.joinToString(" · ")
         }, timed = !bigClock)
         sub.visibility = if ((timed && !bigClock) || sub.text.isNotBlank()) View.VISIBLE else View.GONE
@@ -990,17 +1008,27 @@ internal class IslandOverlay(private val context: Context, private val events: E
         all.chunked(4).forEachIndexed { row, line ->
             extra.addView(LinearLayout(context).apply {
                 // Pictures stand in columns; words are as wide as they are, and share the line only when they need all of it.
-                val views = line.map { (b, i) -> button(b, i, main = b === all[0].first) }
+                val views = line.map { (b, i) -> button(b, i, main = b === all[0].first).let { if (pictures) named(it, b.label.substringBefore(",")) else it } }
                 val share = pictures || views.sumOf { it.measure(0, 0); it.measuredWidth + dp(8) } - dp(8) > width() - dp(32)
                 // At the right, under the figure and by the thumb, the main one last: at the left they crowd the words.
                 gravity = Gravity.END
-                (if (share) views else views.reversed()).forEach { addView(it, LinearLayout.LayoutParams(if (share) 0 else -2, dp(48), if (share) 1f else 0f).apply { marginStart = if (childCount > 0 && !pictures) dp(8) else 0 }) }
+                (if (share) views else views.reversed()).forEach { addView(it, LinearLayout.LayoutParams(if (share) 0 else -2, if (pictures) -2 else dp(48), if (share) 1f else 0f).apply { marginStart = if (childCount > 0 && !pictures) dp(8) else 0 }) }
                 if (pictures && row > 0) repeat(4 - line.size) { addView(View(context), LinearLayout.LayoutParams(0, 1, 1f)) }
             }, LinearLayout.LayoutParams(-1, -2).apply {
-                topMargin = dp(if (row == 0) 12 - inset else 0); bottomMargin = if (row == all.lastIndex / 4) -dp(inset) else 0
+                topMargin = dp(if (row == 0) 12 - inset else 0); bottomMargin = if (row == all.lastIndex / 4 && !pictures) -dp(inset) else 0
                 if (pictures) { marginStart = -dp(inset); marginEnd = -dp(inset) }
             })
         }
+    }
+
+    /** A picture's button with its name under it, which presses it too. */
+    private fun named(button: View, name: String) = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(button, LinearLayout.LayoutParams(-1, dp(48)))
+        addView(label(11f, IslandTokens.GLASS_TEXT_2).apply { text = name; gravity = Gravity.CENTER; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(-1, -2))
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO // the button says it
+        getChildAt(1).importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        setOnClickListener { button.performClick() }
     }
 
     private fun times(player: IslandPlayer) = LinearLayout(context).apply {
@@ -1050,7 +1078,7 @@ internal class IslandOverlay(private val context: Context, private val events: E
         view.setPadding(x, y, x, y) // an inset background sets its own
         fun size(to: Float, ms: Long) = android.animation.ObjectAnimator.ofPropertyValuesHolder(view, android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, to),
             android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, to)).apply { duration = ms; interpolator = DecelerateInterpolator() }
-        view.stateListAnimator = android.animation.StateListAnimator().apply { addState(intArrayOf(android.R.attr.state_pressed), size(0.93f, 90)); addState(intArrayOf(), size(1f, 240)) }
+        view.stateListAnimator = android.animation.StateListAnimator().apply { addState(intArrayOf(android.R.attr.state_pressed), size(0.93f, 90)); addState(intArrayOf(), size(1f, 150)) }
         view.accessibilityDelegate = object : View.AccessibilityDelegate() {
             override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {
                 super.onInitializeAccessibilityNodeInfo(host, info)
@@ -1081,15 +1109,21 @@ internal class IslandOverlay(private val context: Context, private val events: E
             imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
             addOnLayoutChangeListener { _, _, t, _, b, _, ot, _, ob -> if (b - t != ob - ot) main.post { if (composing) layout() } }
         }
+        fun send(text: String) {
+            if (text.isEmpty() || !composing) return // one press, one message
+            closeReply()
+            card.reply?.invoke(text)
+        }
+        if (card.replies.isNotEmpty()) extra.addView(android.widget.HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(LinearLayout(context).apply {
+                card.replies.forEach { words -> addView(button(IslandButton(words, GREY) { send(words) }, -1), LinearLayout.LayoutParams(-2, dp(48)).apply { marginEnd = dp(8) }) }
+            })
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12 - INSET); bottomMargin = -dp(INSET) })
         extra.addView(LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(field, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(button(IslandButton("Send", Color.TRANSPARENT, R.drawable.ic_island_send) {
-                val text = field.text.toString().trim()
-                if (text.isEmpty() || !composing) return@IslandButton // one press, one message
-                closeReply()
-                card.reply?.invoke(text)
-            }, -1), LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginStart = dp(8) })
+            addView(button(IslandButton("Send", Color.TRANSPARENT, R.drawable.ic_island_send) { send(field.text.toString().trim()) }, -1), LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginStart = dp(8) })
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
         params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
         runCatching { wm.updateViewLayout(root, params) }
@@ -1159,7 +1193,7 @@ internal class IslandOverlay(private val context: Context, private val events: E
         bubble.isClickable = on
         bubble.invalidate()
         val to = if (on) 1f else 0f
-        if (bubble.scaleX != to) { bubble.animate().cancel(); bubble.animate().alpha(to).scaleX(to).scaleY(to).setDuration(if (still) 0 else 240).setInterpolator(DecelerateInterpolator()).start() }
+        if (bubble.scaleX != to) { bubble.animate().cancel(); bubble.animate().alpha(to).scaleX(to).scaleY(to).setDuration(if (still) 0 else 150).setInterpolator(DecelerateInterpolator()).start() }
     }
 
     /** The room the second thing's circle takes: at the pill's side, under an open card. */

@@ -29,6 +29,8 @@ object Live {
         val text: String,
         val subText: String,
         val infoText: String,
+        /** Its app asks for it to stay in sight while it goes on (an Android 16 Live Update). */
+        val promoted: Boolean = false,
     )
 
     /** Navigation, then timer, then progress: a route that also counts down is a route. Null for anything else. */
@@ -39,7 +41,7 @@ object Live {
         val route = s.category == "navigation" || (s.ongoing && (s.pkg.contains("maps") || s.pkg.contains("waze")))
         if (route) return Kind.NAVIGATION
         if ((s.showsChronometer || (s.category == "alarm" && s.ongoing)) && s.whenMs > 0) return Kind.TIMER
-        if (hasProgress(s)) return Kind.PROGRESS
+        if (hasProgress(s) || (s.promoted && s.ongoing)) return Kind.PROGRESS
         return null
     }
 
@@ -65,12 +67,21 @@ object Live {
         // The words only count where nothing says it still runs: "2 of 5 downloaded" at 40% is not done.
         val counted = s.progressMax > 0 || textPercent != null || s.indeterminate
         val finished = percent >= 100 || (!counted && FINISHED.containsMatchIn(s.text))
-        return Progress(percent, s.indeterminate && textPercent == null && s.progressMax <= 0, finished)
+        return Progress(percent, (s.indeterminate || s.promoted) && textPercent == null && s.progressMax <= 0, finished)
     }
 
     /** Whether a download that stopped showing progress, last at [percent], is done: it was as good as there, or it says so. */
     fun done(s: Signals, percent: Int) =
         !STOPPED.containsMatchIn("${s.title}\n${s.text}") && (percent >= 95 || FINISHED.containsMatchIn(s.text))
+
+    /** The app wants no attention for this: a change of what it [said] already and asked to say [once], or a notification sent as silent. */
+    fun quiet(said: Boolean, once: Boolean, group: String?) = (said && once) || group == "silent" // NotificationCompat.GROUP_KEY_SILENT
+
+    /** All a notification says, part by part: a chat's last messages (with who wrote each in a [group]), else its lines, else its long text. */
+    fun full(messages: List<Pair<String, String>>, group: Boolean, lines: List<String>, long: String): List<String> {
+        val said = messages.filter { it.second.isNotBlank() }.takeLast(6).map { (who, what) -> if (group && who.isNotBlank()) "$who: $what" else what }
+        return said.ifEmpty { lines.filter { it.isNotBlank() }.takeLast(8) }.ifEmpty { listOf(long).filter { it.isNotBlank() } }
+    }
 
     /** A route's next step: what to do, how far, and when you arrive (each possibly empty), and how much of the route is done. */
     class Nav(val instruction: String, val distance: String, val eta: String, val percent: Int)
@@ -96,19 +107,19 @@ object Live {
         return Nav(instruction.ifEmpty { fallback }, distance, eta, percent)
     }
 
-    /** Where the next step of a route goes, [degrees] clockwise from straight on. */
-    enum class Turn(val degrees: Int, words: String) {
+    /** Where the next step of a route goes. */
+    enum class Turn(words: String) {
         // The first of two that start at the same word wins, so the fuller phrases come first.
-        UTURN(0, "u-?turn|(?:putar|berputar) balik|balik arah"),
-        ROUNDABOUT(0, "roundabout|bundaran"),
-        ARRIVE(0, "arriv\\w*|destination|tiba|sampai di|tujuan"),
-        SLIGHT_LEFT(-45, "(?:slight|bear|keep)(?: to the)? left|(?:serong|agak|sedikit|tetap)(?: belok)?(?: ke| di)?(?: sebelah)? kiri"),
-        SLIGHT_RIGHT(45, "(?:slight|bear|keep)(?: to the)? right|(?:serong|agak|sedikit|tetap)(?: belok)?(?: ke| di)?(?: sebelah)? kanan"),
-        SHARP_LEFT(-135, "sharp left|(?:belok )?tajam(?: ke)? kiri"),
-        SHARP_RIGHT(135, "sharp right|(?:belok )?tajam(?: ke)? kanan"),
-        LEFT(-90, "left|(?:belok )?(?:ke )?kiri"),
-        RIGHT(90, "right|(?:belok )?(?:ke )?kanan"),
-        STRAIGHT(0, "straight|continue|lurus|terus");
+        UTURN("u-?turn|(?:putar|berputar) balik|balik arah"),
+        ROUNDABOUT("roundabout|bundaran"),
+        ARRIVE("arriv\\w*|destination|tiba|sampai di|tujuan"),
+        SLIGHT_LEFT("(?:slight|bear|keep)(?: to the)? left|(?:serong|agak|sedikit|tetap)(?: belok)?(?: ke| di)?(?: sebelah)? kiri"),
+        SLIGHT_RIGHT("(?:slight|bear|keep)(?: to the)? right|(?:serong|agak|sedikit|tetap)(?: belok)?(?: ke| di)?(?: sebelah)? kanan"),
+        SHARP_LEFT("sharp left|(?:belok )?tajam(?: ke)? kiri"),
+        SHARP_RIGHT("sharp right|(?:belok )?tajam(?: ke)? kanan"),
+        LEFT("left|(?:belok )?(?:ke )?kiri"),
+        RIGHT("right|(?:belok )?(?:ke )?kanan"),
+        STRAIGHT("straight|continue|lurus|terus");
 
         val pattern = Regex("\\b(?:$words)\\b", RegexOption.IGNORE_CASE)
     }

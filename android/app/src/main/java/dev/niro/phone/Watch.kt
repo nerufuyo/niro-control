@@ -39,9 +39,16 @@ object Watch {
         val connected = hidden(device, "isConnected") as? Boolean
             ?: context.getSystemService(BluetoothManager::class.java).getConnectedDevices(BluetoothProfile.GATT)
                 .any { it.address == device.address }
-        val battery = (hidden(device, "getBatteryLevel") as? Int)?.takeIf { connected && it in 0..100 }
+        val battery = battery(device).takeIf { connected }
         State(device.name ?: device.address, connected, battery)
     }.getOrNull()
+
+    /** How full a connected device says it is; null when it does not say. Earbuds give one figure: left, right and case are for system apps only. */
+    fun battery(device: BluetoothDevice): Int? = (hidden(device, "getBatteryLevel") as? Int)?.takeIf { it in 0..100 }
+
+    /** The paired devices that say how full they are now: name and level, by address. */
+    fun levels(context: Context): Map<String, Pair<String, Int>> =
+        paired(context).mapNotNull { d -> battery(d)?.let { d.address to (runCatching { d.name }.getOrNull().orEmpty() to it) } }.toMap()
 
     private fun hidden(device: BluetoothDevice, method: String): Any? =
         runCatching { BluetoothDevice::class.java.getMethod(method).invoke(device) }.getOrNull()

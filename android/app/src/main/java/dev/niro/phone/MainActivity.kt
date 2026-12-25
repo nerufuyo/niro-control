@@ -288,7 +288,7 @@ class MainActivity : NiroScreen() {
         serverList.removeAllViews()
         for (i in 0 until list.length()) {
             val server = list.optJSONObject(i) ?: continue
-            val colour = when { !server.optBoolean("ok") -> 0xFFFF453A.toInt(); server.optBoolean("warn") -> 0xFFFF9F0A.toInt(); else -> 0xFF30D158.toInt() }
+            val colour = when { !server.optBoolean("ok") -> IslandTokens.ERROR; server.optBoolean("warn") -> IslandTokens.WARNING; else -> IslandTokens.SUCCESS }
             val line = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 setPadding(dp(16), dp(12), dp(16), dp(12))

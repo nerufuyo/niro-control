@@ -24,10 +24,13 @@ object IslandTokens {
     /** What is left of a line that fills up. */
     const val TRACK = 0x2EFFFFFF
     const val DIVIDER = 0x14FFFFFF
-    const val SUCCESS = 0xFF30D158.toInt()
-    const val WARNING = 0xFFFF9F0A.toInt()
-    const val ERROR = 0xFFFF453A.toInt()
-    const val INFO = 0xFF64A8FF.toInt()
+    // Niro's own four, as light as each other on black so none shouts: mint, honey, crimson (further from the ember below), ice.
+    const val SUCCESS = 0xFF52CFA0.toInt()
+    const val WARNING = 0xFFFFBE5C.toInt()
+    const val ERROR = 0xFFFF4D5E.toInt()
+    const val INFO = 0xFF8DC6F5.toInt()
+    /** [SUCCESS] behind a white picture (answering a call): dark enough to read it. */
+    const val ANSWER = 0xFF1E9E69.toInt()
     /** Niro's red, light enough to be read on black: where a thing needs a colour and has none of its own (a cover's, a charge's green). */
     const val ACCENT = 0xFFFF6B47.toInt()
 

@@ -49,10 +49,14 @@ on a phone. **Not done**. **Not possible** (class 6). **In progress**.
 | Picture-in-picture and split screen of other apps as their own states | 6 | Not possible: no public signal. Usage events say only which activities resumed; a window's mode is told to its own app, and otherwise only to an accessibility service that reads windows, which Niro does not ask for |
 | Screen recording or sharing by other apps | 6 | Not possible |
 | Spring motion, interruptible, still when system animations are off | 1 | Seen |
-| Gestures: tap (answered at once, unless a song is on the pill), double tap (pauses that song), long press, swipes, outside tap | 1 | Seen |
+| Gestures: tap (answered at once; a second one pauses the song on the pill), long press, swipes, outside tap | 1 | Seen |
+| A swipe down on the closed pill opens the notification shade, as anywhere on the status bar (through the accessibility service; under the status bar it opens the card) | 1 | Seen on HyperOS |
+| What opens a card: news. An app's quiet update of what it said already (`FLAG_ONLY_ALERT_ONCE`) changes the card while it is up; older alerts do not come back by themselves ("+2 more", swipe sideways); a new song opens one only where the pill takes no tap | 1 | Seen on HyperOS; quiet updates: unit test only |
+| The phone's own banners, hidden while the island says what arrives, come back while a camera in use keeps it away (a video call; HyperOS's own Camera app uses a camera Android does not report) | 2 | Built; not yet seen on a phone |
+| A notification's card: a tap opens its app (also in the half second it takes to close); a swipe down or a long press opens it whole, all its text, until it is put away (swipe up, a tap outside, the screen going off) | 1 | Seen on HyperOS with samples; another app's notification not tapped yet |
 | Haptics (long press, swipe, focus timer end, charge reminder), switch to turn off | 1 | Built |
 | Music: cover, artist and album, seek, previous/play/next, cover colour, bars | 2 | Seen (controls shown only if the session says it can) |
-| Messages: preview, quick reply (RemoteInput), smart buttons | 2, 3 | Seen |
+| Messages: preview, quick reply (RemoteInput, also one kept for a watch) with ready answers (the app's own, the phone's suggestions, then OK, 👍, 🙏, 😂), the app's "Mark as read", smart buttons | 2, 3 | Seen with the sample; a real WhatsApp message with this build: not yet |
 | Message count on one card for a chat's re-posts | 2, 3 | Built |
 | Notification content: everything, sender only, app only (global) | 2 | Built |
 | Per-app preview modes: touch and hold an app in Island settings > Apps (everything, who it is from, only the app, or as for all apps) | 1 | Built; not yet seen on a phone |
@@ -60,22 +64,23 @@ on a phone. **Not done**. **Not possible** (class 6). **In progress**.
 | Calls: answer, decline, hang up from the call notification | 2, 3 | Built (no real call seen) |
 | Navigation: next turn, distance, ETA, arrows (English, Indonesian) | 2, 3 | Seen with the sample; real Maps not seen |
 | Orders by stage (Gojek, Grab, Shopee, Tokopedia, Lazada, Kopi Kenangan), offers off: the app's words, the arrival time large, a line of steps with the picture of the one it is at; closed, the time and the ring | 2, 3 | Grab: seen with a real food order on the POCO X8 Pro while the shop was preparing it; the other stages with samples. Other apps, a Grab ride, and Kopi Kenangan: unit tests only, their words not seen yet |
-| Delivery plate, picture and arrival (minutes or a time), when the app's words and picture carry them | 3 | Arrival seen with a real Grab order; plate unit-tested. The driver's name is not read: apps word it too many ways |
+| Delivery plate, picture and arrival (minutes or a time), when the app's words and picture carry them | 3 | Arrival seen with a real Grab order; plate unit-tested. The driver's name is not read: apps word it too many ways. A time is also read inside a sentence ("Arriving by 18:20"), in the closed form of the notification, in a countdown, in its long text and in a Live Update's chip; when an app stops saying one, its last stays as "Last estimate 18:20" until the driver arrives: unit tests only, no real order since |
 | Orders an app draws itself (`Drawn.kt`): Grab sends no title or text, only its own layout, which is built off screen, its visible words read once and dropped; its offers under the order are left out. Words with no known stage still show, without the line of steps | 3 | Seen with the same Grab order |
-| Downloads and progress, a tick once done (a paused or failed one just goes) | 2, 3 | Seen with the sample; paused and failed: unit tests only |
+| Downloads and progress with the app's own buttons, a tick once done (a paused or failed one just goes) | 2, 3 | Seen with the sample; paused and failed: unit tests only |
+| Bluetooth devices coming and going (flaps grouped), with how full they are when they say so (one figure: left, right and case are for system apps only), a card at 20 %, and the level in the quick actions | 2 | Card seen with the sample; real earbuds not seen yet |
+| Whatever an app asks Android 16 to keep in sight (a Live Update): its words, how far it is if it says so, and its chip's words in the pill. Services that only run stay off the island | 3 | Unit test only |
 | Network speed (off by default): download or upload over about 200 KB/s for 4 s, from the phone's byte counters every 2 s while the screen is on, gone 6 s after it slows; the pill says "↓ 1.2 MB/s", or "↓1.2M" or "1.2M" where that does not fit | 1 | Seen in the emulator with a test download (1.5 and 12.4 MB/s, sampling stops with the screen off); the short forms beside a centred camera not seen |
 | Timers and stopwatches of other apps | 2, 3 | Seen with the sample |
 | Quick Timer (5 min) through the clock app | 1, 3 | Seen; Xiaomi's clock opens its own screen despite SKIP_UI |
 | Stopwatch: pause, resume, lap, reset | 1 | Seen |
 | Focus timer (25/5) | 1 | Seen on the phone in an earlier session |
 | Flashlight card with time on and Turn off | 1 | Seen |
-| Quick actions on the empty pill: flashlight, timer, stopwatch, focus, camera, internet panel, Bluetooth | 1 | Seen |
+| Quick actions on the empty pill, each with its name: flashlight, timer, stopwatch, focus, camera, internet panel, Bluetooth, screenshot (with the accessibility layer) | 1 | Seen; the screenshot not pressed |
 | Charging: level, ≈ watts, temperature, progress round the edge | 1 | Seen (simulated with `dumpsys battery`) |
 | Unplugged: level and what the charge gave | 1 | Seen (simulated) |
 | Charge reminder at 80–100% | 1 | Built |
 | Stopping the charge | 6 | Not possible |
 | Low battery | 1 | Seen in an earlier session |
-| Bluetooth connected and disconnected, flaps grouped | 1, 5 | Built (connect seen earlier) |
 | Earbud left, right and case battery | 6 | Not possible: no public API |
 | Ringer: silent, vibrate, ring | 1 | Seen in an earlier session |
 | Do Not Disturb on and off | 1 | Seen; now off on HyperOS, whose island says it already |
@@ -98,6 +103,7 @@ on a phone. **Not done**. **Not possible** (class 6). **In progress**.
 | Closed pill geometry: centred on the camera, two side zones as wide as the wider's content, the camera's room between, figures centred by their outline, symbols normalized to what shows of them, figures in tabular widths | 1 | Seen, measured from screenshots: pill centre on the camera's (634 px), side zones and paddings equal to the pixel, pill 33 to 142 px like HyperOS's own island, symbols and figures centred within 1 px of the pill's middle, 1 % to 100 % and 00:01 to 59:59 without the pill moving |
 | Geometry guides (debug builds): `adb shell am broadcast -a dev.niro.phone.dev.SAMPLE --ez guides true` | 1 | Seen |
 | Open cards, one layout for every kind: where it comes from, title and words, one large figure at the right (level, share, distance, arrival, speed, time), and one line that fills up to where it is, marked by the app's own symbol, an order's stage or a knob (`Track`); symbols of Niro's own stand in a square of the card's colour, the likeliest button takes that colour; buttons stand at the right, under the figure, the likeliest last, drawn 36 dp high but taking touches on 48; a song's stand in the middle | 1 | Seen with samples on the POCO X8 Pro: song, charging, order, download, route, timer, message, volume, meeting, call. A timer of another app has no line: its notification does not say how long it was set for |
+| Glass icons (`ic_island_*`, `ic_set_*`, `ic_turn_*`): a known silhouette in two layers, a frosted part at 50 % and a solid one for what matters. Colours: ember for Niro, mint done, honey time and warnings, crimson errors, ice information (`IslandTokens`) | 1 | Seen on HyperOS |
 | Frosted glass: an open card is a dark tint (`IslandTokens.GLASS`) over the system's own window blur, with a lit top and rim; the closed pill stays the camera's black. Solid when the system does not blur (before Android 12, blurs turned off, power saving). Words keep at least 4.5:1 over a white app (worked out from the colours, not measured on one) | 1 | Seen on HyperOS, with blurs on and off |
 | Motion: one spring moves the shape, the glass, the words, the picture (which goes between pill and card) and the line, so a change halfway turns back from where it is; the last card fades out as the next comes in; all at once when the system's animations are off | 1 | Seen on HyperOS, frame by frame; under 0.5% late frames at 120 Hz while recording the screen; no frame drawn while a card stands still, unless it has a clock or a song's bars |
 | A second activity as a circle under an open card (a ring shows how far it is), a tap brings it to the front, also from a new alert or a call going on | 1 | Seen on the emulator with a route and a timer; a call not tried |

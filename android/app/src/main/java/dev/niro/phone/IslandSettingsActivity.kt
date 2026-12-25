@@ -76,6 +76,7 @@ class IslandSettingsActivity : NiroScreen() {
     private val t get() = if (dark) IslandTokens.DARK else IslandTokens.LIGHT
     // The token's red is made for dark; on the light page its words need a deeper one to be read (4.5:1).
     private val accent get() = if (dark) IslandTokens.ACCENT else Brand.BRICK_DEEP
+    private val caution get() = if (dark) IslandTokens.WARNING else 0xFF8A5200.toInt()
 
     private enum class Page { MAIN, PLACE, MATCH, SHOWN, BUTTONS, FOCUS, APPS, BANNERS, SAMPLES, STOPS, PERMISSIONS, WELCOME, FULLSCREEN, PRAYER, LOOK, BEHAVIOR, WELLNESS, SYSTEM }
     private val stack = ArrayDeque<Page>()
@@ -190,7 +191,7 @@ class IslandSettingsActivity : NiroScreen() {
         ))
         c.addView(group(null,
             nav(R.drawable.ic_set_bell, s(R.string.set_shown), getString(R.string.set_count, SHOWN_FEATURES.count { settings.on(it) }, SHOWN_FEATURES.size)) { open(Page.SHOWN) },
-            nav(R.drawable.ic_set_place, s(R.string.set_sec_appearance)) { open(Page.LOOK) },
+            nav(R.drawable.ic_set_look, s(R.string.set_sec_appearance)) { open(Page.LOOK) },
             nav(R.drawable.ic_set_fullscreen, s(R.string.set_sec_behavior), title(settings.profile)) { open(Page.BEHAVIOR) },
             nav(R.drawable.ic_island_water, s(R.string.set_sec_wellness)) { open(Page.WELLNESS) },
             nav(R.drawable.ic_set_play, s(R.string.set_samples)) { open(Page.SAMPLES) },
@@ -804,9 +805,9 @@ class IslandSettingsActivity : NiroScreen() {
     }
 
     private fun info(iconId: Int, title: String, value: String?, warn: Boolean = false, iconColor: Int = t.text) =
-        row(iconId, title, null, iconColor = iconColor, end = value?.let { label(13f, if (warn) IslandTokens.WARNING else t.text2).apply { text = it; maxWidth = dp(180); gravity = Gravity.END } })
+        row(iconId, title, null, iconColor = iconColor, end = value?.let { label(13f, if (warn) caution else t.text2).apply { text = it; maxWidth = dp(180); gravity = Gravity.END } })
 
-    private fun warning(title: String, go: () -> Unit) = nav(R.drawable.ic_set_warning, title, iconColor = IslandTokens.WARNING, go = go)
+    private fun warning(title: String, go: () -> Unit) = nav(R.drawable.ic_set_warning, title, iconColor = caution, go = go)
 
     /** A switch row: the whole row turns it, and it reads as one switch to TalkBack. */
     private fun toggle(iconId: Int?, title: String, sub: String?, on: Boolean, picture: android.graphics.drawable.Drawable? = null, change: (Boolean) -> Unit): View {

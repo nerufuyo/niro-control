@@ -325,7 +325,7 @@ class NotificationMirror : NotificationListenerService() {
 
     /** Sends a reply to the conversation of [n], or null when it takes none. */
     internal fun replyTo(key: String, n: Notification): ((String) -> Unit)? {
-        val action = usableActions(n).firstOrNull { replyInputs(it).isNotEmpty() } ?: return null
+        val action = replyAction(n) ?: return null
         return { text ->
             runCatching { answer(key, action, replyInputs(action), text) }.onFailure {
                 android.util.Log.w("Niro", "island: reply failed: $it")
@@ -333,6 +333,13 @@ class NotificationMirror : NotificationListenerService() {
             }
         }
     }
+
+    /** The action that takes a typed answer: among the notification's own, else those it keeps for a watch. */
+    private fun replyAction(n: Notification) = (n.actions.orEmpty().toList() + Notification.WearableExtender(n).actions)
+        .firstOrNull { it.actionIntent != null && replyInputs(it).isNotEmpty() }
+
+    /** The answers the app itself offers to a message. */
+    internal fun choices(n: Notification) = replyAction(n)?.let(::replyInputs).orEmpty().flatMap { it.choices.orEmpty().toList() }.map { it.toString() }
 
     /** The app posts its notification again with the reply in it: not news. */
     internal fun justReplied(key: String) = SystemClock.uptimeMillis() < (quietUntil[key] ?: 0)

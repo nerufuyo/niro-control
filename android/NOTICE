@@ -109,6 +109,15 @@ The Windows app also includes the following (as separate files next to it).
     https://github.com/codebude/QRCoder)
 
 -------------------------------------------------------------------------------
+The phone island's and its settings' pictures (android/app/src/main/res/drawable/ic_island_*,
+ic_set_*, ic_turn_*) are Niro's glass icons: most are cut into a frosted part and a solid one from
+
+  Material Symbols (Rounded, filled)
+  Copyright Google LLC
+  Licensed under the Apache License, Version 2.0 (LICENSES/Apache-2.0.txt)
+  https://github.com/google/material-design-icons
+
+-------------------------------------------------------------------------------
 Techniques (no code copied)
 
   Shizuku (Copyright RikkaApps, Apache License 2.0, https://github.com/RikkaApps/Shizuku)
