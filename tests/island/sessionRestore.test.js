@@ -139,3 +139,20 @@ test('the session is written when the windows change, not again for the same one
     assert.equal(timers.size, 1);
     assert.ok(!timers.has(first));
 });
+
+test('a window that says whose it is only with its first frame (Wayland) is put in its place', () => {
+    let id = null;
+    let firstFrame;
+    const js = readFileSync(new URL('../../shell/island/src/sessionRestore.ts', import.meta.url), 'utf8')
+        .replace(/^import[\s\S]*?;$/gm, '').replace('export class', 'class');
+    const SessionRestore = new Function('Shell', 'Meta', 'GLib', 'global', `${js}\nreturn SessionRestore;`)(
+        {WindowTracker: {get_default: () => ({get_window_app: () => id && {get_id: () => id}})}}, {WindowType: {NORMAL: 0}},
+        {timeout_add: (_priority, _ms, run) => run(), build_filenamev: parts => parts.join('/'), get_user_state_dir: () => '', getenv: () => 'x'}, {});
+    const placed = [];
+    const restore = Object.assign(Object.create(SessionRestore.prototype), {_settings: {get_boolean: () => true}, _pending: new Map([['a', {entry: {windows: [{workspace: -1}]}}]])});
+    restore._place({window_type: 0, stick: () => placed.push('stick'), get_compositor_private: () => ({connect_after: (_signal, run) => (firstFrame = run)})});
+    assert.deepEqual(placed, []);
+    id = 'a';
+    firstFrame();
+    assert.deepEqual(placed, ['stick']);
+});

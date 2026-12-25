@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
-import {ROOT_WRAPPER, RUN_WRAPPER, describeActions, failed, keysyms, linkCard, namesProject, outcomeOf, runnable, slotsFor, stoppable, terminalLine, toStage} from '../../shell/island/build/src/actionRules.js';
+import {RISKS, ROOT_WRAPPER, RUN_WRAPPER, describeActions, failed, keysyms, linkCard, namesProject, outcomeOf, runnable, showsWhole, slotsFor, stoppable, terminalLine, toStage} from '../../shell/island/build/src/actionRules.js';
 
 test('an action says what it did, or why it could not', () => {
     assert.deepEqual(outcomeOf(undefined), {ok: true, detail: ''});
@@ -98,6 +98,20 @@ test('a command runs only as shown whole', () => {
     assert.ok(!runnable({command: 'sudo ls', spawn: spawn('sudo ls', {user: true})}, USER));
     assert.ok(!runnable({command: 'apt install x', spawn: spawn('apt install x')}, USER));
     assert.ok(!runnable(user('a'.repeat(401)), USER));
+    // every kind Unicode draws as nothing: fillers, joiners, tags, selectors, line separators; not the one of a coloured emoji
+    for (const hidden of ['\u3164', '\u034f', '\u{e0061}', '\ufe00', '\u2028', '\u200b', '\u202e'])
+        assert.ok(!showsWhole(`rm a${hidden}b`, 400), hidden.codePointAt(0).toString(16));
+    assert.ok(showsWhole('echo ❤\ufe0f é 日本語', 400));
+});
+
+test('the alert for a command warns of every risk, the worst first', () => {
+    const alerts = readFileSync(new URL('../../shell/island/build/src/alerts.js', import.meta.url), 'utf8');
+    const taskAsks = new Function('RISKS', `${/function taskAsks[\s\S]*?\n\}\n/.exec(alerts)[0]}\nreturn taskAsks;`)(RISKS);
+    const says = risks => taskAsks({risks}, {palette: {}}).subtitle;
+    assert.equal(says(['root', 'removes']), 'Removes files or apps · Needs your password');
+    assert.equal(says(['internet']), 'Runs a script from the web');
+    assert.equal(says([]), 'Island wants to run this');
+    assert.equal(says(undefined), 'Island wants to run this');
 });
 
 test('a command is typed into a terminal only as the user sees it', () => {

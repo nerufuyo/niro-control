@@ -27,6 +27,7 @@ export const SOURCES: Array<[string, string]> = [
 export const EXCLUSIONS = [
     'A setting whose name contains token, password, passphrase, secret, api key, credential or private key is never exported, and one found in a file is never imported.',
     'A value that looks like a key (sk-..., ghp_..., xoxb-..., AIza..., a PEM block, a Bearer header) is left out whatever the setting is called.',
+    'The Home Assistant address and the address snips are uploaded to are not in a file, and one that has them does not set them: your token and your pictures go there. Nor are the city of the weather, and the look\'s preset name, which follows the values.',
     'API keys, tokens and passphrase files (the assistant\'s connections, ~/.config/niro-control) are not read at all: they are not in GSettings.',
     'Not included: window layouts of running windows, clipboard history, shelf contents, recorded files, paired phones.',
 ];
@@ -194,10 +195,12 @@ export const inversePlan = (plan: Plan): Plan => ({ok: true, problems: [], uncha
 
 export type BackupView = 'loading' | 'empty' | 'ready' | 'error';
 export type BackupBusy = null | 'exporting' | 'applying';
-export interface BackupStatus {kind: 'success' | 'rollback' | 'error'; text: string}
+/** `plan`: what an import changed, for its Undo. */
+export interface BackupStatus {kind: 'success' | 'rollback' | 'error'; text: string; plan?: Plan}
 export interface BackupFiles {read(path: string): Promise<string> | string; write(path: string, text: string): Promise<void> | void}
 
-export function createBackupFlow(env: BackupEnv, files: BackupFiles) {
+/** `before` is called with a file's name when it is about to change something (to make a backup): when it throws, nothing is changed. */
+export function createBackupFlow(env: BackupEnv, files: BackupFiles, before: (file: string) => void = () => {}) {
     const listeners = new Set<() => void>();
     const s: {view: BackupView; message: string; busy: BackupBusy; status: BackupStatus | null; plan: Plan | null; groups: Array<[string, string]>; applied: Plan | null; lastExport: ExportResult | null} =
         {view: 'loading', message: '', busy: null, status: null, plan: null, groups: [], applied: null, lastExport: null};
@@ -230,7 +233,7 @@ export function createBackupFlow(env: BackupEnv, files: BackupFiles) {
         s.busy = null; emit();
     }
 
-    /** Reads a file and puts it to use at once: `undo` takes it back. A file with a problem changes nothing and leaves its plan to show why. */
+    /** Reads a file and puts it to use at once: `undo` takes it back, also after another file was tried. A file with a problem changes nothing and leaves its plan to show why. */
     async function importFrom(path: string) {
         if (s.busy) return;
         s.busy = 'applying'; s.status = null; s.plan = s.applied = null; emit();
@@ -238,23 +241,22 @@ export function createBackupFlow(env: BackupEnv, files: BackupFiles) {
         try {
             const p = parseBackup(await files.read(path), env);
             if (!p.ok) throw new Error(p.error);
-            const plan = {...planImport(p.entries!, env), file: base(path)};
+            const file = base(path), plan = {...planImport(p.entries!, env), file};
             if (!plan.ok) { s.plan = plan; throw new Error('nothing was changed, for the reasons below'); }
+            if (plan.changes.length) before(file);
             const r = applyPlan(plan, env);
-            if (r.ok) { s.applied = plan; s.status = {kind: 'success', text: r.written ? `Imported: ${r.written} setting${r.written === 1 ? '' : 's'} changed.` : 'Every setting in the file already has this value.'}; }
+            if (r.ok) { s.applied = plan; s.status = r.written ? {kind: 'success', text: `Imported: ${r.written} setting${r.written === 1 ? '' : 's'} changed.`, plan} : {kind: 'success', text: 'Every setting in the file already has this value.'}; }
             else s.status = {kind: 'rollback', text: `The import failed (${r.error}). ${r.restoreFailed?.length ? `${r.restoreFailed.length} setting(s) could not be put back: ${r.restoreFailed.slice(0, 3).join(', ')}.` : 'Everything was put back.'}`};
         } catch (e) { s.status = {kind: 'error', text: `Could not import the file: ${msg(e)}`}; }
         s.busy = null; emit();
     }
 
-    async function undo() {
-        if (s.busy || !s.applied) return;
-        s.busy = 'applying'; emit();
-        await tick();
-        const r = applyPlan(inversePlan(s.applied), env);
-        s.status = r.ok ? {kind: 'success', text: 'The import was undone.'} : {kind: 'rollback', text: `Could not undo: ${r.error}.`};
-        if (r.ok) s.applied = null;
-        s.busy = null; emit();
+    /** Takes an import back; throws when it cannot. */
+    function undo(plan: Plan) {
+        const r = applyPlan(inversePlan(plan), env);
+        if (!r.ok) throw new Error(r.error);
+        if (s.applied === plan) s.applied = null;
+        emit();
     }
 
     function dismiss() { s.status = null; emit(); }

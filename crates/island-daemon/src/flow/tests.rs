@@ -333,6 +333,21 @@ async fn a_clock_set_back_within_the_day_starts_no_schedule_early() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_schedule_turned_on_later_does_not_run_for_the_hours_before() {
+    let rig = rig("turned-on-later", true);
+    let schedule = workflow("ten", json!({"type": "schedule", "at": "10:00"}), &["settings"], json!([{"kind": "action", "id": "a", "name": "profile.apply", "args": {"id": "everyday"}, "next": null}]));
+    assert!(rig.flow.save_json(&schedule).await.0);
+    rig.flow.tick(); // 09:00
+    rig.flow.set_workflow_enabled("ten", false).unwrap();
+    assert_eq!(rig.flow.next_tick_deadline(), None); // the ticker asks once woken, and sleeps
+    rig.wall.fetch_add(5 * 3_600_000, Ordering::SeqCst); // 14:00
+    rig.flow.set_workflow_enabled("ten", true).unwrap();
+    rig.flow.tick();
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert_eq!(history(&rig).len(), 0, "10:00 went by while it was off");
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_schedule_fires_once_a_minute_and_once_a_day_even_after_a_restart() {
     let rig = rig("tick", true);
     let schedule = workflow("night", json!({"type": "schedule", "at": "09:01"}), &["settings"], json!([{"kind": "action", "id": "a", "name": "profile.apply", "args": {"id": "everyday"}, "next": null}]));

@@ -9,6 +9,7 @@ import Gtk from 'gi://Gtk?version=4.0';
 
 import type {ColorAdvice} from './appearanceLogic.js';
 import {brief, canonicalAccel, defaultText, findConflict, hasModifier} from './logic.js';
+import {validateValue} from './profileLogic.js';
 import type {Binding} from './store.js';
 import type {Item} from './types.js';
 
@@ -279,8 +280,12 @@ export function settingsText(item: Item, binding: Binding, ctx: Context, list = 
     bound(binding, v => { busy = true; entry.set_text(list ? v.join(', ') : String(v)); busy = false; });
     const apply = () => {
         if (busy) return;
-        const text = entry.get_text();
-        guard(ctx, item.title, () => binding.write(list ? text.split(',').map(t => t.trim()).filter(Boolean) : text));
+        guard(ctx, item.title, () => {
+            const text = entry.get_text(), value = list ? text.split(',').map(t => t.trim()).filter(Boolean) : text;
+            const problem = validateValue(item, value);   // (rules with a typo in them would all stop applying)
+            if (problem) throw new Error(problem);
+            binding.write(value);
+        });
     };
     entry.connect('activate', apply);
     const focus = new Gtk.EventControllerFocus();
@@ -368,7 +373,7 @@ export function shortcutRecorder(title: string, binding: Binding, ctx: Context, 
 export const titleOf = (item: Item) => item.label ?? item.title;
 export function settingsRow(item: Item, control: {widget: any; activatable?: any; focus?: any}, binding: Binding | null, ctx: Context) {
     const row = new Adw.ActionRow({title: GLib.markup_escape_text(titleOf(item), -1), subtitle: GLib.markup_escape_text(brief(item.help), -1),
-        subtitle_lines: 2, title_lines: 2});
+        subtitle_lines: 0, title_lines: 0});
     row.set_name(item.id);
     if (item.detail && item.detail !== item.help)
         row.set_tooltip_text(item.detail);

@@ -179,9 +179,12 @@ pub fn mask_secrets(text: &str) -> String {
 }
 
 /// The names a secret goes by.
-const SECRET_KEYS: [&str; 8] = [
+const SECRET_KEYS: [&str; 11] = [
     "password",
     "passwd",
+    "passphrase",
+    "pass",
+    "_pwd",
     "secret",
     "token",
     "api_key",
@@ -191,18 +194,32 @@ const SECRET_KEYS: [&str; 8] = [
 ];
 
 /// Where each secret's name ends in `lower` (lowercased text), but for the words that only look like one:
-/// "secretary", "secretariat", and a count ("Tokens used").
+/// "secretary", "secretariat", a count ("Tokens used"), and a "pass" that names no value ("12 tests pass", "compass").
 fn key_ends(lower: &str) -> impl Iterator<Item = usize> {
     SECRET_KEYS.iter().flat_map(move |&key| {
         lower
             .match_indices(key)
             .map(move |(at, _)| at + key.len())
             .filter(move |&end| {
-                let rest = &lower[end..];
-                !(key == "secret" && (rest.starts_with("ary") || rest.starts_with("ari"))
-                    || key == "token" && rest.starts_with("s "))
+                let (before, rest) = (&lower[..end - key.len()], &lower[end..]);
+                match key {
+                    "secret" => !(rest.starts_with("ary") || rest.starts_with("ari")),
+                    "token" => !rest.starts_with("s "),
+                    "pass" => names_a_password(before, rest),
+                    _ => true,
+                }
             })
     })
+}
+
+/// Whether the "pass" between `before` and `rest` is a password's name: `DB_PASS=x`, `"pass": "x"`, `--sftp-pass x`, or a
+/// table's `db_pass`.
+fn names_a_password(before: &str, rest: &str) -> bool {
+    let option = before.rsplit(' ').next().is_some_and(|word| word.starts_with("--"));
+    !before.ends_with(|c: char| c.is_ascii_alphabetic())
+        && (rest.trim_start_matches(['"', '\'', ' ']).starts_with([':', '='])
+            || option && rest.starts_with(' ')
+            || rest.is_empty() && before.ends_with(['_', '-']))
 }
 
 /// Whether a table (CSV) has a password, secret or token column: its values carry no name on their own lines,
@@ -216,47 +233,101 @@ pub fn has_secret_column(text: &str) -> bool {
     })
 }
 
-/// One line of `mask_secrets`: the value after a secret-sounding key, or a known key prefix.
+/// One line of `mask_secrets`: the value after a secret-sounding key, the logins, and the keys known by their start.
 fn mask_line(line: &str) -> String {
+    // A unit's processes (`systemctl status`): the programs only, as check.rs has `ps` show them.
+    let process = line.split_once("├─").or_else(|| line.split_once("└─")).map_or("", |(_, rest)| rest.trim_start());
+    if let Some((pid, command)) = process.split_once(' ')
+        && !pid.is_empty()
+        && pid.bytes().all(|b| b.is_ascii_digit())
+    {
+        let program = command.split(' ').next().unwrap_or_default();
+        return line[..line.len() - command.len() + program.len()].to_owned();
+    }
     // ASCII-only, so offsets in `lower` stay valid in `line` (İ grows when lowercased).
     let lower = line.to_ascii_lowercase();
     // "password=…", "token: …", "Authorization: Bearer …": what follows the first one is hidden.
-    // "--password …" too: an option's value may be the next word.
+    // "--password …" too: an option's value may be the next word; so is a setting's ("vnc-password 'x'").
     let cut = key_ends(&lower)
         .filter_map(|end| {
             let option = line[..end].rsplit(' ').next().is_some_and(|word| word.starts_with("--"))
-                && line[end..].starts_with(' ');
+                && line[end..].starts_with(' ')
+                || lower[..end].ends_with("password") && line[end..].starts_with(" '");
             let cut = if option { end } else { end + line[end..].find([':', '='])? + 1 };
             (!line[cut..].trim().is_empty()).then_some(cut)
         })
         .min();
-    if let Some(cut) = cut {
-        return format!("{} [hidden]", line[..cut].trim_end());
-    }
-    // Keys that announce themselves: GitHub, OpenAI, Anthropic, AWS, Slack.
-    line.split(' ')
+    let (line, hidden) = cut.map_or((line, ""), |cut| (line[..cut].trim_end(), " [hidden]"));
+    // Keys that announce themselves (GitHub, GitLab, OpenAI, Anthropic, AWS, Slack), wherever they start.
+    let outside = |c: char| !c.is_ascii_alphanumeric() && c != '_' && c != '-';
+    let mut masked: String = mask_commands(&mask_addresses(line))
+        .split_inclusive(outside)
         .map(|word| {
-            let token =
-                word.trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '_' && c != '-');
+            let token = word.trim_end_matches(outside);
             let known = [
                 "ghp_",
                 "gho_",
+                "ghu_",
+                "ghs_",
+                "ghr_",
                 "github_pat_",
+                "glpat-",
                 "sk-",
+                "xoxa-",
                 "xoxb-",
                 "xoxp-",
                 "AKIA",
+                "ASIA",
             ]
             .iter()
             .any(|prefix| token.starts_with(prefix) && token.len() >= 20);
             if known {
-                "[hidden]".to_owned()
+                format!("[hidden]{}", &word[token.len()..])
             } else {
                 word.to_owned()
             }
         })
-        .collect::<Vec<_>>()
-        .join(" ")
+        .collect();
+    masked.push_str(hidden);
+    masked
+}
+
+/// `line` without the logins of its addresses: `https://ana:pw@host`, or one long token before the host.
+fn mask_addresses(line: &str) -> String {
+    let mut parts = line.split("://");
+    let mut masked = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        let end = part.find(|c: char| "/?#\"'".contains(c) || c.is_whitespace()).unwrap_or(part.len());
+        let login = part[..end].rfind('@').filter(|&at| at >= 20 || part[..at].contains(':'));
+        masked.push_str(if login.is_some() { "://[hidden]" } else { "://" });
+        masked.push_str(&part[login.unwrap_or(0)..]);
+    }
+    masked
+}
+
+/// `line` without the passwords its commands are given: in a login after `-u` or `--user` (`curl -u ana:pw`), and after
+/// `-p` for the programs that take one there (`sshpass -p pw`, `mysql -ppw`).
+// shortcut: a word ends at a space, so of a quoted password with one in it only the first word is hidden.
+fn mask_commands(line: &str) -> String {
+    let (mut option, mut takes_password) = ("", false);
+    let words = line.split(' ').map(|word| {
+        let program = word.rsplit('/').next().unwrap_or(word);
+        takes_password |= ["sshpass", "mysql", "mariadb"].iter().any(|name| program.starts_with(name));
+        let (flag, value) = match std::mem::replace(&mut option, word) {
+            flag @ ("-u" | "--user" | "-p") => (flag, word),
+            _ => ["--user=", "-u", "-p"]
+                .into_iter()
+                .find_map(|flag| Some((flag, word.strip_prefix(flag)?)))
+                .unwrap_or_default(),
+        };
+        let given = match flag {
+            "" => false,
+            "-p" => takes_password && !value.is_empty(),
+            _ => value.contains(':'),
+        };
+        if given { format!("{}[hidden]", &word[..word.len() - value.len()]) } else { word.to_owned() }
+    });
+    words.collect::<Vec<_>>().join(" ")
 }
 
 #[cfg(test)]
@@ -341,6 +412,53 @@ mod tests {
         assert!(has_secret_column("My export\nname,login_password\nmail,abc\n"));
         assert!(has_secret_column("user;Client Secret\nana;abc"));
         assert!(!has_secret_column("name,secretary,Tokens used\nana,bo,500"));
+        assert!(has_secret_column("host,db_pass\nnas,abc"));
+        assert!(!has_secret_column("test,result\nlogin,pass"));
+    }
+
+    #[test]
+    fn hides_the_passwords_of_command_lines() {
+        for (line, masked) in [
+            ("mysql -uroot -p<pw> shop", "mysql -uroot -p[hidden] shop"),
+            ("COMMAND=/usr/bin/sshpass -p <pw> ssh me@nas", "COMMAND=/usr/bin/sshpass -p [hidden] ssh me@nas"),
+            ("curl -u admin:<pw> https://nas.local/api", "curl -u [hidden] https://nas.local/api"),
+            ("curl --user=admin:<pw> nas.local", "curl --user=[hidden] nas.local"),
+            ("rclone --sftp-pass <pw> ls nas:", "rclone --sftp-pass [hidden]"),
+            ("Environment=LANG=C DB_PASS=<pw>", "Environment=LANG=C DB_PASS= [hidden]"),
+            ("{\"pass\": \"<pw>\"}", "{\"pass\": [hidden]"),
+            ("org.gnome.Vino vnc-password '<pw>'", "org.gnome.Vino vnc-password [hidden]"),
+            ("open postgres://ana:<pw>@db:5432/shop", "open postgres://[hidden]@db:5432/shop"),
+            ("curl -u ana:<pw> -H 'Authorization: Basic x'", "curl -u [hidden] -H 'Authorization: [hidden]"),
+            // A unit's processes, in `systemctl status`.
+            ("     ├─ 812 /usr/bin/backup --to <pw>", "     ├─ 812 /usr/bin/backup"),
+        ] {
+            // (put together here: a scanner of the repository takes a whole one for a real login)
+            assert_eq!(mask_secrets(&line.replace("<pw>", "Hunter2")), masked);
+        }
+        for plain in [
+            "docker run -p 3306:3306 mysql:8",
+            "12 tests pass",
+            "compass: north, bypass=1",
+            "origin ssh://git@example.com/a.git (fetch)",
+            "https://example.com/a:b@c",
+            "     ├─app.slice",
+            "SyntaxError: Unexpected token '<' at line 3",
+            "{\"url\":\"https://example.com\",\"mail\":\"ana@example.com\"}",
+        ] {
+            assert_eq!(mask_secrets(plain), plain);
+        }
+    }
+
+    #[test]
+    fn hides_known_keys_wherever_they_start() {
+        // Built at run time: a literal in the shape of a real key would trip a secret scanner on push.
+        for prefix in ["ghp_", "ghs_", "github_pat_", "glpat-", "sk-"] {
+            let key = format!("{prefix}{}", "FAKE".repeat(5));
+            assert_eq!(mask_secrets(&format!("open(\"{key}\")")), "open(\"[hidden]\")");
+        }
+        let key = "f4ke".repeat(10);
+        assert_eq!(mask_secrets(&format!("https://{key}@example.com/a.git")), "https://[hidden]@example.com/a.git");
+        assert_eq!(mask_secrets("task-force-with-a-long-name"), "task-force-with-a-long-name");
     }
 
     #[test]

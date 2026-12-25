@@ -99,6 +99,36 @@
       <summary>The date</summary>
       <description>The weekday, the day and the month.</description>
     </key>
+    <key name="widget-clock" type="b">
+      <default>true</default>
+      <summary>Clock widget</summary>
+      <description>The time and the day, and beside them the weather when a city is typed in below. Drag a widget to move it; a press opens the island's page about it.</description>
+    </key>
+    <key name="weather-city" type="s">
+      <default>''</default>
+      <summary>City for the weather</summary>
+      <description>Shown on the clock widget. Its name goes to open-meteo.com, every half hour while the widget can be seen. Empty: no weather, and nothing is asked.</description>
+    </key>
+    <key name="widget-calendar" type="b">
+      <default>true</default>
+      <summary>Calendar widget</summary>
+      <description>The month, and the next two events or reminders within a week. Those are hidden while the screen is shared.</description>
+    </key>
+    <key name="widget-system" type="b">
+      <default>true</default>
+      <summary>System widget</summary>
+      <description>How busy the processor is, how full the memory and the disk are, and the battery, or without one the temperature.</description>
+    </key>
+    <key name="widget-music" type="b">
+      <default>true</default>
+      <summary>Music widget</summary>
+      <description>What plays, with its cover and buttons.</description>
+    </key>
+    <key name="widget-places" type="a{s(ii)}">
+      <default>{'clock': (0, 0), 'calendar': (0, 1), 'system': (-1, 0), 'music': (-1, 1)}</default>
+      <summary>Internal: where the widgets on the desktop stand</summary>
+      <description>Each widget's column and row: 0 and up from the left edge, -1 and down from the right one. A drag writes it.</description>
+    </key>
     <key name="welcomed" type="b">
       <default>false</default>
       <summary>Internal: Niro Control has opened by itself once</summary>

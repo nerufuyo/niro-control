@@ -31,13 +31,11 @@ pub struct ShelfService {
 }
 
 impl ShelfService {
-    /// Loads the saved shelf, dropping copies no longer listed; `prune` drops files gone since.
+    /// Loads the saved shelf; `prune` drops files gone since.
     pub fn load() -> Self {
         let mut store = Store::new("shelf");
         let shelf: Shelf = store.load();
-        if !store.lost_track() {
-            remove_unlisted_copies(&shelf);
-        }
+        remove_unfinished(&owned_dir());
         Self {
             shelf,
             store,
@@ -273,18 +271,15 @@ fn forget(uri: &str) {
     }
 }
 
-/// Deletes copies in the shelf's folder that are no longer on the shelf
-/// (taken off while island-daemon was not running, or refused because it was full).
-fn remove_unlisted_copies(shelf: &Shelf) {
-    let Ok(entries) = std::fs::read_dir(owned_dir()) else {
-        return;
-    };
-    for path in entries.flatten().map(|entry| entry.path()) {
-        let listed = shelf
-            .items()
-            .iter()
-            .any(|item| uri::to_path(&item.uri).as_ref() == Some(&path));
-        if !listed && let Err(err) = std::fs::remove_file(&path) {
+/// Deletes uploads cut short in `dir` (share/server.rs names them so), as after a crash. A whole file stays even
+/// unlisted: the list may not have been saved in time, and what a phone sent may be the only copy.
+fn remove_unfinished(dir: &std::path::Path) {
+    for path in std::fs::read_dir(dir).into_iter().flatten().flatten().map(|entry| entry.path()) {
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        if name.starts_with(".phone-")
+            && name.ends_with(".part")
+            && let Err(err) = std::fs::remove_file(&path)
+        {
             log::debug!("could not remove {}: {err}", path.display());
         }
     }
@@ -324,6 +319,20 @@ mod tests {
         }
         let uri = "file:///home/a/.local/share/island/shelf/../../Documents/x";
         assert!(!is_copy(&uri::to_path(uri).unwrap(), dir));
+    }
+
+    #[test]
+    fn a_start_deletes_only_uploads_cut_short() {
+        let dir = std::env::temp_dir().join(format!("island-shelf-start-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for name in ["photo.jpg", ".phone-0f.part", ".phone-notes"] {
+            std::fs::write(dir.join(name), "x").unwrap();
+        }
+        remove_unfinished(&dir);
+        let mut left: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|entry| entry.unwrap().file_name()).collect();
+        left.sort();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(left, [".phone-notes", "photo.jpg"]);
     }
 
     #[tokio::test]

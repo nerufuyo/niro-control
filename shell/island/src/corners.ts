@@ -3,7 +3,7 @@
 
 // The corners of the screen, where GNOME's top bar had its things: how full the AI plans are, what the user's own program says and the
 // next event on the left; the network, the processor, the battery and the day on the right. Plain icons and words on the wallpaper. A press
-// opens the island's page about it. Each has its switch (`corner-…`), and what the island needs the room of steps aside.
+// opens the island's page about it, another closes it. Each has its switch (`corner-…`), and what the island needs the room of steps aside.
 // shortcut: on the main display only, where GNOME has its bar.
 
 import Clutter from 'gi://Clutter';
@@ -189,10 +189,8 @@ export class Corners {
     }
 
     _syncEvent() {
-        const now = Date.now(), event = this._calendar.nextTimed(WEEK_DAYS);
-        const next = [event && {title: event.title, at: event.start.getTime()}, ...(this._daemon.state.reminders ?? []).map(({text, due_ms: at}) => ({title: text, at}))]
-            .filter(each => each && (each.at > now || each.title === event?.title) && each.at < now + WEEK_DAYS * 86400000).sort((a, b) => a.at - b.at)[0];
-        this._show('event', next && !this._isPrivate() ? [{icon: 'island-calendar', text: next.title, detail: Format.whenShort(next.at)}] : []);
+        const [next] = this._isPrivate() ? [] : this._calendar.upcoming(WEEK_DAYS, 1);
+        this._show('event', next ? [{icon: 'island-calendar', text: next.title, detail: Format.whenShort(next.at)}] : []);
     }
 
     _syncOwn() {
@@ -204,11 +202,14 @@ export class Corners {
             return;
         }
         try {
-            const process = this._running = Gio.Subprocess.new([OWN], Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE);
-            process.communicate_utf8_async(null, null, (_process, result) => {
+            // One that hangs ends before the next round, with all it started, and one that never stops printing is cut off (in the
+            // middle of a character, perhaps: read as bytes).
+            const process = this._running = Gio.Subprocess.new(['sh', '-c', 'timeout -k 1 20 "$0" | head -c 4096', OWN],
+                Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE | Gio.SubprocessFlags.INHERIT_FDS);
+            process.communicate_async(null, null, (_process, result) => {
                 let output = '';
                 try {
-                    output = process.communicate_utf8_finish(result)[1];
+                    output = new TextDecoder().decode(process.communicate_finish(result)[1].toArray());
                 } catch (e) {
                     console.warn(`Island: could not read ${OWN}: ${e.message}`);
                 }

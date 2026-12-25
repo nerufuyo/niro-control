@@ -150,7 +150,7 @@ export function showInFiles(file) {
             try {
                 bus.call_finish(result);
             } catch {
-                Gio.AppInfo.launch_default_for_uri_async(file.get_parent().get_uri(), null, null, null);
+                Gio.AppInfo.launch_default_for_uri_async(file.get_parent().get_uri(), global.create_app_launch_context(0, -1), null, null);
             }
         });
 }

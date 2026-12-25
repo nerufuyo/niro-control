@@ -11,6 +11,7 @@ import { PanelDiscovery } from './panel_discovery.js';
 import {
     create_panel_background,
     fade_panel_background,
+    monitor_of,
     place_panel_background,
     reset_panel_background_fade,
 } from './panel_background.js';
@@ -128,7 +129,7 @@ export const PanelBlur = class PanelBlur {
             panel_box = panel_box.get_parent();
         }
 
-        let monitor = Main.layoutManager.findMonitorForActor(panel);
+        let monitor = monitor_of(panel);
         if (!monitor)
             return;
 
@@ -221,7 +222,7 @@ export const PanelBlur = class PanelBlur {
         if (!place_panel_background(actors))
             return;
 
-        const current_monitor = Main.layoutManager.findMonitorForActor(actors.widgets.panel);
+        const current_monitor = monitor_of(actors.widgets.panel);
         if (current_monitor)
             actors.monitor = current_monitor;
 

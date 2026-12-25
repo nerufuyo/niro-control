@@ -112,7 +112,8 @@ export class PrivacyMonitor extends Signals.EventEmitter {
             return;
         }
         try {
-            const launcher = new Gio.SubprocessLauncher({flags: Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE});
+            const launcher = new Gio.SubprocessLauncher({
+                flags: Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE | Gio.SubprocessFlags.INHERIT_FDS});
             launcher.setenv('LC_ALL', 'C', true);
             const process = launcher.spawnv(['pactl', 'list', 'source-outputs']);
             process.communicate_utf8_async(null, this._cancellable, (_process, result) => {

@@ -113,6 +113,55 @@ function skyIcon(hour) {
     return hour >= 16 ? 'island-sunset-symbolic' : 'island-sun-symbolic';
 }
 
+/** The weekend's days, as the desktop's region has them. */
+const weekendDays = () => Format.weekendDays(GLib.getenv('LC_ALL') || GLib.getenv('LC_TIME') || GLib.getenv('LANG') || '');
+
+/** The weekdays over a month, from `start` on. */
+function weekdayRow(start, weekend) {
+    const row = new St.BoxLayout({style_class: 'island-cal-weekdays'});
+    // 4 Jan 1970 was a Sunday.
+    const days = [...Array(7).keys()].map(i => new Date(1970, 0, 4 + (start + i) % 7));
+    const names = days.map(day => dateTime(day).format('%a'));
+    // A letter each, unless that says too little: two where most days share one ("CN T2 T3" in Vietnamese).
+    const initials = names.map(name => name.slice(0, 1).toUpperCase());
+    const short = new Set(initials).size < 4 ? names.map(name => name.slice(0, 2).toUpperCase()) : initials;
+    days.forEach((day, i) => row.add_child(label(short[i], `island-cal-weekday${weekend.includes(day.getDay()) ? ' weekend' : ''}`, {x_align: Clutter.ActorAlign.CENTER})));
+    return row;
+}
+
+/** `month`'s weeks (its first day given), a row each: `cell(day)` makes a day, an empty one stands for those before and after. */
+function weeksOf(month, start, heightOf, cell) {
+    const [year, index] = [month.getFullYear(), month.getMonth()];
+    const days = new Date(year, index + 1, 0).getDate(), lead = (month.getDay() - start + 7) % 7;
+    const rows = Math.ceil((lead + days) / 7), height = heightOf(rows);
+    return Array.from({length: rows}, (_, row) => {
+        const week = new St.BoxLayout({style_class: 'island-cal-week', height});
+        for (let column = 0; column < 7; column++) {
+            const number = row * 7 + column - lead + 1;
+            week.add_child(number >= 1 && number <= days ? cell(new Date(year, index, number)) : new St.Widget({style_class: 'island-cal-cell'}));
+        }
+        return week;
+    });
+}
+
+/** This month to look at (desktopWidgets.ts), its weeks `height` px in all: today marked, nothing to press. */
+export function monthPicture(height) {
+    const today = startOfDay(new Date()), start = Shell.util_get_week_start(), weekend = weekendDays();
+    const box = new St.BoxLayout({...VERTICAL});
+    box.add_child(weekdayRow(start, weekend));
+    const weeks = weeksOf(new Date(today.getFullYear(), today.getMonth(), 1), start, rows => px(Math.floor(height / rows)), day => {
+        const cell = new St.Widget({layout_manager: new Clutter.BinLayout(), style_class: 'island-cal-cell'});
+        const kind = day.getTime() === today.getTime() ? ' today' : weekend.includes(day.getDay()) ? ' weekend' : '';
+        cell.add_child(new St.Button({style_class: `island-cal-day${kind}`, label: String(day.getDate()), reactive: false, x_expand: true, y_expand: true,
+            x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER}));
+        return cell;
+    });
+    if (weeks.length > 5)
+        box.add_style_class_name('island-cal-six-weeks');
+    weeks.forEach(week => box.add_child(week));
+    return box;
+}
+
 /** An alarm's wait is cut into naps this long at most: a sleeping computer stops the time-outs' clock. */
 const ALARM_NAP_MS = 30 * 1000;
 /** Longer than GNOME's month grid ever asks for (six weeks): a span Island itself asked for before. */
@@ -208,12 +257,12 @@ export const CalendarPage = GObject.registerClass({
     }
 
     /** Asks the desktop's calendars for the month shown, the day picked, and today and tomorrow for the alarms,
-     * along with what GNOME's own month grid asks for (see `_askRange`). They answer with `changed`. */
+     * and the week ahead for `upcoming`, along with what GNOME's own month grid asks for (see `_askRange`). They answer with `changed`. */
     _requestRange() {
         const today = startOfDay(new Date());
         const monthEnd = new Date(this._month.getFullYear(), this._month.getMonth() + 1, 1);
         this._islandRange = [new Date(Math.min(this._month, this._selected, today)),
-            new Date(Math.max(monthEnd, addDays(this._selected, 1), addDays(today, 2)))];
+            new Date(Math.max(monthEnd, addDays(this._selected, 1), addDays(today, 8)))];
         this._turnGnomeGrid();
         this._askRange();
     }
@@ -316,20 +365,9 @@ export const CalendarPage = GObject.registerClass({
             () => this._moveMonth(1), {size: 11, accessibleName: 'Next month'}));
         column.add_child(header);
 
-        const weekdays = new St.BoxLayout({style_class: 'island-cal-weekdays'});
         this._weekStart = Shell.util_get_week_start();
-        this._weekend = Format.weekendDays(GLib.getenv('LC_ALL') || GLib.getenv('LC_TIME') || GLib.getenv('LANG') || '');
-        // 4 Jan 1970 was a Sunday.
-        const days = [...Array(7).keys()].map(i => new Date(1970, 0, 4 + (this._weekStart + i) % 7));
-        const names = days.map(day => dateTime(day).format('%a'));
-        // A letter each, unless that says too little: two where most days share one ("CN T2 T3" in Vietnamese).
-        const initials = names.map(name => name.slice(0, 1).toUpperCase());
-        const short = new Set(initials).size < 4 ? names.map(name => name.slice(0, 2).toUpperCase()) : initials;
-        days.forEach((day, i) => {
-            const weekend = this._weekend.includes(day.getDay());
-            weekdays.add_child(label(short[i], `island-cal-weekday${weekend ? ' weekend' : ''}`, {x_align: Clutter.ActorAlign.CENTER}));
-        });
-        column.add_child(weekdays);
+        this._weekend = weekendDays();
+        column.add_child(weekdayRow(this._weekStart, this._weekend));
 
         this._grid = new St.BoxLayout({...VERTICAL, style_class: 'island-cal-grid', y_align: Clutter.ActorAlign.START});
         onUiScale(this._grid, scale => (this._grid.height = this._gridHeight * scale));
@@ -639,15 +677,20 @@ export const CalendarPage = GObject.registerClass({
         return events.sort((a, b) => (b.allDay - a.allDay) || (a.start - b.start));
     }
 
-    /** The next event with a time that is not over yet, today or in the `days` after; null for none. */
-    nextTimed(days) {
-        const now = new Date();
+    /** The next `most` things with a time within `days`, an event going on included, reminders too: {title, at}, soonest first. */
+    upcoming(days, most) {
+        const now = Date.now(), today = startOfDay(new Date(now)), found = new Map();
         for (let ahead = 0; ahead <= days; ahead++) {
-            const next = this._eventsOn(addDays(startOfDay(now), ahead)).find(event => !event.allDay && !event.pending && (event.end ?? event.start) > now);
-            if (next)
-                return next;
+            for (const {title, start, end, allDay, pending} of this._eventsOn(addDays(today, ahead))) {
+                if (!allDay && !pending && (end ?? start) > now)
+                    found.set(`${title}@${start.getTime()}`, {title, at: start.getTime()});   // (once: one past midnight is on both days)
+            }
         }
-        return null;
+        for (const {text, due_ms: at} of this.daemon.state.reminders ?? []) {
+            if (at > now)
+                found.set(`${text}@${at}`, {title: text, at});
+        }
+        return [...found.values()].filter(({at}) => at < now + days * DAY_MS).sort((a, b) => a.at - b.at).slice(0, most);
     }
 
     /** The days of the month shown that have events, as day numbers. */
@@ -746,26 +789,14 @@ export const CalendarPage = GObject.registerClass({
         this._monthName.text = now.format('%OB').toUpperCase();
         this._year.text = String(month.getFullYear());
 
-        const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
-        const lead = (month.getDay() - this._weekStart + 7) % 7;
-        const rows = Math.ceil((lead + daysInMonth) / 7);
         const tall = this._gridHeight > GRID_HEIGHT;
-        const rowHeight = px(Math.min(tall ? TALL_ROW_HEIGHT : MAX_ROW_HEIGHT, Math.floor(this._gridHeight / rows)));
-
         this._grid.destroy_all_children();
-        this._grid.set_style_class_name(['island-cal-grid', rows > 5 && 'island-cal-six-weeks', tall && 'island-cal-tall']
-            .filter(Boolean).join(' '));
         this._dayButtons = [];
-        for (let row = 0; row < rows; row++) {
-            const week = new St.BoxLayout({style_class: 'island-cal-week', height: rowHeight});
-            for (let column = 0; column < 7; column++) {
-                const number = row * 7 + column - lead + 1;
-                week.add_child(number >= 1 && number <= daysInMonth
-                    ? this._dayCell(new Date(month.getFullYear(), month.getMonth(), number), busy.has(number))
-                    : new St.Widget({style_class: 'island-cal-cell'}));
-            }
-            this._grid.add_child(week);
-        }
+        const weeks = weeksOf(month, this._weekStart, rows => px(Math.min(tall ? TALL_ROW_HEIGHT : MAX_ROW_HEIGHT, Math.floor(this._gridHeight / rows))),
+            day => this._dayCell(day, busy.has(day.getDate())));
+        this._grid.set_style_class_name(['island-cal-grid', weeks.length > 5 && 'island-cal-six-weeks', tall && 'island-cal-tall']
+            .filter(Boolean).join(' '));
+        weeks.forEach(week => this._grid.add_child(week));
     }
 
     /** A day's style: today, picked, or a weekend day. */

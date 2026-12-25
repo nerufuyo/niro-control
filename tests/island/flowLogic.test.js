@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
 import {
-    classifyError, createFlow, emptyForm, FlowError, formProblems, formToWorkflow, newAction, parseActions, parseHistory, parseList, parseTemplates,
+    appId, classifyError, createFlow, emptyForm, FlowError, formProblems, formToWorkflow, newAction, parseActions, parseHistory, parseList, parseTemplates,
     previewLines, redactArgs, summarizeRun, triggerSentence, TRIGGERS, uniqueId, workflowToForm,
 } from '../../control/build/flowLogic.js';
 
@@ -294,4 +294,12 @@ test('history load failure for permission shows the permission screen', async ()
 test('files the daemon could not read are kept in the state', async () => {
     const {s} = await ready({problems: [{file: 'broken.json', error: 'not a valid workflow'}]}, [TEMPLATE]);
     assert.deepEqual(s.fileProblems, [{file: 'broken.json', error: 'not a valid workflow'}]);
+});
+
+test('an app may be named by its name or its id; the daemon gets the id, which is all the desktop tells it', () => {
+    const app = (id, name, shown = true) => ({get_id: () => id, get_name: () => name, get_display_name: () => name, should_show: () => shown});
+    const apps = [app(null, 'No id'), app('com.google.Chrome.desktop', 'Google Chrome', false), app('google-chrome.desktop', 'Google Chrome'), app('org.gnome.Nautilus.desktop', 'Files')];
+    for (const [typed, id] of [[' google chrome ', 'google-chrome.desktop'], ['Files', 'org.gnome.Nautilus.desktop'], ['org.gnome.nautilus', 'org.gnome.Nautilus.desktop'],
+        ['org.gnome.Nautilus.desktop', 'org.gnome.Nautilus.desktop'], ['not-here', 'not-here'], ['', '']])
+        assert.equal(appId(typed, apps), id);
 });

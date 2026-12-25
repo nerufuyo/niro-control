@@ -261,6 +261,9 @@ internal class IslandOverlay(private val context: Context, private val events: E
 
     // MARK: Views
 
+    /** The phone's words are set far larger than usual: a line holds half as many. */
+    private val largeWords get() = context.resources.configuration.fontScale > 1.3f
+
     private fun label(size: Float, color: Int, bold: Boolean = false) = TextView(context).also { style(it, size, color, bold) }
     private fun style(view: TextView, size: Float, color: Int, bold: Boolean) = view.run {
         setTextColor(color); textSize = size; setSingleLine(); ellipsize = TextUtils.TruncateAt.END
@@ -771,7 +774,9 @@ internal class IslandOverlay(private val context: Context, private val events: E
         endText.includeFontPadding = false
         endText.fontFeatureSettings = "tnum" // figures all as wide: a clock or a percentage that ticks never shifts
         if (l.match) {
-            endText.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, l.text / 2f)
+            // As large as the clock, but no larger than the pill holds: it cannot grow between the clock and the bar's icons.
+            val size = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, l.text / 2f, context.resources.displayMetrics)
+            endText.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size.coerceAtMost(l.text / 2f * 1.15f * context.resources.displayMetrics.density))
             endText.typeface = Typeface.create(Typeface.DEFAULT, l.weight, false)
         } else {
             endText.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 11f)
@@ -903,8 +908,9 @@ internal class IslandOverlay(private val context: Context, private val events: E
         say(title, card.title, seen)
         // An order's status and a turn are sentences: two lines, not cut short. A file's name keeps both its ends.
         val file = card.kind == HyperIsland.Kind.PROGRESS && card.stages <= 1 && card.percent >= 0
-        val long = !file && (card.kind == HyperIsland.Kind.PROGRESS || card.kind == HyperIsland.Kind.NAV)
-        if (long == title.isSingleLine) { title.isSingleLine = !long; if (long) title.maxLines = 2 }
+        val long = !file && (largeWords || card.kind == HyperIsland.Kind.PROGRESS || card.kind == HyperIsland.Kind.NAV)
+        if (long == title.isSingleLine) { title.isSingleLine = !long; if (long) title.maxLines = if (largeWords) 3 else 2 }
+        if (largeWords == source.isSingleLine) { source.isSingleLine = !largeWords; if (largeWords) source.maxLines = 2 }
         title.ellipsize = if (file) TextUtils.TruncateAt.MIDDLE else TextUtils.TruncateAt.END
         sub.maxLines = if (card.kind == HyperIsland.Kind.MESSAGE) 5 else 2
         source.text = if (card.app.isEmpty()) "" else card.app + if (card.time > 0) " · " + android.text.format.DateUtils.getRelativeTimeSpanString(
@@ -1114,7 +1120,7 @@ internal class IslandOverlay(private val context: Context, private val events: E
         val any = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
         // Kept to the room between the bar's clock and its icons (POCO X8 Pro: the right icons start 238 px from
         // the camera's middle): words that would not fit go, not cut short; clocks always fit (9:59:59).
-        endText.maxWidth = dp(if (camera > 0) 42 else 120)
+        endText.maxWidth = dp(if (camera > 0 || largeWords) 42 else 120)
         val ticking = shown?.let { it.until > 0 || it.since > 0 } == true
         if (!ticking && endText.paint.measureText(endText.text.toString()) > endText.maxWidth)
             endText.text = shown?.pill.orEmpty().firstOrNull { endText.paint.measureText(it) <= endText.maxWidth }.orEmpty()

@@ -10,7 +10,7 @@ registerHooks({resolve(spec, ctx, next) {
     if (spec.endsWith('/ui/popupMenu.js')) return fake('export class PopupMenu { constructor() { throw new Error("menu opened"); } }');
     if (spec.startsWith('resource://')) return fake('export default {};');
     if (spec === './motion.js') return fake('export const animationsEnabled = () => true;');
-    if (spec === './compat.js') return fake('export const box = () => ({});');
+    if (spec === './compat.js') return fake('export const box = () => ({}), px = n => n;');
     if (spec === './iconTheme.js') return fake('export class ThemeResolver {}');
     return next(spec, ctx);
 }});

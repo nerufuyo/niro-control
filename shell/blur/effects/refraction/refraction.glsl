@@ -38,6 +38,7 @@ uniform float tint_b;
 uniform float tint_a;
 uniform float backdrop_zoom;
 uniform float shadow;
+uniform float light_ceiling;
 uniform float opacity_factor;
 uniform int texture_repeat;
 uniform float clip_x0;
@@ -327,9 +328,15 @@ vec4 edgeGlowColor(vec2 sampleUV, vec2 dir, float band) {
     return vec4(vivid, smoothstep(0.06, 0.4, chroma));
 }
 
+// Holds light content down and keeps its colour, white to light_ceiling, so
+// that light text reads over a white page and dark content stays as it is.
+vec3 holdLight(vec3 rgb) {
+    return rgb * mix(1.0, light_ceiling, smoothstep(0.2, 1.0, luminance(rgb)));
+}
+
 vec3 applyTintAndShadow(vec3 sample, vec2 localUV) {
     vec3 tintColor = vec3(tint_r, tint_g, tint_b);
-    vec3 outRGB = mix(sample, tintColor, tint * tint_a);
+    vec3 outRGB = mix(holdLight(sample), tintColor, tint * tint_a);
 
     outRGB *= 1.0 - smoothstep(0.25, 1.0, localUV.y) * shadow * 0.20;
 
@@ -462,7 +469,7 @@ if (!useCircularSurface && (roundingRadius == 0.0 || R < shortestSide * 0.45)
     vec2 aberrationPx = dispPx * clamp(normDisp, 0.0, 1.0) * dispersion;
     vec4 bgColor = sampleDispersed(actorUV, dispPx, aberrationPx, dispersion);
 
-    vec3 outRGB = mix(bgColor.rgb, vec3(tint_r, tint_g, tint_b),
+    vec3 outRGB = mix(holdLight(bgColor.rgb), vec3(tint_r, tint_g, tint_b),
                       tint * tint_a);
 
     // Facing of the edge relative to the fresnel glare axis: 1 on the lit

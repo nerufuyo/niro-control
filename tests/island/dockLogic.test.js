@@ -3,9 +3,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    nextDockState, DOCK_TABLE, isDockActive, edgeDistance, pointerOnMonitor, edgeThresholds, springTimeScale, riseAbove, pointerNearDock, fittingIconSize, magnifiedGrowth,
+    nextDockState, DOCK_TABLE, isDockActive, edgeDistance, pointerOnMonitor, edgeThresholds, springTimeScale, riseAbove, pointerNearDock, fittingIconSize, magnifiedGrowth, besideIcon, previewGrid,
 } from '../../shell/dock/src/lib/dockLogic.ts';
-import {Spring, gaussianScale, magnifyRow, edgeHysteresis, springFor} from '../../shell/shared/motionEngine.js';
+import {Spring, gaussianScale, edgeHysteresis, springFor} from '../../shell/shared/motionEngine.js';
 
 const walk = (start, events, ctx) => events.reduce((s, e) => nextDockState(s, e, ctx), start);
 
@@ -77,34 +77,10 @@ test('hysteresis: enter inside the threshold, leave only past the larger one; no
     assert.ok(edgeThresholds(0).enter >= 1);
 });
 
-test('magnification: Gaussian, symmetric, peaks under the pointer, consistent across icon sizes', () => {
+test('magnification: Gaussian, symmetric, peaks under the pointer', () => {
     assert.equal(gaussianScale(0, 0.6, 60), 1.6);
     assert.ok(Math.abs(gaussianScale(50, 0.6, 60) - gaussianScale(-50, 0.6, 60)) < 1e-12);
     assert.ok(gaussianScale(300, 0.6, 60) < 1.001);
-    for (const size of [32, 48, 96]) {
-        const centers = Array.from({length: 9}, (_, i) => i * (size + 8) + size / 2);
-        const sizes = centers.map(() => size);
-        const sigma = (size + 8) * 1.2;
-        const row = magnifyRow(centers, sizes, centers[4] + 3, 0.7, sigma);
-        // No icon overlaps its neighbour at its scaled size.
-        for (let i = 1; i < row.length; i++) {
-            const left = centers[i - 1] + row[i - 1].offset + sizes[i - 1] * row[i - 1].scale / 2;
-            const right = centers[i] + row[i].offset - sizes[i] * row[i].scale / 2;
-            assert.ok(right >= left - 1e-6, `size ${size}: icons ${i - 1} and ${i} overlap by ${left - right}`);
-        }
-        assert.ok(row[4].scale > row[0].scale);
-        assert.equal(Math.max(...row.map(r => r.scale)), row[4].scale);
-    }
-});
-
-test('magnification follows the pointer continuously (no jumps between adjacent pointer positions)', () => {
-    const centers = Array.from({length: 7}, (_, i) => i * 56 + 24), sizes = centers.map(() => 48);
-    let prev = null;
-    for (let x = 0; x < 400; x += 2) {
-        const row = magnifyRow(centers, sizes, x, 0.6, 70);
-        if (prev) for (let i = 0; i < row.length; i++) assert.ok(Math.abs(row[i].scale - prev[i].scale) < 0.06, `scale jump at x=${x}`);
-        prev = row;
-    }
 });
 
 test('baseline stays level: pivot at the icon bottom, the rise is zero at scale 1 and grows with scale', () => {
@@ -169,4 +145,25 @@ test('the growth kept free for a pointed dock is what the bell adds up to', () =
     for (let i = -20; i <= 20; i++) sum += (max - 1) * cell * Math.exp(-((i * pitch) ** 2) / (2 * sigma * sigma));
     assert.ok(Math.abs(magnifiedGrowth(cell, pitch, max, falloff) - sum) < 1);
     assert.equal(magnifiedGrowth(cell, pitch, 1, falloff), 0);
+});
+
+test('what is shown beside an icon stands away from the dock on every side, and never runs off the screen', () => {
+    const screen = {x: 1920, y: 0, width: 1280, height: 720}, at = (x, y, edge, w = 200) => besideIcon({x, y, width: 48, height: 48}, w, 30, 8, edge, screen);
+    assert.deepEqual(at(2500, 650, 0), [2424, 612]);    // below: over the icon, centred
+    assert.deepEqual(at(2500, 44, 3), [2424, 100]);     // above: under it
+    assert.deepEqual(at(1932, 300, 1), [1988, 309]);    // left: to the right of it
+    assert.deepEqual(at(3140, 300, 2), [2932, 309]);    // right: to the left of it
+    assert.deepEqual(at(1932, 650, 0), [1924, 612]);    // the first and the last icon: on the screen, not on the one beside it
+    assert.deepEqual(at(3140, 650, 0), [2996, 612]);
+    assert.deepEqual(at(1932, 690, 1), [1988, 686]);
+});
+
+test('the previews of all windows fit on the screen: four in a row, more and smaller ones only when they have to', () => {
+    assert.deepEqual(previewGrid(1, 200, 1344, 756), {columns: 4, width: 200});
+    assert.deepEqual(previewGrid(16, 200, 1344, 756), {columns: 4, width: 200});
+    for (const [count, w, h] of [[20, 896, 504], [40, 896, 504], [12, 756, 1344], [70, 896, 504], [9, 717, 538]]) {
+        const {columns, width} = previewGrid(count, 200, w, h);
+        assert.ok(columns * (width + 14) <= w && Math.ceil(count / columns) * (width * 0.625 + 38) <= h, `${count} windows on ${w} × ${h}: ${columns} of ${width}`);
+    }
+    assert.ok(previewGrid(500, 200, 896, 504).columns >= 1);
 });

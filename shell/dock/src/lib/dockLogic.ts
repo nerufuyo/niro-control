@@ -78,6 +78,34 @@ export function edgeDistance(monitor: Rect, edge: number, px: number, py: number
   }
 }
 
+/**
+ * The left top corner of something `w` × `h` shown beside `icon`: `gap` px off it on the side away from the dock's edge (numbered as above),
+ * centred on it, and moved back onto the screen where it would run off.
+ */
+export function besideIcon(
+  icon: Rect,
+  w: number,
+  h: number,
+  gap: number,
+  edge: number,
+  screen: Rect,
+): [number, number] {
+  const upright = edge === 1 || edge === 2;
+  const x = !upright
+    ? icon.x + (icon.width - w) / 2
+    : edge === 1
+      ? icon.x + icon.width + gap
+      : icon.x - gap - w;
+  const y = upright
+    ? icon.y + (icon.height - h) / 2
+    : edge === 3
+      ? icon.y + icon.height + gap
+      : icon.y - gap - h;
+  const onto = (at: number, from: number, room: number, size: number) =>
+    Math.round(Math.max(from + 4, Math.min(at, from + room - size - 4)));
+  return [onto(x, screen.x, screen.width, w), onto(y, screen.y, screen.height, h)];
+}
+
 /** Whether the pointer is on this monitor at all, so a neighbouring monitor never counts as "at the edge". */
 export function pointerOnMonitor(monitor: Rect, px: number, py: number): boolean {
   return (
@@ -146,4 +174,23 @@ export function fittingIconSize(
   let size = wanted;
   while (size > min && length(size) > room) size--;
   return size;
+}
+
+/**
+ * How many window previews stand side by side, four if there is room, and how wide each is (`wide` or less), so that all `count` fit into
+ * `w` × `h`. 14 and 38 px are what a preview takes besides its picture: its padding, its name and the room to the next.
+ * shortcut: more than some 70 windows of one app run off a 1280 × 720 screen, let the popup scroll when that happens to somebody.
+ */
+export function previewGrid(
+  count: number,
+  wide: number,
+  w: number,
+  h: number,
+): { columns: number; width: number } {
+  for (let width = wide; ; width = Math.round(width * 0.9)) {
+    const across = Math.floor(w / (width + 14));
+    const down = Math.max(1, Math.floor(h / (width * 0.625 + 38)));
+    const columns = Math.max(1, Math.min(4, across), Math.ceil(count / down));
+    if (columns <= across || width < 60) return { columns, width };
+  }
 }

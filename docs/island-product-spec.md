@@ -329,7 +329,7 @@ GNOME's bar had its things. Left: how full each AI plan is, a line of your own, 
 network, the processor with its temperature, the battery (laptops) and the date. White on the wallpaper, 16 px from the
 edge; orange and red only for what is nearly full, hot or low. On the main display, hidden behind a full-screen window;
 what has no room beside the open island fades out and comes back. The event and your own line hide while the screen is
-shared. **Your own line** is what the executable file `~/.config/niro-control/corner` prints, run every half minute: plain
+shared. **Your own line** is what the executable file `~/.config/niro-control/corner` prints, run every half minute (its first 4096 bytes; stopped after 20 seconds): plain
 text, or one line of JSON with `text`, `detail`, `icon` (a symbolic icon's name), `tone` (`warn`, `bad`, `quiet`) and `open` (an
 http or https address a click opens). It is a file and not a setting, so an imported profile cannot bring one along.
 
@@ -561,7 +561,7 @@ with a phone.
   turned off, and when this computer's address goes (another network, Wi-Fi
   off: then the alert "Phone sharing stopped · This computer's network
   changed"). A new start is a new code and a new address; the old one never
-  works again (see SECURITY.md).
+  works again.
 
   The phone's page (served by `island-daemon`, one file, nothing from the internet):
   black, rounded, the system's font, mobile first, one 20 px gutter with

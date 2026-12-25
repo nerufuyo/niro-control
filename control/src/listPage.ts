@@ -93,9 +93,10 @@ export function listPage(model, ctx) {
     const add = (menu, group, items, tools) => {
         const list = rows(), first = group === MOST_USED;
         const name = new Gtk.Label({css_classes: ['niro-fold-name'], xalign: 0});
-        const holds = new Gtk.Label({label: items.slice(0, 4).map(i => i.label ?? i.title).join(', '), css_classes: ['dim-label'], xalign: 0, hexpand: true, ellipsize: 3});
+        const holds = new Gtk.Label({label: items.slice(0, 4).map(i => i.label ?? i.title).join(', '), css_classes: ['dim-label'], xalign: 0, wrap: true});
         const arrow = new Gtk.Image({icon_name: 'go-next-symbolic'});
-        const line = new Gtk.Box({spacing: 10}); [name, holds, arrow].forEach(w => line.append(w));
+        const words = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, valign: Gtk.Align.CENTER, hexpand: true}); [name, holds].forEach(w => words.append(w));
+        const line = new Gtk.Box({spacing: 10}); [words, arrow].forEach(w => line.append(w));
         const fold = new Gtk.Button({child: line, css_classes: ['niro-fold-head'], hexpand: true, name: `fold:${menu}/${group}`});
         const reset = new Gtk.Button({label: 'Reset', valign: Gtk.Align.CENTER, margin_end: 12, tooltip_text: `Put ${group} back as it came`});
         reset.connect('clicked', () => model.confirmReset(group, items));
@@ -108,7 +109,7 @@ export function listPage(model, ctx) {
         s.sync = (found, title) => {
             const open = found || s.open;
             head.set_visible(found || !(first && at.menu));
-            name.set_label(title); holds.set_visible(!open); arrow.set_visible(!found); name.set_hexpand(open);
+            name.set_label(title); holds.set_visible(!open); arrow.set_visible(!found);
             arrow.set_from_icon_name(open ? 'pan-down-symbolic' : 'go-next-symbolic');
             fold.set_can_target(!found); fold.set_can_focus(!found);
             fold.update_state([Gtk.AccessibleState.EXPANDED], [Number(open)]);   // (GTK reads this one as an integer)

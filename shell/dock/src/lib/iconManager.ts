@@ -10,8 +10,8 @@ import * as BoxPointer from "resource:///org/gnome/shell/ui/boxpointer.js";
 import * as DND from "resource:///org/gnome/shell/ui/dnd.js";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
-import { box } from "./compat.js";
-import { CELL_ROOM } from "./dockLogic.js";
+import { box, px } from "./compat.js";
+import { besideIcon, CELL_ROOM } from "./dockLogic.js";
 import { appTitle, partialDownloads, stackTitle } from "./downloadRules.js";
 import { ThemeResolver } from "./iconTheme.js";
 import { animationsEnabled } from "./motion.js";
@@ -50,6 +50,15 @@ interface MinItem {
 export type Rect = { x: number; y: number; width: number; height: number };
 
 type ContextMenu = InstanceType<typeof PopupMenu.PopupMenu>;
+
+/** Between the dock, or the icon grown out of it, and that icon's name. */
+const NAME_GAP = 8;
+
+/** What GNOME's top bar takes of the display; while Niro hides the bar, the Island and what is beside it stand in that strip. */
+export function barRoom(): number {
+  const { panelBox } = Main.layoutManager;
+  return panelBox.visible ? panelBox.height : 0;
+}
 
 /** A folder shown as a stack: an XDG folder by its name. */
 export type StackFolder = "downloads" | "documents" | "trash" | "custom";
@@ -151,7 +160,7 @@ interface DropTarget {
  * apps in the dock even when not in the favorites list).
  */
 export class IconManager {
-  private static readonly MEDIA_BADGE_SIZE = 12;
+  private static readonly MEDIA_BADGE_SIZE = 12; // (as in the stylesheet)
   private static readonly MEDIA_BADGE_INSET = 3;
 
   private _signals: SignalManager;
@@ -196,7 +205,8 @@ export class IconManager {
   private _customStackPath = "";
   private _stackFileCount = 12;
   private _downloadActiveSeconds = 90;
-  private _trashArmed = false;
+  /** When "Empty Trash" was clicked first (ms); 0 = not yet. */
+  private _trashArmed = 0;
   private _stackActors: IconActor[] = [];
   private _downloadMonitor: Gio.FileMonitor | null = null;
   private _downloadBar: InstanceType<typeof St.Widget> | null = null;
@@ -211,6 +221,11 @@ export class IconManager {
   private _stackMenu: ContextMenu | null = null;
   private _windowPreviewsEnabled: boolean = false;
   private _previewPopup: WindowPreviewPopup | null = null;
+  /** The icon whose name is shown. */
+  private _named: IconActor | null = null;
+  private _namedGoneId = 0;
+  private _edge = 0;
+  private _grows = false;
   private _onDragStateChanged: DragStateChanged | null = null;
   private _dragReorderEnabled: boolean = true;
   private _dragging: boolean = false;
@@ -301,14 +316,14 @@ export class IconManager {
       this._applyIconSize(actor);
     }
     if (this._appButton && this._appButtonIcon) {
-      this._appButtonIcon.set_icon_size(this._iconSize);
-      const cell = this._iconSize + CELL_ROOM;
+      this._appButtonIcon.set_icon_size(this._iconSize / px(1));
+      const cell = this._iconSize + px(CELL_ROOM);
       this._appButton.set_size(cell, cell);
     }
     for (const actor of this._stackActors) {
-      actor.set_size(this._iconSize + CELL_ROOM, this._iconSize + CELL_ROOM);
+      actor.set_size(this._iconSize + px(CELL_ROOM), this._iconSize + px(CELL_ROOM));
       (actor.get_first_child() as InstanceType<typeof St.Icon> | null)?.set_icon_size(
-        this._iconSize,
+        this._iconSize / px(1),
       );
     }
     for (const item of this._minItems.values()) {
@@ -332,6 +347,12 @@ export class IconManager {
     this._refreshIconResolution();
   }
 
+  /** The screen edge the dock is on (0 bottom, 1 left, 2 right, 3 top), and whether its icons grow under the pointer. */
+  setEdge(edge: number, grows: boolean): void {
+    this._edge = edge;
+    this._grows = grows;
+  }
+
   refreshResourceScale(): void {
     this._refreshIconResolution();
   }
@@ -348,7 +369,7 @@ export class IconManager {
   }
 
   private _getTextureSize(): number {
-    return Math.max(1, Math.ceil(this._iconSize * this._getTextureMultiplier()));
+    return Math.max(1, Math.ceil((this._iconSize / px(1)) * this._getTextureMultiplier()));
   }
 
   /**
@@ -361,7 +382,10 @@ export class IconManager {
     const themed = this._themedGicon(app);
     const icon = (
       themed
-        ? new St.Icon({ gicon: themed, icon_size: Math.ceil(inner * this._getTextureMultiplier()) })
+        ? new St.Icon({
+            gicon: themed,
+            icon_size: Math.ceil((inner / px(1)) * this._getTextureMultiplier()),
+          })
         : app.create_icon_texture(this._getTextureSize())
     ) as InstanceType<typeof St.Icon>;
     icon.set_size(inner, inner);
@@ -558,7 +582,7 @@ export class IconManager {
     }
     data.badge.text = text;
     // The top-left corner: the media note takes the top-right, so both can show.
-    data.badge.set_position(-4, -4);
+    data.badge.set_position(px(-4), px(-4));
   }
 
   stop(): void {
@@ -666,6 +690,7 @@ export class IconManager {
     this._removePendingReloadSource();
     this._teardownDraggables();
     this._removeDropIndicator();
+    this._hideTooltip();
     this._previewPopup?.dismiss(); // one still waiting to open would look for an icon that is gone
     // The stacks go first: the icons are placed before what is counted at the end.
     this._clearStacks();
@@ -732,10 +757,7 @@ export class IconManager {
     // Track which apps are running right now. We add/remove icons as
     // needed so non-favorite running apps still appear (and disappear
     // when their last window closes).
-    const runningIds = new Set<string>();
-    for (const app of this._getRunningApps()) {
-      runningIds.add(app.get_id());
-    }
+    const running = new Map(this._getRunningApps().map((app) => [app.get_id(), app]));
 
     let changed = false;
     const toRemove: string[] = [];
@@ -745,7 +767,7 @@ export class IconManager {
     for (const [id, actor] of this._icons.entries()) {
       const isFavorite = this._favorites.includes(id);
       if (isFavorite) continue;
-      if (!this._showRunningApps || !runningIds.has(id)) {
+      if (!this._showRunningApps || !running.has(id)) {
         toRemove.push(id);
         const easeOut = (params: Record<string, unknown>) =>
           actor.ease(params as Parameters<typeof actor.ease>[0]);
@@ -772,12 +794,9 @@ export class IconManager {
 
     // Add icons for newly running, non-favorited apps (only if enabled).
     if (this._showRunningApps) {
-      for (const id of runningIds) {
+      for (const [id, app] of running) {
         if (this._icons.has(id)) continue;
         if (this._favorites.includes(id)) continue;
-        const appSystem = Shell.AppSystem.get_default();
-        const app = appSystem.lookup_app(id);
-        if (!app) continue;
         this._addIcon(app);
         // New running app: pops in like macOS (grows from small, slight overshoot).
         const fresh = this._icons.get(id);
@@ -936,6 +955,7 @@ export class IconManager {
         if (this._windowPreviewsEnabled && this._previewPopup) {
           this._previewPopup.cancelScheduledHide();
           this._previewPopup.show(app, actor);
+          if (this._upright && this._previewPopup.isOpen()) this._hideTooltip();
         }
       } else {
         this._hideTooltip();
@@ -1013,15 +1033,13 @@ export class IconManager {
         this._positionMediaIndicator(data.mediaIndicator);
       }
     }
-    const cell = this._iconSize + CELL_ROOM;
+    const cell = this._iconSize + px(CELL_ROOM);
     actor.set_size(cell, cell);
   }
 
   private _positionMediaIndicator(indicator: InstanceType<typeof St.Widget>): void {
-    const badgeSize = IconManager.MEDIA_BADGE_SIZE;
-    const inset = IconManager.MEDIA_BADGE_INSET;
-    indicator.set_size(badgeSize, badgeSize);
-    indicator.set_position(this._iconSize - badgeSize + inset, -inset);
+    const inset = px(IconManager.MEDIA_BADGE_INSET);
+    indicator.set_position(this._iconSize - px(IconManager.MEDIA_BADGE_SIZE) + inset, -inset);
   }
 
   private _refreshAllIndicators(): void {
@@ -1461,8 +1479,11 @@ export class IconManager {
       Main.layoutManager.addTopChrome(this._dropIndicator);
     }
 
-    const thickness = IconManager.DROP_INDICATOR_THICKNESS;
-    const length = Math.max(8, Math.min(IconManager.DROP_INDICATOR_LENGTH, crossSize - 8));
+    const thickness = px(IconManager.DROP_INDICATOR_THICKNESS);
+    const length = Math.max(
+      px(8),
+      Math.min(px(IconManager.DROP_INDICATOR_LENGTH), crossSize - px(8)),
+    );
     const [cx, cy] = this._container.get_transformed_position();
 
     if (vertical) {
@@ -1535,7 +1556,7 @@ export class IconManager {
     // Reduced motion: no jump. Rapid app switching: easing again replaces the bounce still running, from where the icon is, so jumps never stack.
     if (!animationsEnabled()) return;
     const baseY = 0;
-    const up = -28;
+    const up = px(-28);
     const small = -10;
 
     // Note: translation_y is the correct GJS property name (snake_case), even though
@@ -1573,34 +1594,78 @@ export class IconManager {
 
   private _showTooltip(actor: IconActor, appName: string): void {
     if (!this._tooltipText) return;
-
-    const [x, y] = actor.get_transformed_position();
-    const [width] = actor.get_size();
-
+    this._hideTooltip();
+    this._named = actor;
+    // An icon can go from under the pointer: its app quits, or the row is built anew.
+    this._namedGoneId = actor.connect("destroy", () => {
+      this._named = null;
+      this._hideTooltip();
+    });
     this._tooltipText.set_text(appName);
-    const [, tooltipWidth] = this._tooltipText.get_preferred_width(-1);
-
-    // Position tooltip above the icon, centered
-    const tooltipX = x + (width - tooltipWidth) / 2;
-    const tooltipY = y - 40; // 40px above the icon
-
-    this._tooltipText.set_position(tooltipX, tooltipY);
+    this.placeTooltip();
     this._tooltipText.show();
   }
 
   private _hideTooltip(): void {
-    if (this._tooltipText) {
-      this._tooltipText.hide();
-    }
+    this._named?.disconnect(this._namedGoneId);
+    this._named = null;
+    this._tooltipText?.hide();
+  }
+
+  /** Puts the name beside its icon; asked again while the icons move apart under the pointer. */
+  placeTooltip(): void {
+    if (!this._tooltipText || !this._named) return;
+    const [, w] = this._tooltipText.get_preferred_width(-1);
+    const [, h] = this._tooltipText.get_preferred_height(-1);
+    this._tooltipText.set_position(...this._beside(this._named, w, h, px(NAME_GAP)));
+  }
+
+  /** Where the preview of `actor`'s windows goes: past the icon's name, or in its place at a side of the screen. */
+  placePreview(actor: IconActor, w: number, h: number): [number, number] {
+    if (this._upright) this._hideTooltip();
+    const name = this._tooltipText?.visible
+      ? this._tooltipText.get_preferred_height(-1)[1] + px(4)
+      : 0;
+    return this._beside(actor, w, h, px(NAME_GAP) + name);
+  }
+
+  /** Clear of the dock's whole thickness, and of the icon once it has grown out of it. At rest, not as they stand now: the dock may be sliding in. */
+  private _beside(actor: IconActor, w: number, h: number, gap: number): [number, number] {
+    const dock = this._container;
+    const grown = this._grows ? (this._magnificationScale - 1) * actor.height : 0;
+    const over = Math.max(0, grown - actor.y);
+    const icon = this._upright
+      ? { x: dock.x, y: dock.y + actor.y, width: dock.width, height: actor.height }
+      : {
+          x: dock.x + actor.x + actor.translation_x,
+          y: dock.y - (this._edge === 3 ? 0 : over),
+          width: actor.width,
+          height: dock.height + over,
+        };
+    const { x, y, width, height } = Main.layoutManager.primaryMonitor ?? icon;
+    const below = { x, y: y + barRoom(), width, height: height - barRoom() };
+    return besideIcon(icon, w, h, gap, this._edge, below);
+  }
+
+  private get _upright(): boolean {
+    return this._edge === 1 || this._edge === 2;
+  }
+
+  /** A menu opens away from the dock's edge, never over its other icons. */
+  private _newMenu(actor: IconActor) {
+    const { TOP, LEFT, RIGHT, BOTTOM } = St.Side;
+    return new PopupMenu.PopupMenu(actor, 0.5, [BOTTOM, LEFT, RIGHT, TOP][this._edge]);
   }
 
   private _showContextMenu(actor: IconActor, app: Shell.App): void {
     this._closeContextMenu();
     this._closeStackMenu();
+    this._hideTooltip();
+    this._previewPopup?.dismiss();
     if (!this._menuManager) return;
     const menuManager = this._menuManager;
 
-    const menu = new PopupMenu.PopupMenu(actor, 0.5, St.Side.TOP);
+    const menu = this._newMenu(actor);
     (menu as unknown as { blockSourceEvents: boolean }).blockSourceEvents = true;
     menu.box.add_style_class_name("dock-popup-menu");
     Main.uiGroup.add_child(menu.actor);
@@ -1615,14 +1680,17 @@ export class IconManager {
     const info = app.get_app_info() as unknown as {
       list_actions?: () => string[];
       get_action_name: (action: string) => string | null;
-      launch_action: (action: string, context: null) => void;
+      launch_action: (action: string, context: Gio.AppLaunchContext) => void;
     } | null;
     if (info && typeof info.list_actions === "function") {
       for (const name of info.list_actions()) {
         const label = info.get_action_name(name);
         // (by its id: the label is in the user's language)
         if (!label || name === "new-window" || label === "New Window") continue;
-        menuItems.push({ label, action: () => info.launch_action(name, null) });
+        menuItems.push({
+          label,
+          action: () => info.launch_action(name, global.create_app_launch_context(0, -1)),
+        });
       }
     }
 
@@ -1731,8 +1799,6 @@ export class IconManager {
 
     this._separator = new St.Widget({
       style_class: "dock-separator",
-      width: 1,
-      height: 32,
       x_align: Clutter.ActorAlign.CENTER,
       y_align: Clutter.ActorAlign.CENTER,
     });
@@ -1761,7 +1827,7 @@ export class IconManager {
   private _addAppButton(): void {
     if (this._appButton) return;
 
-    const cell = this._iconSize + CELL_ROOM;
+    const cell = this._iconSize + px(CELL_ROOM);
 
     const appButton = new St.BoxLayout({
       style_class: "dock-app-button",
@@ -1777,7 +1843,7 @@ export class IconManager {
 
     this._appButtonIcon = new St.Icon({
       icon_name: this._appButtonIconName,
-      icon_size: this._iconSize,
+      icon_size: this._iconSize / px(1),
       style_class: "dock-app-button-icon",
     });
     appButton.add_child(this._appButtonIcon);
@@ -1879,15 +1945,16 @@ export class IconManager {
     const size = this._iconSize;
     const inner = this._innerSize();
     const wrapper = data.iconWrapper;
+    const css = size / px(1);
     switch (this._iconStyle) {
       case "rounded":
-        wrapper.style = `border-radius: ${Math.round(size * 0.24)}px; background-color: rgba(255, 255, 255, 0.16); border: 1px solid rgba(255, 255, 255, 0.14);`;
+        wrapper.style = `border-radius: ${Math.round(css * 0.24)}px; background-color: rgba(255, 255, 255, 0.16); border: 1px solid rgba(255, 255, 255, 0.14);`;
         break;
       case "circle":
-        wrapper.style = `border-radius: ${Math.ceil(size / 2)}px; background-color: rgba(255, 255, 255, 0.16); border: 1px solid rgba(255, 255, 255, 0.14);`;
+        wrapper.style = `border-radius: ${Math.ceil(css / 2)}px; background-color: rgba(255, 255, 255, 0.16); border: 1px solid rgba(255, 255, 255, 0.14);`;
         break;
       case "glass":
-        wrapper.style = `border-radius: ${Math.round(size * 0.24)}px; background-color: rgba(255, 255, 255, 0.24); border: 1px solid rgba(255, 255, 255, 0.35); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.4);`;
+        wrapper.style = `border-radius: ${Math.round(css * 0.24)}px; background-color: rgba(255, 255, 255, 0.24); border: 1px solid rgba(255, 255, 255, 0.35); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.4);`;
         break;
       default:
         wrapper.style = "";
@@ -1948,7 +2015,7 @@ export class IconManager {
         widget.add_child(clone);
       }
       const badgeSize = Math.round(size * 0.4);
-      const badge = app.create_icon_texture(badgeSize);
+      const badge = app.create_icon_texture(badgeSize / px(1));
       badge.set_position(size - badgeSize + 2, size - badgeSize + 2);
       widget.add_child(badge);
       widget.set_position(0, 0);
@@ -2022,7 +2089,8 @@ export class IconManager {
   /** Total length of the stacks along the dock, separator included, for the dock's size. */
   getStackExtent(iconSize = this._iconSize): number {
     if (this._stackActors.length === 0) return 0;
-    return 9 + this._spacing + this._stackActors.length * (iconSize + CELL_ROOM + this._spacing);
+    const slot = iconSize + px(CELL_ROOM) + this._spacing;
+    return px(9) + this._spacing + this._stackActors.length * slot;
   }
 
   /** The stacks, put at the very end (after the minimized windows). */
@@ -2032,8 +2100,6 @@ export class IconManager {
     if (folders.length === 0) return;
     this._stackSeparator = new St.Widget({
       style_class: "dock-separator",
-      width: 1,
-      height: 32,
       x_align: Clutter.ActorAlign.CENTER,
       y_align: Clutter.ActorAlign.CENTER,
     });
@@ -2048,10 +2114,10 @@ export class IconManager {
         x_align: Clutter.ActorAlign.CENTER,
         y_align: Clutter.ActorAlign.FILL,
       }) as IconActor;
-      actor.set_size(this._iconSize + CELL_ROOM, this._iconSize + CELL_ROOM);
+      actor.set_size(this._iconSize + px(CELL_ROOM), this._iconSize + px(CELL_ROOM));
       const glyph = new St.Icon({
         icon_name: icon,
-        icon_size: this._iconSize,
+        icon_size: this._iconSize / px(1),
         x_align: Clutter.ActorAlign.CENTER,
         y_align: Clutter.ActorAlign.CENTER,
         y_expand: true,
@@ -2093,7 +2159,6 @@ export class IconManager {
     const bar = new St.Widget({
       style_class: "dock-download-bar",
       width: Math.round(this._iconSize * 0.6),
-      height: 3,
       x_align: Clutter.ActorAlign.CENTER,
       y_align: Clutter.ActorAlign.END,
       visible: false,
@@ -2249,8 +2314,8 @@ export class IconManager {
     // Closed, replaced or taken away while the folder was being read.
     if (scan.is_cancelled() || !this._menuManager) return;
     this._stackScan = null;
-    this._trashArmed = false;
-    const menu = new PopupMenu.PopupMenu(actor, 0.5, St.Side.TOP);
+    this._trashArmed = 0;
+    const menu = this._newMenu(actor);
     menu.box.add_style_class_name("dock-popup-menu");
     Main.uiGroup.add_child(menu.actor);
     this._stackMenu = menu;
@@ -2280,14 +2345,16 @@ export class IconManager {
       // Two clicks, so that emptying it for good is never an accident: the first one changes the line, the second one empties.
       const empty = new PopupMenu.PopupImageMenuItem("Empty Trash", "edit-delete-symbolic");
       empty.connect("activate", () => {
-        if (!this._trashArmed) {
-          this._trashArmed = true;
+        const now = GLib.get_monotonic_time() / 1000;
+        this._trashArmed ||= now;
+        // (the second click of a double click is no answer yet)
+        if (now - this._trashArmed < 600) {
           empty.label.text = "Click again to empty it for good";
           // Stopped here, the menu does not close: the second click is in the same menu.
           GObject.signal_stop_emission_by_name(empty, "activate");
           return;
         }
-        this._trashArmed = false;
+        this._trashArmed = 0;
         try {
           Gio.Subprocess.new(["gio", "trash", "--empty"], Gio.SubprocessFlags.NONE);
         } catch (e) {
@@ -2396,17 +2463,20 @@ export class IconManager {
     // The last child before the stacks: the new thumbnail goes right after it.
     const lastIndex = this._container.get_n_children() - 1 - this._stackChildCount();
     const last = lastIndex >= 0 ? this._container.get_child_at_index(lastIndex) : null;
-    const slot = this._thumbSize(win).width + CELL_ROOM;
+    const slot = this._thumbSize(win).width + px(CELL_ROOM);
     const spacing = this._spacing;
     const addsSeparator = this._minSeparator === null;
-    const added = (addsSeparator ? 9 + spacing : 0) + slot + spacing;
+    const added = (addsSeparator ? px(9) + spacing : 0) + slot + spacing;
     const vertical = this._isVerticalLayout();
     let rect: Rect | null = null;
     if (last) {
       const [lx, ly] = last.get_transformed_position();
       const [lw, lh] = last.get_transformed_size();
       const start =
-        (vertical ? ly + lh : lx + lw) + (addsSeparator ? 9 + spacing : 0) + spacing - added / 2;
+        (vertical ? ly + lh : lx + lw) +
+        (addsSeparator ? px(9) + spacing : 0) +
+        spacing -
+        added / 2;
       rect = vertical
         ? { x: lx, y: Math.round(start), width: Math.round(lw), height: slot }
         : { x: Math.round(start), y: ly, width: slot, height: Math.round(lh) };
@@ -2434,9 +2504,9 @@ export class IconManager {
   /** Total length of the minimized section along the dock, separator included, for the dock's size. */
   getMinimizedExtent(iconSize = this._iconSize): number {
     if (this._minItems.size === 0) return 0;
-    let extent = 9 + this._spacing;
+    let extent = px(9) + this._spacing;
     for (const { win } of this._minItems.values())
-      extent += this._thumbSize(win, iconSize).width + CELL_ROOM + this._spacing;
+      extent += this._thumbSize(win, iconSize).width + px(CELL_ROOM) + this._spacing;
     return extent;
   }
 
@@ -2464,8 +2534,6 @@ export class IconManager {
     if (wanted && !this._minSeparator) {
       this._minSeparator = new St.Widget({
         style_class: "dock-separator",
-        width: 1,
-        height: 32,
         x_align: Clutter.ActorAlign.CENTER,
         y_align: Clutter.ActorAlign.CENTER,
       });
@@ -2485,7 +2553,7 @@ export class IconManager {
   private _fillMinItem(actor: IconActor, win: Meta.Window, app: Shell.App): void {
     const windowActor = win.get_compositor_private() as Clutter.Actor | null;
     const { width, height } = this._thumbSize(win);
-    actor.set_size(width + CELL_ROOM, height + CELL_ROOM);
+    actor.set_size(width + px(CELL_ROOM), height + px(CELL_ROOM));
     const thumb = new St.Widget({
       style_class: "dock-minimized-thumb",
       layout_manager: new Clutter.FixedLayout(),
@@ -2507,7 +2575,7 @@ export class IconManager {
     }
     // The app's icon in the corner, so a thumbnail says whose window it is.
     const badgeSize = Math.round(this._iconSize * 0.4);
-    const badge = app.create_icon_texture(badgeSize);
+    const badge = app.create_icon_texture(badgeSize / px(1));
     badge.set_position(width - badgeSize + 2, height - badgeSize + 2);
     thumb.add_child(badge);
     actor.add_child(thumb);

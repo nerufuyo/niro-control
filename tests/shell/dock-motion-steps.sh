@@ -137,6 +137,19 @@ M 960 300; sleep 1.5
 echo "  pointer away again: $(J "$T.snap()")"
 E "const ed = global.get_window_actors().map(a => a.meta_window).find(w => (w.get_wm_class() || '').toLowerCase().includes('editor')); ed.unmake_fullscreen(); 1" > /dev/null; sleep 2
 echo "  left fullscreen: inFullscreen=$(E "Main.layoutManager.primaryMonitor.inFullscreen") fsForced=$(E "$T.dm()._fsForced")"
+# the setting off, on a dock that otherwise always stands there: gone while the app lasts, the edge does not bring it back, and it returns after
+E "$DS.set_boolean('auto-hide', false); $DS.set_boolean('hide-when-maximized', false); $DS.set_boolean('fullscreen-reveal', false); 1" > /dev/null; sleep 1.5
+BOX="'visible=' + $T.box().visible + ' ty=' + Math.round($T.box().translation_y)"
+echo "  setting off, before: $(E "$BOX")"
+E "const ed = global.get_window_actors().map(a => a.meta_window).find(w => (w.get_wm_class() || '').toLowerCase().includes('editor')); ed.make_fullscreen(); 1" > /dev/null; sleep 3
+echo "  over the app: $(E "$BOX")"
+M 960 $((MON_H - 4)); sleep 1.2; shot m10b-fullscreen-setting-off
+echo "  pointer at the bottom edge: $(E "$BOX")"; M 960 300
+E "Main.overview.show(); 1" > /dev/null; sleep 1.5; E "Main.overview.hide(); 1" > /dev/null; sleep 1.5
+echo "  after the Overview over it: $(E "$BOX")"
+E "const ed = global.get_window_actors().map(a => a.meta_window).find(w => (w.get_wm_class() || '').toLowerCase().includes('editor')); ed.unmake_fullscreen(); 1" > /dev/null; sleep 2
+echo "  left fullscreen: $(E "$BOX")"
+E "$DS.reset('fullscreen-reveal'); $DS.reset('hide-when-maximized'); $DS.set_boolean('auto-hide', true); 1" > /dev/null; sleep 1.5
 
 # ---- 11. reduced motion: the desktop's animation switch off
 echo "== REDUCED MOTION (org.gnome.desktop.interface enable-animations=false)"

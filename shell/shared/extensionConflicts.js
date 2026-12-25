@@ -34,11 +34,3 @@ export function analyze(installed, shell, ignored = [], rules = RULES) {
         .map(e => ({uuid: e.uuid, shellVersions: e.shellVersions}));
     return {conflicts, incompatible};
 }
-
-/** A shortcut bound by more than one extension: {accel, owners[]}. `bindings`: [{owner, accel}]. */
-export function shortcutClashes(bindings) {
-    const m = new Map();
-    for (const b of bindings)
-        m.set(b.accel, [...(m.get(b.accel) ?? []), b.owner]);
-    return [...m].filter(([, o]) => new Set(o).size > 1).map(([accel, owners]) => ({accel, owners: [...new Set(owners)]}));
-}

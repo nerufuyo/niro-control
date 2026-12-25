@@ -304,18 +304,21 @@ pub fn gave_words(result: &str) -> bool {
     result.contains(":\n\"\"\"")
 }
 
-/// The start of a small text file, never one in a hidden folder (settings, keys).
-pub fn read_text(path: &Path, home: &Path) -> String {
-    let shown = shorten(path, home);
-    let hidden = path
-        .strip_prefix(home)
+/// Whether `path` is hidden or in a hidden folder (settings, keys).
+pub fn is_hidden(path: &Path, home: &Path) -> bool {
+    path.strip_prefix(home)
         .unwrap_or(path)
         .components()
-        .any(|part| part.as_os_str().to_string_lossy().starts_with('.'));
+        .any(|part| part.as_os_str().to_string_lossy().starts_with('.'))
+}
+
+/// The start of a small text file, never a hidden one.
+pub fn read_text(path: &Path, home: &Path) -> String {
+    let shown = shorten(path, home);
     let text_like = path.extension().is_some_and(|e| {
         ["txt", "md", "csv", "log", "srt"].contains(&e.to_string_lossy().to_lowercase().as_str())
     });
-    if hidden || !text_like {
+    if is_hidden(path, home) || !text_like {
         return format!(
             "read_text {shown}: only plain text files (txt, md, csv) outside hidden folders."
         );

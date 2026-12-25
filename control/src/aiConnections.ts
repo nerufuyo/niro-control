@@ -38,8 +38,7 @@ export function saveKey(text) {
     const key = checkKey(text);
     const file = deepseekKeyFile();
     GLib.mkdir_with_parents(GLib.path_get_dirname(file), 0o700);
-    Gio.File.new_for_path(file).replace_contents(new TextEncoder().encode(`${key}\n`), null, false,
-        Gio.FileCreateFlags.REPLACE_DESTINATION | Gio.FileCreateFlags.PRIVATE, null);
+    GLib.file_set_contents_full(file, new TextEncoder().encode(`${key}\n`), GLib.FileSetContentsFlags.CONSISTENT, 0o600);
     return key;
 }
 
@@ -114,7 +113,7 @@ export function aiConnectionsGroup(model, ctx) {
     const island = model.stores.by.island;
     const row = (title, subtitle, ok) => {
         const r = new Adw.ActionRow({title, subtitle});
-        r.add_prefix(new Gtk.Image({icon_name: ok ? 'emblem-ok-symbolic' : 'dialog-information-symbolic', css_classes: [ok ? 'success' : 'dim-label']}));
+        r.add_prefix(new Gtk.Image({icon_name: ok ? 'object-select-symbolic' : 'dialog-information-symbolic', css_classes: [ok ? 'success' : 'dim-label']}));
         r.set_subtitle_selectable?.(true);
         return r;
     };

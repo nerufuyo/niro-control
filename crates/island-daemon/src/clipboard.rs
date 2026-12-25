@@ -4,7 +4,6 @@
 //! Clipboard history over D-Bus: the shell reports copies, island-daemon keeps the list and images.
 //! Images are stored once per hash in `~/.local/share/island/clips`, each with a thumbnail.
 
-use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{self, Cursor};
@@ -19,11 +18,9 @@ use log::{debug, warn};
 use serde::Serialize;
 use zbus::object_server::{InterfaceRef, SignalEmitter};
 use zbus::message::Header;
-use zbus::names::{BusName, InterfaceName};
-use zbus::zvariant::Value;
 use zbus::{Connection, fdo, interface};
 
-use crate::caller::{shell_only, shell_owner};
+use crate::caller::{shell_only, tell_shell};
 use crate::clock::now_ms;
 use crate::store::{Store, create_private_dir, data_dir, write_private};
 
@@ -120,20 +117,9 @@ impl ClipboardService {
         self.announce(emitter).await
     }
 
-    /// `PropertiesChanged` for `Items`, sent to GNOME Shell alone: broadcast, it would hand the
-    /// previews to every program on the bus.
+    /// Tells GNOME Shell, and no other program, that `Items` changed.
     async fn announce(&self, emitter: &SignalEmitter<'_>) -> zbus::Result<()> {
-        let Some(shell) = shell_owner(emitter.connection()).await else {
-            return Ok(());
-        };
-        let items = Value::from(self.items_json());
-        fdo::Properties::properties_changed(
-            &emitter.clone().set_destination(BusName::try_from(shell)?),
-            InterfaceName::from_static_str_unchecked("org.niro.island.Clipboard1"),
-            HashMap::from([("Items", items)]),
-            Cow::Borrowed(&[]),
-        )
-        .await
+        tell_shell(emitter, "org.niro.island.Clipboard1", "Items", self.items_json()).await
     }
 
     /// The `Items` property's JSON.
@@ -572,6 +558,11 @@ impl ClipFiles {
     /// Deletes the files of images no item refers to any more.
     fn remove(&self, hashes: &[String]) {
         for hash in hashes {
+            // Emptied first: GNOME Shell keeps a picture it showed in memory until its file changes, and going is no
+            // change to it. Not the image, which it only copies: a copy under way still gets all of it.
+            for path in [self.thumb(hash), self.old_thumb(hash)] {
+                let _ = fs::OpenOptions::new().write(true).truncate(true).open(path);
+            }
             for path in [self.image(hash), self.thumb(hash), self.old_thumb(hash)] {
                 remove_file(&path);
             }
@@ -751,6 +742,18 @@ mod tests {
     fn size_of(path: &Path) -> (u32, u32) {
         let image = image::open(path).unwrap();
         (image.width(), image.height())
+    }
+
+    #[test]
+    fn a_thumbnail_is_emptied_as_it_goes() {
+        let clips = scratch("emptied");
+        clips.store("a", &png(300, 300)).unwrap();
+        let [image, thumb] = [clips.image("a"), clips.thumb("a")].map(|path| fs::File::open(path).unwrap());
+        clips.remove(&["a".into()]);
+        assert_eq!(thumb.metadata().unwrap().len(), 0);
+        // The image itself may be on its way to the shelf: a copy under way still gets all of it.
+        assert_ne!(image.metadata().unwrap().len(), 0);
+        assert_eq!(fs::read_dir(&clips.dir).unwrap().count(), 0);
     }
 
     #[test]

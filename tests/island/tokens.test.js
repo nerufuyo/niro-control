@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
-import {COLOR_TOKENS, MOTION_PRESETS, buildPalette, contrast, createMotion, ensureContrast} from '../../shell/shared/tokens.js';
+import {MOTION_PRESETS, buildPalette, contrast, createMotion, ensureContrast} from '../../shell/shared/tokens.js';
 
 test('durations follow the preset; reduced motion and per-component off give zero; unknown input is safe', () => {
     assert.equal(createMotion({preset: 'minimal'}).duration('normal', 'dock'), MOTION_PRESETS.minimal.normal);
@@ -35,8 +35,7 @@ test('contrast is the WCAG ratio, and ensureContrast fixes a pale accent on whit
 test('every palette token is present and readable in light and dark', () => {
     for (const dark of [false, true]) {
         const p = buildPalette('#ffe066', dark);
-        for (const t of COLOR_TOKENS)
-            assert.ok(t in p && p[t], `${t} missing`);
+        assert.ok(Object.values(p).every(Boolean), 'an empty token');
         for (const t of ['foreground', 'muted', 'primary', 'secondary', 'danger', 'success', 'warning'])
             assert.ok(contrast(p[t], p.surface) >= 4.5, `${t} (${dark ? 'dark' : 'light'}) unreadable`);
         assert.ok(contrast(p.accent, p.surface) >= 3);
@@ -69,7 +68,13 @@ test('deriveAccent: not a colour gives null (callers keep what they had)', () =>
 });
 
 import {readFileSync} from 'node:fs';
-import {accentRules} from '../../shell/shared/tokens.js';
+import {accentRules, tintAlpha} from '../../shell/shared/tokens.js';
+
+test('tintAlpha: frosted takes the opacity as it is, liquid glass less; 100 stays solid', () => {
+    assert.deepEqual([0, 58, 100].map(opacity => tintAlpha(opacity, false)), [0, 0.58, 1]);
+    assert.deepEqual([0, 100].map(opacity => tintAlpha(opacity, true)), [0, 1]);
+    assert.ok(tintAlpha(58, true) < 0.58);
+});
 
 test('accentRules: the rules that name the accent, and only those, in the user\'s colour', () => {
     const css = '/* #E8472B { } */\n.a, .b:hover { width: 3px; background-color: #E8472B; }\n.c { color: #E8472B !important; }\n.d { color: #ff453a; }\n.e { background-color: rgba(232, 71, 43, 0.4) !important; color: #ffffff; }';

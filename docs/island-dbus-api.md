@@ -140,7 +140,7 @@ the shelf deletes it.
 
 ## org.niro.island.Share1
 
-Sharing the shelf with a phone (see SECURITY.md). While it runs, island-daemon serves
+Sharing the shelf with a phone. While it runs, island-daemon serves
 one web page and the shelf's files over plain HTTP on the local network; off,
 nothing listens and nothing runs.
 
@@ -218,9 +218,9 @@ phone silent for a minute is asked whether it is there, and is offline after two
 
 A phone's notifications are shown as the desktop's (org.freedesktop.Notifications), under "App · Phone", with
 their buttons (not reply buttons); closing one here closes it on the phone, and one the phone takes down goes
-here too. Text kept by `Clipboard1.AddText` goes to every phone (secrets the history refuses never do) but the
-one it came from; the phones' clips come back as `Clip`. Every method answers GNOME Shell only, and a phone that
-is not paired is `InvalidArgs`.
+here too. Text kept by `Clipboard1.AddText` goes to the owner's connected phones (secrets the history refuses
+never do) but the one it came from; the phones' clips come back as `Clip`. Every method answers GNOME Shell
+only, and a phone that is not paired is `InvalidArgs`.
 
 | Member | Signature | |
 |---|---|---|
@@ -229,7 +229,7 @@ is not paired is `InvalidArgs`.
 | `Forget(s phone)` | | Drops the pairing on this computer, the link and the phone's window. |
 | `Mirror(s phone, b on)` | | Opens the phone's screen in a window (scrcpy over adb: a cable with USB debugging on, or Wireless debugging) or closes it. Each phone can have one open. `Failed` says why it did not open, in words for the user. |
 | `Notifications(s phone)` | `s` | What the phone shows now, newest first: `[{app, title, text, when}]`. |
-| `Send(s phone, s message)` | | A message to the phone's app, as a JSON object with `t` (`{"t":"media-cmd","do":"pause"}`). `InvalidArgs` otherwise. |
+| `Send(s phone, s message)` | | A message to a connected phone's app, as a JSON object with `t` (`{"t":"media-cmd","do":"pause"}`). `InvalidArgs` otherwise: nothing is kept for a phone out of reach. |
 | `Clip(s text)` | signal | Text copied or shared on a phone, for the clipboard. Sent to GNOME Shell alone. |
 | `State` | `s` | `{phones, pairing, servers}`: whether a code is open; the servers listed in `~/.config/niro-control/servers.json`, read over SSH every minute, each `{name, ok, warn, line}` (`ok` false when unreachable, `warn` when its memory or disk is 90% full or its processor busy, `line` the reading in words); and for each phone `{id, name, connected, owner, android, status, media, notifications, news, mirroring}`, `owner` for the owner's phone, which alone gets this computer's clipboard and servers. `android` is its version; `status` is `{battery, charging, network, signal, wifi, temp, ram, storage, watch}` (`watch` is `{name, connected, battery?}`, the one picked in the phone app; `temp` in °C; `ram` and `storage` are `[free, total]` in MB) or null while it is away, each null where the phone did not say; `media` is `{app, title, artist, playing, pos, dur}` or null; `notifications` is how many it shows, and `news` moves whenever they change. |
 

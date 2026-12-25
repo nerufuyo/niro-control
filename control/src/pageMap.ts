@@ -22,7 +22,7 @@ export const TOOLS: Tool[] = [
     {id: 'compat', menu: 'Look', title: 'Apps with their own look', label: 'Apps with their own look', sub: 'Exclude an app, or restyle GTK apps', words: 'compatibility gtk theme integration rules'},
     {id: 'notifications', menu: 'Island', title: 'Notification rules', label: 'Rules for each app', sub: 'Hide, silence or snooze an app’s notifications', words: 'notifications hub quiet hours snooze'},
     {id: 'ai', menu: 'Island', title: 'AI connections', label: 'Sign in to each AI', sub: 'Claude, ChatGPT, Grok, opencode, DeepSeek', words: 'connections api key login'},
-    {id: 'tiling', menu: 'Windows', title: 'Window layouts', label: 'Layouts, monitors and window groups', sub: 'Eighteen of them, one per workspace or monitor', words: 'tiling tile workspaces monitors ultrawide wide screen rules snapshots'},
+    {id: 'tiling', menu: 'Windows', title: 'Window layouts', label: 'Layouts, monitors and window groups', sub: 'Twenty of them, one per workspace or monitor', words: 'tiling tile workspaces monitors ultrawide wide screen rules snapshots'},
 ];
 
 /** `part` is a part with all of its settings (none: the settings of every part). */

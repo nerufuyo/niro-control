@@ -15,8 +15,9 @@ windows.forEach((w, i) => {
     const same = Math.abs(w.x - e.x) <= 1 && Math.abs(w.y - e.y) <= 1 && Math.abs(w.width - e.width) <= 1 && Math.abs(w.height - e.height) <= 1;
     if (same)
         return;
-    // a window that could not get as small as its tile: it keeps its own minimum, from the tile's corner
-    if (w.width >= e.width && w.height >= e.height && Math.abs(w.x - e.x) <= 1 && Math.abs(w.y - e.y) <= 1) {
+    // a window that could not get as small as its tile: it keeps its own minimum, from the tile's corner, moved in where it would run off the screen
+    const x = Math.max(area.x, Math.min(e.x, area.x + area.width - w.width)), y = Math.max(area.y, Math.min(e.y, area.y + area.height - w.height));
+    if (w.width >= e.width && w.height >= e.height && Math.abs(w.x - x) <= 1 && Math.abs(w.y - y) <= 1) {
         constrained++;
         return;
     }

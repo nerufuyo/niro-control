@@ -100,6 +100,8 @@
 
 /* Separator */
 .dock-separator {
+  width: 1px;
+  height: 32px;
   background-color: rgba(255, 255, 255, 0.3);
   margin: 0 4px;
 }
@@ -123,6 +125,7 @@
 }
 
 .dock-app-button-icon {
+  color: white;
   icon-shadow: 0 2px 3px rgba(0, 0, 0, 0.4);
 }
 
@@ -222,4 +225,4 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
 }
 
-.dock-download-bar { background-color: #E8472B; border-radius: 2px; }
+.dock-download-bar { height: 3px; background-color: #E8472B; border-radius: 2px; }

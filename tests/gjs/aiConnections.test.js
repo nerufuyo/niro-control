@@ -16,6 +16,7 @@ Adw.init();
 
 const {aiConnectionsGroup, checkKey, deepseekKeyFile, keyStatus, opencodeGoSignedIn, removeKey, saveKey} = await import('../../control/build/aiConnections.js');
 const {Stores} = await import('../../control/build/store.js');
+const {full} = await import('./fullDisk.js');
 
 const stores = new Stores();
 const island = stores.by.island ?? fail('no island schema (NIRO_SCHEMA_DIR)');
@@ -48,6 +49,10 @@ if (new TextDecoder().decode(Gio.File.new_for_path(deepseekKeyFile()).load_conte
 if (entry.get_text() !== '') fail('the field still shows the key');
 if (!island.get_boolean('usage-deepseek') || !island.get_boolean('usage-enabled')) fail('saving a key did not turn the card on');
 if (keyStatus().tail !== KEY.slice(-4) || keyStatus().source !== 'file') fail(`status: ${JSON.stringify(keyStatus())}`);
+full(10);
+try { saveKey(`${KEY}0`); fail('a full disk went unsaid'); } catch (e) { if (/unsaid/.test(e.message)) throw e; }
+full('unlimited');
+if (keyStatus().tail !== KEY.slice(-4)) fail('a full disk took the key that was there');
 // nothing the settings hold contains the key
 for (const k of island.settings_schema.list_keys())
     if (String(island.get_value(k).print(false)).includes(KEY)) fail(`the key is in the setting ${k}`);

@@ -25,6 +25,7 @@ export const DEFAULT_PARAMS = {
     tint_color: [0.71373, 0.71373, 0.71373, 1],
     backdrop_zoom: 1,
     shadow: 0.3,
+    light_ceiling: 1,
     opacity_factor: 1,
     texture_repeat: 0,
     width: 0,
@@ -145,6 +146,10 @@ export const REFRACTION_EFFECT_META = {
         shadow: doubleProperty(
             'shadow', 'Shadow', 'Inner shadow strength',
             0, 1, DEFAULT_PARAMS.shadow
+        ),
+        light_ceiling: doubleProperty(
+            'light_ceiling', 'Light Ceiling', 'How light a white backdrop may stay, 1 for as it is',
+            0, 1, DEFAULT_PARAMS.light_ceiling
         ),
         opacity_factor: doubleProperty(
             'opacity_factor', 'Opacity Factor', 'Refraction blend strength',

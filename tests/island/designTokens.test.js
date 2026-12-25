@@ -16,8 +16,9 @@ for (const sheet of SHEETS) {
         const odd = [];
         for (const [selector, body] of rules(readFileSync(new URL(`../../${sheet}`, import.meta.url), 'utf8'))) {
             for (const [, size, unit] of body.matchAll(/font-size: ([\d.]+)(px|pt|em)/g)) {
-                // 0 hides a subtitle of GNOME's; the line being sung is larger than the text round it
-                if (!(unit === 'px' && TEXT.includes(Number(size))) && size !== '0' && !(selector.includes('island-lyric-line') && size === '18'))
+                // 0 hides a subtitle of GNOME's; the line being sung is larger than the text round it; the desktop's clock is read from afar
+                if (!(unit === 'px' && TEXT.includes(Number(size))) && size !== '0' && !(selector.includes('island-lyric-line') && size === '18')
+                    && !(selector === '.island-desk-large' && size === '44'))
                     odd.push(`${selector}: text ${size}${unit}`);
             }
             const half = Math.min(...[px(body, 'height'), px(body, 'min-height'), px(body, 'width')].filter(n => n > 0)) / 2;

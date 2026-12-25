@@ -10,6 +10,7 @@
       <choices>
         <choice value="dwindle"/>
         <choice value="spiral"/>
+        <choice value="spiral-right"/>
         <choice value="master-left"/>
         <choice value="master-right"/>
         <choice value="master-top"/>
@@ -21,6 +22,7 @@
         <choice value="center-stage"/>
         <choice value="center-pair"/>
         <choice value="master-grid"/>
+        <choice value="grid-master"/>
         <choice value="wide-grid"/>
         <choice value="three-columns"/>
         <choice value="four-columns"/>
@@ -29,7 +31,7 @@
       </choices>
       <default>'dwindle'</default>
       <summary>Layout</summary>
-      <description>How the windows are arranged. For any screen: Dwindle (splits again and again), Spiral, Master left, right or top, Grid, Horizontal or Vertical split, Monocle. For an ultrawide one: Center master, Center stage, Center pair, Master and grid, Wide grid, Three or Four columns, Accordion, Scrolling.</description>
+      <description>How the windows are arranged. For any screen: Dwindle (splits again and again, on a wide screen both halves in turn), Spiral left or right, Master left, right or top, Grid, Horizontal or Vertical split, Monocle. For an ultrawide one: Center master, Center stage, Center pair, Master and grid, Grid and master, Wide grid, Three or Four columns, Accordion, Scrolling.</description>
     </key>
     <key name="gap-inner" type="i">
       <range min="0" max="40"/>

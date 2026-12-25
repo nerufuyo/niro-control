@@ -9,7 +9,7 @@ import GObject from 'gi://GObject';
 import St from 'gi://St';
 
 import {VERTICAL} from '../compat.js';
-import {cpuLoad, cpuTimes, netTotals} from '../cornerRules.js';
+import {cpuLoad, cpuTimes, memInfo, memUsed, netTotals} from '../cornerRules.js';
 import {celsius, findCpuTempPath, findGpu, readText} from '../sensors.js';
 import {label} from '../widgets.js';
 import {Page} from './page.js';
@@ -24,8 +24,11 @@ function formatSpeed(bytesPerSecond) {
     return `${Math.round(bytesPerSecond)} B/s`;
 }
 
+/** How far up a temperature's bar goes: 30 °C empty to 95 °C full. */
+export const heatShare = celsius => (celsius - 30) / 65;
+
 // A bar filled to `share` (0..1) of its width.
-const Meter = GObject.registerClass(class Meter extends St.Widget {
+export const Meter = GObject.registerClass(class Meter extends St.Widget {
     _init() {
         super._init({style_class: 'island-sys-track', x_expand: true});
         this._share = 0;
@@ -155,14 +158,9 @@ class SystemPage extends Page {
     }
 
     _sampleMemory() {
-        const info = {};
-        for (const row of readText('/proc/meminfo').split('\n')) {
-            const m = row.match(/^(\w+):\s+(\d+)/);
-            if (m)
-                info[m[1]] = Number(m[2]);
-        }
+        const info = memInfo(readText('/proc/meminfo'));
         if (info.MemTotal) {
-            const used = info.MemTotal - (info.MemAvailable ?? info.MemFree);
+            const used = memUsed(info);
             show(this._cells.mem, (used / 1048576).toFixed(1), 'GB');
             this._cells.mem.detail.text = `of ${(info.MemTotal / 1048576).toFixed(0)} GB`;
             this._cells.mem.meter.share = used / info.MemTotal;
@@ -190,8 +188,7 @@ class SystemPage extends Page {
             return;
         show(this._cells.temp, Math.round(celsius), '°C');
         this._cells.temp.detail.text = 'Processor';
-        // Bar: 30 °C empty to 95 °C full.
-        this._cells.temp.meter.share = (celsius - 30) / 65;
+        this._cells.temp.meter.share = heatShare(celsius);
     }
 
     async _sampleGpu() {

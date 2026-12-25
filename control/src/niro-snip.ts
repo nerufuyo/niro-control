@@ -12,6 +12,7 @@ import Soup from 'gi://Soup?version=3.0';
 import cairo from 'cairo';
 import System from 'system';
 
+import {target} from './gtkAdapter.js';
 import {parseTsv, sensitiveBoxes} from './ocrRules.js';
 
 const APP_ID = 'org.niro.Snip';
@@ -21,14 +22,13 @@ const TOOLS = [
     ['arrow', 'go-next-symbolic', 'Arrow'],
     ['rect', 'view-fullscreen-symbolic', 'Rectangle'],
     ['text', 'insert-text-symbolic', 'Text'],
-    ['step', 'emblem-ok-symbolic', 'Numbered step'],
-    ['pixelate', 'view-grid-symbolic', 'Hide (pixelate)'],
+    ['step', 'view-list-ordered-symbolic', 'Numbered step'],
+    ['hide', 'media-playback-stop-symbolic', 'Hide: a grey box over it'],
     ['crop', 'edit-cut-symbolic', 'Crop'],
-    ['ruler', 'object-straighten-symbolic', 'Ruler: the distance in pixels'],
+    ['ruler', 'object-flip-horizontal-symbolic', 'Ruler: the distance in pixels'],
     ['picker', 'color-select-symbolic', 'Pick a colour: copies its code'],
 ];
 const COLORS = ['#e8472b', '#f5c518', '#2ecc71', '#2d8cff', '#111111', '#ffffff'];
-const BLOCK = 14;
 
 /** The settings Niro Control keeps for Niro Snip (history, upload address); null when the package's schema is not installed. */
 function snipSettings() {
@@ -39,20 +39,21 @@ function snipSettings() {
     } catch (_e) { return null; }
 }
 
-/** Keeps a copy of a fresh capture, when the person asked for a history (Search › Screenshots), and forgets the oldest past the number set in Search › Screenshots (30 by default). */
+/** Keeps a copy of a fresh capture, when the person asked for a history (Search › Screenshots), and forgets the oldest past the number set in Search › Screenshots (30 by default). Returns the copy's path. */
 function keepInHistory(path) {
     const settings = snipSettings();
-    if (!settings?.get_boolean('snip-history')) return;
+    if (!settings?.get_boolean('snip-history')) return null;
     try {
-        const dir = `${GLib.get_user_data_dir()}/niro-snip/history`;
+        const dir = `${GLib.get_user_data_dir()}/niro-snip/history`, copy = `${dir}/snip-${Date.now()}.png`;
         GLib.mkdir_with_parents(dir, 0o700);
-        Gio.File.new_for_path(path).copy(Gio.File.new_for_path(`${dir}/snip-${Date.now()}.png`), Gio.FileCopyFlags.OVERWRITE, null, null);
+        Gio.File.new_for_path(path).copy(Gio.File.new_for_path(copy), Gio.FileCopyFlags.OVERWRITE, null, null);
         const names = [];
         const it = Gio.File.new_for_path(dir).enumerate_children('standard::name', Gio.FileQueryInfoFlags.NONE, null);
         for (let i = it.next_file(null); i; i = it.next_file(null)) if (i.get_name().endsWith('.png')) names.push(i.get_name());
         it.close(null);
         names.sort().slice(0, Math.max(0, names.length - (settings.get_int('snip-history-keep') || 30))).forEach(n => GLib.unlink(`${dir}/${n}`));
-    } catch (e) { printerr(`niro-snip: history: ${e.message}`); }
+        return copy;
+    } catch (e) { printerr(`niro-snip: history: ${e.message}`); return null; }
 }
 
 /** The picture on a soft gradient with a rounded corner and a shadow, as a slide or a post would show it. */
@@ -102,7 +103,7 @@ function capture(interactive = true) {
 const rgba = hex => { const c = new Gdk.RGBA(); c.parse(hex); return c; };
 
 /** One mark on the picture, in the picture's own pixels. */
-function paintMark(cr, m, pixbuf) {
+function paintMark(cr, m) {
     const c = rgba(m.color);
     cr.setLineCap(cairo.LineCap.ROUND);
     cr.setLineJoin(cairo.LineJoin.ROUND);
@@ -171,31 +172,23 @@ function paintMark(cr, m, pixbuf) {
         cr.showText(String(m.n));
         break;
     }
-    case 'pixelate': {
-        // Each block takes the average colour of the picture under it: what was there cannot be read back.
-        const [x1, y1, x2, y2] = m.box;
-        const left = Math.max(0, Math.floor(Math.min(x1, x2))), top = Math.max(0, Math.floor(Math.min(y1, y2)));
-        const right = Math.min(pixbuf.get_width(), Math.ceil(Math.max(x1, x2))), bottom = Math.min(pixbuf.get_height(), Math.ceil(Math.max(y1, y2)));
-        const px = pixbuf.get_pixels(), stride = pixbuf.get_rowstride(), n = pixbuf.get_n_channels();
-        for (let by = top; by < bottom; by += BLOCK) for (let bx = left; bx < right; bx += BLOCK) {
-            let r = 0, g = 0, b = 0, count = 0;
-            for (let y = by; y < Math.min(by + BLOCK, bottom); y++) for (let x = bx; x < Math.min(bx + BLOCK, right); x++) {
-                const i = y * stride + x * n; r += px[i]; g += px[i + 1]; b += px[i + 2]; count++;
-            }
-            if (!count) continue;
-            cr.setSourceRGB(r / count / 255, g / count / 255, b / count / 255);
-            cr.rectangle(bx, by, Math.min(BLOCK, right - bx), Math.min(BLOCK, bottom - by));
-            cr.fill();
-        }
+    case 'hide': {
+        // One flat colour, to whole pixels: from blocks of the average colour the words can be worked out again.
+        const [x1, y1, x2, y2] = m.box, left = Math.floor(Math.min(x1, x2)), top = Math.floor(Math.min(y1, y2));
+        cr.setSourceRGB(0.4, 0.4, 0.4);
+        cr.rectangle(left, top, Math.ceil(Math.max(x1, x2)) - left, Math.ceil(Math.max(y1, y2)) - top);
+        cr.fill();
         break;
     }
     }
 }
 
 export class Editor {
-    constructor(app, path) {
+    /** `kept`: for a fresh capture, its copy in the history (null without one). */
+    constructor(app, path, kept) {
         this.path = path;
         this.pixbuf = GdkPixbuf.Pixbuf.new_from_file(path);
+        this.capture = kept === undefined ? null : {kept, png: GLib.file_get_contents(path)[1]};
         this.marks = [];
         this.redo = [];
         this.tool = 'pen';
@@ -217,9 +210,11 @@ export class Editor {
             b.connect('toggled', () => { if (b.active) this.tool = id; });
             toolBox.append(b);
         }
-        header.pack_start(toolBox);
+        // A row of their own: beside the buttons in the header they made the window 1220 px wide at the least, more than some screens and most tiles.
+        const tools = new Gtk.Box({spacing: 12, halign: Gtk.Align.CENTER, margin_top: 6, margin_bottom: 6});
+        tools.append(toolBox);
 
-        const colorBox = new Gtk.Box({spacing: 4, margin_start: 8});
+        const colorBox = new Gtk.Box({spacing: 4});
         let firstColor = null;
         for (const hex of COLORS) {
             const b = new Gtk.ToggleButton({tooltip_text: hex, active: hex === this.color, width_request: 26, height_request: 26});
@@ -230,11 +225,11 @@ export class Editor {
             b.connect('toggled', () => { if (b.active) this.color = hex; });
             colorBox.append(b);
         }
-        header.pack_start(colorBox);
+        tools.append(colorBox);
         const size = new Gtk.Scale({orientation: Gtk.Orientation.HORIZONTAL, width_request: 90, draw_value: false, tooltip_text: 'Thickness',
             adjustment: new Gtk.Adjustment({lower: 2, upper: 16, step_increment: 1, value: this.size})});
         size.connect('value-changed', () => { this.size = size.get_value(); });
-        header.pack_start(size);
+        tools.append(size);
 
         const saveBtn = new Gtk.Button({label: 'Save', tooltip_text: 'Saves over the original picture (Ctrl+S)', css_classes: ['suggested-action']});
         saveBtn.connect('clicked', () => this.save());
@@ -245,10 +240,10 @@ export class Editor {
         const undoBtn = new Gtk.Button({icon_name: 'edit-undo-symbolic', tooltip_text: 'Undo (Ctrl+Z)'});
         undoBtn.connect('clicked', () => this.undo());
         const closeBtn = new Gtk.Button({icon_name: 'edit-copy-symbolic', label: 'Copy & close', tooltip_text: 'Copies the picture and closes (Ctrl+Enter)'});
-        closeBtn.connect('clicked', () => { if (this.copy()) GLib.timeout_add(GLib.PRIORITY_DEFAULT, 150, () => { this.win.close(); return GLib.SOURCE_REMOVE; }); });
+        closeBtn.connect('clicked', () => { if (this.copy()) this.win.close(); });
         const textBtn = new Gtk.Button({icon_name: 'insert-text-symbolic', tooltip_text: 'Copy the text in the picture, or in the cropped area (Ctrl+T)'});
         textBtn.connect('clicked', () => this.copyText());
-        const hideBtn = new Gtk.Button({icon_name: 'view-conceal-symbolic', tooltip_text: 'Hide private details: e-mail addresses, phone and card numbers, keys (pixelated; undo removes them one by one)'});
+        const hideBtn = new Gtk.Button({icon_name: 'view-conceal-symbolic', tooltip_text: 'Hide private details: e-mail addresses, phone and card numbers, keys (a grey box over each; undo removes them one by one)'});
         hideBtn.connect('clicked', () => this.hidePrivate());
         const frameBtn = new Gtk.ToggleButton({icon_name: 'image-x-generic-symbolic', tooltip_text: 'Frame: a gradient, rounded corners and a shadow around the picture (for the copy and the saved file)'});
         frameBtn.connect('toggled', () => { this.frame = frameBtn.get_active(); });
@@ -272,7 +267,9 @@ export class Editor {
         this.toast = new Gtk.Label({css_classes: ['osd'], halign: Gtk.Align.CENTER, valign: Gtk.Align.END, margin_bottom: 16, visible: false});
         const overlay = new Gtk.Overlay({child: this.area});
         overlay.add_overlay(this.toast);
-        this.win.set_child(overlay);
+        const page = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL});
+        page.append(tools); page.append(overlay);
+        this.win.set_child(page);
 
         const keys = new Gtk.EventControllerKey();
         keys.connect('key-pressed', (_c, key, _code, state) => {
@@ -283,11 +280,18 @@ export class Editor {
             if (key === Gdk.KEY_y) { this.redoLast(); return true; }
             if (key === Gdk.KEY_c) { this.copy(); return true; }
             if (key === Gdk.KEY_t) { this.copyText(); return true; }
-            if (key === Gdk.KEY_Return) { if (this.copy()) GLib.timeout_add(GLib.PRIORITY_DEFAULT, 150, () => { this.win.close(); return GLib.SOURCE_REMOVE; }); return true; }
+            if (key === Gdk.KEY_Return) { if (this.copy()) this.win.close(); return true; }
             if (key === Gdk.KEY_s) { shift ? this.saveAs() : this.save(); return true; }
             return false;
         });
         this.win.add_controller(keys);
+        // What was copied is handed over by this program: it stays, unseen, until the desktop has read it (a big picture takes a while).
+        this.win.connect('close-request', () => {
+            if (!this.win.get_clipboard().is_local()) return false;
+            this.win.set_visible(false);
+            GLib.timeout_add(GLib.PRIORITY_DEFAULT, 3000, () => { this.win.destroy(); return GLib.SOURCE_REMOVE; });
+            return true;
+        });
         this.win.present();
     }
 
@@ -295,7 +299,7 @@ export class Editor {
     paintAll(cr) {
         Gdk.cairo_set_source_pixbuf(cr, this.pixbuf, 0, 0);
         cr.paint();
-        for (const m of [...this.marks, ...(this.drawing ? [this.drawing] : [])]) if (m.tool !== 'crop') paintMark(cr, m, this.pixbuf);
+        for (const m of [...this.marks, ...(this.drawing ? [this.drawing] : [])]) if (m.tool !== 'crop') paintMark(cr, m);
     }
 
     /** The area kept: the last crop, as [x, y, width, height] in the picture's pixels, or the whole picture. */
@@ -403,11 +407,31 @@ export class Editor {
         GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2200, () => { this.toast.visible = false; return GLib.SOURCE_REMOVE; });
     }
 
+    /** The picture as it goes out: a PNG, or a JPEG. */
+    encode(jpeg = false) {
+        if (this.capture && this.marks.some(m => m.tool === 'hide')) this.forgetCapture();
+        const surface = this.render(), pixbuf = Gdk.pixbuf_get_from_surface(surface, 0, 0, surface.getWidth(), surface.getHeight());
+        return jpeg ? new GLib.Bytes(pixbuf.save_to_bufferv('jpeg', ['quality'], ['95'])[1]) : Gdk.Texture.new_for_pixbuf(pixbuf).save_to_png_bytes();
+    }
+
+    /** Something is hidden: the capture as it was leaves the history, and the island's clipboard history (GNOME copies every capture). */
+    forgetCapture() {
+        const {kept, png} = this.capture;
+        this.capture = null;
+        if (kept) GLib.unlink(kept);
+        try {
+            const clipboard = (method, args) => Gio.DBus.session.call_sync('org.niro.island.Daemon', '/org/niro/island/Daemon', 'org.niro.island.Clipboard1', method, args,
+                null, Gio.DBusCallFlags.NO_AUTO_START, 2000, null);
+            clipboard('Remove', clipboard('AddImage', new GLib.Variant('(ays)', [png, ''])));   // (adding what is there already answers its id)
+        } catch (_e) { /* no island */ }
+    }
+
     write(path) {
-        const surface = this.render();
-        // (cairo's writeToPNG drops its own error: "Saved" where nothing could be written. The pixbuf writer throws, and the caller says so)
-        const jpeg = /\.jpe?g$/i.test(path);
-        Gdk.pixbuf_get_from_surface(surface, 0, 0, surface.getWidth(), surface.getHeight()).savev(path, jpeg ? 'jpeg' : 'png', jpeg ? ['quality'] : [], jpeg ? ['95'] : []);
+        const file = target(path);      // a link is followed, not replaced
+        let mode = 0o666;
+        try { mode = Gio.File.new_for_path(file).query_info('unix::mode', Gio.FileQueryInfoFlags.NONE, null).get_attribute_uint32('unix::mode') & 0o777; } catch (_e) { /* a new file */ }
+        // beside the file first, then over it: a full disk leaves the picture that was there
+        GLib.file_set_contents_full(file, this.encode(/\.jpe?g$/i.test(path)).toArray(), GLib.FileSetContentsFlags.CONSISTENT, mode);
     }
 
     save() {
@@ -443,12 +467,8 @@ export class Editor {
     upload() {
         const url = snipSettings()?.get_string('snip-upload-url') ?? '';
         if (!/^https?:\/\//.test(url)) { this.say('Set the upload address first (Niro Control › Search › Screenshots)'); return; }
-        const tmp = GLib.build_filenamev([GLib.get_tmp_dir(), `niro-snip-up-${GLib.get_monotonic_time()}.png`]);
-        try { this.write(tmp); } catch (e) { this.say(`Could not upload: ${e.message}`); return; }
-        const bytes = GLib.file_get_contents(tmp)[1];
-        GLib.unlink(tmp);
         const msg = Soup.Message.new('POST', url);
-        msg.set_request_body_from_bytes('image/png', new GLib.Bytes(bytes));
+        try { msg.set_request_body_from_bytes('image/png', this.encode()); } catch (e) { this.say(`Could not upload: ${e.message}`); return; }
         this.say('Uploading…');
         new Soup.Session({timeout: 20}).send_and_read_async(msg, GLib.PRIORITY_DEFAULT, null, (session, res) => {
             try {
@@ -460,7 +480,7 @@ export class Editor {
         });
     }
 
-    /** Finds private-looking words with `tesseract` (TSV: where each word is) and puts a pixelate mark over each. */
+    /** Finds private-looking words with `tesseract` (TSV: where each word is) and puts a box over each. */
     hidePrivate() {
         const tmp = GLib.build_filenamev([GLib.get_tmp_dir(), `niro-snip-hide-${GLib.get_monotonic_time()}.png`]);
         try {
@@ -485,7 +505,7 @@ export class Editor {
                 const [, out, err] = p.communicate_utf8_finish(res);
                 if (!p.get_successful()) { this.say(`Could not read the text: ${(err ?? '').split('\n')[0]}`); return; }
                 const boxes = sensitiveBoxes(parseTsv(out ?? ''));
-                for (const box of boxes) this.marks.push({tool: 'pixelate', color: this.color, size: this.size, points: [[box[0], box[1]]], box});
+                for (const box of boxes) this.marks.push({tool: 'hide', color: this.color, size: this.size, points: [[box[0], box[1]]], box});
                 this.redo = [];
                 this.area.queue_draw();
                 this.say(boxes.length ? `Hid ${boxes.length} private ${boxes.length === 1 ? 'detail' : 'details'}: check the picture` : 'Found nothing to hide: check the picture yourself');
@@ -526,9 +546,8 @@ export class Editor {
 
     copy() {
         try {
-            const surface = this.render();
-            const pixbuf = Gdk.pixbuf_get_from_surface(surface, 0, 0, surface.getWidth(), surface.getHeight());
-            this.win.get_clipboard().set(Gdk.Texture.new_for_pixbuf(pixbuf));
+            // as a PNG: a texture is offered to this program alone
+            if (!this.win.get_clipboard().set_content(Gdk.ContentProvider.new_for_bytes('image/png', this.encode()))) throw new Error('the clipboard did not take it');
             this.say('Copied');
             return true;
         } catch (e) { this.say(`Could not copy: ${e.message}`); return false; }
@@ -539,8 +558,8 @@ const app = new Gtk.Application({application_id: APP_ID, flags: Gio.ApplicationF
 const fail = message => { printerr(`niro-snip: ${message}`); System.exit(1); };
 app.connect('activate', () => {
     app.hold();
-    const open = path => {
-        try { new Editor(app, path); } catch (e) { fail(`cannot open ${path}: ${e.message}`); }
+    const open = (path, kept) => {
+        try { new Editor(app, path, kept); } catch (e) { fail(`cannot open ${path}: ${e.message}`); }
         app.release();
     };
     const delayAt = ARGV.indexOf('--delay');
@@ -550,8 +569,7 @@ app.connect('activate', () => {
     const full = ARGV.includes('--full');
     // With a delay the screen is taken after it, so a menu can be opened first; the picker comes after, as before.
     const start = () => capture(!full);
-    const kept = path => { keepInHistory(path); return path; };
-    (delay ? new Promise(resolve => GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, delay, () => { resolve(); return GLib.SOURCE_REMOVE; })).then(start) : start()).then(kept).then(open).catch(e => { app.release(); if (e.message !== 'cancelled') printerr(`niro-snip: ${e.message}`); });
+    (delay ? new Promise(resolve => GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, delay, () => { resolve(); return GLib.SOURCE_REMOVE; })).then(start) : start()).then(path => open(path, keepInHistory(path))).catch(e => { app.release(); if (e.message !== 'cancelled') printerr(`niro-snip: ${e.message}`); });
 });
 // A test imports this file for its Editor: only the program itself runs the app.
 if (System.programPath === GLib.filename_from_uri(import.meta.url)[0]) System.exit(app.run([]));

@@ -43,9 +43,3 @@ export function exportDiagnostics(history, {appVersion = 'unknown', shellVersion
         averages: Object.fromEntries(NUM_KEYS.map(k => [k, history.average(k)]).filter(([, v]) => v !== null)),
     };
 }
-
-/** Resource use per process, trimmed to name and numbers, top `n` by CPU. Command lines are dropped on purpose (they can carry secrets). */
-export function topProcesses(procs, n = 5) {
-    return procs.map(p => ({name: String(p.name ?? '').slice(0, 40), pid: p.pid, cpu: p.cpu, mem: p.mem}))
-        .sort((a, b) => b.cpu - a.cpu).slice(0, n);
-}

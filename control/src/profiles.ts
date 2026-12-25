@@ -6,13 +6,16 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import {CATALOG} from './catalog.js';
-import {BACKUP_FORMAT, describeParseError, diff, inactiveNotes, makeProfile, pick, resolve, slugify, uniqueId, validateProfile, VERSION} from './profileLogic.js';
+import {BACKUP_FORMAT, describeParseError, diff, inactiveNotes, LEFT_OUT, makeProfile, pick, resolve, slugify, uniqueId, validateProfile, VERSION} from './profileLogic.js';
 import type {Change, Note, Profile, Settings} from './profileLogic.js';
 import {bindingFor} from './store.js';
 import type {Stores} from './store.js';
 import type {Item} from './types.js';
 
+/** How many of the backups made by themselves stay. */
 const BACKUPS_KEPT = 10;
+/** The label of a backup made by hand: it stays until it is deleted by hand. */
+export const MANUAL = 'Manual backup';
 const decoder = new TextDecoder();
 const encoder = new TextEncoder();
 
@@ -29,6 +32,7 @@ export interface ApplyResult {
     failed?: {id: string; title: string; error: string};
     rolledBack?: boolean;
     rollbackErrors?: string[];
+    backup?: string;                 // the file of the backup made before it, if one was
 }
 
 const readJson = (path: string) => {
@@ -78,9 +82,9 @@ export class ProfileEngine {
     }
 
     // ---- Settings
-    /** The settings a profile is made of: every registered one that has an owner of its own (the ones Look writes are its). */
+    /** The settings a profile is made of: every registered one that has an owner of its own (the ones Look writes are its), less LEFT_OUT. */
     get items(): Item[] {
-        return CATALOG.filter(i => !i.managed);
+        return CATALOG.filter(i => !i.managed && !LEFT_OUT.has(i.id));
     }
 
     binding(item: Item) {
@@ -192,7 +196,7 @@ export class ProfileEngine {
         const reset = this.unsetKeys(unset);
         Gio.Settings.sync();   // dconf writes are queued: a process that ends right after (the command line) must flush them
         this.clearJournal();
-        return {ok: true, changed: done, notes, reset};
+        return {ok: true, changed: done, notes, reset, backup: backup?.file};
     }
 
     // ---- The journal: written before settings change, removed when they are done. One left behind means a change that
@@ -379,9 +383,9 @@ export class ProfileEngine {
         const stamp = now.toISOString().replace(/[:.]/g, '-');
         const file = `${this.backupsDir}/${stamp}.json`;
         const {values: settings, unset} = this.snapshot();
-        writeJson(file, {format: BACKUP_FORMAT, version: VERSION, createdAt: now.toISOString(), label, settings, unset});
-        for (const old of jsonFiles(this.backupsDir).slice(0, -BACKUPS_KEPT))
-            Gio.File.new_for_path(old).delete(null);
+        writeJson(file, {format: BACKUP_FORMAT, version: VERSION, createdAt: now.toISOString(), label, settings, unset, active: this.active()});
+        for (const old of this.backups().filter(b => b.label !== MANUAL).slice(BACKUPS_KEPT))
+            this.deleteBackup(old.file);
         return {file, createdAt: now.toISOString(), label, count: Object.keys(settings).length};
     }
 
@@ -398,13 +402,14 @@ export class ProfileEngine {
         return out.reverse();
     }
 
-    restore(file: string): ApplyResult {
+    /** `backupLabel` names the backup made first; '' makes none: an Undo is no new state to come back to. */
+    restore(file: string, backupLabel = 'Before restoring a backup'): ApplyResult {
         const b = readJson(file);
         if (b.format !== BACKUP_FORMAT || b.version > VERSION) throw new Error('Not a backup this version can read');
         const checked = validateProfile({format: 'niro-profile', version: b.version, name: 'backup', settings: b.settings}, CATALOG, true);
         if (!checked.ok) throw new Error(`The backup is damaged:\n${checked.errors.join('\n')}`);
-        const result = this.applySettings(checked.profile.settings, 'Before restoring a backup', Array.isArray(b.unset) ? b.unset.filter(x => typeof x === 'string') : []);
-        if (result.ok) this.setActive(null);
+        const result = this.applySettings(checked.profile.settings, backupLabel, Array.isArray(b.unset) ? b.unset.filter(x => typeof x === 'string') : []);
+        if (result.ok) this.setActive(this.get(b.active)?.id ?? null);   // the profile in use then, if it is still there
         return {...result, skipped: checked.errors};
     }
 

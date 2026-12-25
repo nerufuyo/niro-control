@@ -68,6 +68,24 @@ export const CATALOG: Item[] = [
   "label": "Blur behind the glass"
  },
  {
+  "id": "niro.liquid-glass",
+  "menu": "Look",
+  "group": "Glass details",
+  "title": "Liquid glass",
+  "help": "The dock, Search, menus and notifications are clear glass: the colours behind them come through, and light runs along their edges.",
+  "detail": "The dock, Search, menus and notifications are clear glass: the colours behind them come through, and light runs along their edges. Off gives plain frosted glass. Needs Blur.",
+  "source": "niro",
+  "key": "liquid-glass",
+  "type": "b",
+  "default": "true",
+  "unit": "",
+  "kind": "switch",
+  "depends": {
+   "id": "niro.blur",
+   "op": "on"
+  }
+ },
+ {
   "id": "niro.tint",
   "menu": "Look",
   "group": "Glass details",
@@ -1064,6 +1082,80 @@ export const CATALOG: Item[] = [
   "detail": "The weekday, the day and the month.",
   "source": "island",
   "key": "corner-date",
+  "type": "b",
+  "default": "true",
+  "unit": "",
+  "kind": "switch"
+ },
+ {
+  "id": "island.widget-clock",
+  "menu": "Island",
+  "group": "Widgets on the desktop",
+  "title": "Clock widget",
+  "help": "The time and the day. Drag a widget to move it.",
+  "detail": "The time and the day, and beside them the weather when a city is typed in below. Drag a widget to move it; a press opens the island's page about it.",
+  "source": "island",
+  "key": "widget-clock",
+  "type": "b",
+  "default": "true",
+  "unit": "",
+  "kind": "switch"
+ },
+ {
+  "id": "island.weather-city",
+  "menu": "Island",
+  "group": "Widgets on the desktop",
+  "title": "City for the weather",
+  "help": "Its name goes to open-meteo.com. Empty, nothing is asked.",
+  "detail": "Shown on the clock widget. Its name goes to open-meteo.com, every half hour while the widget can be seen. Empty: no weather, and nothing is asked.",
+  "source": "island",
+  "key": "weather-city",
+  "type": "s",
+  "default": "",
+  "unit": "",
+  "kind": "text",
+  "depends": {
+   "id": "island.widget-clock",
+   "op": "on"
+  }
+ },
+ {
+  "id": "island.widget-calendar",
+  "menu": "Island",
+  "group": "Widgets on the desktop",
+  "title": "Calendar widget",
+  "help": "The month and what comes next. Names are hidden while you share the screen.",
+  "detail": "The month, and the next two events or reminders within a week. Those are hidden while the screen is shared.",
+  "source": "island",
+  "key": "widget-calendar",
+  "type": "b",
+  "default": "true",
+  "unit": "",
+  "kind": "switch"
+ },
+ {
+  "id": "island.widget-system",
+  "menu": "Island",
+  "group": "Widgets on the desktop",
+  "title": "System widget",
+  "help": "Processor, memory, storage, and battery or temperature.",
+  "detail": "How busy the processor is, how full the memory and the disk are, and the battery, or without one the temperature.",
+  "source": "island",
+  "key": "widget-system",
+  "type": "b",
+  "default": "true",
+  "unit": "",
+  "kind": "switch"
+ },
+ {
+  "id": "island.widget-music",
+  "menu": "Island",
+  "group": "Widgets on the desktop",
+  "title": "Music widget",
+  "help": "What plays, with its cover and buttons.",
+  "detail": "What plays, with its cover and buttons.",
+  "source": "island",
+  "key": "widget-music",
   "type": "b",
   "default": "true",
   "unit": "",
@@ -2536,8 +2628,8 @@ export const CATALOG: Item[] = [
   "menu": "Dock",
   "group": "Showing and hiding",
   "title": "Hide over full-screen apps, show at the edge",
-  "help": "Move the pointer to its edge to see it over a game or a video.",
-  "detail": "Over a full-screen app (a video, a game) the dock stays away, and the screen edge it sits on brings it back while the pointer is there.",
+  "help": "Move the pointer to its edge to see it over a game or a video. Off, it stays away there.",
+  "detail": "Over a full-screen app (a video, a game) the dock stays away, and the screen edge it sits on brings it back while the pointer is there. Off, it stays away until the app leaves.",
   "source": "dock",
   "key": "fullscreen-reveal",
   "type": "b",
@@ -3040,7 +3132,7 @@ export const CATALOG: Item[] = [
   "group": "Tiling",
   "title": "Layout",
   "help": "How the windows share the screen.",
-  "detail": "How the windows are arranged. For any screen: Dwindle (splits again and again), Spiral, Master left, right or top, Grid, Horizontal or Vertical split, Monocle. For an ultrawide one: Center master, Center stage, Center pair, Master and grid, Wide grid, Three or Four columns, Accordion, Scrolling.",
+  "detail": "How the windows are arranged. For any screen: Dwindle (splits again and again, on a wide screen both halves in turn), Spiral left or right, Master left, right or top, Grid, Horizontal or Vertical split, Monocle. For an ultrawide one: Center master, Center stage, Center pair, Master and grid, Grid and master, Wide grid, Three or Four columns, Accordion, Scrolling.",
   "source": "tile",
   "key": "layout",
   "type": "s",
@@ -3055,6 +3147,10 @@ export const CATALOG: Item[] = [
    {
     "value": "spiral",
     "label": "Spiral"
+   },
+   {
+    "value": "spiral-right",
+    "label": "Spiral right"
    },
    {
     "value": "master-left",
@@ -3099,6 +3195,10 @@ export const CATALOG: Item[] = [
    {
     "value": "master-grid",
     "label": "Master and grid"
+   },
+   {
+    "value": "grid-master",
+    "label": "Grid and master"
    },
    {
     "value": "wide-grid",

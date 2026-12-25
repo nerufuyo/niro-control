@@ -5,6 +5,7 @@ import Cogl from "gi://Cogl";
 import GObject from "gi://GObject";
 import Meta from "gi://Meta";
 import Shell from "gi://Shell";
+import St from "gi://St";
 import { PACKAGE_VERSION } from "resource:///org/gnome/shell/misc/config.js";
 
 export const SHELL_MAJOR = Number.parseInt(PACKAGE_VERSION, 10);
@@ -98,4 +99,12 @@ export function inhibitScanout(inhibit: boolean): void {
   };
   if (inhibit) meta.disable_unredirect_for_display(global.display);
   else meta.enable_unredirect_for_display(global.display);
+}
+
+/**
+ * `n` CSS pixels in stage pixels, for a size or place set from code: St scales only what CSS sizes, and GNOME 46 to 49 lay out a
+ * 200% screen in its own pixels.
+ */
+export function px(n: number): number {
+  return n * St.ThemeContext.get_for_stage(global.stage).scale_factor;
 }

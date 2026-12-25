@@ -7,13 +7,16 @@
 //   niro-control --backup-help                    what is and is not included
 import {appVersion, GioFiles, realEnv} from './backupBackend.js';
 import {applyPlan, EXCLUSIONS, exportSettings, MAX_BYTES, parseBackup, planImport, shortValue, SOURCES} from './backupLogic.js';
+import {ProfileEngine} from './profiles.js';
+import {Stores} from './store.js';
 
 const HELP = `niro-control backup: export and restore the Niro settings
 
   --backup-export <file>          write the settings of ${SOURCES.map(s => s[0]).join(', ')} (those installed) to <file> (mode 0600)
   --backup-preview <file>         show what an import would change; writes nothing
-  --backup-import <file> [--yes]  import (without --yes: preview only, exit 2); it writes, reads each key back, and restores the
-                                  previous values if a write or the read-back fails
+  --backup-import <file> [--yes]  import (without --yes: preview only, exit 2); it makes a backup first (--restore-backup latest is
+                                  the way back), writes, reads each key back, and restores the previous values if a write or the
+                                  read-back fails
   --backup-help                   this text
 
 Left out, always:
@@ -46,10 +49,11 @@ export function backupCli(args: string[]): number | null {
         const plan = planImport(parsed.entries, env);
         for (const p of plan.problems) printerr(`refused: ${p}`);
         for (const c of plan.changes) print(`${c.id}: ${shortValue(c.before)} -> ${shortValue(c.after)}`);
-        print(`${plan.changes.length} to change, ${plan.unchanged} already the same${plan.skipped.length ? `, left out (not here): ${plan.skipped.join(', ')}` : ''}.`);
+        print(`${plan.changes.length} to change, ${plan.unchanged} already the same${plan.skipped.length ? `, left out (not here, or never taken from a file): ${plan.skipped.join(', ')}` : ''}.`);
         if (!plan.ok) { printerr('Nothing was written: the backup was refused.'); return 1; }
         if (flag === '--backup-preview') return 0;
         if (!args.includes('--yes')) { printerr('Run again with --yes to import.'); return 2; }
+        if (plan.changes.length) new ProfileEngine(new Stores()).backup(`Before importing ${file.split('/').pop()}`);
         const r = applyPlan(plan, env);
         if (!r.ok) { printerr(`Import failed: ${r.error}. ${r.restoreFailed?.length ? `Could not put back: ${r.restoreFailed.join(', ')}` : 'Everything was put back.'}`); return 1; }
         print(`Imported: ${r.written} setting(s) changed.`);

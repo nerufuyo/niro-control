@@ -58,6 +58,22 @@ export const INDEX = [
   "type": "b"
  },
  {
+  "id": "niro.liquid-glass",
+  "menu": "Look",
+  "group": "Glass details",
+  "title": "Liquid glass",
+  "help": "The dock, Search, menus and notifications are clear glass: the colours behind them come through, and light runs along their edges.",
+  "key": "liquid-glass",
+  "kind": "switch",
+  "managed": false,
+  "source": "niro",
+  "type": "b",
+  "depends": {
+   "id": "niro.blur",
+   "op": "on"
+  }
+ },
+ {
   "id": "niro.tint",
   "menu": "Look",
   "group": "Glass details",
@@ -895,6 +911,64 @@ export const INDEX = [
   "title": "The date",
   "help": "The weekday, the day and the month.",
   "key": "corner-date",
+  "kind": "switch",
+  "managed": false,
+  "source": "island",
+  "type": "b"
+ },
+ {
+  "id": "island.widget-clock",
+  "menu": "Island",
+  "group": "Widgets on the desktop",
+  "title": "Clock widget",
+  "help": "The time and the day. Drag a widget to move it.",
+  "key": "widget-clock",
+  "kind": "switch",
+  "managed": false,
+  "source": "island",
+  "type": "b"
+ },
+ {
+  "id": "island.weather-city",
+  "menu": "Island",
+  "group": "Widgets on the desktop",
+  "title": "City for the weather",
+  "help": "Its name goes to open-meteo.com. Empty, nothing is asked.",
+  "key": "weather-city",
+  "kind": "text",
+  "managed": false
+ },
+ {
+  "id": "island.widget-calendar",
+  "menu": "Island",
+  "group": "Widgets on the desktop",
+  "title": "Calendar widget",
+  "help": "The month and what comes next. Names are hidden while you share the screen.",
+  "key": "widget-calendar",
+  "kind": "switch",
+  "managed": false,
+  "source": "island",
+  "type": "b"
+ },
+ {
+  "id": "island.widget-system",
+  "menu": "Island",
+  "group": "Widgets on the desktop",
+  "title": "System widget",
+  "help": "Processor, memory, storage, and battery or temperature.",
+  "key": "widget-system",
+  "kind": "switch",
+  "managed": false,
+  "source": "island",
+  "type": "b"
+ },
+ {
+  "id": "island.widget-music",
+  "menu": "Island",
+  "group": "Widgets on the desktop",
+  "title": "Music widget",
+  "help": "What plays, with its cover and buttons.",
+  "key": "widget-music",
   "kind": "switch",
   "managed": false,
   "source": "island",
@@ -2133,7 +2207,7 @@ export const INDEX = [
   "menu": "Dock",
   "group": "Showing and hiding",
   "title": "Hide over full-screen apps, show at the edge",
-  "help": "Move the pointer to its edge to see it over a game or a video.",
+  "help": "Move the pointer to its edge to see it over a game or a video. Off, it stays away there.",
   "key": "fullscreen-reveal",
   "kind": "switch",
   "managed": false,
@@ -2573,6 +2647,10 @@ export const INDEX = [
     "label": "Spiral"
    },
    {
+    "value": "spiral-right",
+    "label": "Spiral right"
+   },
+   {
     "value": "master-left",
     "label": "Master left"
    },
@@ -2615,6 +2693,10 @@ export const INDEX = [
    {
     "value": "master-grid",
     "label": "Master and grid"
+   },
+   {
+    "value": "grid-master",
+    "label": "Grid and master"
    },
    {
     "value": "wide-grid",

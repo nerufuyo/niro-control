@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
-import {EXAMPLES, NOT_UNDERSTOOD, buildProviderPrompt, buildReport, describePlan, localParse, looksSensitive, needsConfirmation, parseProviderPlan, redactForProvider, undoPlan, validateArgs, validatePlan} from '../../shell/shared/commandPlanner.js';
-import {createPermissions} from '../../shell/shared/permissions.js';
+import {EXAMPLES, NOT_UNDERSTOOD, buildReport, describePlan, localParse, looksSensitive, undoPlan, validateArgs, validatePlan} from '../../shell/shared/commandPlanner.js';
 
 const CAT = [
     {id: 'app.launch', title: 'Open application', params: [{name: 'id', type: 'string', required: true, maxLength: 200}], permission: 'none'},
@@ -60,26 +59,12 @@ test('localParse never invents: missing action, bad args, gibberish all give unk
     assert.deepEqual(localParse('buka firefox', []), {unknown: true});
 });
 
-test('describePlan and needsConfirmation', () => {
+test('describePlan says what each step does and which one asks', () => {
     const plan = {steps: [{action: 'app.launch', args: {id: 'firefox'}}, {action: 'system.clean.trash', args: {}}]};
     const d = describePlan(plan, CAT);
     assert.match(d[0], /1\. Open application id="firefox"/);
     assert.match(d[1], /asks first/);
     assert.deepEqual(describePlan({unknown: true}, CAT), ['Not understood: nothing will run.']);
-    assert.equal(needsConfirmation(plan, CAT), true);
-    const safe = {steps: [{action: 'app.launch', args: {id: 'firefox'}}]};
-    assert.equal(needsConfirmation(safe, CAT), false);
-    assert.equal(needsConfirmation({steps: [{action: 'nope.x', args: {}}]}, CAT), true);
-});
-
-test('a capability needs a standing grant to skip confirmation', () => {
-    const wifi = {steps: [{action: 'system.wifi.toggle', args: {}}]};
-    const perms = createPermissions();
-    assert.equal(needsConfirmation(wifi, CAT, perms), true);
-    perms.grant('planner', 'device', 'once');
-    assert.equal(needsConfirmation(wifi, CAT, perms), true);   // once is not a standing grant
-    perms.grant('planner', 'device', 'always');
-    assert.equal(needsConfirmation(wifi, CAT, perms), false);
 });
 
 test('hidden values in the preview', () => {
@@ -103,7 +88,7 @@ test('undo descriptors and partial failure report', () => {
     assert.equal(buildReport(plan, [{ok: true}, {ok: true}, {ok: true}], CAT).ok, true);
 });
 
-test('redactForProvider strips credentials', () => {
+test('looksSensitive knows a credential', () => {
     const samples = [
         'my key is sk-abcdefghijklmnopqrstuvwx',
         'token ghp_abcdefghijklmnopqrstuvwxyz0123',
@@ -118,33 +103,9 @@ test('redactForProvider strips credentials', () => {
         '-----BEGIN PRIVATE KEY-----\nMIIabc\n-----END PRIVATE KEY-----',
         'a'.repeat(40),
     ];
-    for (const s of samples) {
+    for (const s of samples)
         assert.equal(looksSensitive(s), true, s);
-        assert.match(redactForProvider(s), /\[redacted\]/, s);
-    }
-    assert.equal(redactForProvider('buka firefox'), 'buka firefox');
-    assert.doesNotMatch(redactForProvider('password: hunter2'), /hunter2/);
-    assert.doesNotMatch(redactForProvider('-----BEGIN PRIVATE KEY-----\nMIIabc\n-----END PRIVATE KEY-----'), /MIIabc/);
-});
-
-test('buildProviderPrompt sends only the catalog and the text unless context is explicit', () => {
-    const p = buildProviderPrompt({catalog: CAT, text: 'buka firefox, password: hunter2'});
-    assert.deepEqual(p.included, ['catalog', 'text']);
-    assert.doesNotMatch(p.user, /hunter2/);
-    assert.equal(p.context, undefined);
-    assert.match(p.system, /app\.launch/);
-    assert.doesNotMatch(p.system, /Open application|Toggle Wi-Fi/);   // no titles leave the machine
-    const c = buildProviderPrompt({catalog: CAT, text: 'x', context: 'clip: sk-abcdefghijklmnopqrstuvwx'});
-    assert.deepEqual(c.included, ['catalog', 'text', 'context']);
-    assert.doesNotMatch(c.context, /sk-abc/);
-});
-
-test('provider replies are untrusted', () => {
-    const good = JSON.stringify({steps: [{action: 'app.launch', args: {id: 'firefox'}}]});
-    assert.equal(parseProviderPlan(good, CAT).steps.length, 1);
-    assert.deepEqual(parseProviderPlan('not json', CAT), {unknown: true});
-    assert.deepEqual(parseProviderPlan(JSON.stringify({steps: [{action: 'shell.exec', args: {cmd: 'rm -rf /'}}]}), CAT), {unknown: true});
-    assert.deepEqual(parseProviderPlan(JSON.stringify({unknown: true}), CAT), {unknown: true});
+    assert.equal(looksSensitive('buka firefox'), false);
 });
 
 test('"copy X to clipboard" and the other clear forms map to real actions, keeping the text as typed', () => {

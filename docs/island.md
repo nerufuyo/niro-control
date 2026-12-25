@@ -466,13 +466,11 @@ Sharing the Shelf with your phone runs a small web server on your local
 network only while you share: a secret address in the QR code, your Allow on
 the island for each phone (matching the code it shows), the Shelf's files and nothing else, and it stops
 after 10 idle minutes, on Stop, or when the screen locks
-([how it is kept safe](SECURITY.md#sharing-the-shelf-with-a-phone)).
+([how it is kept safe](island-dbus-api.md#orgniroislandshare1)).
 Copies from password managers
 are never kept, and only GNOME Shell may read the clipboard history from
 Island's service or steer its assistant. The call preview is drawn by GNOME
 Shell from what is on screen and never recorded.
-[SECURITY.md](SECURITY.md#what-leaves-your-computer) lists exactly what is
-sent where, and the assistant's safety rules.
 
 ## Troubleshooting
 

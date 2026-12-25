@@ -8,10 +8,10 @@ const AREA = {x: 0, y: 32, width: 2560, height: 1048};
 const OPT = {gapInner: 10, gapOuter: 12, masterFactor: 0.55, columnWidth: 0.5, focus: 0};
 const hit = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
-test('there are eighteen layouts, each named once, half of them for wide screens', () => {
-    assert.equal(LAYOUTS.length, 18);
-    assert.equal(new Set(LAYOUT_IDS).size, 18);
-    assert.equal(WIDE_IDS.length, 9);
+test('there are twenty layouts, each named once, half of them for wide screens', () => {
+    assert.equal(LAYOUTS.length, 20);
+    assert.equal(new Set(LAYOUT_IDS).size, 20);
+    assert.equal(WIDE_IDS.length, 10);
 });
 
 for (const layout of LAYOUT_IDS) {
@@ -85,6 +85,41 @@ test('spiral turns inwards: left, top, right, bottom', () => {
     assert.ok(r[2].x > r[3].x && r[3].y > r[4].y, JSON.stringify(r));
 });
 
+test('on a landscape screen Dwindle fills both halves, the small windows at both edges; on a portrait one the first stays on top', () => {
+    for (const area of [AREA, {x: 1080, y: 296, width: 1920, height: 1080}, {x: 0, y: 0, width: 3840, height: 1600}]) {
+        const middle = area.x + area.width / 2;
+        for (let n = 2; n <= 12; n++) {
+            const r = arrange('dwindle', n, area, OPT), left = r.filter(w => w.x + w.width / 2 < middle);
+            assert.ok(Math.abs(n - 2 * left.length) <= 1, `${n} windows, ${left.length} on the left`);
+            if (n % 2) continue;
+            const mirrored = left.map(w => 2 * middle - w.x - w.width);
+            assert.ok(mirrored.every(x => r.some(w => Math.abs(w.x - x) <= 2)), `${n}: the halves are no mirror of each other`);
+        }
+    }
+    const tall = arrange('dwindle', 5, {x: 0, y: 0, width: 1080, height: 1920}, OPT);
+    assert.ok(tall[0].width === 1056 && tall.slice(1).every(w => w.y > tall[0].y + tall[0].height));
+});
+
+test('the layouts with a large window have one for each side', () => {
+    for (const [a, b] of [['spiral', 'spiral-right'], ['master-left', 'master-right'], ['master-grid', 'grid-master']])
+        for (const n of [2, 5]) {
+            const [l, r] = [a, b].map(id => arrange(id, n, AREA, OPT));
+            assert.ok(l[0].x < l[1].x && r[0].x > r[1].x && l[0].width === r[0].width, `${a} and ${b}`);
+        }
+});
+
+test('the innermost split of a direction around a window says its size, which is how a resize is kept', async () => {
+    const {dwindleSplits} = await import('../../shell/tile/layouts.js');
+    for (const spiral of [false, true]) for (let n = 2; n <= 9; n++) {
+        const splits = dwindleSplits(n, {x: 0, y: 0, width: 2536, height: 1024}, 10, [0.6, 0.4, 0.7], spiral);
+        assert.ok(splits.length === n - 1 && splits.every(Boolean));
+        splits.rects.forEach((r, i) => [[true, 'width'], [false, 'height']].forEach(([wide, size]) => {
+            const sp = splits.findLast(x => x.wide === wide && [...x.first, ...x.others].includes(i));
+            if (sp) assert.ok(Math.abs(r[size] - (sp.rest[size] - 10) * (sp.first.includes(i) ? sp.share : 1 - sp.share)) <= 1, `${n}: window ${i} ${size}`);
+        }));
+    }
+});
+
 test('the gap between tiles is the inner gap', () => {
     const [a, b] = arrange('horizontal', 2, AREA, OPT);
     assert.equal(b.x - (a.x + a.width), 10);
@@ -153,10 +188,10 @@ test('horizontal and vertical weights size the columns and rows in proportion', 
 
 test('searching the layouts: every word must be in the id, name or description', async () => {
     const {searchLayouts} = await import('../../shell/tile/layouts.js');
-    assert.equal(searchLayouts('').length, 18);
-    assert.deepEqual(searchLayouts('', true).slice(0, 9).map(l => l[0]), WIDE_IDS);
-    assert.deepEqual(searchLayouts('grid').map(l => l[0]), ['grid', 'master-grid', 'wide-grid']);
-    assert.deepEqual(searchLayouts('MASTER').map(l => l[0]), ['master-left', 'master-right', 'master-top', 'center-master', 'master-grid']);
+    assert.equal(searchLayouts('').length, 20);
+    assert.deepEqual(searchLayouts('', true).slice(0, 10).map(l => l[0]), WIDE_IDS);
+    assert.deepEqual(searchLayouts('grid').map(l => l[0]), ['grid', 'master-grid', 'grid-master', 'wide-grid']);
+    assert.deepEqual(searchLayouts('MASTER').map(l => l[0]), ['master-left', 'master-right', 'master-top', 'center-master', 'master-grid', 'grid-master']);
     assert.ok(searchLayouts('master left').some(l => l[0] === 'master-left'));
     assert.deepEqual(searchLayouts('zzz'), []);
     const split = searchLayouts('split').map(l => l[0]);

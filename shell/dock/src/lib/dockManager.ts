@@ -6,11 +6,11 @@ import Mtk from "gi://Mtk";
 import Shell from "gi://Shell";
 import St from "gi://St";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
-import { box, inhibitScanout, isWayland, setVertical } from "./compat.js";
+import { box, inhibitScanout, isWayland, px, setVertical } from "./compat.js";
 import { CELL_ROOM, fittingIconSize, magnifiedGrowth } from "./dockLogic.js";
 import { DockVisibility } from "./dockVisibility.js";
 import { genie, stopGenies } from "./genie.js";
-import { IconManager, type MediaAction, type StackFolder } from "./iconManager.js";
+import { barRoom, IconManager, type MediaAction, type StackFolder } from "./iconManager.js";
 import { Intellihide } from "./intellihide.js";
 import { Magnification } from "./magnification.js";
 import { MediaManager } from "./mediaManager.js";
@@ -38,6 +38,7 @@ export class DockManager {
   private _intellihide: Intellihide | null = null;
   private _visibility: DockVisibility | null = null;
   private _overviewHidden = false;
+  private _islandTall = 0;
   /** A full-screen app has the dock's display: it auto-hides there, and its edge brings it back (see `_syncFullscreen`). */
   private _fsForced = false;
   /** Whether this dock holds back X11's unredirection of a full-screen window, so its edge can show over it. */
@@ -72,7 +73,7 @@ export class DockManager {
   private _customCssDirectory: Gio.File | null = null;
   private _customCss = "";
 
-  private static readonly MARGIN_BOTTOM = 12;
+  private static readonly MARGIN = 12;
   private static readonly EDGE_GAP = 8; // left free at each end of a full dock
 
   constructor() {
@@ -87,7 +88,7 @@ export class DockManager {
   // shortcut: the taskbar caps icons at Windows 11's 24px; give it its own size key if someone wants them bigger
   private _chosenIconSize(): number {
     const size = this._settings?.get_int("icon-size") ?? 40;
-    return this._taskbar ? Math.min(size, 24) : size;
+    return px(this._taskbar ? Math.min(size, 24) : size);
   }
 
   /** The size the icons have now: the chosen one, or a smaller one while a full dock would run off the screen (`_fitIcons`). */
@@ -99,10 +100,10 @@ export class DockManager {
   private _axisSize(iconSize: number): number {
     const icons = this._iconManager;
     if (!icons) return 0;
-    const cell = iconSize + CELL_ROOM;
+    const cell = iconSize + px(CELL_ROOM);
     const spacing = this._iconSpacing();
     const cells = icons.getIconCount() + (icons.hasAppButton() ? 1 : 0);
-    const separator = icons.getIconCount() > 0 && icons.hasSeparator() ? 9 + spacing : 0; // 1px and 4px on each side
+    const separator = icons.getIconCount() > 0 && icons.hasSeparator() ? px(9) + spacing : 0; // 1px and 4px on each side
     const content = cells > 0 ? cells * (cell + spacing) - spacing + separator : 0;
     const ends = icons.getMinimizedExtent(iconSize) + icons.getStackExtent(iconSize);
     return content + ends + 2 * this._sidePadding();
@@ -115,20 +116,27 @@ export class DockManager {
     if (!icons || !settings) return;
     const grows = this._magnifies();
     const scale = settings.get_double("magnification-scale");
-    const falloff = settings.get_int("magnification-falloff");
+    const falloff = this._falloff();
     const spacing = this._iconSpacing();
-    const size = fittingIconSize(
-      this._chosenIconSize(),
-      edge - 2 * DockManager.EDGE_GAP,
-      (s) =>
-        this._axisSize(s) +
-        (grows ? magnifiedGrowth(s + CELL_ROOM, s + CELL_ROOM + spacing, scale, falloff) : 0),
+    const length = (size: number) => {
+      const cell = size + px(CELL_ROOM);
+      const growth = grows ? magnifiedGrowth(cell, cell + spacing, scale, falloff) : 0;
+      return this._axisSize(size) + growth;
+    };
+    // (in CSS pixels, as the setting is)
+    const one = px(1);
+    const size = px(
+      fittingIconSize(
+        this._chosenIconSize() / one,
+        edge / one - 2 * DockManager.EDGE_GAP,
+        (s) => length(px(s)) / one,
+      ),
     );
     if (size !== icons.iconSize) icons.setIconSize(size);
   }
 
   private get _margin(): number {
-    return this._taskbar ? 0 : DockManager.MARGIN_BOTTOM;
+    return this._taskbar ? 0 : px(DockManager.MARGIN);
   }
 
   private _indicatorStyle(): number {
@@ -137,22 +145,27 @@ export class DockManager {
 
   private get _dockHeight(): number {
     const iconSize = this._iconSize();
-    return iconSize + CELL_ROOM + 2 * this._verticalPadding();
+    return iconSize + px(CELL_ROOM) + 2 * this._verticalPadding();
   }
 
   /** The room between the dock's edge and its icons (Settings), the same on every side, less what the cell already gives. */
   private _sidePadding(): number {
-    return Math.max(0, (this._settings?.get_int("dock-padding") ?? 8) - CELL_ROOM / 2);
+    return px(Math.max(0, (this._settings?.get_int("dock-padding") ?? 8) - CELL_ROOM / 2));
   }
 
   private _verticalPadding(): number {
     // the taskbar is as low as Windows 11's: less above and below than at its ends
-    if (this._taskbar) return Math.round((this._settings?.get_int("dock-padding") ?? 8) * 0.4);
+    if (this._taskbar) return px(Math.round((this._settings?.get_int("dock-padding") ?? 8) * 0.4));
     return this._sidePadding();
   }
 
   private _iconSpacing(): number {
-    return this._settings?.get_int("icon-spacing") ?? 0;
+    return px(this._settings?.get_int("icon-spacing") ?? 0);
+  }
+
+  /** How far from the pointer the icons still grow. */
+  private _falloff(): number {
+    return px(this._settings?.get_int("magnification-falloff") ?? 100);
   }
 
   enable(settings: Gio.Settings): void {
@@ -271,7 +284,9 @@ export class DockManager {
     iconManager.setMediaControlsEnabled(settings.get_boolean("media-controls"));
     iconManager.setDragReorderEnabled(settings.get_boolean("drag-reorder"));
     // Window preview popup
-    this._previewPopup = new WindowPreviewPopup();
+    this._previewPopup = new WindowPreviewPopup((icon, w, h) =>
+      iconManager.placePreview(icon, w, h),
+    );
     const previewPopup = this._previewPopup;
     previewPopup.setPreviewWidth(settings.get_int("preview-scale"));
     iconManager.setPreviewPopup(previewPopup);
@@ -284,13 +299,14 @@ export class DockManager {
       this._container,
       settings.get_boolean("magnification-enabled"),
       settings.get_double("magnification-scale"),
-      settings.get_int("magnification-falloff"),
+      this._falloff(),
     );
     this._magnification = magnification;
     magnification.setOnExtent((w) => {
       const bottom = this._dockPosition === POSITIONS.BOTTOM;
       this._bgExtra = bottom ? [w, 0] : [0, 0];
       this._syncBg();
+      iconManager.placeTooltip();
     });
     magnification.setOnActivity((active) => this._visibility?.setMagnifying(active));
     magnification.start();
@@ -325,6 +341,16 @@ export class DockManager {
       iconManager.refreshResourceScale();
       this._updatePosition();
     });
+    this._signals.connect(
+      St.ThemeContext.get_for_stage(global.stage),
+      "notify::scale-factor",
+      () => {
+        iconManager.setIconSpacing(this._iconSpacing());
+        magnification.setFalloffDistance(this._falloff());
+        this._applyDockStyle();
+        this._updatePosition();
+      },
+    );
 
     // An app starting from elsewhere (Search, the overview) jumps once; a dock click keeps it jumping (_launchBounce).
     this._signals.connect(
@@ -386,7 +412,7 @@ export class DockManager {
       iconManager.setMagnificationScale(settings.get_double("magnification-scale"));
     });
     this._signals.connect(settings, "changed::magnification-falloff", () => {
-      magnification.setFalloffDistance(settings.get_int("magnification-falloff"));
+      magnification.setFalloffDistance(this._falloff());
     });
     // A full dock leaves room for the growth, so its icons depend on these too.
     for (const key of ["magnification-enabled", "magnification-scale", "magnification-falloff"])
@@ -477,7 +503,7 @@ export class DockManager {
 
     // Super: the Overview has the screen, so the dock slides away with it and comes back as it closes.
     this._signals.connect(Main.overview, "showing", () => this._setOverviewHidden(true));
-    this._signals.connect(Main.overview, "hiding", () => this._setOverviewHidden(false));
+    this._signals.connect(Main.overview, "hiding", () => this._setOverviewHidden(this._givesWay()));
     if (Main.overview.visibleTarget ?? Main.overview.visible) this._setOverviewHidden(true);
     this._syncFullscreen();
 
@@ -547,16 +573,37 @@ export class DockManager {
     inhibitScanout(want);
   }
 
+  /** How far down the island reaches now (told by the island at every change): open, it would lie on a dock at the top. */
+  leaveRoom(tall: number): void {
+    if (tall === this._islandTall) return;
+    this._islandTall = tall;
+    this._syncFullscreen();
+  }
+
+  /**
+   * The dock is gone for now, and no edge brings it back: a full-screen app has its display and the setting is off, or the open island
+   * has its place at the top.
+   */
+  private _givesWay(): boolean {
+    return (
+      (Boolean(Main.layoutManager.primaryMonitor?.inFullscreen) &&
+        !this._settings?.get_boolean("fullscreen-reveal")) ||
+      (this._dockPosition === POSITIONS.TOP && this._islandTall > barRoom() + this._margin)
+    );
+  }
+
   /**
    * Over a full-screen app the dock goes away whatever the auto-hide setting, and the screen edge it sits on brings it back while the
-   * pointer is there. GNOME hides chrome under a full-screen window and gives it no way back, so the dock leaves that rule while
-   * it lasts (its edge strip has always been outside it) and takes the auto-hide animation. The edge strip is reactive, so it
-   * takes only the dock's middle, where its icons are, then: a taskbar's edge is the display's whole width, and its ends would
-   * cover a video's controls.
+   * pointer is there (setting `fullscreen-reveal`; off: see `_givesWay`). The dock hides itself: GNOME's rule for chrome
+   * (`trackFullscreen`) also turns a dock that auto-hide put away visible again after the app or the Overview, and it then takes
+   * the clicks. The edge strip is reactive, so it takes only the dock's middle, where its icons are, then: a taskbar's edge is the
+   * display's whole width, and its ends would cover a video's controls.
    */
   private _syncFullscreen(): void {
     const settings = this._settings;
     if (!settings || !this._container) return;
+    // No windows: the Overview is up, and the dock is out of it already.
+    if (global.window_group.visible) this._setOverviewHidden(this._givesWay());
     const monitor = Main.layoutManager.primaryMonitor;
     const wanted =
       settings.get_boolean("fullscreen-reveal") &&
@@ -565,11 +612,6 @@ export class DockManager {
     if (wanted === this._fsForced) return;
     this._fsForced = wanted;
     this._syncScanout();
-    for (const actor of [this._container, this._bg]) {
-      if (!actor) continue;
-      Main.layoutManager.untrackChrome(actor);
-      Main.layoutManager.trackChrome(actor, { affectsStruts: false, trackFullscreen: !wanted });
-    }
     if (wanted) {
       if (!this._visibility) this._startAutoHide();
     } else if (!this._hidingWanted()) {
@@ -578,7 +620,7 @@ export class DockManager {
     this._updatePosition();
   }
 
-  /** The dock's own slide for the Overview when it is not auto-hiding (DockVisibility does it when it is). */
+  /** The dock's own slide for the Overview (and `_givesWay`) when it is not auto-hiding (DockVisibility does it when it is). */
   private _setOverviewHidden(hidden: boolean): void {
     if (hidden === this._overviewHidden) return;
     this._overviewHidden = hidden;
@@ -847,6 +889,7 @@ export class DockManager {
   /** Magnification knows the horizontal row only: on a side dock the icons would all grow together and spread sideways. */
   private _syncMagnification(): void {
     this._magnification?.setEnabled(this._magnifies());
+    this._iconManager?.setEdge(this._dockPosition, this._magnifies());
   }
 
   private _magnifies(): boolean {
@@ -931,8 +974,8 @@ export class DockManager {
       const params = { affectsStruts: true, ...(isWayland() ? {} : { affectsInputRegion: false }) };
       Main.layoutManager.addChrome(this._room, params);
     }
-    const size = this._dockHeight + this._margin;
     const at = this._dockPosition;
+    const size = this._dockHeight + this._margin + (at === POSITIONS.TOP ? barRoom() : 0);
     const side = at === POSITIONS.LEFT || at === POSITIONS.RIGHT;
     this._room.set_size(side ? size : monitor.width, side ? monitor.height : size);
     this._room.set_position(
@@ -952,7 +995,7 @@ export class DockManager {
     const monitor = Main.layoutManager.primaryMonitor;
     if (!this._container) return;
     const side = this._dockPosition === POSITIONS.LEFT || this._dockPosition === POSITIONS.RIGHT;
-    if (monitor) this._fitIcons(side ? monitor.height : monitor.width);
+    if (monitor) this._fitIcons(side ? monitor.height - barRoom() : monitor.width);
     this._syncRoom();
 
     // The show/hide animation owns the container's translation, so a layout
@@ -989,19 +1032,19 @@ export class DockManager {
         w = dockAxisSize;
         h = this._dockHeight;
         x = monitor.x + Math.floor((monitor.width - w) / 2);
-        y = monitor.y + DockManager.MARGIN_BOTTOM;
+        y = monitor.y + barRoom() + this._margin;
         break;
       case POSITIONS.LEFT:
         w = this._dockHeight;
         h = dockAxisSize;
-        x = monitor.x + DockManager.MARGIN_BOTTOM;
-        y = monitor.y + Math.floor((monitor.height - h) / 2);
+        x = monitor.x + this._margin;
+        y = monitor.y + Math.floor((monitor.height + barRoom() - h) / 2);
         break;
       case POSITIONS.RIGHT:
         w = this._dockHeight;
         h = dockAxisSize;
-        x = monitor.x + monitor.width - w - DockManager.MARGIN_BOTTOM;
-        y = monitor.y + Math.floor((monitor.height - h) / 2);
+        x = monitor.x + monitor.width - w - this._margin;
+        y = monitor.y + Math.floor((monitor.height + barRoom() - h) / 2);
         break;
     }
 
@@ -1092,8 +1135,8 @@ export class DockManager {
     const alpha = opacity / 100;
 
     this._container.style = `
-      padding: ${this._verticalPadding()}px ${this._sidePadding()}px;
-      spacing: ${this._iconSpacing()}px;
+      padding: ${this._verticalPadding() / px(1)}px ${this._sidePadding() / px(1)}px;
+      spacing: ${this._iconSpacing() / px(1)}px;
     `;
     // over blur, a little white in a grey tint: frosted rather than smoked; a chosen colour stays as picked
     const grey = Math.max(r, g, b) - Math.min(r, g, b) < 16;

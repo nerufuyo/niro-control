@@ -1,11 +1,9 @@
 // Command planner core (vNext initiative 14). Pure: no GNOME imports, no timers, no listeners, nothing is executed here.
 // A plan is {steps: [{action, args}]} over action ids from a catalog [{id, params, permission}] (the registry's ListActions shape).
-// Nothing outside the catalog can ever be planned. A local rule-based parser works without any provider; anything bound for an
-// external provider goes through redactForProvider first and carries only the catalog and the user's text (plus explicit context).
+// Nothing outside the catalog can ever be planned. The parser is local and rule-based: the text goes nowhere.
 
 export const MAX_STEPS = 8;
 const MAX_TEXT = 500;
-const MAX_CONTEXT = 2000;
 const ID_RE = /^[a-z][a-z0-9]*(\.[a-z0-9-]+)+$/;
 
 /** Same rules as the registry's validateArgs (shell/search/registry.ts), re-implemented here so this core imports nothing. */
@@ -73,14 +71,6 @@ export function looksSensitive(text) {
     return SECRET_PATTERNS.some(re => { re.lastIndex = 0; const hit = re.test(text); re.lastIndex = 0; return hit; });
 }
 
-/** Replaces anything that looks like a credential with [redacted]. Always returns text; never throws. */
-export function redactForProvider(text) {
-    let out = typeof text === 'string' ? text : String(text ?? '');
-    for (const re of SECRET_PATTERNS)
-        out = out.replace(re, '[redacted]');
-    return out;
-}
-
 // ---- plans -------------------------------------------------------------------------------------------------------------
 
 const byId = catalog => new Map((Array.isArray(catalog) ? catalog : []).map(a => [a.id, a]));
@@ -123,27 +113,6 @@ export function describePlan(plan, catalog) {
         const args = Object.entries(s?.args ?? {}).map(([k, v]) => `${k}=${typeof v === 'string' && looksSensitive(v) ? '[hidden]' : fmtValue(v)}`);
         const ask = a && a.permission !== 'none' ? ' (asks first)' : '';
         return `${i + 1}. ${title}${args.length ? ` ${args.join(', ')}` : ''}${ask}`;
-    });
-}
-
-/** Granted without asking: 'always' or 'session' for subject `planner` (read from permissions.list(); nothing is consumed). */
-function granted(permissions, capability) {
-    if (!permissions?.list || !capability)
-        return false;
-    return permissions.list().some(g => g.subject === 'planner' && g.capability === capability && (g.scope === 'always' || g.scope === 'session'));
-}
-
-/** True when the user must confirm before running: any action whose permission is not 'none', an action whose capability is not
- * already granted, or any step that failed validation (a plan that cannot be validated is never run silently). */
-export function needsConfirmation(plan, catalog, permissions = null) {
-    if (!validatePlan(plan, catalog).ok)
-        return true;
-    const actions = byId(catalog);
-    return plan.steps.some(s => {
-        const a = actions.get(s.action);
-        if (a.permission !== 'none')
-            return true;
-        return Boolean(a.capability) && !granted(permissions, a.capability);
     });
 }
 
@@ -301,43 +270,5 @@ export function localParse(text, catalog) {
         steps.push(step);
     }
     const plan = {steps, source: 'local'};
-    return validatePlan(plan, catalog).ok ? plan : {unknown: true};
-}
-
-// ---- external providers --------------------------------------------------------------------------------------------------
-
-/** The catalog as a provider may see it: ids, parameter shapes and permission only. No titles, descriptions, handlers or state. */
-export function catalogForProvider(catalog) {
-    return (Array.isArray(catalog) ? catalog : []).map(a => ({
-        id: a.id,
-        permission: a.permission,
-        params: (a.params ?? []).map(p => ({name: p.name, type: p.type, required: !!p.required, ...(p.enum ? {enum: p.enum} : {}),
-            ...(p.min !== undefined ? {min: p.min} : {}), ...(p.max !== undefined ? {max: p.max} : {})})),
-    }));
-}
-
-/** The prompt for an external provider: the catalog and the redacted user text; `context` only when passed explicitly (also
- * redacted and bounded). Returns {system, user, included} where `included` lists exactly what leaves the machine. */
-export function buildProviderPrompt({catalog, text, context = null}) {
-    const user = redactForProvider(String(text ?? '').slice(0, MAX_TEXT));
-    const included = ['catalog', 'text'];
-    const system = ['Turn the request into a JSON plan: {"steps":[{"action":"<id>","args":{}}]}.',
-        `Use only action ids from the catalog; at most ${MAX_STEPS} steps; if nothing fits answer {"unknown":true}.`,
-        `Catalog: ${JSON.stringify(catalogForProvider(catalog))}`].join('\n');
-    const out = {system, user, included};
-    if (context !== null && context !== undefined && context !== '') {
-        out.context = redactForProvider(typeof context === 'string' ? context : JSON.stringify(context)).slice(0, MAX_CONTEXT);
-        included.push('context');
-    }
-    return out;
-}
-
-/** A provider's answer is untrusted: parse, then validate against the catalog; anything else becomes {unknown: true}. */
-export function parseProviderPlan(reply, catalog) {
-    let d;
-    try { d = JSON.parse(String(reply).slice(0, 20000)); } catch (_e) { return {unknown: true}; }
-    if (!d || typeof d !== 'object' || !Array.isArray(d.steps))
-        return {unknown: true};
-    const plan = {steps: d.steps.map(s => ({action: s?.action, args: s?.args ?? {}})), source: 'provider'};
     return validatePlan(plan, catalog).ok ? plan : {unknown: true};
 }

@@ -54,7 +54,8 @@ const UNCONSTRAINED = Meta.GrabOp.MOVING_UNCONSTRAINED & ~Meta.GrabOp.MOVING;
 // What the person made of the tiling (the order, the floated windows, the resized splits), kept while the screen is locked: GNOME
 // disables every extension there and enables it again on unlock, and the windows would be dealt out anew in stacking order.
 let kept = null;
-const isMaximized = win => Boolean(win.maximized_horizontally && win.maximized_vertically);
+// one way is enough: a half the person snapped with Super+arrow (GNOME's own) is as fixed as a maximized window, and Mutter ignores a move of it
+const isMaximized = win => Boolean(win.maximized_horizontally || win.maximized_vertically);
 const KEYS = ['toggle', 'layout', 'promote', 'float', 'grow', 'shrink', 'switcher',
     'focus-left', 'focus-right', 'focus-up', 'focus-down', 'swap-left', 'swap-right', 'swap-up', 'swap-down'];
 
@@ -537,10 +538,11 @@ export default class Tile extends Extension {
         if (isMaximized(win))
             unmaximize(win);
         const asked = this._placed.get(win);
+        r = this._inside(win, {...r, least: asked?.least});
         this._placed.set(win, r);
         const now = win.get_frame_rect();
         // a hidden column sits in the edge column's slot: its picture belongs this far to the side, on the strip
-        const rest = this._ribbon && r.strip !== undefined ? r.strip - r.x : 0;
+        const rest = this._ribbon && r.hidden ? r.strip - r.x : 0;
         if (Spring && (rest || this._glides.has(win)))
             this._aim(win, rest);
         // (a window asked to go elsewhere a moment ago may not have gone yet: it is asked again, or that older place would win)
@@ -557,19 +559,42 @@ export default class Tile extends Extension {
         this._holdMinimum(win, r);
     }
 
+    /** The tile's corner, moved in from the screen's edge as far as a window that gets no smaller than `r.least` needs to end on the screen. */
+    _inside(win, r) {
+        if (r.least) {
+            const area = Main.layoutManager.getWorkAreaForMonitor(win.get_monitor());
+            r.x = Math.max(area.x, Math.min(r.x, area.x + area.width - r.least.width));
+            r.y = Math.max(area.y, Math.min(r.y, area.y + area.height - r.least.height));
+        }
+        return r;
+    }
+
     /**
      * A window cannot always get as small as its tile (it has a minimum size of its own). Mutter then answers the request with a place
-     * of its own choosing, so once the window has settled it is put back at the tile's corner, as big as it insists on being.
+     * of its own choosing, so once the window has settled it is put back at the tile's corner, as big as it insists on being. The same
+     * size at the next look (`seen`) is that minimum, and no slow answer: it is kept with the tile, for `_inside`.
      */
-    _holdMinimum(win, r) {
-        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 120, () => {
+    _holdMinimum(win, r, seen = null) {
+        GLib.timeout_add(GLib.PRIORITY_DEFAULT, seen ? 300 : 120, () => {
             try {
                 // only while `r` is still its tile: put in another one since, the window would be taken back to this corner
                 if (this._settings && this._placed?.get(win) === r && win.get_compositor_private()) {
                     const f = win.get_frame_rect();
-                    if ((f.width > r.width || f.height > r.height) && (f.x !== r.x || f.y !== r.y)) {
-                        this._from.set(win, f);   // glides there, like any other move
-                        win.move_frame(true, r.x, r.y);
+                    if (f.width > r.width || f.height > r.height) {
+                        const settled = f.width === seen?.width && f.height === seen.height;
+                        if (settled) {
+                            r.least = f;
+                            this._inside(win, r);
+                        }
+                        if (f.x !== r.x || f.y !== r.y) {
+                            this._from.set(win, f);   // glides there, like any other move
+                            win.move_frame(true, r.x, r.y);
+                        }
+                        if (!settled)   // (a busy computer: its answer may take more than two looks)
+                            this._holdMinimum(win, r, f);
+                    } else if (r.least) {
+                        delete r.least;   // smaller after all: the tile's own corner again
+                        this._schedule();
                     }
                 }
             } catch (_e) { /* the window is gone */ }
@@ -885,6 +910,7 @@ export default class Tile extends Extension {
             keep('master-factor', i === 0 ? share : 1 - share, 0.1, 0.9);
             break;
         }
+        case 'grid-master':
         case 'master-grid':   // (the ones in the grid have no size of their own to set)
             if (n >= 2 && i === 0 && dw)
                 keep('master-factor', f.width / (a.width - gap), 0.1, 0.9);
@@ -906,25 +932,17 @@ export default class Tile extends Extension {
                 remember(null, rects.map((r, k) => (k === i ? f.height : r.height)));
             break;
         case 'spiral':
+        case 'spiral-right':
         case 'dwindle': {
-            if (n < 2)
-                break;
-            const splits = dwindleSplits(n, a, gap, opts.ratios, layout === 'spiral');
+            const splits = dwindleSplits(n, a, gap, opts.ratios, layout !== 'dwindle');
             const ratios = splits.map(sp => sp.share);
-            if (i < n - 1) {   // the window is the first half of its own split
-                const sp = splits[i];
-                if (sp.wide && dw)
-                    ratios[i] = f.width / (sp.rest.width - gap);
-                else if (!sp.wide && dh)
-                    ratios[i] = f.height / (sp.rest.height - gap);
-            }
-            if (i >= 1) {   // and the second half of the one before: it gives the space the window has left, when its size says so
-                const sp = splits[i - 1];
-                const ownWide = i < n - 1 ? splits[i].wide : null;
-                if (sp.wide && dw && (ownWide === null || !ownWide))
-                    ratios[i - 1] = 1 - f.width / (sp.rest.width - gap);
-                else if (!sp.wide && dh && (ownWide === null || ownWide))
-                    ratios[i - 1] = 1 - f.height / (sp.rest.height - gap);
+            for (const [wide, changed, size] of [[true, dw, 'width'], [false, dh, 'height']]) {
+                // the innermost split of that direction around the window: the window fills its part of it
+                const k = changed ? splits.findLastIndex(sp => sp.wide === wide && [...sp.first, ...sp.others].includes(i)) : -1;
+                if (k < 0)
+                    continue;
+                const share = f[size] / (splits[k].rest[size] - gap);
+                ratios[k] = splits[k].first.includes(i) ? share : 1 - share;
             }
             remember(ratios.map(r => Math.max(0.1, Math.min(0.9, r))), null);
             break;
@@ -1128,7 +1146,7 @@ export default class Tile extends Extension {
                 const app = Gio.AppInfo.get_all().find(a => a.should_show() && a.get_id()?.toLowerCase() === `${appId}.desktop`.toLowerCase());
                 if (!app) return {ok: false, reason: `no desktop entry for ${appId}`};
                 try {
-                    return {ok: app.launch([], null)};
+                    return {ok: app.launch([], global.create_app_launch_context(0, -1))};
                 } catch (e) {
                     return {ok: false, reason: e.message};
                 }

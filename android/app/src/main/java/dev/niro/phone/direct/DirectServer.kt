@@ -135,6 +135,10 @@ class DirectServer : Service() {
         /** Connections that haven't proven a paired key yet: more wait their turn by being refused. */
         private const val UNVERIFIED = 4
         private val unverified = java.util.concurrent.Semaphore(UNVERIFIED)
+        /** What such a connection gets to prove itself: this long in all, and one small message ("pair" or "relay"). */
+        private const val PROOF_MS = 10_000
+        private const val PROOF_BYTES = 4 * 1024
+        private val deadlines = java.util.Timer("direct-deadlines", true)
 
         val sessions = CopyOnWriteArrayList<Session>()
         @Volatile private var server: ServerSocket? = null
@@ -257,11 +261,14 @@ class DirectServer : Service() {
             val wait = (pending.until - System.currentTimeMillis()).coerceAtLeast(0) + 1_000
             android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
                 if (PendingPairing.current === pending) PendingPairing.current = null
-                if (DirectKeys.paired(context).isEmpty() && PendingPairing.current == null) {
-                    Log.i(TAG, "direct: the pairing expired with nothing paired; stopped listening")
-                    stop(context)
-                }
+                stopIfUnpaired(context)
             }, wait)
+        }
+
+        private fun stopIfUnpaired(context: Context) {
+            if (DirectKeys.paired(context).isNotEmpty() || PendingPairing.current != null) return
+            Log.i(TAG, "direct: nothing is paired; stopped listening")
+            stop(context)
         }
 
         private fun advertise(context: Context, port: Int) {
@@ -285,10 +292,13 @@ class DirectServer : Service() {
 
         private fun connection(context: Context, socket: SSLSocket, relayed: Boolean = false) {
             var session: Session? = null
+            // The read timeout starts again with every byte, so by itself it lets a stranger hold a place for good.
+            val late = kotlin.concurrent.timerTask { runCatching { socket.close() } }
+            deadlines.schedule(late, PROOF_MS.toLong())
             var proving = true
-            fun proven() { if (proving) { proving = false; unverified.release() } }
+            fun proven() { if (proving) { proving = false; late.cancel(); unverified.release() } }
             try {
-                socket.soTimeout = 10_000 // until it's proven itself
+                socket.soTimeout = PROOF_MS // until it's proven itself
                 socket.startHandshake()
                 val peer = socket.session.peerCertificates.firstOrNull() as? X509Certificate ?: return socket.close()
                 val fingerprint = DirectKeys.sha256Hex(peer.publicKey.encoded)
@@ -296,7 +306,7 @@ class DirectServer : Service() {
                 // The computer speaks first: "pair" while its code is open (it asks every phone around), else
                 // "relay" as a link starts. A pairing is only for a phone that scanned that computer's code, paired
                 // before or not; any other is closed at once, and a link already up is left alone.
-                val first = read(input) ?: return socket.close()
+                val first = read(input, max = PROOF_BYTES) ?: return socket.close()
                 val name = if (first.optString("t") == "pair") pair(context, socket, first, fingerprint)
                     else DirectKeys.paired(context)[fingerprint]
                 if (name == null) {
@@ -337,9 +347,11 @@ class DirectServer : Service() {
                 if (session != null && sessions.remove(session)) {
                     refreshNotification(context)
                     if (sessions.isEmpty()) {
+                        DirectServers.list = org.json.JSONArray() // its readings are not news any more
                         Features.computersChanged(context, false)
                         // No computer left: wait at the relay, if one was named.
                         DirectRelay.kick()
+                        stopIfUnpaired(context)
                     }
                 }
             }
@@ -382,12 +394,13 @@ class DirectServer : Service() {
 
         /** Unpaired here (MainActivity): the computer, if connected, hears it and forgets this phone too. */
         fun unpair(context: Context, fingerprint: String) {
+            DirectKeys.forget(context, fingerprint) // first: its connection, as it ends, looks whether anything is still paired
             sessions.filter { it.fingerprint == fingerprint }.forEach { it.bye(UNPAIRED) }
-            DirectKeys.forget(context, fingerprint)
             if (DirectKeys.paired(context).isEmpty()) DirectRelay.set(context, "", "") // nobody to wait for at the relay
             DirectScreen.stop()
             DirectScreen.start(context)
             Log.i(TAG, "direct: unpaired ${fingerprint.take(8)}")
+            if (sessions.isEmpty()) stopIfUnpaired(context) // else once it has heard it
         }
 
         private fun start(context: Context, session: Session) {
@@ -413,10 +426,10 @@ class DirectServer : Service() {
             Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)?.take(100)?.ifBlank { null } ?: Build.MODEL
 
         /** The next message. */
-        private fun read(input: DataInputStream, label: String = "direct"): JSONObject? {
+        private fun read(input: DataInputStream, label: String = "direct", max: Int = MAX_FRAME): JSONObject? {
             while (true) {
                 val length = input.readInt()
-                if (length < 0 || length > MAX_FRAME) throw IOException("frame of $length bytes")
+                if (length < 0 || length > max) throw IOException("frame of $length bytes")
                 val kind = input.readByte().toInt()
                 val bytes = ByteArray(length)
                 input.readFully(bytes)

@@ -50,9 +50,13 @@ echo "DECLINED $(grep -o "code\":\"[a-z]*" $W/restart.txt)"
 for q in "2*pi" "20 gb to mb" "dock pos" "profile" "qqqzzzxx"; do
   eval_js "$O._open(); $O._entry.set_text(\"$q\"); JSON.stringify($O._results.map(r=>r.section+\":\"+r.title).slice(0,3))" | sed "s/^/QUERY[$q] /"
 done
+# the clear glass: how light a page may stay behind the Quick Settings and behind Search, in the dark and in the light scheme
+CEIL="[...global.blur_my_shell._popup.surfaces.values()].filter(s => /quick-settings|niro-search/.test(s.target.style_class)).map(s => s.pipeline.effects.find(e => e.light_ceiling)?.light_ceiling).sort().join()"
+for c in prefer-dark prefer-light default; do eval_js "globalThis.__iface ??= new imports.gi.Gio.Settings({schema_id: \"org.gnome.desktop.interface\"}); __iface.set_string(\"color-scheme\", \"$c\")" >/dev/null; sleep 1; echo "GLASS[$c] $(eval_js "$CEIL")"; done
 eval_js "$O._close()" >/dev/null
-# the keyboard: the first result is selected, the hint says Enter asks to confirm for a protected action, and a second activation is refused
-eval_js "$O._open(); $O._entry.set_text(\"restart\"); \"SEL=\"+$O._selected+\" HINT=\"+$O._hint.text" | sed "s/^/KEYS /"
+# the keyboard: the first result is selected, Enter on a protected action asks in its place with Cancel chosen, and a second activation is refused
+# (the action is made harmless first: were the question ever skipped, this would restart the computer the test runs on)
+eval_js "$O._registry.get(\"system.restart\").run = async () => \"\"; $O._open(); $O._entry.set_text(\"restart\"); const first = $O._selected; $O._activate($O._results[first]); \"SEL=\"+first+\" ASKS=\"+$O._results.map(r=>r.title).join(\"|\")+\" CHOSEN=\"+$O._selected" | sed "s/^/KEYS /"
 eval_js "$O._close(); \"x\"" >/dev/null
 echo "ONCE $(eval_js "(function(){ const o=$O._once; return [o.begin(), o.begin()].join(); })()" | grep -o "true,false")"
 eval_js "$O._once.end()" >/dev/null
@@ -65,7 +69,7 @@ echo "PREF $(eval_js "$O._pref(\"weather-days\", -1) + \"|\" + $O._pref(\"tools-
 echo "SWITCHER $(eval_js "$O._switcher.open(); const n = $O._switcher._windows.length; const was = $O._switcher.isOpen; $O._switcher.close(); n + \":\" + was + \":\" + $O._switcher.isOpen")"
 echo "FOCUS_AFTER $(eval_js "global.display.focus_window ? global.display.focus_window.title : \"none\"" | grep -o "focus-probe\|none")"
 echo "ADAPTIVE $(eval_js "$O._pref = (k, f) => k === \"adaptive-suggestions\" ? true : f; const r = $O._adaptiveSuggestion(); delete $O._pref; String(r)")"
-echo "ADAPTROW $(eval_js "$O._adaptive = {profile: {id: \"deep-work\", name: \"Deep Work\"}, reason: \"Code is in front\"}; const t = $O._suggestions()[0]; $O._adaptive = null; t.title + \"|\" + t.action")"
+echo "ADAPTROW $(eval_js "$O._adaptive = {profile: {id: \"deep-work\", name: \"Deep Work\"}, reason: \"Code is in front\"}; const t = $O._start().find(r => !r.per); $O._adaptive = null; t.title + \"|\" + t.action")"
 # ---- Search runtime: permissions, planner, macros, adaptive (the settings are the real ones, in the shell'"'"'s own memory backend; config files go to a scratch dir)
 CFG=$W/cfg; rm -rf $CFG
 eval_js "$O._configPath = n => \"$CFG/\" + n; \"x\"" >/dev/null
@@ -123,7 +127,7 @@ echo "ADAPT_LOCK $(call RunAction adaptive.lock "{\"state\":\"lock\"}" | grep -o
 sleep 2
 echo "ADAPT_LOCKED_HISTORY $(call RunAction adaptive.history "{}" | grep -o "Suggestions are locked")"
 call RunAction adaptive.lock "{\"state\":\"unlock\"}" >/dev/null
-echo "ADAPT_NOROW $(eval_js "$O._adaptive = null; String($O._suggestions().some(r => r.action === \"adaptive.dismiss\"))")"
+echo "ADAPT_NOROW $(eval_js "$O._adaptive = null; String($O._start().some(r => r.action === \"adaptive.dismiss\"))")"
 # ---- Flow events (opt-in): nothing is connected while off; on, the real Shell signals feed the emitter; off again, everything is gone
 echo "FLOWEV_OFF $(eval_js "String($O._flow)")"
 setpref flow-events true
@@ -181,10 +185,10 @@ echo "SX_LOOPS_CLEARED $(eval_js "JSON.stringify($O._hub._state().loops)")"
 eval_js "delete $O._configPath; \"x\"" >/dev/null; rm -rf $CFG
 kill $(cat $W/probe.pid) 2>/dev/null
 echo "HISTORY $(call History 50 | grep -o "\"caller\":\"[a-z-]*\"" | sort -u | tr "\n" " ")"
-} 2>&1 | grep -E "^(STATE|ACTIONS|NOHANDLER|AVAIL|NETSPEED|BATTERY|ZOOM|PREF|SWITCHER|ADAPTIVE|ADAPTROW|PERM_|GRANT_|REVOKE|PLAN_|FLOWEV_|MACRO_|ADAPT_|SX_|COPY|UNKNOWN|EXTRA|AI_|MODAL|MODAL_BASE|DUP|DECLINED|QUERY|HISTORY|KEYS|ONCE|FOCUS_)"
+} 2>&1 | grep -E "^(STATE|GLASS|ACTIONS|NOHANDLER|AVAIL|NETSPEED|BATTERY|ZOOM|PREF|SWITCHER|ADAPTIVE|ADAPTROW|PERM_|GRANT_|REVOKE|PLAN_|FLOWEV_|MACRO_|ADAPT_|SX_|COPY|UNKNOWN|EXTRA|AI_|MODAL|MODAL_BASE|DUP|DECLINED|QUERY|HISTORY|KEYS|ONCE|FOCUS_)"
 kill $SP; wait $SP 2>/dev/null' > "$W/out" 2>&1
 
-OUT=$(grep -E "^(STATE|ACTIONS|NOHANDLER|AVAIL|NETSPEED|BATTERY|ZOOM|PREF|SWITCHER|ADAPTIVE|ADAPTROW|PERM_|GRANT_|REVOKE|PLAN_|FLOWEV_|MACRO_|ADAPT_|SX_|COPY|UNKNOWN|EXTRA|AI_|MODAL|MODAL_BASE|DUP|DECLINED|QUERY|HISTORY|KEYS|ONCE|FOCUS_)" "$W/out")
+OUT=$(grep -E "^(STATE|GLASS|ACTIONS|NOHANDLER|AVAIL|NETSPEED|BATTERY|ZOOM|PREF|SWITCHER|ADAPTIVE|ADAPTROW|PERM_|GRANT_|REVOKE|PLAN_|FLOWEV_|MACRO_|ADAPT_|SX_|COPY|UNKNOWN|EXTRA|AI_|MODAL|MODAL_BASE|DUP|DECLINED|QUERY|HISTORY|KEYS|ONCE|FOCUS_)" "$W/out")
 has "all eight extensions active" "$OUT" "island=State:ACTIVE dock=State:ACTIVE search=State:ACTIVE blur=State:ACTIVE corners=State:ACTIVE emoji=State:ACTIVE emulator=State:ACTIVE tile=State:ACTIVE"
 has "seventy-eight actions listed" "$OUT" "ACTIONS 78"
 has "no handlers exposed" "$OUT" "NOHANDLER 0"
@@ -208,7 +212,7 @@ has "palette: conversion" "$OUT" "Conversion:20,000 MB"
 has "palette: settings" "$OUT" "Settings:Dock position"
 has "palette: profiles" "$OUT" "Profiles:Everyday"
 has "palette: nothing found is empty" "$OUT" 'QUERY[qqqzzzxx] (true, '"'"'"[]"'
-has "keyboard: first result selected, protected action says Enter asks to confirm" "$OUT" "SEL=0 HINT=Enter asks to confirm"
+has "keyboard: first result selected, Enter on a protected action asks first, with Cancel chosen" "$OUT" "SEL=0 ASKS=Cancel|Restart CHOSEN=0"
 has "a second activation is refused" "$OUT" "ONCE true,false"
 has "Search reads the new settings (days, tools first, language)" "$OUT" 'PREF (true, '"'"'"3|true|en"'"'"')'
 has "adaptive: no rule fits an unknown window, and nothing fails" "$OUT" 'ADAPTIVE (true, '"'"'"null"'"'"')'
@@ -283,6 +287,8 @@ has "no loops run while everything is off" "$OUT" 'SX_LOOPS_OFF (true, '"'"'"[]"
 has "clipboard clean-up and performance recording start with their settings" "$OUT" 'SX_LOOPS_ON (true, '"'"'"clipboard+perf"'"'"')'
 has "and stop with them" "$OUT" 'SX_LOOPS_CLEARED (true, '"'"'"[]"'"'"')'
 has "audit names the caller" "$OUT" '"caller":"island-daemon"'
+has "clear glass, dark scheme: light pages held down for light text" "$OUT" 'GLASS[prefer-dark] (true, '"'"'"0.45,0.45"'"'"')'
+has "clear glass, light scheme: only behind Niro's own light text" "$OUT" 'GLASS[prefer-light] (true, '"'"'"0.45,0.8"'"'"')'
 grep "JS ERROR" "$LOG" | head -3
 check "no JS errors in the shell" "$(grep -c 'JS ERROR' "$LOG")" "0"
 echo; [ $FAILS -eq 0 ] && echo "headless shell checks: all passed" || { echo "headless shell checks: $FAILS failed"; echo "$OUT" | head -40; exit 1; }

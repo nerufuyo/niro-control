@@ -708,6 +708,8 @@ async fn receive(
             }
         }
     }
+    // The last piece is still being written, and `sync_all` would keep its error (a full disk) to itself.
+    file.flush().await.map_err(Cut::Short)?;
     file.sync_all().await.map_err(Cut::Short)
 }
 

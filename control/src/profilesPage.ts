@@ -10,6 +10,7 @@ import {askFirst} from './components.js';
 import {CATALOG} from './catalog.js';
 import {describeValue, diff, stalePartsAffected, summarize, validateProfile} from './profileLogic.js';
 import type {Change, Summary} from './profileLogic.js';
+import {MANUAL} from './profiles.js';
 import type {ProfileEngine} from './profiles.js';
 
 const MENUS = ['Look', 'Island', 'Dock', 'Windows', 'Search'];
@@ -69,9 +70,8 @@ export function profilesPage(engine: ProfileEngine, ctx) {
         if (result.ok) {
             const t = result.changed.length ? `Applied "${name}": ${plural(result.changed.length, 'setting')} changed` : `"${name}" already matches`;
             // the backup made just before is the way back, for the toast's Undo and the header's
-            const last = result.changed.length ? engine.backups()[0] : null;
-            const undo = last && ctx.undoable(name, () => { const r = engine.restore(last.file); if (!r.ok) throw new Error(`"${r.failed.title}" could not be written: ${r.failed.error}`); refresh(); });
-            ctx.toast(t, undo ?? undefined, 'Undo');
+            const undo = result.changed.length && result.backup && ctx.undoable(name, () => { const r = engine.restore(result.backup, ''); if (!r.ok) throw new Error(`"${r.failed.title}" could not be written: ${r.failed.error}`); refresh(); });
+            ctx.toast(t, undo || undefined, 'Undo');
             const pending = stalePartsAffected(result.changed, ctx.stale ?? [], CATALOG);
             const lines = [...(result.skipped ?? []).map(s => `Left out, not a valid value: ${s}`), ...(result.notes ?? []).map(n => n.text), ...(pending.length ? [`${pending.join(', ')} ${pending.length === 1 ? 'has' : 'have'} an update that loads at your next login: until then these settings are read by the older version.`] : [])];
             if (lines.length) failure('Applied, with notes', lines.join('\n\n'));
@@ -141,7 +141,7 @@ export function profilesPage(engine: ProfileEngine, ctx) {
     const status = new Adw.PreferencesGroup();
     const actions = new Gtk.Box({spacing: 8, halign: Gtk.Align.START});   // (in the group, under its rows)
     const cards = new Gtk.FlowBox({selection_mode: Gtk.SelectionMode.NONE, max_children_per_line: 2, min_children_per_line: 1, column_spacing: 12, row_spacing: 12, homogeneous: true, valign: Gtk.Align.START});
-    const backups = new Adw.PreferencesGroup({title: 'Backups', description: 'One is made before a profile or a backup is put to use. The last 10 are kept'});
+    const backups = new Adw.PreferencesGroup({title: 'Backups', description: 'One is made before a profile, a backup or a file is put to use, and the last 10 are kept. Your own stay until you delete them'});
     let backupRows = [];
 
     const newBtn = new Gtk.Button({label: 'Save current as profile…', css_classes: ['suggested-action']});
@@ -155,14 +155,14 @@ export function profilesPage(engine: ProfileEngine, ctx) {
         if (warnings.length) failure(`Imported "${profile.name}", with notes`, warnings.map(w => `• ${w}`).join('\n'));
     })));
     const backupBtn = new Gtk.Button({label: 'Back up now', valign: Gtk.Align.CENTER, css_classes: ['suggested-action']});
-    backupBtn.connect('clicked', () => attempt('Backup failed', () => { const b = engine.backup('Manual backup'); refresh(); ctx.toast(`Backed up ${plural(b.count, 'setting')}`); }));
+    backupBtn.connect('clicked', () => attempt('Backup failed', () => { const b = engine.backup(MANUAL); refresh(); ctx.toast(`Backed up ${plural(b.count, 'setting')}`); }));
     backups.set_header_suffix(backupBtn);
     [newBtn, importBtn].forEach(b => actions.append(b));
 
     const card = (p, active: boolean, modified: boolean) => {
         const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, spacing: 8});
         box.append(new Gtk.Label({label: p.name, xalign: 0, css_classes: ['title-4'], ellipsize: 3, max_width_chars: 20, margin_end: 40}));   // (room for the menu)
-        box.append(new Gtk.Label({label: p.description || 'No description', xalign: 0, wrap: true, css_classes: ['dim-label'], lines: 2, ellipsize: 3, vexpand: true, valign: Gtk.Align.START, max_width_chars: 26, width_chars: 22}));
+        box.append(new Gtk.Label({label: p.description || 'No description', xalign: 0, wrap: true, css_classes: ['dim-label'], lines: 4, ellipsize: 3, vexpand: true, valign: Gtk.Align.START, max_width_chars: 26, width_chars: 22}));
         const own = Object.keys(p.settings).length;
         const tags = [...(active ? [modified ? 'In use · changed by hand' : 'In use'] : []), p.builtin ? 'Built-in' : 'Yours', p.extends ? `Based on ${(engine.get(p.extends)?.name ?? p.extends)}` : (own >= engine.items.length * 0.9 ? 'Complete' : `Partial · ${plural(own, 'setting')}`)];
         box.append(new Gtk.Label({label: tags.join('  ·  '), xalign: 0, css_classes: ['caption', 'dim-label'], ellipsize: 3}));
@@ -212,7 +212,7 @@ export function profilesPage(engine: ProfileEngine, ctx) {
         const profiles = engine.list();
         const active = profiles.find(p => p.id === activeId);
 
-        status.set_title(active ? `Active profile: ${active.name}` : 'No active profile');
+        status.set_title(active ? GLib.markup_escape_text(`Active profile: ${active.name}`, -1) : 'No active profile');
         status.set_description(!active ? 'Press one to put it to use.' : mods.length ? `${plural(mods.length, 'setting')} changed by hand since it was applied.` : 'The settings match this profile.');
         if (status._extra) status.remove(status._extra);
         status._extra = null;

@@ -10,17 +10,17 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {effective, gtk3Scheme, migrateLegacy, PRESET_KEYS, resolveScheme} from './appearance.js';
 import {isDarkSurface, isThemeTranslucent, shellStylesheet} from './shellTheme.js';
 import {refresh as refreshGtk} from './gtkAdapter.js';
-import {setBlurRadius} from './blurPipeline.js';
-import {accentRules, deriveAccent} from './shared/tokens.js';
+import {FROSTED, LIQUID, setBlurRadius} from './blurPipeline.js';
+import {accentRules, deriveAccent, tintAlpha} from './shared/tokens.js';
 
 const EXTENSION_DIRS = [GLib.get_user_data_dir(), '/usr/local/share', '/usr/share'].map(base => `${base}/gnome-shell/extensions`);
 
-/** Settings of another extension, read from the schemas folder it ships; null when it isn't there. */
-function extensionSettings(uuid, schemaId) {
-    for (const base of EXTENSION_DIRS) {
+/** Settings of another extension, read from the schemas folder it ships, first of the copy GNOME loaded; null when it isn't there. */
+export function extensionSettings(uuid, schemaId) {
+    for (const dir of [Main.extensionManager.lookup(uuid)?.path, ...EXTENSION_DIRS.map(base => `${base}/${uuid}`)]) {
         try {
             const source = Gio.SettingsSchemaSource.new_from_directory(
-                `${base}/${uuid}/schemas`,
+                `${dir}/schemas`,
                 Gio.SettingsSchemaSource.get_default(), false);
             const schema = source.lookup(schemaId, false);
             if (schema)
@@ -57,6 +57,7 @@ export class NiroSync {
         this._a11yId = this._a11y.connect('changed::high-contrast', () => this._apply());
         this._migrate();
         this._surfaces();
+        this._glass();
         this._shellStyle();
         this._probeGtk3();
         try {
@@ -87,19 +88,40 @@ export class NiroSync {
             const parts = ['panel', 'overview', 'popup'];
             const settings = Object.fromEntries(parts.map(p => [p, extensionSettings('blur@niro.local', `org.gnome.shell.extensions.blur-my-shell.${p}`)]));
             let backup = JSON.parse(this._shared.get_string('shell-surfaces-backup') || '{}');
-            const on = this._flag('shell-surfaces', false) && this._flag('universal-enabled', true) && this._flag('affect-shell', true);
+            const blur = this._shared.get_boolean('blur') && !this._safe() && !this._flag('performance-mode', false);
+            // Without blur these surfaces lose it whether the shared look dresses them or not: the blur extension blurs them on its own.
+            const on = (this._flag('shell-surfaces', false) || !blur) && this._flag('universal-enabled', true) && this._flag('affect-shell', true);
             if (on) {
                 if (!Object.keys(backup).length) {
                     backup = Object.fromEntries(parts.filter(p => settings[p]).map(p => [p, settings[p].get_boolean('blur')]));
                     this._shared.set_string('shell-surfaces-backup', JSON.stringify(backup));
                 }
-                const blur = this._shared.get_boolean('blur') && !this._safe() && !this._flag('performance-mode', false);
                 for (const p of parts) if (settings[p] && settings[p].get_boolean('blur') !== blur) settings[p].set_boolean('blur', blur);
             } else if (Object.keys(backup).length) {
                 for (const p of parts) if (settings[p] && p in backup) settings[p].set_boolean('blur', backup[p]);
                 this._shared.set_string('shell-surfaces-backup', '{}');
             }
         } catch (e) { console.error(`Island: shell surfaces not synced: ${e.message}`); }
+    }
+
+    /**
+     * The glass of the dock, menus, notifications and Niro's own panels, clear ("Liquid glass") or frosted: the dock's tint, and the blur
+     * extension's strength and recipe. A recipe the user picked there stays.
+     */
+    _glass() {
+        if (!this._flag('universal-enabled', true) || !this._flag('affect-shell', true)) return;
+        const safe = this._safe(), liquid = this._flag('liquid-glass', true) && this._shared.get_boolean('blur') && !safe && !this._flag('performance-mode', false);
+        this._dock?.set_int('dock-opacity', Math.round(tintAlpha(safe ? 100 : this._shared.get_int('opacity'), liquid) * 100));
+        if (!this._blur) return;
+        try {
+            setBlurRadius(this._blur, this._shared.get_int('blur-strength'));
+            const want = liquid ? LIQUID : FROSTED;
+            for (const part of ['popup', 'dash-to-dock']) {
+                const settings = extensionSettings('blur@niro.local', `org.gnome.shell.extensions.blur-my-shell.${part}`);
+                const now = settings?.get_string('pipeline');
+                if (now !== want && [LIQUID, FROSTED].includes(now)) settings.set_string('pipeline', want);
+            }
+        } catch (e) { console.error(`Island: glass not applied: ${e.message}`); }
     }
 
     /** The Shell stylesheet (see shellTheme.ts): loaded when shell-surfaces is on, never in high contrast, unloaded when off. Rewritten only when its text changes. */
@@ -178,7 +200,7 @@ export class NiroSync {
         const path = GLib.getenv('NIRO_GTK3_PROBE') ?? '/usr/share/niro-control/gtk3-probe.js';
         if (!GLib.file_test(path, GLib.FileTest.EXISTS)) { this._gtk3 = 'unknown'; return; }
         try {
-            const p = Gio.Subprocess.new(['gjs', '-m', path], Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE);
+            const p = Gio.Subprocess.new(['gjs', '-m', path], Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE | Gio.SubprocessFlags.INHERIT_FDS);
             p.communicate_utf8_async(null, null, (proc, res) => {
                 try { const [, out] = proc.communicate_utf8_finish(res); this._gtk3 = /^(dark|light)$/.test(out.trim()) ? out.trim() : 'unknown'; } catch (_e) { this._gtk3 = 'unknown'; }
                 if (!this._destroyed)
@@ -231,6 +253,7 @@ export class NiroSync {
     _apply() {
         this._migrate();
         this._surfaces();
+        this._glass();
         this._queueShell();
         this._queueGtk();
         // Universal Appearance: switched off (or off for the shell), the island, dock and search keep the values they have;
@@ -241,7 +264,6 @@ export class NiroSync {
         const safe = this._safe();
         const opacity = safe ? 100 : this._shared.get_int('opacity');
         const blur = this._shared.get_boolean('blur') && !safe && !flag('performance-mode', false);
-        const strength = this._shared.get_int('blur-strength');
         this._island.set_int('glass-tint', opacity);
         const accent = this._shared.get_string('accent');
         const tint = this._shared.get_string('tint');
@@ -252,20 +274,12 @@ export class NiroSync {
         }
         const d = deriveAccent(accent, tint) ?? {fill: accent, onFill: '#ffffff', indicator: accent}, indicator = d.indicator;
         if (this._dock) {
-            this._dock.set_int('dock-opacity', opacity);
             this._dock.set_boolean('dock-blur-enabled', blur);
             this._dock.set_string('dock-background-color', tint);
             this._dock.set_string('custom-css',
                 `#uiGroup .dock-icon:checked .dock-indicator-dot, #uiGroup .dock-icon:checked .dock-indicator-bar, #uiGroup .dock-download-bar { background-color: ${indicator}; } `
                 + `#uiGroup .dock-preview-focused { border-color: ${indicator}; } `
                 + `#uiGroup .dock-notification-badge { background-color: ${d.fill}; color: ${d.onFill}; }`);
-        }
-        if (this._blur) {
-            try {
-                setBlurRadius(this._blur, strength);
-            } catch (e) {
-                console.error(`Island: blur strength not applied: ${e.message}`);
-            }
         }
         if (this._apps) {
             // (the whole-window opacity is handled by _migrate: 255 unless the old fade was switched back on)

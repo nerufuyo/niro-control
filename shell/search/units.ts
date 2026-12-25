@@ -1,6 +1,6 @@
 // Unit conversion: "20 GB to MB", "5 km in miles", "72 f to c". Each kind has a base unit and a factor to it;
 // temperature is the one kind that needs a formula.
-import {formatNumber} from './calc.js';
+import {formatNumber, readNumber} from './calc.js';
 
 type Unit = {names: string[]; label: string; factor: number};
 const U = (label: string, factor: number, ...names: string[]): Unit => ({label, factor, names: [label.toLowerCase(), ...names]});
@@ -37,7 +37,7 @@ export interface Conversion {value: number; from: string; to: string; text: stri
 export function convert(query: string): Conversion | null {
     const m = /^\s*(-?\d[\d,]*\.?\d*|-?\.\d+)\s*([^\s\d].*?)\s+(?:to|in|into|as|->|=)\s+(.+?)\s*$/i.exec(query);
     if (!m) return null;
-    const amount = parseFloat(m[1].replace(/,/g, ''));
+    const amount = readNumber(m[1]);
     const a = m[2].toLowerCase().trim(), b = m[3].toLowerCase().trim();
     if (!Number.isFinite(amount)) return null;
     if (a in TEMPS && b in TEMPS) {
@@ -69,7 +69,7 @@ export interface MoneyQuery {amount: number; from: string; to: string}
 export function moneyQuery(query: string): MoneyQuery | null {
     const m = /^\s*(-?\d[\d,]*\.?\d*|-?\.\d+)\s*([a-z]+)\s+(?:to|in|into|as|->|=)\s+([a-z]+)\s*$/i.exec(query);
     if (!m) return null;
-    const amount = parseFloat(m[1].replace(/,/g, ''));
+    const amount = readNumber(m[1]);
     const from = asCurrency(m[2]), to = asCurrency(m[3]);
     if (!Number.isFinite(amount) || !from || !to || from === to) return null;
     return {amount, from, to};

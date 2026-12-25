@@ -1,8 +1,11 @@
 // The daily update the rpm ships: a timer that is installed but off, a helper that turns it on and off through pkexec, and the polkit
 // action that names exactly that helper. The panel offers the switch only where the helper is.
 import assert from 'node:assert/strict';
-import {readFileSync, statSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import {mkdtempSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
 import {test} from 'node:test';
+import {fileURLToPath} from 'node:url';
 
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const executable = path => (statSync(new URL(`../../${path}`, import.meta.url)).mode & 0o111) !== 0;
@@ -15,6 +18,27 @@ test('the update script installs only niro-control, and the helper only switches
     assert.match(helper, /systemctl enable --now niro-control-update\.timer/);
     assert.match(helper, /systemctl disable --now niro-control-update\.timer/);
     assert.ok(executable('data/auto-update/auto-update') && executable('data/auto-update/auto-update-switch'));
+});
+
+test('a system update that waits for the next restart goes first', () => {
+    const dir = mkdtempSync(`${tmpdir()}/niro-update-`);
+    try {
+        const program = (name, body) => writeFileSync(`${dir}/${name}`, `#!/bin/sh\n${body}\n`, {mode: 0o755});
+        const run = waiting => {
+            program('dnf5', `[ "$*" = "offline status" ] && echo "${waiting}"`);
+            return spawnSync(fileURLToPath(new URL('../../data/auto-update/auto-update', import.meta.url)),
+                {env: {PATH: `${dir}:${process.env.PATH}`}, encoding: 'utf8'});
+        };
+        program('dnf', 'echo "ran: $*"');
+        const held = run('An offline transaction was initiated by the following command:');
+        assert.deepEqual([held.status, held.stdout], [75, '']);
+        for (const other of ['No offline transaction is stored.', 'The system has been modified since the offline transaction was prepared.'])
+            assert.deepEqual([run(other).status, run(other).stdout], [0, 'ran: -y --refresh upgrade niro-control\n']);
+    } finally {
+        rmSync(dir, {recursive: true});
+    }
+    assert.match(read('data/auto-update/niro-control-update.service'), /^SuccessExitStatus=75$/m);
+    assert.match(read('shell/shared/update.js'), /status === 75 \? false : null/);
 });
 
 test('the timer is daily and not enabled by the package; the service runs the update script once', () => {

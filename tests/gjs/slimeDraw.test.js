@@ -43,9 +43,9 @@ for (const mood of MOODS) {
     const n = lit(img);
     // A body fills a fair part of the square, and never all of it.
     if (n < 6000 || n > 50000) fail(`${mood}: ${n} lit pixels`);
-    // Its middle is blue (the body), not black; its corners are black.
+    // Its middle is glass: light, without a colour of its own (an alert one is flushed); its corners are black.
     const [r, g, b] = at(img, 120, 150);
-    if (!(b > g && g > r && b > 150)) fail(`${mood}: the body is not blue at its middle (${r},${g},${b})`);
+    if (!(Math.min(r, g, b) > 120 && (mood === 'alert' || Math.max(r, g, b) - Math.min(r, g, b) < 6))) fail(`${mood}: the body is not glass at its middle (${r},${g},${b})`);
     const corner = at(img, 4, 4);
     if (corner.some(v => v > 20)) fail(`${mood}: the corner is not black (${corner})`);
     shots.push(surface);

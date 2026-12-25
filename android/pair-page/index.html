@@ -100,7 +100,8 @@
     if (!/^[0-9a-f]{32}$/.test(s) || !/^[0-9a-f]{64}$/.test(c)) { show("broken"); return; }
     if (!/Android/i.test(navigator.userAgent)) { show("elsewhere"); return; }
     document.getElementById("computer").textContent = n;
-    var query = "s=" + s + "&c=" + c + "&n=" + encodeURIComponent(n);
+    // o=1: the owner's phone, which the app shows before Pair (and whose code starts with OW on both).
+    var query = "s=" + s + "&c=" + c + "&n=" + encodeURIComponent(n) + (params.get("o") === "1" ? "&o=1" : "");
     document.getElementById("open").href = "intent://pair?" + query + "#Intent;scheme=niro;end";
     show("android");
   })();

@@ -42,7 +42,7 @@
     <key name="fullscreen-reveal" type="b">
       <default>true</default>
       <summary>Hide over full-screen apps, show at the edge</summary>
-      <description>Over a full-screen app (a video, a game) the dock stays away, and the screen edge it sits on brings it back while the pointer is there.</description>
+      <description>Over a full-screen app (a video, a game) the dock stays away, and the screen edge it sits on brings it back while the pointer is there. Off, it stays away until the app leaves.</description>
     </key>
     <key name="magnification-enabled" type="b">
       <default>true</default>

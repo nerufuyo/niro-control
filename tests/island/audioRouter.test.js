@@ -1,9 +1,8 @@
-// Smart Audio Router core (vNext 21). Fixtures follow real `pactl -f json` and `wpctl status` output (trimmed).
+// Smart Audio Router core (vNext 21). Fixtures follow real `pactl -f json` output (trimmed).
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
-import {parsePactlDevices, parsePactlStreams, parseWpctlStatus, planStreamVolume, planRules, createLoopGuard, recordMoves,
-    planPreset, planDisconnectFallback} from '../../shell/shared/audioRouter.js';
+import {parsePactlDevices, parsePactlStreams, planStreamVolume, planRules, createLoopGuard, recordMoves} from '../../shell/shared/audioRouter.js';
 
 const vol = v => ({'front-left': {value: Math.round(v * 65536)}, 'front-right': {value: Math.round(v * 65536)}});
 const sinksJson = JSON.stringify([
@@ -33,33 +32,6 @@ test('pactl parsing: devices, availability, volume, unsafe names dropped; garbag
     assert.equal(s[0].appId, 'firefox');
     assert.equal(s[1].appId, 'spotify');
     assert.equal(s[0].volume, 0.8);
-});
-
-test('wpctl status parsing', () => {
-    const text = `PipeWire 'pipewire-0' [1.6.11]
-Audio
- ├─ Devices:
- │      44. GP107GL High Definition Audio Controller [alsa]
- ├─ Sinks:
- │  *   59. Ryzen HD Audio Controller Analog Stereo [vol: 1.00]
- │      61. Headset [vol: 0.40 MUTED]
- ├─ Sources:
- │  *   58. Camera Analog Stereo [vol: 1.00]
- ├─ Streams:
- │      95. Firefox
- │           99. output_FL  > Ryzen:playback_FL [active]
-
-Video
- ├─ Sinks:
- │      12. not audio [vol: 1.00]`;
-    const r = parseWpctlStatus(text);
-    assert.equal(r.sinks.length, 2);
-    assert.equal(r.sinks[0].default, true);
-    assert.equal(r.sinks[1].muted, true);
-    assert.equal(r.sinks[1].volume, 0.4);
-    assert.equal(r.sources.length, 1);
-    assert.deepEqual(r.streams, [{id: 95, app: 'Firefox'}]);
-    assert.deepEqual(parseWpctlStatus(5), {sinks: [], sources: [], streams: []});
 });
 
 test('per-app volume and mute plan: clamped, no boost by default', () => {
@@ -105,25 +77,4 @@ test('loop guard stops a stream being moved back and forth', () => {
     assert.equal(third.moves.length, 0);
     assert.equal(third.skipped[0].reason, 'loop-guard');
     assert.equal(flip(59, 'alsa_output.hdmi', 5000).moves.length, 1);   // window passed
-});
-
-test('preset: routes and sets volumes by app', () => {
-    const p = planPreset({id: 'meeting', name: 'Meeting', rules: [{app: 'Spotify', sink: 'alsa_output.hdmi'}], volumes: {Spotify: 0.2}}, streams(), sinks());
-    assert.equal(p.moves.length, 1);
-    assert.deepEqual(p.volumeCommands, [['pactl', 'set-sink-input-volume', '11', '20%']]);
-});
-
-test('disconnect fallback: prefers the named sink, never changes default unless allowed', () => {
-    const d = sinks();
-    const on = streams().map(s => ({...s, sinkIndex: 70}));
-    const removed = d[1];
-    const plan = planDisconnectFallback(on, d, removed, {defaultSink: d[0].name});
-    assert.equal(plan.target, d[0].name);
-    assert.equal(plan.moves.length, 2);
-    assert.equal(plan.defaultChange, null);
-    assert.ok(!JSON.stringify(plan.commands).includes('set-default'));
-    const withDefault = planDisconnectFallback(on, d, removed, {defaultSink: removed.name, allowDefaultChange: true, preferred: 'alsa_output.hdmi'});
-    assert.equal(withDefault.target, 'alsa_output.hdmi');
-    assert.deepEqual(withDefault.commands.at(-1), ['pactl', 'set-default-sink', 'alsa_output.hdmi']);
-    assert.equal(planDisconnectFallback(on, [removed], removed).reason, 'no-sink-left');
 });

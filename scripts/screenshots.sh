@@ -18,10 +18,10 @@ unpanel() { kill $P 2>/dev/null; wait $P 2>/dev/null; sleep 0.5; }
 for i in $(seq 60); do sleep 0.5; ev "1" | grep -q true && break; done; sleep 3
 # (a memory settings backend is one per process, so what the shell shows is set from inside it)
 ev "(() => { const G = imports.gi.Gio, set = (id, k, v) => new G.Settings({schema_id: id}).set_string(k, v);
-  for (const k of [\"picture-uri\", \"picture-uri-dark\"]) set(\"org.gnome.desktop.background\", k, \"file://$ROOT/commercial/assets/wallpaper.png\");
+  for (const k of [\"picture-uri\", \"picture-uri-dark\"]) set(\"org.gnome.desktop.background\", k, \"file://$ROOT/docs/images/src/wallpaper.svg\");
   set(\"org.gnome.desktop.interface\", \"color-scheme\", \"prefer-dark\");
   global.settings.set_strv(\"favorite-apps\", [\"org.gnome.Nautilus.desktop\", \"org.mozilla.firefox.desktop\", \"org.gnome.Calendar.desktop\", \"org.gnome.TextEditor.desktop\", \"org.gnome.Software.desktop\", \"org.gnome.Settings.desktop\"]);
-  for (const e of [\"island\", \"dock\", \"search\", \"tile\", \"emoji\", \"blur\", \"corners\"]) Main.extensionManager.enableExtension(e + \"@niro.local\"); return 1; })()" > /dev/null
+  for (const e of [\"island\", \"dock\", \"search\", \"tile\", \"emoji\", \"blur\", \"corners\", \"emulator\"]) Main.extensionManager.enableExtension(e + \"@niro.local\"); return 1; })()" > /dev/null
 sleep 9; ev "Main.welcomeDialog?.close(); Main.overview.hide(); const d = Main.extensionManager.lookup(\"dock@niro.local\").stateObj._dockManager; for (const k of [\"auto-hide\", \"hide-when-maximized\"]) d._settings.set_boolean(k, false); 1" > /dev/null; sleep 2
 S="Main.extensionManager.lookup(\"search@niro.local\").stateObj"; C="Main.extensionManager.lookup(\"island@niro.local\").stateObj._controller"
 gjs -m commercial/capture/fake-player.js "$ROOT/commercial/assets/album.png" > /dev/null 2>&1 & MP=$!; sleep 2

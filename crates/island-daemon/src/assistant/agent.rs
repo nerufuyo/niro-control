@@ -602,6 +602,12 @@ async fn run_command(
     if command.is_empty() {
         return "run: no command was given.".into();
     }
+    let command = if root {
+        let user = std::env::var("USER").unwrap_or_default();
+        tasks::written_out(&command, &home().display().to_string(), &user)
+    } else {
+        command
+    };
     // The card shows the whole command, so the user sees all they run: one line, and not too long.
     if !tasks::shows_whole(&command, tasks::MAX_COMMAND) {
         return format!(
@@ -1151,7 +1157,7 @@ mod tests {
     #[tokio::test]
     async fn a_command_runs_once_the_user_says_so_and_its_end_goes_back() {
         let mut brain = Scripted::new([
-            json!({"say": "", "done": false, "actions": [{"type": "run", "command": "sudo apt install -y vlc",
+            json!({"say": "", "done": false, "actions": [{"type": "run", "command": "sudo apt install -y ~/vlc.deb",
                 "why": "Install VLC", "detail": "From Ubuntu's archive"}]}),
             json!({"say": "VLC is installed.", "actions": []}),
         ]);
@@ -1167,8 +1173,9 @@ mod tests {
         let answer = think(&mut brain, "install vlc", &out, &desk).await.unwrap();
         drop(desk);
         let offered = &handled.await.unwrap()[0];
-        // Offered as root, sudo taken off and shown back, with what it may do.
-        assert_eq!(offered["command"], "sudo apt install -y vlc");
+        // Offered as root, sudo taken off and shown back, `~` written out as the user's, with what it may do.
+        let command = format!("sudo apt install -y {}/vlc.deb", home().display());
+        assert_eq!(offered["command"], command.as_str());
         assert_eq!(offered["risks"], json!(["root"]));
         assert!(
             !offered["spawn"]
@@ -1183,10 +1190,7 @@ mod tests {
             "{}",
             brain.prompts[1]
         );
-        assert_eq!(
-            answer.ran,
-            [("sudo apt install -y vlc".to_owned(), "done".to_owned())]
-        );
+        assert_eq!(answer.ran, [(command, "done".to_owned())]);
         // What it printed may be a file's words: the web goes before they are sent.
         assert_eq!(brain.cut_at, Some(1));
         let mut statuses = Vec::new();
