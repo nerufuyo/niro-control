@@ -185,7 +185,7 @@ not-allowed`, `409 shelf-full`, `411 length`, `413 too-big` or
 ## org.niro.island.Devices1
 
 The Niro boards (ESP32-S3) paired with this user's Niro, and the pairing code. See [device-protocol.md](device-protocol.md).
-The island has no page for them any more: its Niro Devices page is the phones' (`Phone1`).
+The island's Niro Devices page is the phones' (`Phone1`); below them each board has a card with its settings (`SetConfig`, `SetScreen`, `SetKind`, `SetWake`).
 The daemon listens for devices (a TCP port it picks, announced as `_niro-device._tcp` through Avahi) only while a
 device is paired or a code is open, and only takes connections from the local network. Every method answers GNOME
 Shell only.
@@ -197,6 +197,7 @@ Shell only.
 | `Answer(b allow)` | | The user's answer to a device that asks to pair (`Request`). Unanswered for a minute, it is refused. `InvalidArgs` when no device waits. |
 | `Rename(s device_id, s name)` | | A name is 1 to 64 characters without control characters. `InvalidArgs` when the name is not acceptable or no such device is paired. |
 | `SetConfig(s device_id, u volume, u brightness, s language)` | | Volume 0 to 100 (0 is mute), brightness 5 to 100, language codes like `id,en` or empty for this computer's. Kept, and sent to the device at once and each time it connects. `InvalidArgs` out of range or for no such device. |
+| `SetScreen(s device_id, u turn, u dim_after_s, u dim_to, u page_s)` | | How its screen behaves: the picture's quarter turns clockwise (0 to 3), the seconds without news or a button until it dims, the percentage of the brightness left then (5 to 100), and the seconds until a page gives way to Home (both up to 3600; 0 is never). Kept and sent as `SetConfig` is; `screen` in the `Devices` property. Needs firmware 0.5.0. `InvalidArgs` out of range or for no such device. |
 | `Button(s device_id, u id, s action)` | signal | A button on a device (0 UP, 1 BOOT, 2 DOWN; UP is for talking and is not sent) was `press`ed or held (`long`) with nothing on its screen. The island plays or skips music, or starts the focus timer. |
 | `SetWake(s device_id, b on)` | | Turns waiting for the keyword "Momo Niro" on or off for a device (on by default). On, the device sends its microphone to this computer, which cuts it into utterances, turns the short ones into words and acts only on one that holds the keyword; nothing is kept. `InvalidArgs` for no such device. The `Devices` property has `wake`. |
 | `SetQuiet(b quiet)` | | Do Not Disturb: every device's slime sleeps (and wakes at the end), and notifications that are not urgent are not shown meanwhile. A device that connects meanwhile sleeps too. |

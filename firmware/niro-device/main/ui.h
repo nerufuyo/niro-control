@@ -32,6 +32,10 @@ void ui_next_page(void);
 void ui_status(int rssi, uint8_t battery, bool charging, bool wake);
 /** How bright the user wants the screen, 0 to 100. It dims by itself when nothing happens, and when the chip runs warm. */
 void ui_brightness(int percent);
+/** When nothing happens: after `after_s` seconds `percent` of the brightness is left, and after `home_s` a page gives way to home. 0 seconds is never. */
+void ui_idle(int after_s, int percent, int home_s);
+/** Turns the picture, 0 to 3 quarters clockwise. */
+void ui_turn(int turn);
 /** How warm the chip runs, and what is done about it (heat.h). */
 heat_t ui_heat(void);
 /** How loud the microphone hears the room, 0..1. */

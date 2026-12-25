@@ -81,7 +81,7 @@ function run(command) {
 
 /** A switch tile: an icon, a title and a line of detail, lit while on. A click switches it; `onMore` (Wi-Fi, Bluetooth) adds an
  * arrow in its corner, a button of its own, that opens the list. Returns the actor with `set(on, detail)` and `button`. */
-function tile(iconName, title, onClick, onMore = null) {
+export function tile(iconName, title, onClick, onMore = null) {
     const root = new St.Widget({layout_manager: new Clutter.BinLayout(), x_expand: true, y_expand: true});
     const button = new St.Button({style_class: 'island-pill island-pill-small island-ctl-tile', can_focus: true, x_expand: true,
         y_expand: true, accessible_name: title});

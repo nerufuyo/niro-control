@@ -17,8 +17,7 @@
 #include "hw.h"
 #include "screen.h"
 
-#define PAGE_STAYS_MS 30000
-#define DIM_AFTER_MS 120000
+#define CALM_AFTER_MS 120000
 #define REST_US (5 * 60 * 1000000LL)
 #define DANGER_READS 10  // one a second
 
@@ -39,6 +38,7 @@ static volatile bool poked;
 static volatile heat_t heat;
 static int64_t active_at;       // when something last happened
 static int wanted = 80;         // the brightness the user set
+static int dim_after_s = 120, dim_to = 40, page_s = 30;  // see ui_idle
 
 static int64_t now_ms(void) { return esp_timer_get_time() / 1000; }
 static void take(void) { xSemaphoreTake(lock, portMAX_DELAY); }
@@ -116,7 +116,7 @@ static int frame_gap(int64_t idle) {
     if (slide_at) return 0;
     if (heat >= HEAT_HOT) return 1000;
     if (heat == HEAT_WARM || face_get() == FACE_SLEEPY) return 125;
-    if (idle > DIM_AFTER_MS) return 100;
+    if (idle > CALM_AFTER_MS) return 100;
     return face_get() == FACE_IDLE ? 50 : 33;
 }
 
@@ -124,7 +124,7 @@ static int frame_gap(int64_t idle) {
 static void dim(int64_t idle) {
     static float now = 100.f;
     static int set = -1;
-    float part = face_get() == FACE_SLEEPY ? .15f : idle > DIM_AFTER_MS ? .4f : 1.f;
+    float part = face_get() == FACE_SLEEPY ? .15f : dim_after_s && idle / 1000 >= dim_after_s ? dim_to / 100.f : 1.f;
     if (heat && part > (heat == HEAT_WARM ? .5f : .15f)) part = heat == HEAT_WARM ? .5f : .15f;
     float to = wanted * part;
     if (wanted > 0 && to < 4.f) to = 4.f;
@@ -147,7 +147,7 @@ static void task(void *arg) {
         screen.level += (heard - screen.level) * .3f;
         face_step((int)(now - stepped));
         stepped = now;
-        if (screen.view == VIEW_PAGES && screen.page != PAGE_HOME && !slide_at && now - page_at > PAGE_STAYS_MS) go(PAGE_HOME, 0, true);
+        if (screen.view == VIEW_PAGES && screen.page != PAGE_HOME && !slide_at && page_s && (now - page_at) / 1000 >= page_s) go(PAGE_HOME, 0, true);
         dim(idle);
         // A screen of words is drawn when it changes, and twice a second for its clocks.
         if (changed || slide_at || now - drawn >= (screen_moves(&screen) ? frame_gap(idle) : 500)) {
@@ -306,4 +306,17 @@ void ui_speed(int *ms, int *fps) {
 }
 
 void ui_brightness(int percent) { wanted = percent < 0 ? 0 : percent > 100 ? 100 : percent; }
+
+void ui_idle(int after_s, int percent, int home_s) {
+    dim_after_s = after_s;
+    dim_to = percent;
+    page_s = home_s;
+}
+
+void ui_turn(int turn) {
+    take();  // no frame is on its way
+    gfx_turn(turn);
+    give();
+}
+
 heat_t ui_heat(void) { return heat; }

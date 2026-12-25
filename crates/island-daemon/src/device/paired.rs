@@ -33,6 +33,28 @@ pub struct Paired {
     /// Whether it waits for the keyword "Momo Niro" (its microphone is sent to this computer meanwhile). On by default.
     #[serde(default = "default_wake")]
     pub wake: bool,
+    #[serde(default)]
+    pub screen: Screen,
+}
+
+/// How a device's screen behaves. It starts as the firmware does by itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Screen {
+    /// How the picture is turned: 0 to 3 quarters clockwise.
+    pub turn: u8,
+    /// Seconds without news or a button until it dims; 0 is never.
+    pub dim_after_s: u16,
+    /// What is then left of the brightness, in percent.
+    pub dim_to: u8,
+    /// Seconds until a page gives way to Home; 0 is never.
+    pub page_s: u16,
+}
+
+impl Default for Screen {
+    fn default() -> Self {
+        Self { turn: 3, dim_after_s: 120, dim_to: 40, page_s: 30 }
+    }
 }
 
 fn default_wake() -> bool {
@@ -94,6 +116,7 @@ impl PairedDevices {
             brightness: default_brightness(),
             wake: true,
             language: String::new(),
+            screen: Screen::default(),
         });
         key
     }
@@ -153,6 +176,15 @@ impl PairedDevices {
         true
     }
 
+    /// Sets how a device's screen behaves; true when it was paired.
+    pub fn set_screen(&mut self, device_id: &str, screen: Screen) -> bool {
+        let Some(device) = self.devices.iter_mut().find(|device| device.device_id == device_id) else {
+            return false;
+        };
+        device.screen = screen;
+        true
+    }
+
     /// Turns waiting for the keyword on or off; true when the device was paired.
     pub fn set_wake(&mut self, device_id: &str, on: bool) -> bool {
         let Some(device) = self.devices.iter_mut().find(|device| device.device_id == device_id) else {
@@ -208,6 +240,10 @@ mod tests {
         assert!(devices.set_config("a", 30, 50, "id"));
         assert_eq!(devices.find("a").unwrap().volume, 30);
         assert!(!devices.set_config("b", 1, 1, ""));
+        assert_eq!(devices.find("a").unwrap().screen, Screen { turn: 3, dim_after_s: 120, dim_to: 40, page_s: 30 });
+        let upright = Screen { turn: 0, ..Screen::default() };
+        assert!(devices.set_screen("a", upright) && !devices.set_screen("b", upright));
+        assert_eq!(devices.find("a").unwrap().screen, upright);
     }
 
     #[test]

@@ -33,10 +33,10 @@ the next page, like a move between virtual desktops (about 60 frames a second on
 | Now playing | title, artist and place in the song; **BOOT** pauses, **VOL−** goes to the next |
 | Device | Wi-Fi, power, temperature, version |
 
-Home comes back after 30 seconds. All of it comes from the paired computer (`info` in the protocol). A notification, an answer or the code
+Home comes back after 30 seconds, or as the user set it. All of it comes from the paired computer (`info` in the protocol). A notification, an answer or the code
 takes the whole screen until it is dealt with. Holding **VOL+** asks a question.
 
-The screen dims after two minutes without news or a button, and the device slows down, dims and at last switches itself off when it runs
+The screen dims after two minutes without news or a button (that, and which way up it is, is set in Island: Controls, Phones, **Settings** on the board's card), and the device slows down, dims and at last switches itself off when it runs
 hot: see "Heat" in [the board](../../docs/device-hardware.md).
 
 `main/screen.c` draws every one of them from a plain description and runs on the PC too, so a change is looked at and tested there first:
@@ -60,8 +60,7 @@ cd firmware/niro-device
 idf.py set-target esp32s3 && idf.py build
 ```
 
-The display's orientation and colours are not known for this board; `idf.py menuconfig` → *Niro Device* sets them (the colours
-inverted, the axes mirrored or swapped, an offset).
+`idf.py menuconfig` → *Niro Device* has what is fixed when it is built: the display's inverted colours, the battery, the microphone's gain.
 
 ## Updating over Wi-Fi
 

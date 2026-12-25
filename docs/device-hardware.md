@@ -39,7 +39,7 @@ seen in the firmware.
 The display:
 
 - ST7789 on **SPI2**, SPI mode 3, 80 MHz, 16 bit per pixel, **240 × 240** (a 115 200 byte frame buffer).
-- The colours are inverted; the orientation and the offset are in `sdkconfig.defaults`.
+- The colours are inverted. The picture can be turned (`gfx_turn` in `main/gfx.c`); a quarter to the left until the user says otherwise.
 
 ## What is not settled
 

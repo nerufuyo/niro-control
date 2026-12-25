@@ -127,6 +127,8 @@ pub enum ToDevice {
         language: String,
         /// Whether to wait for "Momo Niro" and send the microphone for it.
         wake: bool,
+        #[serde(flatten)]
+        screen: super::paired::Screen,
     },
     #[serde(rename = "pong")]
     Pong,

@@ -20,10 +20,6 @@ CONFIG_ESP_CONSOLE_UART_BAUDRATE=115200
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=16384
 # New firmware that crashes, or does not connect, gives way to the one before it.
 CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
-# The picture is turned a quarter to the left (counterclockwise); the ST7789 has 320 rows and the panel shows 240, so it starts 80 in.
-CONFIG_NIRO_LCD_SWAP_XY=y
-CONFIG_NIRO_LCD_MIRROR_Y=y
-CONFIG_NIRO_LCD_GAP_X=80
 # Drawing is plain arithmetic: at 160 MHz and unoptimised a frame took 66 ms, which is 10 a second.
 CONFIG_COMPILER_OPTIMIZATION_PERF=y
 CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
