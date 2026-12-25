@@ -1181,7 +1181,7 @@ dependencies = [
 
 [[package]]
 name = "island-core"
-version = "1.21.0"
+version = "1.22.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1189,7 +1189,7 @@ dependencies = [
 
 [[package]]
 name = "island-daemon"
-version = "1.21.0"
+version = "1.22.0"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -1223,7 +1223,7 @@ dependencies = [
 
 [[package]]
 name = "island-shelf"
-version = "1.21.0"
+version = "1.22.0"
 dependencies = [
  "env_logger",
  "gdk4-x11",
@@ -1236,7 +1236,7 @@ dependencies = [
 
 [[package]]
 name = "island-whisper"
-version = "1.21.0"
+version = "1.22.0"
 dependencies = [
  "island-core",
  "libc",
@@ -1395,7 +1395,7 @@ dependencies = [
 
 [[package]]
 name = "niro-flow"
-version = "1.21.0"
+version = "1.22.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1403,7 +1403,7 @@ dependencies = [
 
 [[package]]
 name = "niro-phone"
-version = "1.21.0"
+version = "1.22.0"
 dependencies = [
  "anyhow",
  "dirs",
@@ -1424,7 +1424,7 @@ dependencies = [
 
 [[package]]
 name = "niro-relay"
-version = "1.21.0"
+version = "1.22.0"
 dependencies = [
  "getrandom 0.2.17",
  "hmac",

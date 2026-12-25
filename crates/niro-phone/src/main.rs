@@ -116,7 +116,7 @@ async fn main() -> Result<()> {
             systemctl(&["restart", SCREEN_UNIT])?;
             let room = Screen::room(&Identity::load_or_create(&dir)?.fingerprint);
             println!("This screen's remote desktop (port {port}) waits at {}.", relay.address);
-            println!("Phones show it the next time they link here: Screen, beside this computer in the Niro app.");
+            println!("Phones show it the next time they link here: Screen, beside this computer in the Niro Control app.");
             println!("From another computer, with niro-relay there (any system):");
             println!("  NIRO_RELAY={} NIRO_RELAY_TOKEN={} niro-relay open {room} 127.0.0.1:13389", relay.address, relay.token);
             println!("then point its remote desktop client at 127.0.0.1:13389.");
@@ -138,7 +138,7 @@ async fn main() -> Result<()> {
         }
         ["forget", ref phone @ ..] => {
             pick(&dir, phone)?.forget(&dir)?;
-            eprintln!("Forgotten. Remove this computer in the Niro phone app too.");
+            eprintln!("Forgotten. Remove this computer in the Niro Control app too.");
             Ok(())
         }
         _ => bail!(USAGE),
@@ -196,7 +196,7 @@ async fn pair_phone(dir: &std::path::Path, json: bool, owner: bool) -> Result<()
         line(&mut tokio::io::stdout(), &json!({"url": url, "rows": qr_rows(&url)?, "code": code})).await?;
     } else {
         print_qr(&url)?;
-        eprintln!("Install the Niro phone app on the phone (Niro-phone.apk, where the release has it, or built from android/),");
+        eprintln!("Install the Niro Control app on the phone (Niro-Control.apk, where the release has it, or built from android/),");
         eprintln!("then scan this code with its camera. Tap Pair only if the phone shows {code}:\n{url}\n\nWaiting for the phone…");
     }
     let deadline = Instant::now() + PAIR_WINDOW;
