@@ -41,6 +41,8 @@ ON="$(phone a "Redmi 12" true "$WELL")"; OFF="$(phone b "POCO X8 Pro" false null
 inject "[]" false; sleep 2; echo "CASE_NONE $(mood)"; shot mascot-curious
 ev "$PAGE._code={rows:Array(49).fill(\"10\".repeat(24)+\"1\"),code:\"123456\"}; 1" >/dev/null
 inject "[]" true; sleep 2; echo "CASE_CODE $(mood)"; shot mascot-listening
+# How far the code, or what to do with it, goes past what shows (px): half a code cannot be scanned.
+echo "CODE_CUT $(ev "(() => { const p=$PAGE, end=a=>a.get_transformed_position()[1]+a.get_transformed_size()[1], list=p._list.get_parent(); return Math.max(0, Math.round(Math.max(end(p._codeView)-end(p), end(p._list.get_first_child())-end(list)))) + (p._codeView.mapped ? 0 : 999); })()")"
 inject "[$ON]" false; sleep 1.2; echo "CASE_PAIRED $(mood)"; shot mascot-love
 sleep 5; echo "CASE_CALM $(mood)"
 inject "[$(phone a "Redmi 12" false null)]" false; sleep 2; echo "CASE_AWAY $(mood)"; shot mascot-sad
@@ -58,7 +60,7 @@ ev "$C.collapse(); 1" >/dev/null; sleep 4
 A=$(stat); sleep 12; B=$(stat)
 echo "CLOSED $A $B"
 echo "ERRORS $(grep -c -E "JS ERROR|Gjs-CRITICAL|TypeError|ReferenceError" '"$LOG"')"
-kill $SP 2>/dev/null' 2>&1 | grep -E "^(OFF_|CASE_|CARDS|CALM|CLOSED|ERRORS)" > "$LOG.out"
+kill $SP 2>/dev/null' 2>&1 | grep -E "^(OFF_|CASE_|CODE_CUT|CARDS|CALM|CLOSED|ERRORS)" > "$LOG.out"
 
 get() { grep "^$1 " "$LOG.out" | head -1 | cut -d" " -f2-; }
 check "off by default: the page is hidden" "$(get OFF_HIDDEN)" "true"
@@ -66,6 +68,7 @@ check "off by default: not one frame is drawn" "$(get OFF_LATER | cut -d, -f1)" 
 check "off by default: no driver wake-up in 10 s" "$(get OFF_LATER | cut -d, -f2)" "$(get OFF_FIRST | cut -d, -f2)"
 check "no phone: curious" "$(get CASE_NONE)" "curious"
 check "a code is open: listening" "$(get CASE_CODE)" "listening"
+check "a code is open: all of it shows, with what to do" "$(get CODE_CUT)" "0"
 check "a phone was just paired: love" "$(get CASE_PAIRED)" "love"
 check "then calm" "$(get CASE_CALM)" "idle"
 check "every phone away: sad" "$(get CASE_AWAY)" "sad"

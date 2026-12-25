@@ -22,10 +22,10 @@ import {Page} from './page.js';
 
 /** Niro's size beside the list, in CSS pixels. */
 const SLIME_SIZE = 108;
-/** As tall as the other tall pages: its list scrolls, the pairing code included. */
+/** As tall as the other tall pages: its list scrolls, the pairing code beside it never does. */
 const NIRO_HEIGHT = 176;
-/** The code's most: three pixels a module at 100%. */
-const CODE_HEIGHT = 172;
+/** The code's most: the page without its 6 px above, three pixels a module at 100%. */
+const CODE_HEIGHT = NIRO_HEIGHT - 6;
 /** A phone's newest notifications on its card; the rest are on the Notifications page. */
 const NOTES_SHOWN = 1;
 
@@ -74,7 +74,12 @@ class NiroDevicePage extends Page {
         scroll.set_child(this._list);
         column.add_child(scroll);
         const row = new St.BoxLayout({style_class: 'island-nd-row-of', x_expand: true, y_expand: true});
-        row.add_child(new St.Bin({style_class: 'island-nd-slime', child: this._slime, y_align: Clutter.ActorAlign.END}));
+        this._corner = new St.Bin({style_class: 'island-nd-slime', child: this._slime, y_align: Clutter.ActorAlign.END});
+        row.add_child(this._corner);
+        // The code takes Niro's place beside the list, whole: in the list it was taller than what shows, and half a code cannot be scanned.
+        this._codeView = new PhoneCode({height: CODE_HEIGHT, accessibleName: 'Code to pair a phone'});
+        this._codeView.hide();
+        row.add_child(this._codeView);
         row.add_child(column);
         this.add_child(row);
 
@@ -199,6 +204,10 @@ class NiroDevicePage extends Page {
 
         this._action.label = pairing ? 'Cancel' : 'Add my phone';
         this._guest.visible = !pairing;
+        this._codeView.visible = Boolean(this._code);
+        this._corner.visible = !this._code;
+        if (this._code)
+            this._codeView.rows = this._code.rows;
         this._list.destroy_all_children();
         if (pairing)
             this._list.add_child(this._codeCard());
@@ -246,7 +255,7 @@ class NiroDevicePage extends Page {
         return words;
     }
 
-    /** The code to scan, and what to do with it. */
+    /** What to do with the code beside it. */
     _codeCard() {
         const card = new St.BoxLayout({style_class: 'island-nd-card island-nd-pair'});
         if (!this._code) {
@@ -254,9 +263,6 @@ class NiroDevicePage extends Page {
             card.add_child(this._line('A code is open, but it is not shown here. Cancel, then add again.'));
             return card;
         }
-        const code = new PhoneCode({height: CODE_HEIGHT, accessibleName: 'Code to pair a phone'});
-        code.rows = this._code.rows;
-        card.add_child(code);
         const steps = new St.BoxLayout({...VERTICAL, style_class: 'island-nd-steps', x_expand: true, y_align: Clutter.ActorAlign.CENTER});
         for (const step of ['Same Wi-Fi as this computer, with the Niro Control app installed', 'Scan the code with the camera',
             this._owner ? 'Your own phone: it gets this computer’s screen, servers and clipboard'
