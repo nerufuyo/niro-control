@@ -9,6 +9,11 @@ export default class DockExtension extends Extension {
     this._dockManager.enable(this.getSettings());
   }
 
+  /** Called by the island: how far down it reaches, in pixels. */
+  leaveRoom(tall: number): void {
+    this._dockManager?.leaveRoom(tall);
+  }
+
   disable(): void {
     if (this._dockManager) {
       this._dockManager.disable();

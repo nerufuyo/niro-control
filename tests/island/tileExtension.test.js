@@ -5,11 +5,13 @@ import {registerHooks} from 'node:module';
 
 const NOT_FOUND = 1;
 let loadError = null;
-const layoutManager = {_startingUp: false, connect: () => 1};
+const timers = [];
+const area = {x: 0, y: 32, width: 1536, height: 832};
+const layoutManager = {_startingUp: false, connect: () => 1, getWorkAreaForMonitor: () => area};
 globalThis.__fake = {
     Meta: {GrabOp: {}, WindowType: {NORMAL: 0}, KeyBindingFlags: {}},
     Shell: {ActionMode: {}},
-    GLib: {PRIORITY_DEFAULT: 0, timeout_add: () => 1, build_filenamev: p => p.join('/'), get_user_config_dir: () => '/fake'},
+    GLib: {PRIORITY_DEFAULT: 0, timeout_add: (_p, _ms, run) => timers.push(run), build_filenamev: p => p.join('/'), get_user_config_dir: () => '/fake'},
     Gio: {IOErrorEnum: {NOT_FOUND}, File: {new_for_path: () => ({load_contents() { throw loadError; }})}},
     main: {layoutManager, wm: {addKeybinding() {}}},
 };
@@ -62,4 +64,34 @@ test('loading a stored file: only "not found" is empty', () => {
     assert.equal(load('tile-groups.json'), null);
     loadError = Object.assign(new Error('permission denied'), {matches: () => false});
     assert.throws(() => load('tile-groups.json'), /permission denied/);
+});
+
+test('a window that gets no smaller than its minimum ends on the screen; one that is only slow keeps its tile', () => {
+    const r = {x: 772, y: 40, width: 756, height: 816};  // the right half of a laptop's screen
+    const app = least => ({frame: {...area}, get_monitor: () => 0, get_compositor_private: () => ({}), get_frame_rect() { return this.frame; },
+        move_resize_frame(_user, x, y, width, height) { this.frame = {x, y, width: Math.max(width, least), height}; },
+        move_frame(_user, x, y) { this.frame = {...this.frame, x, y}; }});
+    const tile = Object.assign(new Tile(), {_settings: settings, _placed: new Map(), _from: new Map(), _glides: new Map(), _glide() {}});
+    const look = () => timers.splice(0).forEach(run => run());
+
+    const discord = app(940);
+    tile._place(discord, r);
+    look();
+    look();
+    assert.deepEqual([discord.frame.x, discord.frame.width], [area.width - 940, 940]);
+    tile._place(discord, r);                            // the next time round it is asked there at once, not back to the corner first
+    assert.equal(discord.frame.x, area.width - 940);
+
+    const slow = app(940);
+    tile._place(slow, r);
+    look();                                             // still as big as before ...
+    slow.frame = {...r};                                // ... and then it answers
+    look();
+    assert.deepEqual([slow.frame.x, tile._placed.get(slow).least], [r.x, undefined]);
+});
+
+test('a window the person snapped to half the screen afterwards stays there', () => {
+    const half = {window_type: 0, maximized_horizontally: false, maximized_vertically: true, resizeable: true, get_transient_for: () => null, is_on_all_workspaces: () => false};
+    const eligible = placed => Object.assign(new Tile(), {_settings: {get_strv: () => []}, _placed: new Map(placed), _floating: new Set(), _rules: [], _engineActions: () => ({}), _classes: () => []})._eligible(half);
+    assert.deepEqual([eligible([]), eligible([[half, {}]])], [true, false]);
 });

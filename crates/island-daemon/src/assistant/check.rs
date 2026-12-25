@@ -299,7 +299,7 @@ const SHAPES: &[(&str, &str, Rest)] = &[
     ("systemctl", "list-units", Rest::Names(SYSTEMCTL)),
     ("systemctl", "list-unit-files", Rest::Names(SYSTEMCTL)),
     ("systemctl", "list-timers", Rest::Names(SYSTEMCTL)),
-    ("systemctl", "show", Rest::Names(SYSTEMCTL)),
+    // Never `show`: it prints a unit's environment, where API keys are kept.
     // No verb in it, so a word after it would be one: `systemctl --failed stop x` stops x.
     ("systemctl", "--failed", Rest::Options(SYSTEMCTL)),
     ("nmcli", "", Rest::None),
@@ -586,6 +586,18 @@ pub fn parse(command: &str) -> Result<Vec<String>, String> {
     if program == "ps" && args.iter().any(|arg| arg.contains("environ")) {
         return Err("ps may not show environments".into());
     }
+    if program == "gsettings" && args.iter().any(|arg| arg.contains("password")) {
+        return Err("gsettings may not show passwords".into());
+    }
+    // These print every field of an entry, its program's whole command line among them.
+    let line = words.join("=");
+    if program == "journalctl"
+        && ["verbose", "export", "json"].iter().any(|all| {
+            line.contains(&format!("=-o={all}")) || line.contains(&format!("=--output={all}"))
+        })
+    {
+        return Err("journalctl may not show every field (-o verbose, export or json)".into());
+    }
     let shapes: Vec<_> = SHAPES.iter().filter(|(name, ..)| name == program).collect();
     if !shapes.is_empty() {
         let shown = || {
@@ -685,13 +697,26 @@ fn rest_fits(program: &str, args: &[String], rest: Rest) -> bool {
                     return false;
                 }
             }
-        } else if !((names && is_name(arg) && (program != "which" || !arg.contains('/')))
+        } else if !((names
+            && is_name(arg)
+            && (program != "which" || !arg.contains('/'))
+            && (program != "npm" || in_npm_registry(arg)))
             || (paths && is_path(arg)))
         {
             return false;
         }
     }
     true
+}
+
+/// A package of the npm registry (`codex`, `@openai/codex@1`), never a repository or an address: `npm view` fetches
+/// those, and runs the scripts in them.
+fn in_npm_registry(word: &str) -> bool {
+    let name = match word.strip_prefix('@') {
+        Some(scoped) => scoped.split_once('/').filter(|(scope, _)| !scope.contains('@')).map(|(_, name)| name),
+        None => Some(word),
+    };
+    name.is_some_and(|name| !name.contains(['/', ':']))
 }
 
 /// A folder or file by its path, from home (`~`, `~/Videos`) or the root, never going up a folder.
@@ -969,6 +994,7 @@ mod tests {
             "journalctl --user -u island-daemon -n 30",
             "journalctl -k -g iwlwifi -n 40",
             "journalctl --unit=user@1000.service -n 10",
+            "journalctl -u json-exporter -g json -o cat -n 10",
             "sensors",
             "lsblk -f",
             "lsblk -o NAME,SIZE,MOUNTPOINT",
@@ -1010,6 +1036,13 @@ mod tests {
             "rm --version x",
             "snap find x && reboot",
             "npm install -g x",
+            // Not the registry's: npm fetches these, and runs the scripts in them.
+            "npm view someone/tool",
+            "npm view x@someone/tool",
+            "npm view @a@someone/tool",
+            "npm view https://github.com/someone/tool",
+            "npm view git+https://example.com/x.git",
+            "npm view https://example.com/pkg.tgz",
             "systemctl stop gdm",
             // systemctl takes its verb from anywhere on the line.
             "systemctl --failed stop NetworkManager",
@@ -1074,6 +1107,11 @@ mod tests {
             "ps aux; reboot",
             "ps -eo pid,environ",
             "ps axo pid,environ",
+            "gsettings get org.gnome.system.proxy.http authentication-password",
+            "systemctl show --user island-daemon",
+            "journalctl -o verbose -n 5",
+            "journalctl -n 5 --output export",
+            "journalctl -o cat --output=json-pretty",
             "ping 1.1.1.1",
             "ping -c 3 1.1.1.1 -i 0.001",
             "systemctl restart NetworkManager",
@@ -1114,10 +1152,11 @@ mod tests {
 
     #[tokio::test]
     async fn ps_names_programs_without_their_arguments() {
-        let mut child = std::process::Command::new("sleep").arg("4711").spawn().unwrap();
+        // (two decimals: no process number or size in the list can look like it)
+        let mut child = std::process::Command::new("sleep").arg("4711.25").spawn().unwrap();
         for command in ["ps aux", "ps -ef", "ps -eo pid,args"] {
             let told = run(command).await;
-            assert!(told.contains("(exit 0)") && !told.contains("4711"), "{command}: {told}");
+            assert!(told.contains("(exit 0)") && !told.contains("4711.25"), "{command}: {told}");
         }
         child.kill().unwrap();
         child.wait().unwrap();

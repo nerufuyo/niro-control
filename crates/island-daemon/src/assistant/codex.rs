@@ -816,6 +816,14 @@ mod tests {
     use super::*;
 
     #[test]
+    fn it_gets_no_shell_files_or_screen_of_its_own() {
+        let (_, features) = CONFIG.split_once("\n[features]\n").unwrap();
+        for tool in ["shell_tool", "unified_exec", "unified_exec_tty", "apply_patch_freeform", "view_image", "computer_use", "browser_use", "apps", "plugins", "hooks"] {
+            assert!(features.lines().any(|line| line == format!("{tool} = false")), "{tool}");
+        }
+    }
+
+    #[test]
     fn makes_the_schema_strict() {
         let strict: Value = serde_json::from_str(&strict(SCHEMA).unwrap()).unwrap();
         assert_eq!(strict["additionalProperties"], false);

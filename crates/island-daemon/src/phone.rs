@@ -66,6 +66,9 @@ struct Phone {
     watching: bool,
 }
 
+/// The longest niro-phone may take to read a message.
+const STUCK: Duration = Duration::from_secs(60);
+
 static STATE: Mutex<State> = Mutex::new(State { phones: Vec::new(), pairing: false, servers: Vec::new() });
 static INTERFACE: OnceLock<InterfaceRef<PhoneService>> = OnceLock::new();
 /// The way to each phone's link, by id. Taken out, the link ends.
@@ -82,11 +85,10 @@ static FROM_PHONE: Mutex<(String, String)> = Mutex::new((String::new(), String::
 
 /// Text copied on this computer (and kept by the clipboard history): to the owner's phones but the one it came from.
 pub fn copied(text: &str) {
-    let owners = owners();
     let (from, clip) = &*FROM_PHONE.lock().unwrap();
-    for (id, link) in LINKS.lock().unwrap().iter() {
-        if owners.contains(id) && (clip != text || from != id) {
-            let _ = link.send(json!({"t": "clip", "text": text, "ts": now_ms()}));
+    for id in owners() {
+        if clip != text || *from != id {
+            tell(&id, json!({"t": "clip", "text": text, "ts": now_ms()}));
         }
     }
 }
@@ -100,9 +102,11 @@ pub fn meeting(mut state: Value) {
     *MEETING.lock().unwrap() = state;
 }
 
-/// To a phone; false if none has that id.
+/// To a phone; false if none with that id is connected. Nothing is kept for one out of reach: niro-phone would read
+/// it only once it links, a copy from hours ago then, and an unread pipe fills up.
 fn tell(id: &str, msg: Value) -> bool {
-    LINKS.lock().unwrap().iter().any(|(i, link)| i == id && link.send(msg.clone()).is_ok())
+    let connected = STATE.lock().unwrap().phones.iter().any(|p| p.id == id && p.connected);
+    connected && LINKS.lock().unwrap().iter().any(|(i, link)| i == id && link.send(msg.clone()).is_ok())
 }
 
 fn owners() -> Vec<String> {
@@ -164,7 +168,7 @@ impl PhoneService {
         if !msg.is_object() || !msg["t"].is_string() {
             return Err(fdo::Error::InvalidArgs("a JSON object with \"t\"".into()));
         }
-        if tell(phone, msg) { Ok(()) } else { Err(no_phone()) }
+        if tell(phone, msg) { Ok(()) } else { Err(fdo::Error::InvalidArgs("no such phone is connected".into())) }
     }
 
     /// What a phone shows now, newest first: `[{app, title, text, when}]`. GNOME Shell only.
@@ -435,13 +439,16 @@ async fn link(id: String, session: Connection, mut to_phone: UnboundedReceiver<V
                     msg
                 }
             };
-            if stdin.write_all(format!("{msg}\n").as_bytes()).await.is_err() {
+            // Not taken for this long: its phone went without a word, and it is stuck. Started again.
+            let line = format!("{msg}\n");
+            if !matches!(tokio::time::timeout(STUCK, stdin.write_all(line.as_bytes())).await, Ok(Ok(()))) {
                 break;
             }
         }
         let _ = child.kill().await;
         info!("phone: niro-phone ended");
         gone(&id, &mut notes).await;
+        while to_phone.try_recv().is_ok() {} // meant for the link that ended
         if !to_phone.is_closed() {
             tokio::time::sleep(Duration::from_secs(10)).await;
         }
@@ -630,6 +637,8 @@ impl Notes {
         }
         if msg["quiet"] == true {
             hints.insert("suppress-sound", Variant::from(true));
+            // Low: in the list, with no banner.
+            hints.insert("urgency", Variant::from(0u8));
         }
         let replaces = self.shown.get(key).map_or(0, |(id, _)| *id);
         let app = msg["app"].as_str().unwrap_or("Phone");
@@ -697,7 +706,8 @@ mod tests {
         let ((a, mut to_a), (b, mut to_b), (c, mut to_c)) = (unbounded_channel(), unbounded_channel(), unbounded_channel());
         *LINKS.lock().unwrap() = vec![("a".into(), a), ("b".into(), b), ("c".into(), c)];
         // a and b are the owner's, c a guest's.
-        change(|s| s.phones = ["a", "b", "c"].map(|id| Phone { id: id.into(), owner: id != "c", watching: true, ..Default::default() }).into()).await;
+        let phones = ["a", "b", "c"].map(|id| Phone { id: id.into(), owner: id != "c", connected: true, watching: true, ..Default::default() });
+        change(|s| s.phones = phones.into()).await;
 
         // Copied on one phone, it goes to the other, not back; the guest gets none of it, nor the servers.
         *FROM_PHONE.lock().unwrap() = ("a".into(), "from a".into());
@@ -719,13 +729,17 @@ mod tests {
 
         let (_tx, events) = unbounded_channel();
         let mut notes = Notes { proxy: None, shown: HashMap::new(), icons: HashMap::new(), events };
+        // Out of reach, a phone is told nothing, nor later: its next link starts with what a hello brings.
+        handle("b", &mut notes, json!({"t": "niro-disconnected"})).await;
+        copied("while b is away");
+        assert_eq!(to_a.try_recv().unwrap()["text"], "while b is away");
         handle("b", &mut notes, json!({"t": "hello", "name": "POCO", "android": "16"})).await;
         handle("b", &mut notes, json!({"t": "phone-status", "battery": 80, "ram": [2, 8], "watch": {"name": "Band", "connected": true}})).await;
         assert_eq!(to_b.try_recv().unwrap()["t"], "notif-filter");
         assert!(to_a.try_recv().is_err());
         let state = json!(*STATE.lock().unwrap());
-        assert_eq!(state["phones"][0]["connected"], false);
-        assert_eq!(state["phones"][1]["name"], "POCO");
+        assert_eq!(state["phones"][0]["name"], "");
+        assert_eq!((&state["phones"][1]["name"], &state["phones"][1]["connected"]), (&json!("POCO"), &json!(true)));
         assert_eq!(state["phones"][1]["status"]["ram"], json!([2, 8]));
         assert_eq!(state["phones"][1]["status"]["watch"]["name"], "Band");
 

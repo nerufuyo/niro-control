@@ -11,6 +11,7 @@ import {settingsSelect} from './components.js';
 import {assess, summary} from './health.js';
 import {page} from './pages.js';
 import {validateDependencies} from './profileLogic.js';
+import {MANUAL} from './profiles.js';
 import {EXTENSION_DIRS} from './store.js';
 
 const POSITIONS = ['Bottom', 'Left', 'Right', 'Top'];
@@ -87,7 +88,7 @@ export function homeData(model, staleParts: string[]) {
     const active = profiles.find(p => p.id === activeId) ?? null;
     const changes = active ? engine.modifications() : [];
     let differing = 0, total = 0;
-    for (const item of engine.items) {
+    for (const item of CATALOG.filter(i => !i.managed)) {
         const b = model.binding(item);
         if (!b) continue;
         total++;
@@ -140,7 +141,7 @@ export function aboutPage(model, ctx, profilesApi) {
     const widget = page(body);
     let version = 'development build';
     try { version = new TextDecoder().decode(GLib.file_get_contents('/usr/share/niro-control/VERSION')[1]).trim(); } catch (_e) { /* not installed */ }
-    const add = (g, title, subtitle, suffix) => { const r = new Adw.ActionRow({title, subtitle: GLib.markup_escape_text(subtitle, -1), subtitle_lines: 2}); if (suffix) r.add_suffix(suffix); g.add(r); return r; };
+    const add = (g, title, subtitle, suffix) => { const r = new Adw.ActionRow({title, subtitle: GLib.markup_escape_text(subtitle, -1), subtitle_lines: 0}); if (suffix) r.add_suffix(suffix); g.add(r); return r; };
     const button = (label, act, css = []) => { const b = new Gtk.Button({label, valign: Gtk.Align.CENTER, css_classes: css}); b.connect('clicked', act); return b; };
     let modeShown = () => {};
     const mode = settingsSelect({title: 'Detail', options: [{value: 'simple', label: 'Simple'}, {value: 'advanced', label: 'Advanced'}]},
@@ -176,7 +177,7 @@ export function aboutPage(model, ctx, profilesApi) {
             r.add_prefix(icon);
         }
         const info = d.notices.find(x => x.kind === 'info');
-        if (info) add(hg, 'Backup', info.text, button('Back up now', () => { try { model.engine.backup('Manual backup'); render(); ctx.toast('Backed up the settings'); } catch (e) { ctx.toast(e.message); } }))
+        if (info) add(hg, 'Backup', info.text, button('Back up now', () => { try { model.engine.backup(MANUAL); render(); ctx.toast('Backed up the settings'); } catch (e) { ctx.toast(e.message); } }))
             .add_prefix(new Gtk.Image({icon_name: 'dialog-information-symbolic', css_classes: ['dim-label']}));
         body.append(hg);
 

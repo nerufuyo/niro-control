@@ -9,7 +9,7 @@ if [ -z "${PART:-}" ]; then
   PART=any "$0" & A=$!; PART=wide "$0" & B=$!
   rc=0; wait $A || rc=1; wait $B || rc=1; exit $rc
 fi
-SIZE=2560x1440 WANTED=58; [ "$PART" = wide ] && SIZE=3840x1600 WANTED=54
+SIZE=2560x1440 WANTED=64; [ "$PART" = wide ] && SIZE=3840x1600 WANTED=60
 LAYOUTS=$(node -e 'import("./shell/tile/layouts.js").then(m => console.log(m.LAYOUT_IDS.filter(l => m.WIDE_IDS.includes(l) === (process.env.PART === "wide")).join(" ")))')
 export PART SIZE LAYOUTS
 # The test must not write the real ~/.local/share (Search's audit log, snips): run-staged.sh already isolates it, a direct run does here.

@@ -49,6 +49,7 @@ export function updates(model, ctx, stale = []) {
         const got = await update();
         busy = false;
         if (got) installed = got;
+        else if (got === false) problem = 'Not now: a system update waits for the next restart, and this would cancel it. Restart first';
         else problem = got === null ? 'It was not updated: cancelled, not allowed, or the repository could not be reached' : 'The repository does not have it yet. Try again in a while';
         sync();
         ctx.toast(got ? `Niro Control ${got} is installed` : problem, got ? () => ctx.logout() : undefined, 'Log out');

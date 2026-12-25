@@ -27,6 +27,8 @@ fi
 make test      # npm test, the Rust tests, and the phone app's tests and lint
 make rpm
 RPM=$(ls -t out/niro-control-"$VER"-*.rpm | head -1)
+# Signed before it is uploaded: the release's copy is the one people download and check.
+[ -z "${NIRO_GPG_KEY:-}" ] || rpmsign --addsign --define "_gpg_name $NIRO_GPG_KEY" "$RPM"
 FILES=("$RPM")
 if [ -n "${NIRO_KEYSTORE:-}" ]; then
     make apk

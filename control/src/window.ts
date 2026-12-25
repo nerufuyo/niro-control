@@ -80,7 +80,7 @@ export function buildWindow(app) {
     const ctx = {
         window,
         toast: (message, retry, label = 'Retry') => {
-            const t = Adw.Toast.new(message);
+            const t = Adw.Toast.new(GLib.markup_escape_text(message, -1));
             t.set_timeout(retry ? 8 : 4);
             if (retry) { t.set_button_label(label); t.connect('button-clicked', retry); }
             overlay.add_toast(t);
@@ -121,6 +121,7 @@ export function buildWindow(app) {
         try { model.history.quietly(() => model.binding(model.item('niro.preset')).write(name)); } finally { applying = false; }
     };
     for (const k of PRESET_KEYS) watch(`niro.${k}`, syncPreset);
+    syncPreset();   // a profile put to use while the panel was closed (from Search, a game, the command line) changes the values alone
     a11y.connect('changed::high-contrast', restyle); manager.connect('notify::high-contrast', restyle);
     manager.connect('notify::dark', restyle);
     restyle();
@@ -169,7 +170,7 @@ export function buildWindow(app) {
 
     // ---- the line over a tool or a search: back, its name, and what it is or how many it found
     const back = new Gtk.Button({icon_name: 'go-previous-symbolic', css_classes: ['niro-round'], valign: Gtk.Align.CENTER, tooltip_text: 'Back (Esc)'});
-    const title = new Gtk.Label({css_classes: ['niro-title'], accessible_role: Gtk.AccessibleRole.HEADING}), count = new Gtk.Label({css_classes: ['dim-label'], xalign: 0, hexpand: true, ellipsize: 3, valign: Gtk.Align.CENTER});
+    const title = new Gtk.Label({css_classes: ['niro-title'], accessible_role: Gtk.AccessibleRole.HEADING}), count = new Gtk.Label({css_classes: ['dim-label'], xalign: 0, hexpand: true, wrap: true, lines: 2, ellipsize: 3, valign: Gtk.Align.CENTER});
     const line = new Gtk.Box({spacing: 10, margin_start: 16, margin_end: 16, margin_top: 12, height_request: 28});
     [back, title, count].forEach(w => line.append(w));
     const lineClamp = new Adw.Clamp({child: line, maximum_size: 760, tightening_threshold: 760});

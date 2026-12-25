@@ -10,6 +10,7 @@
 // where it is (`LayoutManager._updateRegions`), so a bar slid off keeps none: an empty strut holds its place instead.
 
 import Clutter from 'gi://Clutter';
+import Shell from 'gi://Shell';
 import {isWayland} from './compat.js';
 import {dur} from './motion.js';
 
@@ -44,6 +45,7 @@ export class BarHider {
     _hide(animate) {
         const box = Main.layoutManager.panelBox;
         this._hidden = true;
+        Main.uiGroup.add_style_class_name('niro-bar-away');
         // The room is the empty strut's now; the bar still goes away with a full-screen window as before.
         Main.layoutManager.untrackChrome(box);
         Main.layoutManager.trackChrome(box, {affectsStruts: false, trackFullscreen: true});
@@ -62,7 +64,7 @@ export class BarHider {
                 this._placeRoom();
             }
         });
-        this._slide(-box.height, animate, Clutter.AnimationMode.EASE_IN_QUAD);
+        this._slide(-box.height, animate, Clutter.AnimationMode.EASE_IN_QUAD, () => this._away(this._hidden));   // (a slide cut short by the way back ends here too)
     }
 
     /** Across the top of the main display, as tall as the bar.
@@ -78,6 +80,7 @@ export class BarHider {
     _show(animate) {
         const box = Main.layoutManager.panelBox;
         this._hidden = false;
+        Main.uiGroup.remove_style_class_name('niro-bar-away');
         Main.layoutManager.disconnect(this._monitorsId);
         const room = this._room;
         this._room = null;
@@ -88,10 +91,18 @@ export class BarHider {
         Main.layoutManager.untrackChrome(box);
         Main.layoutManager.trackChrome(box, {affectsStruts: true, trackFullscreen: true});
         // The room stays until the bar is back: gone at once, windows grew to the top and shrank again.
+        this._away(false);
         this._slide(0, animate, Clutter.AnimationMode.EASE_OUT_QUAD, () => {
             Main.layoutManager.removeChrome(room);
             room.destroy();
         });
+    }
+
+    /** Off its display it may stand on the one above: neither seen nor pressed there. */
+    _away(away) {
+        const box = Main.layoutManager.panelBox;
+        box.opacity = away ? 0 : 255;
+        Shell.util_set_hidden_from_pick(box, away);
     }
 
     _slide(to, animate, mode, after = null) {

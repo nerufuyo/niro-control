@@ -32,7 +32,8 @@
 .niro-search-title { font-size: 15px; font-weight: 600; }
 
 /* A result */
-.niro-search-row { height: 40px; border-radius: 12px; padding: 0 8px; }
+.niro-search-row { border-radius: 12px; padding: 4px 8px; }
+.niro-search-row .niro-search-line > StIcon { margin: 3px 0; }   /* (40 px in all, without a min-height: St takes that for the least height even where the words need more) */
 .niro-search-row:hover, .niro-search-emoji:hover { background-color: rgba(255, 255, 255, 0.05); }
 .niro-search-line { spacing: 10px; }
 .niro-search-picture { width: 26px; height: 26px; border-radius: 8px; background-color: rgba(255, 255, 255, 0.17); color: #ffffff; }
@@ -50,6 +51,7 @@
 .niro-search-tile-name { font-size: 12px; font-weight: 500; color: rgba(255, 255, 255, 0.8); }
 .niro-search-emojis { height: 40px; margin-bottom: 4px; }
 .niro-search-emoji { height: 40px; border-radius: 12px; font-size: 22px; }
+.niro-search-emoji-words { font-size: 13px; }
 
 /* An answer */
 .niro-search-answer { height: 56px; border-radius: 12px; padding: 0 8px; }

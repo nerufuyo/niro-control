@@ -397,6 +397,19 @@ const RefractionEffectClass = utils.IS_IN_PREFERENCES ? null : class RefractionE
             }
         }
 
+        get light_ceiling() {
+            return this._light_ceiling;
+        }
+
+        set light_ceiling(value) {
+            const lightCeiling = utils.clamp(value, 0, 1, DEFAULT_PARAMS.light_ceiling);
+            if (this._light_ceiling !== lightCeiling) {
+                this._light_ceiling = lightCeiling;
+
+                uniforms.set_uniform(this, 'light_ceiling', parseFloat(this._light_ceiling));
+            }
+        }
+
         get opacity_factor() {
             return this._opacity_factor;
         }

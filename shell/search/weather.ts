@@ -1,4 +1,4 @@
-// Weather in Search ("weather bandung", "cuaca tokyo"): the city name goes to Open-Meteo to find the place and its forecast; nothing else is sent.
+// Weather in Search ("weather bandung", "cuaca tokyo") and on the clock's card (shell/island/src/cards.ts): the city name goes to Open-Meteo to find the place and its forecast; nothing else is sent.
 
 declare const encodeURIComponent: (s: string) => string;
 
@@ -12,7 +12,7 @@ export function parsePlace(json: any): Place | null {
     const r = json?.results?.[0];
     return r && Number.isFinite(r.latitude) && Number.isFinite(r.longitude) ? {name: String(r.name), country: String(r.country ?? ''), lat: r.latitude, lon: r.longitude} : null;
 }
-export const forecastUrl = (p: Place, days = 3): string => `https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=temperature_2m,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&timezone=auto&forecast_days=${Math.min(7, Math.max(1, Math.round(days)))}`;
+export const forecastUrl = (p: Place, days = 3): string => `https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=temperature_2m,weather_code,is_day,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&timezone=auto&forecast_days=${Math.min(7, Math.max(1, Math.round(days)))}`;
 
 export type Lang = 'en' | 'id';
 

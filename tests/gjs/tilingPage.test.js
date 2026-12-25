@@ -28,12 +28,12 @@ const widget = tilingPage(model, ctx);
 const all = (w, test, out = []) => { if (test(w)) out.push(w); for (let c = w.get_first_child(); c; c = c.get_next_sibling()) all(c, test, out); return out; };
 const card = name => all(widget, w => w instanceof Gtk.ToggleButton && w.name === `layout-${name}`)[0] ?? fail(`no card for ${name}`);
 
-// eighteen cards with a diagram each, one of them lit
+// twenty cards with a diagram each, one of them lit
 const cards = all(widget, w => w instanceof Gtk.ToggleButton && w.name.startsWith('layout-'));
-if (cards.length !== 18) fail(`${cards.length} layout cards, wanted 18`);
+if (cards.length !== 20) fail(`${cards.length} layout cards, wanted 20`);
 if (cards.filter(b => b.active).length !== 1) fail('not exactly one layout in use');
 if (!card('dwindle').active) fail('the default layout is not marked in use');
-if (all(widget, w => w instanceof Gtk.DrawingArea).length !== 18) fail('not eighteen diagrams');
+if (all(widget, w => w instanceof Gtk.DrawingArea).length !== 20) fail('not twenty diagrams');
 
 // one press on a card puts it to use: the layout is written, the tiling comes on, and the card follows
 card('grid').emit('clicked');

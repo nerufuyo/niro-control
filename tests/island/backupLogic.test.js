@@ -222,16 +222,15 @@ test('controller: export states (exporting, success, error) and nothing is writt
 test('controller: an import is put to use at once (applying, success) and undone; refused file, rollback', async () => {
     const text = exportSettings(fake(initial())).text;
     const start = {...initial(), niro: {...initial().niro, opacity: '50'}};
-    const b = fake(start), fs = files(text);
-    const c = createBackupFlow(b, fs); await c.refresh();
+    const b = fake(start), fs = files(text), backups = [];
+    const c = createBackupFlow(b, fs, file => backups.push([file, b.store.niro.opacity])); await c.refresh();
     const phases = []; c.subscribe(() => phases.push(c.state.busy));
     await c.importFrom('/b.json');
     assert.ok(phases.includes('applying'));
     assert.equal(c.state.status.kind, 'success'); assert.equal(c.state.applied.file, 'b.json'); assert.equal(c.state.applied.changes.length, 1);
     assert.equal(b.store.niro.opacity, '80');
-    await c.undo();
-    assert.equal(b.store.niro.opacity, '50'); assert.equal(c.state.applied, null);
-    assert.match(c.state.status.text, /undone/);
+    assert.deepEqual(backups, [['b.json', '50']]);   // made before anything was written
+    const {plan} = c.state.status;
 
     // refused file
     fs.store['/bad.json'] = '{"format":"other"}';
@@ -239,12 +238,23 @@ test('controller: an import is put to use at once (applying, success) and undone
     assert.equal(c.state.plan, null); assert.equal(c.state.status.kind, 'error');
     await c.importFrom('/missing.json');
     assert.match(c.state.status.text, /No such file/);
+    assert.equal(backups.length, 1);
+    // it does not take the way back of the import before it
+    c.undo(plan);
+    assert.equal(b.store.niro.opacity, '50');
+    await c.importFrom('/b.json'); c.undo(c.state.applied);
+    assert.equal(c.state.applied, null);
+
+    // no backup, no import
+    const n = createBackupFlow(b, fs, () => { throw new Error('disk full'); }); await n.refresh(); await n.importFrom('/b.json');
+    assert.match(n.state.status.text, /disk full/); assert.equal(b.store.niro.opacity, '50');
 
     // rollback
     const r = fake(start, {failWrite: 'niro.opacity'}); const c2 = createBackupFlow(r, files(text)); await c2.refresh();
     await c2.importFrom('/b.json');
     assert.equal(c2.state.status.kind, 'rollback'); assert.equal(c2.state.applied, null);
     assert.match(c2.state.status.text, /put back/);
+    assert.throws(() => c2.undo(plan), /refused/);
     assert.deepEqual(r.store, start);
 
     // a wrong value: nothing is written, and the plan says why

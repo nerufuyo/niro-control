@@ -1,8 +1,7 @@
-// Smart Audio Router core (vNext initiative 21). Pure: parses `pactl -f json list ...` and `wpctl status` output into streams and
-// devices, and plans per-app volume, routing presets and app -> sink rules as DATA (argv arrays). It never runs anything, never
-// touches a timer or listener, and keeps its state bounded. The default device is never changed unless the caller passes
-// `allowDefaultChange: true`. A loop guard stops a rule from moving the same stream back and forth.
-// Formats learned from `pactl -f json list sinks` and `wpctl status` on PipeWire 1.6 (read-only listing).
+// Smart Audio Router core (vNext initiative 21). Pure: parses `pactl -f json list ...` output into streams and devices, and plans
+// per-app volume and app -> sink rules as DATA (argv arrays). It never runs anything, never touches a timer or listener, and keeps
+// its state bounded. The default device is never changed. A loop guard stops a rule from moving the same stream back and forth.
+// Formats learned from `pactl -f json list sinks` on PipeWire 1.6 (read-only listing).
 
 export const MAX_STREAMS = 256;
 export const MAX_DEVICES = 64;
@@ -61,42 +60,6 @@ export function parsePactlStreams(input) {
             corked: s.corked === true,
         };
     });
-}
-
-/**
- * `wpctl status` text -> `{sinks, sources, streams}`. Each device is `{id, name, default, volume, muted}`; `id` is the PipeWire object id.
- * Streams carry `{id, app}` only (wpctl does not show their sink on one line); use pactl for routing. Unknown lines are skipped.
- */
-export function parseWpctlStatus(text) {
-    const out = {sinks: [], sources: [], streams: []};
-    if (typeof text !== 'string')
-        return out;
-    let section = null, block = null;
-    for (const raw of text.split('\n').slice(0, 2000)) {
-        const line = raw.replace(/[│├└─]/g, ' ');
-        const head = /^\s*(Sinks|Sources|Streams|Devices|Filters|Clients)\s*:/.exec(line);
-        if (head) {
-            section = head[1];
-            continue;
-        }
-        if (/^\S/.test(raw)) {                                 // "Audio", "Video", "Settings": a new top-level block
-            block = raw.trim();
-            section = null;
-        }
-        if (block !== 'Audio')
-            continue;
-        const m = /^\s*(\*)?\s*(\d+)\.\s+(.+?)\s*(?:\[vol:\s*([\d.]+)(\s+MUTED)?\])?\s*$/.exec(line);
-        if (!m || !section || /[<>]/.test(m[3]))               // port lines contain "<" or ">"
-            continue;
-        const entry = {id: Number(m[2]), name: m[3].trim(), default: m[1] === '*', volume: m[4] === undefined ? null : Number(m[4]), muted: Boolean(m[5])};
-        if (section === 'Sinks' && out.sinks.length < MAX_DEVICES)
-            out.sinks.push(entry);
-        else if (section === 'Sources' && out.sources.length < MAX_DEVICES)
-            out.sources.push(entry);
-        else if (section === 'Streams' && out.streams.length < MAX_STREAMS)
-            out.streams.push({id: entry.id, app: entry.name});
-    }
-    return out;
 }
 
 // ---- per-app volume
@@ -200,42 +163,4 @@ export function planRules(streams, devices, rules, {guard = null, now = 0} = {})
 export function recordMoves(guard, plan, now) {
     for (const m of plan.moves)
         guard.record(m.appId, now);
-}
-
-/** A preset `{id, name, rules, volumes?: {app: 0..1}}` -> the rule plan plus volume commands for matching streams. */
-export function planPreset(preset, streams, devices, opts = {}) {
-    const plan = planRules(streams, devices, preset?.rules ?? [], opts);
-    plan.volumeCommands = [];
-    for (const [app, vol] of Object.entries(preset?.volumes ?? {})) {
-        for (const s of streams.filter(x => sameApp(x, {app}))) {
-            const p = planStreamVolume(s, {volume: vol}, opts);
-            if (p.ok)
-                plan.volumeCommands.push(...p.commands);
-        }
-    }
-    return plan;
-}
-
-// ---- disconnect fallback
-
-/**
- * A sink vanished or became unavailable. Streams that were on it (`sinkIndex === removed.index`) are moved to `preferred` when given and
- * usable, else to the current default, else to the first usable sink. PipeWire usually reroutes by itself; this is the explicit plan for
- * the cases it does not. The default device is only changed when `allowDefaultChange` is true and `defaultSink` is itself gone.
- */
-export function planDisconnectFallback(streams, devices, removed, {preferred = null, defaultSink = null, allowDefaultChange = false} = {}) {
-    const sinks = devices.filter(d => d.kind === 'sink' && d.index !== removed.index && usable(d) && !d.monitor);
-    const pick = sinks.find(d => d.name === preferred) ?? sinks.find(d => d.name === defaultSink) ?? sinks[0] ?? null;
-    const plan = {target: pick?.name ?? null, moves: [], commands: [], defaultChange: null};
-    if (!pick)
-        return {...plan, reason: 'no-sink-left'};
-    for (const s of streams.filter(x => x.sinkIndex === removed.index)) {
-        plan.moves.push({stream: s.id, app: s.app, from: removed.name, to: pick.name});
-        plan.commands.push(['pactl', 'move-sink-input', String(s.id), pick.name]);
-    }
-    if (allowDefaultChange && (defaultSink === removed.name || defaultSink === null)) {
-        plan.defaultChange = pick.name;
-        plan.commands.push(['pactl', 'set-default-sink', pick.name]);
-    }
-    return plan;
 }

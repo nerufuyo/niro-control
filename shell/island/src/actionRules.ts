@@ -109,10 +109,18 @@ function pathAllowed(option, root) {
         : own.every(dir => dir.startsWith('/') && !dir.split('/').includes('..') && !dir.includes('\n')));
 }
 
+/** What a risk's badge and alert say, and the badge's icon (see `risksOf` in island-daemon), the most telling first. */
+export const RISKS = {
+    removes: ['island-trash', 'Removes files or apps'],
+    internet: ['island-link', 'Runs a script from the web'],
+    root: ['island-lock-symbolic', 'Needs your password'],
+};
+
 // The longest command a card offers (tasks.rs MAX_COMMAND), and what may not be in it: line breaks,
-// control characters, and characters that hide or reorder text.
+// control characters, and characters that hide or reorder text (all that Unicode has a renderer draw as nothing,
+// but the variation selector of a coloured emoji).
 const MAX_COMMAND = 400;
-const HIDDEN = /[\u00ad\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/u;
+const HIDDEN = /(?!\ufe0f)\p{Default_Ignorable_Code_Point}|[\u2028\u2029]/u;
 
 /** Whether `text` shows as it is, whole, on one line of at most `max` characters. */
 export function showsWhole(text, max) {

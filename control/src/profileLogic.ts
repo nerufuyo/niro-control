@@ -2,6 +2,8 @@
 // resolving `extends`, and the difference between two sets of settings.
 import {exclusionsDropped, rulesCount, validateRulesText} from './appearance.js';
 import {dependencyMet} from './logic.js';
+// @ts-ignore: shell/tile is copied next to the build by `npm run build`
+import {checkRules} from './tile/windowRules.js';
 import type {Item} from './types.js';
 
 export const FORMAT = 'niro-profile';
@@ -25,6 +27,11 @@ export interface Profile {
 }
 
 export interface Change {id: string; title: string; menu: string; group: string; from: Value | undefined; to: Value}
+
+/** What no profile, backup or settings file holds or sets: where the Home Assistant token and your snips are sent (a file from somebody else
+ * would send them there, and yours would show them the address), the city of the weather (where you live), and the preset's name, which follows
+ * the look's values. */
+export const LEFT_OUT = new Set(['niro.ha-url', 'niro.snip-upload-url', 'island.weather-city', 'niro.preset']);
 
 export const slugify = (name: string) =>
     name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'profile';
@@ -74,6 +81,7 @@ export function validateValue(item: Item, value: unknown): string | null {
     case 'text':
     case 'textarea':
         if (item.id === 'niro.app-rules') return validateRulesText(value);
+        if (item.id === 'tile.advanced-rules') return typeof value === 'string' ? checkRules(value).join('; ') || null : 'must be text';
         return typeof value === 'string' ? null : 'must be text';
     case 'list':
     case 'shortcut':
@@ -108,6 +116,7 @@ export function validateProfile(raw: unknown, catalog: Item[], lenient = false):
         const item = byId.get(id);
         if (!item) { warnings.push(`unknown setting "${id}" was left out`); continue; }
         if (item.managed) { warnings.push(`"${item.title}" follows ${item.managed}, so it was left out`); continue; }
+        if (LEFT_OUT.has(id)) { warnings.push(`"${item.title}" is never taken from a file, so it was left out`); continue; }
         const problem = validateValue(item, value);
         if (problem) { errors.push(`${item.title}: ${problem}`); invalid[id] = value; }
         else settings[id] = value as Value;

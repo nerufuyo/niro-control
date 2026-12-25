@@ -1,7 +1,7 @@
 // @ts-nocheck: plain rules, tested outside GJS (tests/island/cornerRules.test.js)
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// What the corners of the screen say (corners.ts), and the readings of /proc they share with the System page. No GNOME here.
+// What the corners of the screen say (corners.ts), and the readings of /proc they share with the System page and the desktop widgets. No GNOME here.
 
 /** Their traffic is counted again on the card under them. */
 const VIRTUAL = /^(lo|docker|veth|virbr|br-|tailscale|wg|tun)/;
@@ -32,6 +32,12 @@ export function cpuLoad(before, after) {
     const total = before && after ? after.total - before.total : 0;
     return total > 0 ? Math.max(0, 1 - (after.idle - before.idle) / total) : null;
 }
+
+/** Every line of /proc/meminfo by its name, in KB. */
+export const memInfo = text => Object.fromEntries([...text.matchAll(/^(\w+):\s+(\d+)/gm)].map(([, name, kb]) => [name, Number(kb)]));
+
+/** How much memory is in use, of those: what is not available to a program that asks. */
+export const memUsed = info => info.MemTotal - (info.MemAvailable ?? info.MemFree);
 
 /** Bytes a second, as short as it gets: 512B, 80K, 1.2M. */
 export function shortRate(bytes) {

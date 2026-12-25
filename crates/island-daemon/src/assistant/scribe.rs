@@ -26,7 +26,7 @@ use super::chat::now_ms;
 use super::mic::Mic;
 use super::whisper::{self, Whisper};
 use super::{Context, or};
-use crate::caller::shell_only;
+use crate::caller::{shell_only, tell_shell};
 use crate::store::{Store, create_private_dir, data_dir, prune_newest};
 
 /// The lines the state carries (the island shows a few; the whole transcript goes to the notes and the file).
@@ -170,9 +170,16 @@ impl MeetingService {
 #[interface(name = "org.niro.island.Meeting1")]
 impl MeetingService {
     /// `{phase, started_ms, ended_ms, lines, heard, reply, notes, auto, error, hint}` (see docs/island-dbus-api.md).
-    #[zbus(property)]
-    fn state(&self) -> String {
-        self.state.clone()
+    /// GNOME Shell only; its changes are sent by `publish`, never by zbus.
+    #[zbus(property(emits_changed_signal = "false"))]
+    async fn state(
+        &self,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Option<Header<'_>>,
+    ) -> fdo::Result<String> {
+        let header = header.ok_or_else(|| fdo::Error::AccessDenied("no caller".into()))?;
+        shell_only(connection, &header).await?;
+        Ok(self.state.clone())
     }
 
     /// Starts a meeting: the transcript begins. `context` is the assistant's (the AI and speech model picked in Settings).
@@ -354,6 +361,8 @@ pub async fn run(iface: InterfaceRef<MeetingService>, mut commands: Commands) {
                                 Err((error, _)) => {
                                     reply.say = error;
                                     reply.status = "error";
+                                    // The next answer is a new conversation's (see `write`): it hears all of it.
+                                    open.told = 0;
                                 }
                             }
                         }
@@ -385,7 +394,9 @@ pub async fn run(iface: InterfaceRef<MeetingService>, mut commands: Commands) {
         if matches!(state.phase, Phase::Done | Phase::Failed) {
             session = None;
         }
-        publish(&iface, &state).await;
+        if publish(&iface, &state).await {
+            crate::phone::meeting(json!(state));
+        }
     }
 }
 
@@ -457,17 +468,18 @@ fn finish(open: &mut Session, state: &mut State) {
     }
 }
 
-async fn publish(iface: &InterfaceRef<MeetingService>, state: &State) {
+/// Keeps the state for the island and tells it, if it changed; whether it did.
+async fn publish(iface: &InterfaceRef<MeetingService>, state: &State) -> bool {
     let json = serde_json::to_string(state).expect("a state is JSON");
     let mut service = iface.get_mut().await;
     if service.state == json {
-        return;
+        return false;
     }
-    service.state = json;
-    if let Err(err) = service.state_changed(iface.signal_emitter()).await {
+    service.state = json.clone();
+    if let Err(err) = tell_shell(iface.signal_emitter(), "org.niro.island.Meeting1", "State", json).await {
         warn!("could not publish the meeting: {err}");
     }
-    crate::phone::meeting(json!(state));
+    true
 }
 
 /// One side's capture: cuts what it hears into sentences at the pauses and makes each out, until told to stop
@@ -592,6 +604,10 @@ async fn write(context: Context, mut jobs: mpsc::UnboundedReceiver<Job>, events:
             },
             None => Err(failure.clone().unwrap_or(("No AI is set up".into(), "Install and sign in to one in Settings.".into()))),
         };
+        // Cut short, its answer may still come, and would be taken for the next one's.
+        if result.is_err() {
+            forget(brain.take());
+        }
         let event = match job {
             Job::Answer { .. } => Event::Replied(result.map(|say| split_diagram(&say))),
             Job::Notes { .. } => Event::Noted(result.and_then(|text| {
@@ -775,7 +791,12 @@ fn save(file: &Store<Value>, state: &State, lines: &[Line]) {
 
 #[cfg(test)]
 mod tests {
+    use futures_util::StreamExt;
+    use zbus::message::Type;
+    use zbus::{MatchRule, MessageStream};
+
     use super::*;
+    use crate::caller::test_bus::Bus;
 
     fn line(who: &'static str, text: &str) -> Line {
         Line { who, text: text.into(), at: 0 }
@@ -790,6 +811,37 @@ mod tests {
         let kept: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         assert_eq!((kept["lines"].as_array().unwrap().len(), &kept["notes"]), (2, &Value::Null));
         std::fs::remove_dir_all(path.parent().unwrap()).ok();
+    }
+
+    /// What is said in a meeting is the shell's to read, and no other program's on the bus.
+    #[tokio::test]
+    async fn a_meeting_is_told_to_gnome_shell_alone() {
+        let Some(bus) = Bus::start() else {
+            eprintln!("no dbus-daemon: skipped");
+            return;
+        };
+        let (islandd, shell, other) = (bus.connect().await, bus.connect().await, bus.connect().await);
+        shell.request_name("org.gnome.Shell").await.unwrap();
+        let (service, _commands) = MeetingService::new();
+        islandd.object_server().at("/m", service).await.unwrap();
+        let iface = islandd.object_server().interface::<_, MeetingService>("/m").await.unwrap();
+        let name = islandd.unique_name().unwrap();
+        let ask = async |conn: &Connection| {
+            conn.call_method(Some(name), "/m", Some("org.freedesktop.DBus.Properties"), "Get", &("org.niro.island.Meeting1", "State")).await
+        };
+        let changes = async |conn: &Connection| {
+            let rule = MatchRule::builder().msg_type(Type::Signal).member("PropertiesChanged").unwrap().build();
+            MessageStream::for_match_rule(rule, conn, None).await.unwrap()
+        };
+        let (mut told, mut overheard) = (changes(&shell).await, changes(&other).await);
+
+        publish(&iface, &State { hint: "secret".into(), ..State::default() }).await;
+        let change = tokio::time::timeout(Duration::from_secs(5), told.next()).await.expect("the shell is told");
+        assert!(format!("{:?}", change.unwrap().unwrap().body().deserialize::<zbus::zvariant::Structure>().unwrap()).contains("secret"));
+        assert!(format!("{:?}", ask(&shell).await.unwrap().body().deserialize::<zbus::zvariant::Value>().unwrap()).contains("secret"));
+        assert!(ask(&other).await.is_err(), "any program may read it");
+        // A signal to all would have come before that answer.
+        assert!(tokio::time::timeout(Duration::from_millis(200), overheard.next()).await.is_err(), "any program is told");
     }
 
     #[test]

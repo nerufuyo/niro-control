@@ -6,6 +6,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import {MAX_BYTES} from './backupLogic.js';
+import {LEFT_OUT} from './profileLogic.js';
 import {Stores} from './store.js';
 
 export class GioSettingsIO {
@@ -16,7 +17,7 @@ export class GioSettingsIO {
     keys(source) {
         const schema = this._by[source].settings_schema;
         // The dock's record of what it switched off and the shell surfaces' saved blur switches belong to this machine: not backed up.
-        return Object.fromEntries(schema.list_keys().filter(k => k !== 'disabled-system-docks' && k !== 'shell-surfaces-backup').map(k => [k, schema.get_key(k).get_value_type().dup_string()]));
+        return Object.fromEntries(schema.list_keys().filter(k => k !== 'disabled-system-docks' && k !== 'shell-surfaces-backup' && !LEFT_OUT.has(`${source}.${k}`)).map(k => [k, schema.get_key(k).get_value_type().dup_string()]));
     }
 
     read(source, key) { return this._by[source].get_value(key).print(true); }
@@ -49,11 +50,9 @@ export class GioFiles {
         return new TextDecoder().decode(f.load_contents(null)[1]);
     }
 
-    /** Replaces atomically; the file is readable by its owner only (it describes this desktop). */
+    /** Replaces atomically (a full disk leaves the old file whole); the file is readable by its owner only (it describes this desktop). */
     write(path, text) {
-        const f = Gio.File.new_for_path(path);
-        const out = f.replace(null, false, Gio.FileCreateFlags.PRIVATE | Gio.FileCreateFlags.REPLACE_DESTINATION, null);
-        try { out.write_all(new TextEncoder().encode(text), null); out.close(null); } catch (e) { try { out.close(null); } catch (_e) { /* ignore */ } throw e; }
+        GLib.file_set_contents_full(path, new TextEncoder().encode(text), GLib.FileSetContentsFlags.CONSISTENT, 0o600);
     }
 }
 

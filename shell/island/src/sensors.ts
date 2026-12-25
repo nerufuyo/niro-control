@@ -66,7 +66,8 @@ export function findGpu() {
     return {read: () => new Promise(resolve => {
         try {
             const proc = Gio.Subprocess.new(['nvidia-smi', '--query-gpu=utilization.gpu,temperature.gpu', '--format=csv,noheader,nounits'],
-                Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE);
+                // INHERIT_FDS: posix_spawn, not a fork of the whole shell (it stops the picture)
+                Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE | Gio.SubprocessFlags.INHERIT_FDS);
             proc.communicate_utf8_async(null, null, (_p, res) => {
                 try {
                     resolve(proc.get_successful() ? parseNvidia(proc.communicate_utf8_finish(res)[1]) : null);

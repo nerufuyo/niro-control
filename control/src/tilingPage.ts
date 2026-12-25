@@ -75,7 +75,7 @@ export function tilingPage(model, ctx) {
             layoutRow.set_subtitle(`${TITLES[s.layout]} (general)${Object.keys(s.layoutMap?.workspaces ?? {}).length ? `, ${Object.keys(s.layoutMap.workspaces).length} workspace(s) with their own` : ''}`);
             if (state) {
                 const ws = state.workspaces.find(w => w.active);
-                wsRow.set_subtitle(ws ? `${ws.index}${ws.name ? ` "${ws.name}"` : ''}: ${TITLES[ws.layout]}, ${ws.windows} window(s)` : '');
+                wsRow.set_subtitle(ws ? GLib.markup_escape_text(`${ws.index}${ws.name ? ` "${ws.name}"` : ''}: ${TITLES[ws.layout]}, ${ws.windows} window(s)`, -1) : '');
                 monRow.set_subtitle(state.monitors.map(m => `${m.index}${m.primary ? '*' : ''}: ${m.width}×${m.height}${m.scale !== 1 ? ` @${m.scale}×` : ''}, ${TITLES[m.layout]}, ${m.tiled} tiled`).join('\n'));
                 win.set_subtitle(`${state.windows.length} open, ${state.windows.filter(w => w.tiled).length} tiled, ${state.windows.filter(w => w.floating).length} floating`);
                 sess.set_subtitle(`${state.session.type === 'wayland' ? 'Wayland' : 'X11'}, GNOME Shell ${state.session.shell}, the tiling extension is running`);
@@ -100,7 +100,7 @@ export function tilingPage(model, ctx) {
         g.add(on);
         const scopeRow = new Adw.ComboRow({title: 'Apply to', subtitle: 'All workspaces, only the one in front, or one monitor'});
         const scopes = () => {
-            const names = ['All workspaces (general)', 'The active workspace'];
+            const names = ['All workspaces', 'The active workspace'];
             (state?.monitors ?? []).forEach(m => names.push(`Monitor ${m.index}${m.primary ? ' (primary)' : ''}`));
             return names;
         };

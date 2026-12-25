@@ -9,22 +9,25 @@ const CONSTS: Record<string, number> = {pi: Math.PI, e: Math.E};
 
 type Tok = {t: 'num'; v: number} | {t: 'op'; v: string} | {t: 'id'; v: string};
 
+/** The number written as `text`: a comma before exactly three digits groups thousands ("1,500"), any other is a decimal comma ("1,5", "0,125"); NaN for two of those. */
+export const readNumber = (text: string): number => Number(text.replace(/^(-?0),/, '$1.').replace(/,(?=\d{3}(?!\d))/g, '').replace(',', '.'));
+
 function tokenize(src: string): Tok[] | null {
     const out: Tok[] = [];
-    const s = src.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/\*\*/g, '^').replace(/(\d),(?=\d{3}\b)/g, '$1');
+    const s = src.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/\*\*/g, '^');
     for (let i = 0; i < s.length;) {
         const c = s[i];
         if (/\s/.test(c)) { i++; continue; }
-        const num = /^(\d+\.?\d*|\.\d+)(e[+-]?\d+)?/i.exec(s.slice(i));
+        const num = /^(\d+(?:,\d+)*\.?\d*|\.\d+)(e[+-]?\d+)?/i.exec(s.slice(i));
         if (num) {
             i += num[0].length;
             const suffix = /^(jt|juta|rb|ribu|k)(?![a-z])/i.exec(s.slice(i));   // 8jt = 8,000,000, 5rb = 5,000, 2k = 2,000
             const scale = suffix ? (/^(jt|juta)$/i.test(suffix[1]) ? 1e6 : 1e3) : 1;
             if (suffix) i += suffix[0].length;
-            out.push({t: 'num', v: parseFloat(num[0]) * scale});
+            out.push({t: 'num', v: readNumber(num[0]) * scale});
             continue;
         }
-        const id = /^[a-z]+/i.exec(s.slice(i));
+        const id = /^[a-z_]+/i.exec(s.slice(i));
         if (id) { out.push(id[0].toLowerCase() === 'x' ? {t: 'op', v: '*'} : {t: 'id', v: id[0].toLowerCase()}); i += id[0].length; continue; }
         if ('+-*/%^()x'.includes(c)) { out.push({t: 'op', v: c === 'x' ? '*' : c}); i++; continue; }
         return null;
@@ -61,11 +64,12 @@ class Parser {
             else if (this.isOp('/')) { this.i++; const d = this.power(); if (d === 0) throw new Error('division by zero'); v /= d; }
             else if (this.isOp('%') && this.startsOperand(this.toks[this.i + 1])) { this.i++; const d = this.power(); if (d === 0) throw new Error('division by zero'); v %= d; }
             else return v;
+            this.pctAt = -1;   // "200 + 100 * 10%": the percentage was of the 100, not of the 200
         }
     }
 
-    /** Whether `t` can begin an operand (so a % before it is "remainder", not "percent"). */
-    private startsOperand(t?: Tok) { return t?.t === 'num' || (t?.t === 'op' && (t.v === '(' || t.v === '-')) || (t?.t === 'id' && t.v !== 'of'); }
+    /** Whether `t` can begin an operand (so a % before it is "remainder", not "percent"). Not a minus: "20% - 5000" takes 5000 off. */
+    private startsOperand(t?: Tok) { return t?.t === 'num' || (t?.t === 'op' && t.v === '(') || (t?.t === 'id' && t.v !== 'of'); }
 
     power(): number {
         const base = this.unary();
@@ -74,7 +78,7 @@ class Parser {
     }
 
     unary(): number {
-        if (this.isOp('-')) { this.i++; return -this.unary(); }
+        if (this.isOp('-')) { this.i++; return -this.power(); }
         if (this.isOp('+')) { this.i++; return this.unary(); }
         return this.atom();
     }
@@ -115,11 +119,11 @@ class Parser {
     }
 }
 
-/** 1234.5 as "1,234.5" (at most 10 significant digits, no trailing zeros). */
+/** 1234.5 as "1,234.5" (10 significant digits, for a large number its whole part and two decimals; no trailing zeros). */
 export function formatNumber(n: number): string {
     if (!Number.isFinite(n)) return String(n);
     if (Math.abs(n) >= 1e15 || (Math.abs(n) < 1e-6 && n !== 0)) return n.toExponential(6).replace(/\.?0+e/, 'e');
-    const s = Number(n.toPrecision(10)).toString();
+    const s = Number(n.toPrecision(Math.max(10, Math.min(15, String(Math.trunc(Math.abs(n))).length + 2)))).toString();
     const [int, frac] = s.split('.');
     return int.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (frac ? `.${frac}` : '');
 }

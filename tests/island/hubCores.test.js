@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
-import {analyze, shortcutClashes} from '../../shell/shared/extensionConflicts.js';
+import {analyze} from '../../shell/shared/extensionConflicts.js';
 import {decide, inQuietHours, remember, summarize} from '../../shell/shared/notificationRules.js';
-import {createHistory, exportDiagnostics, nextInterval, topProcesses} from '../../shell/shared/perfHistory.js';
+import {createHistory, exportDiagnostics, nextInterval} from '../../shell/shared/perfHistory.js';
 
 const at = (h, m = 0) => new Date(2026, 0, 1, h, m);
 
@@ -47,9 +47,6 @@ test('performance: bounded history, no polling when hidden, numbers-only export 
     const report = exportDiagnostics(h, {now: () => 'T', appVersion: '1'});
     assert.ok(report.unavailable.includes('temp') && !('temp' in report.latest));
     assert.equal(report.latest.cpu, 4);
-    const procs = topProcesses([{name: 'a', pid: 1, cpu: 1, mem: 1, cmdline: 'x --token=abc'}, {name: 'b', pid: 2, cpu: 9, mem: 1}], 1);
-    assert.deepEqual(procs, [{name: 'b', pid: 2, cpu: 9, mem: 1}]);
-    assert.ok(!JSON.stringify(topProcesses([{name: 'a', pid: 1, cpu: 1, mem: 1, cmdline: 'x --token=abc'}])).includes('token'));
 });
 
 test('extension conflicts are reported with a reason and confidence, can be ignored, and nothing is changed', () => {
@@ -64,5 +61,4 @@ test('extension conflicts are reported with a reason and confidence, can be igno
     assert.match(r.conflicts[0].reason, /same screen edge/);
     assert.deepEqual(r.incompatible.map(e => e.uuid), ['old@x']);
     assert.deepEqual(analyze(installed, 51, ['dock-overlap']).conflicts, []);
-    assert.deepEqual(shortcutClashes([{owner: 'a', accel: '<Super>t'}, {owner: 'b', accel: '<Super>t'}, {owner: 'a', accel: '<Super>x'}]), [{accel: '<Super>t', owners: ['a', 'b']}]);
 });

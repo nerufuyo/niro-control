@@ -58,7 +58,7 @@ export class DockVisibility {
   private _dragActive = false;
 
   private _shown = false;
-  /** The Overview is open: the dock stays out of it, whatever the pointer or a window does. */
+  /** The Overview is open, or a full-screen app keeps the dock away: it stays out, whatever the pointer or a window does. */
   private _overviewHidden = false;
   /** Auto-hide proper: the dock goes away whenever the pointer leaves it. Not: only while a maximized or full-screen window covers it. */
   private _alwaysHide = true;
@@ -159,12 +159,14 @@ export class DockVisibility {
   setOverviewHidden(hidden: boolean): void {
     if (hidden === this._overviewHidden) return;
     this._overviewHidden = hidden;
+    // Nothing to bring back: the strip would only take the clicks meant for what is under it.
+    if (this._edgeActivator) this._edgeActivator.visible = !hidden;
     this._cancelHide();
     if (hidden) {
       this._shown = false;
       this._stopPointerPoll();
       this._animateVisibility(false, this._overviewDistance());
-    } else if (!this._overlap) {
+    } else if (!this._alwaysHide && !this._overlap) {
       this._show();
     } else {
       this._updatePointerState();
@@ -245,6 +247,11 @@ export class DockVisibility {
       affectsStruts: false,
       trackFullscreen: false,
     });
+    // Under the bar, the island and the corners: at the top they lie in the strip's place, and get their clicks first.
+    Main.layoutManager.uiGroup.set_child_below_sibling(
+      this._edgeActivator,
+      Main.layoutManager.panelBox,
+    );
     this._updateEdgeActivatorBounds();
     this._signals.connect(this._edgeActivator, "enter-event", () => {
       const [x, y] = global.get_pointer();
@@ -437,7 +444,20 @@ export class DockVisibility {
     const distance = edgeDistance(monitor, this._edge, this._pointerX, this._pointerY);
     // Hysteresis: once the dock is up the zone is a little deeper, so a pointer resting on the boundary does not flicker it.
     this._edgeLatched = edgeHysteresis(this._shown && this._edgeLatched, distance, enter, leave);
-    return this._edgeLatched;
+    return this._edgeLatched && (this._edge !== 3 || this._shown || this._isTopEdgeFree());
+  }
+
+  /** The top edge is also the island's and the corners': over them the pointer does not bring the dock, over the strip or the bar it does. */
+  private _isTopEdgeFree(): boolean {
+    const under = global.stage.get_actor_at_pos(
+      Clutter.PickMode.REACTIVE,
+      this._pointerX,
+      this._pointerY,
+    );
+    return (
+      under !== null &&
+      (under === this._edgeActivator || Main.layoutManager.panelBox.contains(under))
+    );
   }
 
   /**
@@ -481,7 +501,8 @@ export class DockVisibility {
         return (
           this._pointerX >= bounds.x - alongDockExtra &&
           this._pointerX <= bounds.x + bounds.width + alongDockExtra &&
-          this._pointerY >= bounds.y &&
+          // (also on the way to it from the edge, over the top bar's strip)
+          this._pointerY >= (this._monitor?.y ?? bounds.y) &&
           this._pointerY <= bounds.y + bounds.height + magnificationExtra
         );
       }

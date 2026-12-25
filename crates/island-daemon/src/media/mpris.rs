@@ -2292,8 +2292,6 @@ mod tests {
 #[cfg(test)]
 mod bus_tests {
     use std::collections::HashMap;
-    use std::io::{BufRead, BufReader};
-    use std::process::{Child, Command, Stdio};
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::time::Duration;
@@ -2301,52 +2299,14 @@ mod bus_tests {
     use tokio::time::{Instant, sleep};
     use zbus::object_server::InterfaceRef;
     use zbus::zvariant::{OwnedValue, Value};
-    use zbus::{Connection, connection, interface};
+    use zbus::{Connection, interface};
 
     use super::super::MediaService;
     use super::watch;
+    use crate::caller::test_bus::Bus;
 
     const PATH: &str = "/org/mpris/MediaPlayer2";
     const ISLANDD_PATH: &str = "/org/niro/island";
-
-    /// A session bus of its own, stopped with the test.
-    struct Bus {
-        daemon: Child,
-        address: String,
-    }
-
-    impl Bus {
-        fn start() -> Option<Self> {
-            let mut daemon = Command::new("dbus-daemon")
-                .args(["--session", "--nofork", "--print-address=1"])
-                .stdout(Stdio::piped())
-                .spawn()
-                .ok()?;
-            let mut address = String::new();
-            BufReader::new(daemon.stdout.take()?)
-                .read_line(&mut address)
-                .ok()?;
-            Some(Self {
-                daemon,
-                address: address.trim().to_owned(),
-            })
-        }
-
-        async fn connect(&self) -> Connection {
-            connection::Builder::address(self.address.as_str())
-                .unwrap()
-                .build()
-                .await
-                .unwrap()
-        }
-    }
-
-    impl Drop for Bus {
-        fn drop(&mut self) {
-            let _ = self.daemon.kill();
-            let _ = self.daemon.wait();
-        }
-    }
 
     struct App;
 

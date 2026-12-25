@@ -863,7 +863,7 @@ impl Session {
                the system: cat /etc/os-release, uname -a, uptime, hostnamectl, lscpu, free -h, df -h, lsblk -f, \
              du -sh ~/Downloads, du -h --max-depth=1 ~, cat /proc/meminfo, cat /proc/loadavg, systemd-analyze blame\n\
                what runs: ps aux --sort=-%cpu, ps -eo pid,comm,%cpu,%mem --sort=-%mem, systemctl --failed, \
-             systemctl status x, systemctl --user status x, systemctl list-unit-files --state=enabled\n\
+             systemctl status x, systemctl status --user x, systemctl list-unit-files --state=enabled\n\
                logs: journalctl -b -p err -n 50 --no-pager, journalctl -b -1 -p warning, journalctl -u \
              NetworkManager --since \"1 hour ago\", journalctl --user -u x -n 50, journalctl -k -g iwlwifi, dmesg -T\n\
                power and battery: powerprofilesctl get, powerprofilesctl list, upower -d, cat \

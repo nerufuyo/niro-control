@@ -1,51 +1,43 @@
-# Niro Control: GNOME Shell extensions for Fedora and Ubuntu
+# Niro Control: frosted glass for your whole GNOME desktop
 
-<p align="center"><img src="docs/images/niro-banner.png" alt="Niro Control on a GNOME desktop: the top-bar island and the macOS-style dock over a blurred, rounded-window desktop"></p>
+<p align="center"><img src="docs/images/niro-banner.png" alt="Niro Control: frosted glass for your whole GNOME desktop. A glass dock with Niro, the glass mascot, in its middle"></p>
 
-**Niro Control is a suite of GNOME Shell extensions that gives the whole desktop one look.** A top-bar island, a macOS-style dock, a Spotlight-like application search (`Super+Space`), window blur and
-rounded corners, a tiling window manager (layout manager), an emoji picker, and a control panel that sets them all from one place. One repository, one package.
+**Niro Control is a suite of GNOME Shell extensions that share one look.** A top-bar island, a dock, Spotlight-style search, window tiling, blur and desktop widgets
+arrive as one package. You set their colour, glass and opacity once, in one control panel, and all of them follow.
 
-Runs on **Fedora 45 (GNOME Shell 51)** and **Ubuntu 24.04 (GNOME Shell 46)**, on Wayland. The extensions declare GNOME Shell 46 to 51.
-Packages: `.rpm` for Fedora, `.deb` for Ubuntu and Debian. Both are built from the same tree. Current version: **1.20.0** ([releases](https://github.com/nerufuyo/niro-control/releases)).
+**Fedora 45 (GNOME 51)** and **Ubuntu 24.04 (GNOME 46)**, on Wayland. Free and open source, GPL-3.0.
 
-Jump to: [Install](#install) · [Screenshots](#screenshots) · [What you get](#what-you-get) · [Updating](#updating)
+```sh
+sudo curl -o /etc/yum.repos.d/niro-control.repo https://nerufuyo.github.io/niro-control/niro-control.repo
+sudo dnf install niro-control        # Fedora; then log out and in
+```
+
+On Ubuntu and Debian you [build the package](#install) with two commands.
+
+[What you get](#what-you-get) · [Screenshots](#screenshots) · [Install](#install) · [Updating](#updating) · [Every feature](docs/FEATURES.md) · [Releases](https://github.com/nerufuyo/niro-control/releases)
+
+![The Niro island open on a song, with a timer in a circle beside it, and the dock below](docs/images/island-active.png)
 
 ## What you get
 
-| Part | What it does |
+| | |
 |---|---|
-| **Island** | A notch at the top of the screen that opens in one step into music with synced lyrics, calls, a focus timer and a stopwatch with laps, quick controls (thick volume and brightness sliders, Wi-Fi with its password asked on the spot, Bluetooth, Night Light…), reminders, a clipboard and file shelf, calendar, notifications, system stats, a battery card for laptops with the power mode and session controls, AI usage (Claude, ChatGPT Plus or Pro, Grok and an opencode Go plan through their sign-ins, and the balance of a DeepSeek API account with its key, every provider in its own column so all the numbers are in view at once), alerts when Claude Code, Codex or opencode needs you or is done, and a voice assistant that can also look at the screen and click and type for you (with Claude, Codex or opencode; it asks first, once per request, and moving the mouse stops it). Alerts for volume, battery, Bluetooth, meetings and more. In the corners of the screen: how full your AI plans are, the next event, a line of your own, network, processor, battery and the date, each with its switch and a click away from its page. |
-| **Dock** | Two looks, chosen in the panel's Dock page: like macOS (floating, with icon magnification) or like Windows 11 (small centred icons along the bottom edge, with no bar behind them). It has window previews, genie minimise (a pinned app's window becomes a thumbnail at the dock's end as on macOS, an unpinned app's icon becomes its overview), running indicators, unread-notification counts on app icons, Downloads and Documents stacks at its end (a click lists the newest files; a bar pulses under Downloads while a download is being written; a Trash stack with a two-click Empty, and a folder stack of your choice; the memory an app holds shows in its tooltip), an app's own actions in its right-click menu ("New Private Window"…), auto-hide (also over full-screen apps, brought back by the screen edge) four positions, and its size and icons your own: icon size, spacing and padding, any installed icon theme, tiles (rounded, circle, glass), muted or grey icons. |
-| **Search** | `Super+Space`: a command palette for applications, a calculator, unit and time zone conversion (`jam di tokyo`, `10:00 jakarta to london`), currency (`150 usd to idr`; only the two currency codes are sent, to [Frankfurter](https://frankfurter.dev)'s ECB rates, kept for six hours), open windows, files by name (`f invoice` looks in the whole home folder, an ordinary query in Documents, Desktop, Downloads and Pictures; names only, on this computer), emoji (`:smile`), dates (`30 days from now`, `selisih 1 jan ke 17 agu`), a passwords and ids generator (`pass 20`, `uuid`), translation (`tr id good morning`) and word meanings (`define serendipity`) (the words typed go to MyMemory and dictionaryapi.dev), weather (`cuaca bandung`; the city name goes to Open-Meteo), world clocks (`world`), QR codes (`qr text`), notes, to-dos and habits kept as plain files in Documents/Niro (`note`, `todo`, `habit`), the next events of the island's calendar (`next`), your terminal history (`h docker`), words inside files (`fc invoice`), stopping a process (`kill zoom`, asks first), window layouts by name (`layout save work`, `layout work`), Home Assistant lights and switches (`ha light`; your own server, the token in `~/.config/niro-control/ha-token`), autostart entries (`autostart`), and, under Search › Search Behaviour in the panel, an opt-in suggestion of a profile for the application in front (Search shows one row, Enter applies it, nothing happens by itself), whether tools come above applications, which cities `world` shows, the language of dates and weather (English or Indonesian), the days of forecast, and what `kill` never offers; and a window switcher with a live picture of every window on a shortcut of your own (off until you set one; Alt+Tab is not changed), base64 and hashes (`b64 text`, `sha256 text`), a calculator that remembers names (`gaji = 8jt`, then `gaji * 12`; `ans` is the last result), every Niro setting, changed right in its row (a switch, − and +, or its choices; the arrow keys work too, and Ctrl+Z takes it back), profiles, system actions (lock, Do Not Disturb, presentation mode, VPN, battery health, network speed, empty the trash, screen recorder, magnifier, pointer spotlight, keep a window on top, Wi-Fi, Bluetooth, mute, Night Light, screenshot, suspend, log out…) and the island's clipboard history. Eleven opt-in switches under Search › System Experience (all off) add actions to that registry: clean secrets and old items out of the clipboard history, notification rules with snooze and quiet hours, performance readings and a numbers-only export, a privacy overview (microphone, camera, screen sharing), per-application volume and output, a message in GNOME's on-screen display, named shelf collections of references, and a short list of widgets (processor, memory, load, battery) in Search results. Before anything is typed it offers six quick actions, the windows used last and the next meeting with its Join button; a word written wrong gets the nearest match, and what is not found can be looked up on the web (the words go to Google only when that row is chosen) or asked of Niro. One typed action registry, also on D-Bus. |
-| **Niro Snip** | `Super+Shift+S`: a screenshot (the desktop's own area / window / screen picker) opened in an editor: pen, highlighter, arrow, rectangle, text, numbered steps, pixelate to hide what is private, and crop. A button copies the text in the picture (OCR, needs `tesseract`), and another hides e-mail addresses, phone and card numbers and keys it finds (pixelated, undo removes them). Also a ruler, a colour picker, a frame (gradient, rounded corners, shadow), an optional history of snips (`snips` in Search) and an optional upload to an address of your own. Save writes over the screenshot and copies it; Save As keeps a copy; Copy & close (`Ctrl+Enter`). `niro-snip --delay 5` waits first, `niro-snip --full` takes the whole screen, `niro-snip FILE` edits any picture. |
-| **Window blur** | Frosted glass behind application windows, with one strength and opacity for everything. |
-| **Rounded corners** | Round corners and shadows for every window, including Chrome and Electron apps. |
-| **Tile** | A window layout manager for GNOME, off until you switch it on (`Super+Alt+G`): 18 layouts, nine of them made for ultrawide screens (Center stage, Center pair, Wide grid, Four columns, Accordion, Scrolling…), a layout for each workspace and monitor, rules per application (float, tile, send to a workspace), a quick switcher (`Super+Alt+Space`), directional focus and swap, drag a window to a cell of the layout shown as a preview, resize by pulling an edge, profiles, and the `niro-tile` command line. In the panel, picking a layout is one click on its picture. |
-| **Emoji, Emulator** | An emoji picker on `Super+.` or `Super+;` with every emoji, 179 kaomoji and about 1,100 text symbols (arrows, maths, Greek, currency, box drawing, accents…), searched by name in English or Indonesian, with its settings in the panel under Search; keeps the Android Emulator window on top. |
-| **Profiles** | Save the whole desktop as a profile and switch with one action: four built-ins (Everyday, Deep Work, Creative, Gaming), preview before applying, backups, rollback, import and export. |
-| **Niro Devices** | Your Android phones in the island, as many at once as you pair: each one's battery, temperature, network, memory, storage, what it plays and its newest notifications, and its screen in a window you can click and type in, one window per phone. Notifications also arrive as the desktop's, named after their phone. Add your own phone with **Add my phone** (its code shows "OW") and a guest's with **Add a guest**: only your phones get the computer's clipboard, its screen, its relay and your servers' load, memory, disk and network (listed in `~/.config/niro-control/servers.json`, read over SSH every minute); a guest's phone only shows its own things here. The link is the Niro phone app's ([`android/`](android)) over your own network, TLS 1.3 with both keys pinned. Mirroring uses [scrcpy](https://github.com/Genymobile/scrcpy) (`niro-install-scrcpy` gets it where the distribution has none) and needs USB or Wireless debugging. Away from home, phones reach the computer through your own relay ([`niro-relay`](crates/niro-relay)), and `niro-phone screen on` puts the computer's screen on the phones and on other computers, any system, through the same relay. Off until you switch it on in Settings → Island. |
-| **Niro board** | An ESP32-S3 assistant with a small screen, as it was: firmware in [`firmware/niro-device`](firmware/niro-device/README.md), protocol in [`docs/device-protocol.md`](docs/device-protocol.md). A board paired before still works, through `Devices1` on D-Bus; the island has no page for it any more. |
-| **Niro Control** | The control panel, which opens on **Start here** the first time: what is where, the keys to know and the few choices worth making first. One list of pages at the left, a small copy of your desk where you click the part you want to change (dock, island, look, windows, search), its four most used settings right there and the rest in groups that open in place, search over all 251 settings, what you changed at a glance, undo, Simple and Advanced modes, a shortcut recorder that refuses clashes, per-setting reset, and a light-by-day, dark-by-night schedule and Do Not Disturb hours (Look). A reminder ending in `/daily`, `/weekdays`, `/weekly` or `/monthly` comes back by itself. |
+| **Island** | Music with synced lyrics, calls, timers, quick controls, your next meeting and AI usage, at the top of the screen. It opens in full in one step. |
+| **Search** | `Super+Space` opens apps, files and windows, does sums, converts money and time zones, and changes any Niro setting right in its row. |
+| **Dock** | Like macOS, with magnification and genie minimise, or like Windows 11, small and centred. Your choice of size, icons and screen edge. |
+| **Tile** | 20 window layouts, ten of them made for ultrawide screens, one per workspace or monitor. Off until you press `Super+Alt+G`. |
+| **Glass** | Clear glass on the dock, Search, menus and notifications, frosted glass and round corners on your windows. |
+| **Desktop widgets** | Clock and weather, calendar, system and music, under your windows. Drag them where you like. |
+| **Snip** | `Super+Shift+S` takes a screenshot into an editor that copies its text and hides private details. |
+| **Your phones** | Battery, notifications and screen of your Android phones, over your own network. Off until you pair one. |
+| **Profiles** | Save the whole desktop and switch it with one action. Preview before, roll back after. |
 
-Opacity, blur, blur strength, accent and tint are set once, in **Look**, and the island, dock, search and windows follow.
-Light and dark appearance both work, and the panel adapts to narrow windows.
+Every part has its own switch, so you can keep only the ones you want. The details, shortcuts and limits of each are in [docs/FEATURES.md](docs/FEATURES.md).
 
-## Niro, the mascot
-
-<p align="center"><img src="docs/images/niro-mascot-poster.png" alt="Niro, the Niro Control mascot: a little blue slime with big eyes, shown in twelve moods from idle to sleepy"></p>
-
-Niro is a small slime (a nod to Rimuru's slime form) that lives in two places and means the same thing in both:
-
-- **On the Niro board's screen**, with its own face for each state: idle, listening, thinking, speaking, happy, alert, sleepy, sad, curious, love, plus waking and searching for Wi-Fi. The daemon can set the mood with `Devices1.Face`. It is drawn by the firmware (anti-aliased, with a jelly body) and previewed on a PC with `firmware/niro-device/test/host`.
-- **In the island**, on the Niro Devices page, where it follows your phones: curious with none, listening while a pairing code is open, in love for a moment once one is paired, happy when one comes online, sad when all are away, sleepy when a battery is low. Poke it and it boings. It is also a ninth **Slime** shape for the island's assistant (Settings → Assistant → Shape; best in colour Sky).
-
-It costs nothing when it is not in view: no frames and no timers while the island is closed or the page is off, and under 1% of a core while it is on screen and calm. Notes on how it is drawn and tested are in [`firmware/niro-device/MASCOT.md`](firmware/niro-device/MASCOT.md).
+**What leaves your computer.** There is no Niro account and no telemetry. Weather, currency, translation, word meanings and song lyrics send what is looked up to the services named in
+[docs/FEATURES.md](docs/FEATURES.md). The assistant and the AI usage page use your own sign-ins. The check for a new version asks GitHub every six hours; switch it off in About.
 
 ## Screenshots
-
-The island alone at the top (GNOME's top bar is taken away; maximized windows start under the island), with the dock below:
-
-![The Niro island open on a song, with a timer in a circle beside it, and the dock below](docs/images/island-active.png)
 
 Taken from a headless GNOME Shell with an empty account and the default settings (`scripts/screenshots.sh` regenerates them).
 
@@ -60,6 +52,16 @@ Taken from a headless GNOME Shell with an empty account and the default settings
 | ![Control panel, what is where and the keys to know](docs/images/panel-start.png) | ![Control panel, the version, its updates and the health checks](docs/images/panel-about.png) |
 | **Search: before anything is typed** | **The island chosen on the desk** |
 | ![Super+Space search with its quick actions](docs/images/search-open.png) | ![Control panel, the island chosen and its four most used settings](docs/images/panel-island.png) |
+
+## Niro, the mascot
+
+<p align="center"><img src="docs/images/niro-mascot-poster.png" alt="Niro, the Niro Control mascot: a small drop of frosted glass, shown in twelve moods from idle to searching"></p>
+
+Niro is a drop of frosted glass with no colour of its own. It lives on the island's Niro Devices page and follows your phones: curious with none, listening while a pairing code is open, happy when
+one comes online, sad when all are away, sleepy when a battery is low. Poke it and it boings. It is also a **Slime** shape for the island's assistant.
+
+It costs nothing out of view: no frames and no timers while the island is closed, and under 1% of a core while it is on screen and calm. The [Niro board](firmware/niro-device/MASCOT.md) and the phone app
+still draw the first version, in blue.
 
 ## Universal Appearance
 
@@ -126,7 +128,7 @@ sudo dnf install niro-control        # later: sudo dnf upgrade niro-control
 
 To have Fedora install new versions by itself, turn on **Install updates by itself** in Niro Control → About (off until you do; it asks for your administrator password once). That switches on a systemd timer, `niro-control-update.timer`, which once a day runs `dnf upgrade niro-control` and nothing else; turn it off the same way, or `sudo systemctl disable --now niro-control-update.timer`. It needs the repository above.
 
-The packages and the repository are **signed** by the maintainer, and `dnf` refuses any that are not. If you added the repository while it was still unsigned (`grep gpgcheck /etc/yum.repos.d/niro-control.repo` says `gpgcheck=0`), run the `curl` line above once more: nothing checks your updates until you do. Log out and back in after an update: GNOME Shell loads a new version of an extension only at login. On Ubuntu/Debian, download the `.deb` from the releases and open it.
+The packages and the repository are **signed** by the maintainer, and `dnf` refuses any that are not. If you added the repository while it was still unsigned (`grep gpgcheck /etc/yum.repos.d/niro-control.repo` says `gpgcheck=0`), run the `curl` line above once more: nothing checks your updates until you do. Log out and back in after an update: GNOME Shell loads a new version of an extension only at login. On Ubuntu/Debian, run `git pull` and `make install` in your copy of this repository.
 
 ## Repository layout
 

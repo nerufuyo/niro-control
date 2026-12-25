@@ -33,7 +33,7 @@ export const readJson = (path: string) => JSON.parse(decoder.decode(GLib.file_ge
 /** Runs a program; resolves with its output, rejects with its error text (or the exit status). */
 export function run(argv: string[], env: Record<string, string> = {}): Promise<string> {
     return new Promise((resolve, reject) => {
-        const launcher = new Gio.SubprocessLauncher({flags: Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE});
+        const launcher = new Gio.SubprocessLauncher({flags: Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE | Gio.SubprocessFlags.INHERIT_FDS});   // see QUIETLY in extension.ts
         for (const [k, v] of Object.entries(env)) launcher.setenv(k, v, true);
         let proc;
         try { proc = launcher.spawnv(argv); } catch (e) { reject(e); return; }
@@ -106,8 +106,8 @@ export function confirm(title: string, question: string, verb: string, timeoutSe
         dialog.contentLayout.add_child(new St.Label({text: question, style_class: 'niro-confirm-body'}));
         const stop = answerByDefault(dialog, timeoutSeconds, false, resolve);
         dialog.setButtons([
-            {label: 'Cancel', action: () => { stop(); dialog.close(); resolve(false); }, key: 0xff1b},
-            {label: verb, action: () => { stop(); dialog.close(); resolve(true); }, default: true},
+            {label: 'Cancel', action: () => { stop(); dialog.close(); resolve(false); }, key: 0xff1b, default: true},   // the default: an Enter meant for something else must not say yes
+            {label: verb, action: () => { stop(); dialog.close(); resolve(true); }},
         ]);
         dialog.open();
     });
@@ -122,9 +122,9 @@ export function askPermission(subject: string, doing: string, timeoutSeconds = 6
         const stop = answerByDefault<'deny' | 'once' | 'always'>(dialog, timeoutSeconds, 'deny', resolve);
         const answer = (a: 'deny' | 'once' | 'always') => () => { stop(); dialog.close(); resolve(a); };
         dialog.setButtons([
-            {label: 'Deny', action: answer('deny'), key: 0xff1b},
+            {label: 'Deny', action: answer('deny'), key: 0xff1b, default: true},
             {label: 'Always allow', action: answer('always')},
-            {label: 'Allow once', action: answer('once'), default: true},
+            {label: 'Allow once', action: answer('once')},
         ]);
         dialog.open();
     });
@@ -179,11 +179,12 @@ export function niroFolder(): string {
     GLib.mkdir_with_parents(dir, 0o755);
     return dir;
 }
-/** Adds one line (it ends with a newline) to a file, after what is there. */
+/** Adds one line (it ends with a newline) to a file, after what is there: appended, so a file that cannot be read is never overwritten. */
 const appendLine = (path: string, line: string) => {
     const old = readText(path);
-    const base = old ?? '';
-    GLib.file_set_contents(path, `${base}${base === '' || base.endsWith('\n') ? '' : '\n'}${line}`);
+    const out = Gio.File.new_for_path(path).append_to(Gio.FileCreateFlags.NONE, null);
+    out.write_all(new TextEncoder().encode(`${!old || old.endsWith('\n') ? '' : '\n'}${line}`), null);
+    out.close(null);
 };
 const today = () => GLib.DateTime.new_now_local().format('%Y-%m-%d');
 export const layoutsPath = () => `${GLib.get_user_config_dir()}/niro-search/layouts.json`;
@@ -212,7 +213,7 @@ export function buildRegistry() {
             if (!path.startsWith(`${home}/`) || path.includes('/../')) throw new Error('only files in the home folder open from here');
             const file = Gio.File.new_for_path(path);
             if (!file.query_exists(null)) throw new Error('that file is gone');
-            Gio.AppInfo.launch_default_for_uri(file.get_uri(), null);
+            Gio.AppInfo.launch_default_for_uri(file.get_uri(), global.create_app_launch_context(0, -1));
             return `Opened ${file.get_basename()}`;
         }});
     r.register({id: 'qr.make', title: 'Make a QR code', description: 'Draws the text as a QR code and opens it in Niro Snip', category: 'Tools', keywords: ['qr', 'code'],
@@ -367,7 +368,7 @@ export function buildRegistry() {
                 return {cls: w.get_wm_class() ?? '', x: f.x, y: f.y, w: f.width, h: f.height, ws: w.get_workspace()?.index() ?? 0, max: !!(w.is_maximized?.() ?? (w.maximized_horizontally && w.maximized_vertically))};
             }).filter((w: SavedWindow) => w.cls);
             if (!saved.length) throw new Error('there are no windows to remember');
-            const all = savedLayouts();
+            const all = GLib.file_test(layoutsPath(), GLib.FileTest.EXISTS) ? readJson(layoutsPath()) : {};   // a damaged file throws here: it is not written over
             all[name] = saved;
             GLib.mkdir_with_parents(`${GLib.get_user_config_dir()}/niro-search`, 0o700);
             GLib.file_set_contents(layoutsPath(), JSON.stringify(all));

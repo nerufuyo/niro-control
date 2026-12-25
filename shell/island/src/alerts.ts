@@ -6,6 +6,7 @@
 
 import GLib from 'gi://GLib';
 
+import {RISKS} from './actionRules.js';
 import * as Format from './format.js';
 import * as Playback from './playback.js';
 import {notificationIcon, plainBody} from './notifications.js';
@@ -670,7 +671,7 @@ export function taskAsks(card, look, answer) {
         title: card.why,
         subtitle: card.screen ? card.detail
             : card.link ? 'Island wants to open this'
-            : card.risks?.includes('root') ? 'Island wants to run this · asks for your password' : 'Island wants to run this',
+            : Object.keys(RISKS).filter(risk => card.risks?.includes(risk)).map(risk => RISKS[risk][1]).join(' · ') || 'Island wants to run this',
         code: card.command,
         tone: 'warn',
         glow: look.palette.glow,

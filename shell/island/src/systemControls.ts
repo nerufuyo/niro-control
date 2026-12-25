@@ -269,7 +269,9 @@ export class WifiNetworks extends Signals.EventEmitter {
         return new Promise(resolve => {
             try {
                 // nmcli's messages are matched below ("no network with ssid", a wrong password): in the person's language they would not be
-                const launcher = new Gio.SubprocessLauncher({flags: Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE});
+                // (INHERIT_FDS here and below: GLib then uses posix_spawn, where a fork of the whole shell stops the picture)
+                const launcher = new Gio.SubprocessLauncher({
+                    flags: Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE | Gio.SubprocessFlags.INHERIT_FDS});
                 launcher.setenv('LC_ALL', 'C.UTF-8', true);
                 launcher.unsetenv('LANGUAGE');
                 const proc = launcher.spawnv(argv);

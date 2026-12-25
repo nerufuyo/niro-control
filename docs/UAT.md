@@ -31,7 +31,7 @@ Run in a normal GNOME Wayland session after logging in with the current package 
 | 25 | Universal Appearance on a real GTK app | Look > Apps with their own look > GTK theme integration > Install… (read the file list; a backup is made), restart Files and Settings | Backgrounds follow the glass and stay readable; Restore original brings the old look back and your gtk.css files are byte-identical to before |
 | 26 | Per-application rules | Look > Apps with their own look: exclude one app; turn on "Window-level effects", set Window fade for one app | After the new login: the excluded app has no blur; only the fade app is see-through (and its text too); everything else is unfaded |
 | 27 | Presets, safe mode | Look > Glass details: pick each preset; Speed and safety: turn Safe mode on and off | Values change with the preset; safe mode makes everything solid at once; high-contrast (Settings > Accessibility) makes the panel solid |
-| 28 | Niro Snip | Super+Shift+S, pick an area; draw a pen line, an arrow, a numbered step, pixelate some text, crop; Save | The picker is GNOME's own; the editor opens with the shot; Save writes over the file in Pictures/Screenshots and the picture is on the clipboard |
+| 28 | Niro Snip | Super+Shift+S, pick an area; draw a pen line, an arrow, a numbered step, hide some text, crop; Save | The picker is GNOME's own; the editor opens with the shot; Save writes over the file in Pictures/Screenshots and the picture is on the clipboard |
 | 29 | Dock badges | Get a notification from an app pinned to the dock (e.g. `notify-send` from a terminal counts for the terminal) | A red count on its icon's top-left corner; it goes when the notification is dismissed |
 | 30 | Dock preview close | Hover an app with two windows, click × on one preview | That window closes; the preview updates; the other window keeps focus |
 | 31 | Stopwatch | Island → Timer → Stopwatch; Start, Lap twice, Stop, Reset | The time runs on the ring; laps list newest first; Reset clears it; Timer brings the Pomodoro back as it was |
@@ -47,7 +47,7 @@ Run in a normal GNOME Wayland session after logging in with the current package 
 | 41 | Presentation mode | Search: `presentation`, Enter; leave the computer idle past the screen-off time; run it again | Banners are hidden and the screen stays on; running it again puts both back |
 | 42 | Light by day, dark by night | Niro Control → Look → Schedule: switch it on, set "Dark from" two minutes ahead | At that minute GNOME's style turns dark; a manual switch in between stays until the next time; switched off, nothing changes |
 | 43 | Download indicator | Start a download in the browser; look at the Downloads folder at the dock's end | A red bar pulses under the folder while the file is being written, and is gone when it ends; the tooltip says how many are downloading |
-| 44 | Hide private details | Niro Snip on a screenshot with an e-mail address and a phone number, the eye button | Pixelated boxes over them (undo removes one at a time); "Found nothing to hide: check the picture yourself" when there is none |
+| 44 | Hide private details | Niro Snip on a screenshot with an e-mail address and a phone number, the eye button | Grey boxes over them (undo removes one at a time); "Found nothing to hide: check the picture yourself" when there is none. After Copy, the untouched capture is gone from the island's clipboard history |
 | 45 | QR code | Search: `qr https://example.com`, Enter | Niro Snip opens the code; a phone's camera reads it |
 | 46 | Translate and meaning | Search: `tr id good morning`; `define serendipity` | The translation / meanings appear within a second or two; offline, "Lookup failed" |
 | 47 | Weather and clocks | Search: `cuaca bandung`; `world` | Now and three days; five clocks |
@@ -79,6 +79,11 @@ Run in a normal GNOME Wayland session after logging in with the current package 
 | 73 | Corners of the screen | Look at both top corners; click each thing; open the island on a small screen; switch one off (Niro Control → Island → Corners of the screen) | Each click opens the island's page about it; what has no room beside the open island fades out and comes back; the switched off one goes |
 | 74 | Start here | Install the package on a new account and log in | Niro Control opens once on "Start here"; it never does again by itself |
 | 75 | Update | With an older package and the repository added: About → Update now (or Update in the island's notice) | The password is asked, the new version installs, and "Log out" is offered |
+| 76 | Liquid glass | Look › Glass details › Liquid glass, on and off, with Blur on; open Quick Settings, a menu, Search and the dock (macOS look) over a white window and over the wallpaper, in the dark and in the light style | On: what is behind comes through, bent and lit at the edges, and every text stays readable; off: frosted glass as before |
+| 77 | Desktop widgets | On the empty desktop press each, drag one onto another, right-click one; type a city in Island › Widgets on the desktop; switch workspace; open the overview | The island opens on that page; the two change places and stay so after a login; the setting opens; the weather comes within some seconds; they slide along with the wallpaper; none in the overview |
+| 78 | Widgets and desktop icons | Switch an extension for desktop icons on, then off | The widgets go while icons are on the desktop, and come back |
+| 79 | Every screen | On each display you have, and at another scale (GNOME Settings › Displays): open the island and its pages, Search, Alt+Tab, the window layouts, Quick Settings, the calendar and, with several windows of one app, its preview in the dock; move the dock to each side | Nothing is cut off, runs past the edge or lies over something else |
+| 80 | Large text | GNOME Settings › Accessibility › Large Text on, then every page of Niro Control; on the phone the largest font size, then Niro and its island | The words grow and none is cut; the closed island on the phone stays between the clock and the icons |
 
 Nothing in this list has been run by the author yet; the report says so.
 
@@ -122,7 +127,6 @@ Rebuilt (`npm run build`, `packaging/build-rpm.sh`) and installed with `rpm -Uvh
 
 | # | Check | Result | Evidence |
 |---|---|---|---|
-| X1 | `niro-plugin check` from the installed package | PASS | A bad manifest printed `INVALID` with 4 specific problems |
 | X2 | `niro-control --backup-export` on the real settings | PASS | 283 settings from 7 schema groups, file mode 0600, 0 secret-shaped values, 0 secret-named keys; temp file deleted |
 | X3 | `niro-control --backup-preview` of that export | PASS | "0 to change, 283 already the same"; import was not run |
 | X4 | Backup page, motion preset, theme derivation, Widgets in Search, Notifications page on screen | Not Executed | Need another login and a person looking at the panel |

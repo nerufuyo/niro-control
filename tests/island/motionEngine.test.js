@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Spring, Animator, SPRINGS, gaussianScale, magnifyRow, staggerDelay, edgeHysteresis, Machine, springFor, dampingRatio, criticallyDamped, magneticPull} from '../../shell/shared/motionEngine.js';
+import {Spring, Animator, SPRINGS, gaussianScale, staggerDelay, edgeHysteresis, Machine, springFor, dampingRatio, criticallyDamped} from '../../shell/shared/motionEngine.js';
 
 const run = (s, hz, secs = 3) => { const dt = 1 / hz; let t = 0; while (t < secs && !s.step(dt)) t += dt; return t; };
 
@@ -55,16 +55,6 @@ test('gaussian magnification peaks at the pointer and decays', () => {
     assert.equal(gaussianScale(10, 0.7, 0), 1);
 });
 
-test('magnified neighbours never overlap and keep order', () => {
-    const centers = [30, 90, 150, 210, 270], sizes = Array(5).fill(48);
-    const row = magnifyRow(centers, sizes, 150, 0.8, 70);
-    for (let i = 1; i < row.length; i++) {
-        const left = centers[i - 1] + row[i - 1].offset + (sizes[i - 1] * row[i - 1].scale) / 2;
-        const right = centers[i] + row[i].offset - (sizes[i] * row[i].scale) / 2;
-        assert.ok(right >= left - 0.001, `icons ${i - 1},${i} overlap`);
-    }
-});
-
 test('stagger is capped; hysteresis does not flicker; machine ignores stray events', () => {
     assert.equal(staggerDelay(0), 0); assert.equal(staggerDelay(100), 160);
     assert.equal(edgeHysteresis(false, 5, 2, 12), false);
@@ -76,10 +66,8 @@ test('stagger is capped; hysteresis does not flicker; machine ignores stray even
     assert.equal(m.send('close'), 'closed');
 });
 
-test('springFor honours reduced motion and off; magnetic pull fades to zero', () => {
+test('springFor honours reduced motion and off', () => {
     assert.equal(springFor('dock', {off: true}), null);
     assert.ok(dampingRatio(springFor('dock', {reduced: true})) >= 0.999);
     assert.ok(dampingRatio(springFor('search')) >= 0.999);
-    assert.deepEqual(magneticPull(100, 0, 50, 0.3), {x: 0, y: 0});
-    assert.ok(magneticPull(10, 0, 50, 0.3).x > 0);
 });

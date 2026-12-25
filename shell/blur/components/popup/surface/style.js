@@ -1,7 +1,12 @@
+import { get_component_style } from '../../../conveniences/style.js';
 import { getRoundedCorners } from '../../../render/corner_policy.js';
 import { has_style_class } from '../actors.js';
+import { POPUP_BACKGROUND_STYLES } from '../targets.js';
 
 const LIQUID_GLASS_STYLE_CLASS = 'bms-popup-liquid-glass';
+const LIGHT_STYLE = 1;
+// Enough to tell a light surface from the white page behind it.
+const DARK_TEXT_CEILING = 0.8;
 
 export const PopupBlurSurfaceStyle = class PopupBlurSurfaceStyle {
     constructor(surface) {
@@ -62,13 +67,20 @@ export const PopupBlurSurfaceStyle = class PopupBlurSurfaceStyle {
     }
 
     update_liquid_glass_style() {
-        this.set_liquid_glass(
-            this.surface.settings.popup.OVERRIDE_BACKGROUND
-            && this.surface.pipeline.effects.some(effect =>
-                effect._bms_effect_type === 'refraction'
-                && effect._bms_pixelize_role !== 'refraction-blur'
-            )
+        const { target, settings, pipeline } = this.surface;
+        const glass = pipeline.effects.filter(effect =>
+            effect._bms_effect_type === 'refraction'
+            && effect._bms_pixelize_role !== 'refraction-blur'
         );
+        this.set_liquid_glass(settings.popup.OVERRIDE_BACKGROUND && glass.length > 0);
+
+        // The recipe's ceiling is for light text, which Niro's own surfaces have in both colour schemes.
+        const dark_text = get_component_style(settings.popup.STYLE_POPUP, POPUP_BACKGROUND_STYLES) === LIGHT_STYLE
+            && !has_style_class(target, 'niro-glass');
+        glass.forEach(effect => {
+            const ceiling = effect._bms_effect_params?.light_ceiling ?? 1;
+            effect.light_ceiling = dark_text ? Math.max(DARK_TEXT_CEILING, ceiling) : ceiling;
+        });
     }
 
     set_liquid_glass(enabled) {

@@ -39,7 +39,7 @@ phone() { echo "{id:\"$1\",name:\"$2\",connected:$3,android:\"15\",status:$4,med
 WELL="{battery:80,charging:false,wifi:true,signal:3,temp:34,ram:[2100,7500],storage:[41200,128000]}"
 ON="$(phone a "Redmi 12" true "$WELL")"; OFF="$(phone b "POCO X8 Pro" false null)"
 inject "[]" false; sleep 2; echo "CASE_NONE $(mood)"; shot mascot-curious
-ev "$PAGE._code=Array(49).fill(\"10\".repeat(24)+\"1\"); 1" >/dev/null
+ev "$PAGE._code={rows:Array(49).fill(\"10\".repeat(24)+\"1\"),code:\"123456\"}; 1" >/dev/null
 inject "[]" true; sleep 2; echo "CASE_CODE $(mood)"; shot mascot-listening
 inject "[$ON]" false; sleep 1.2; echo "CASE_PAIRED $(mood)"; shot mascot-love
 sleep 5; echo "CASE_CALM $(mood)"

@@ -38,11 +38,13 @@ function settingsFor(schemaId) {
 
 /** The screen recording under way (niro-record), kept outside the page: a page built again still stops it. */
 let recorder = null;
+/** Told as it starts and ends: the page there is now (the lock screen takes the one it was started from, and another comes). */
+let onRecording = null;
 /** A recording left running stops by itself after this long, so a forgotten one cannot fill the disk. */
 const RECORD_MAX_SECONDS = 1800;
 
-/** Starts niro-record, or stops the one running (SIGTERM: it ends the file properly). `changed` is told both times. */
-function toggleRecording(changed) {
+/** Starts niro-record, or stops the one running (SIGTERM: it ends the file properly). */
+function toggleRecording() {
     if (recorder) {
         recorder.send_signal(15);
         return;
@@ -54,7 +56,7 @@ function toggleRecording(changed) {
         Main.notify('Screen recording', `Could not start: ${e.message}`);
         return;
     }
-    changed();
+    onRecording?.();
     recorder.communicate_utf8_async(null, null, (proc, result) => {
         let out = '', err = '';
         try {
@@ -63,9 +65,9 @@ function toggleRecording(changed) {
             err = e.message;
         }
         recorder = null;
-        changed();
         const file = out.trim();
         Main.notify('Screen recording', file ? `Saved to ${file}` : (err.trim().split('\n').pop() || 'Nothing was recorded'));
+        onRecording?.();
     });
 }
 
@@ -147,9 +149,12 @@ class ControlsPage extends Page {
         this._show('quick');
 
         const redraw = () => this._sync();
+        onRecording = redraw;
         const watched = [[audio, audio.connect('changed', redraw)], [this._brightness, this._brightness.connect('changed', redraw)],
             [this._bluetooth, this._bluetooth.connect('changed', redraw)], [this._wifi, this._wifi.connect('changed', redraw)]];
         this.connect('destroy', () => {
+            if (onRecording === redraw)
+                onRecording = null;
             // One this computer lacks is in no row, so nothing else ends it.
             for (const item of this._tiles.values()) {
                 if (!item.get_parent())
@@ -247,7 +252,7 @@ class ControlsPage extends Page {
             run(`rfkill ${airplaneOn(radioOn) ? 'unblock' : 'block'} all`);
             this.later('airplane', 600, () => this._sync());
         });
-        add('record', 'island-record-symbolic', 'Record screen', () => toggleRecording(() => this._sync?.()));
+        add('record', 'island-record-symbolic', 'Record screen', toggleRecording);
         const notifications = settingsFor('org.gnome.desktop.notifications');
         const night = settingsFor('org.gnome.settings-daemon.plugins.color');
         const interfaceSettings = settingsFor('org.gnome.desktop.interface');

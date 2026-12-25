@@ -1,2 +1,0 @@
-#!/bin/sh
-exec gjs -m /usr/share/niro-control/niro-plugin.js "$@"

@@ -182,12 +182,17 @@ fn logs() -> PathBuf {
 pub const MAX_COMMAND: usize = 400;
 
 /// Whether `text` shows as it is, whole, on one line of at most `max` characters: no line breaks,
-/// control characters, or characters that hide or reorder text (bidi controls, zero-width ones).
+/// control characters, or characters that hide or reorder text (bidi controls, zero-width ones, fillers, tags).
 pub fn shows_whole(text: &str, max: usize) -> bool {
+    // Unicode's Default_Ignorable_Code_Point but an emoji's own U+FE0F, and the line separators: as HIDDEN in
+    // actionRules.ts.
     let hidden = |c: char| {
         c.is_control()
-            || matches!(c, '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{2069}'
-                | '\u{061C}' | '\u{FEFF}' | '\u{00AD}')
+            || matches!(c, '\u{00AD}' | '\u{034F}' | '\u{061C}' | '\u{115F}'..='\u{1160}' | '\u{17B4}'..='\u{17B5}'
+                | '\u{180B}'..='\u{180F}' | '\u{200B}'..='\u{200F}' | '\u{2028}'..='\u{202E}'
+                | '\u{2060}'..='\u{206F}' | '\u{3164}' | '\u{FE00}'..='\u{FE0E}' | '\u{FEFF}' | '\u{FFA0}'
+                | '\u{FFF0}'..='\u{FFF8}' | '\u{1BCA0}'..='\u{1BCA3}' | '\u{1D173}'..='\u{1D17A}'
+                | '\u{E0000}'..='\u{E0FFF}')
     };
     text.chars().count() <= max && !text.chars().any(hidden)
 }
@@ -390,18 +395,44 @@ pub fn clean(task: &Task) {
     std::fs::remove_file(&task.log).ok();
 }
 
+/// The programs that run the script they are given.
+const SHELLS: [&str; 14] = [
+    "sh", "bash", "zsh", "dash", "fish", "python", "python3", "perl", "ruby", "node", "php", "eval", "source", ".",
+];
+
+/// Each command of a line (`a && b; c | d "$(e)"`) as its words, in lower case, without what only starts it (`sudo`, `X=1`).
+// shortcut: quotes are dropped, not followed, so what is only quoted counts too: that warns or refuses once too often.
+fn commands(line: &str) -> Vec<Vec<String>> {
+    line.to_lowercase()
+        .replace("${home}", "$home")
+        .replace("${user}", "$user")
+        .replace("$(whoami)", "$user")
+        .replace(['"', '\'', '\\'], "")
+        .split(['&', ';', '|', '(', ')', '`', '\n'])
+        .map(|command| {
+            let starts = ["sudo", "pkexec", "-e", "env", "exec", "command", "time", "nohup", "then", "do", "{", "!"];
+            let words = command.split_whitespace().skip_while(|word| word.contains('=') || starts.contains(word));
+            words.map(str::to_owned).collect::<Vec<_>>()
+        })
+        .filter(|words| !words.is_empty())
+        .collect()
+}
+
+/// A program's own name: `/bin/rm` is `rm`.
+fn base(word: &str) -> &str {
+    word.rsplit('/').next().unwrap_or(word)
+}
+
 /// What a command may do that the user should know before running it, most telling first: removing
 /// things, running a script from the web, needing the password.
 pub fn risks(command: &str, root: bool) -> Vec<&'static str> {
-    let lower = command.to_lowercase();
-    let words: Vec<&str> = lower
-        .split(|c: char| c.is_whitespace() || c == ';' || c == '&' || c == '|')
-        .filter(|w| !w.is_empty())
-        .collect();
+    let commands = commands(command);
+    let words: Vec<&str> = commands.iter().flatten().map(|word| base(word)).collect();
     let has = |w: &str| words.contains(&w);
     let mut risks = Vec::new();
     let removes = has("rm")
         || has("rmdir")
+        || has("-delete")
         || has("purge")
         || has("autoremove")
         || has("uninstall")
@@ -416,16 +447,11 @@ pub fn risks(command: &str, root: bool) -> Vec<&'static str> {
     if removes {
         risks.push("removes");
     }
-    let fetches = has("curl") || has("wget");
-    let runs = lower.contains("| sh")
-        || lower.contains("| bash")
-        || lower.contains("|sh")
-        || lower.contains("|bash")
-        || lower.contains("bash <(")
-        || lower.contains("sh <(")
-        || lower.contains("bash -c \"$(")
-        || lower.contains("sh -c \"$(");
-    if fetches && runs {
+    let starts = |runs: fn(&str) -> bool| commands.iter().any(|words| runs(&words[0]));
+    // `curl … | sh`, and what is fetched and then run: `curl -O … && ./install.sh`.
+    if starts(|program| ["curl", "wget"].contains(&base(program)))
+        && starts(|program| SHELLS.contains(&base(program)) || program.contains('/') && !program.starts_with("/usr/"))
+    {
         risks.push("internet");
     }
     if root {
@@ -434,62 +460,70 @@ pub fn risks(command: &str, root: bool) -> Vec<&'static str> {
     risks
 }
 
+/// `place` without an ending that means all of it (`/usr/`, `~/*`): "" is `/` itself, or `*` or `.` alone.
+fn folder(place: &str) -> &str {
+    place.trim_end_matches(['/', '*', '.'])
+}
+
+/// Whether `place` is the whole system, or a folder it cannot do without.
+fn is_system(place: &str) -> bool {
+    let needed = ["", "/usr", "/etc", "/boot", "/var", "/bin", "/sbin", "/lib", "/lib64"];
+    place.starts_with('/') && needed.contains(&folder(place))
+}
+
 /// Why `command` will not even be offered: it could wreck the system or the user's files.
 pub fn refused(command: &str) -> Option<&'static str> {
-    let lower = command.to_lowercase();
-    // Each command of a line on its own (`a && b; c | d`), without a sudo in front.
-    for part in lower.split(['&', ';', '|', '\n']) {
-        let words: Vec<&str> = part
-            .split_whitespace()
-            .skip_while(|w| matches!(*w, "sudo" | "pkexec" | "-e"))
-            .collect();
-        let Some((program, args)) = words.split_first() else {
-            continue;
-        };
-        let flags: String = args
-            .iter()
-            .filter(|a| a.starts_with('-') && !a.starts_with("--"))
-            .flat_map(|a| a.chars())
-            .collect();
-        let targets: Vec<&&str> = args.iter().filter(|a| !a.starts_with('-')).collect();
-        let everything = |t: &&&str| {
-            matches!(
-                **t,
-                "/" | "/*"
-                    | "~"
-                    | "~/"
-                    | "~/*"
-                    | "$home"
-                    | "$home/"
-                    | "$home/*"
-                    | "/home"
-                    | "/home/*"
-                    | "/usr"
-                    | "/etc"
-                    | "/boot"
-            )
-        };
-        if *program == "rm"
-            && flags.contains('r')
-            && (targets.iter().any(everything) || args.contains(&"--no-preserve-root"))
-        {
-            return Some("it would delete the whole system or home folder");
-        }
-        if program.starts_with("mkfs") || program.starts_with("wipefs") {
-            return Some("it would erase a disk");
-        }
-        if *program == "dd" && args.iter().any(|a| a.starts_with("of=/dev/")) {
-            return Some("it would erase a disk");
-        }
-        if matches!(*program, "chmod" | "chown")
-            && flags.contains('r')
-            && targets
-                .iter()
-                .any(|t| matches!(**t, "/" | "/usr" | "/etc" | "/bin"))
-        {
-            return Some("it would break the system's permissions");
+    let home = dirs::home_dir().unwrap_or_default().display().to_string().to_lowercase();
+    // It starts in the home folder (as root in `/`), so there `*` is all of that, until a `cd` to somewhere else.
+    let mut here = true;
+    for words in commands(command) {
+        // From any word on: `xargs rm …` and `bash -c 'rm …'` run it too.
+        for (at, program) in words.iter().enumerate() {
+            let args = &words[at + 1..];
+            let has = |arg: &str| args.iter().any(|a| a == arg);
+            let everything = |place: &String| {
+                let folder = folder(place);
+                is_system(place)
+                    || matches!(folder, "~" | "$home" | "/home" | "/home/$user")
+                    || folder == home
+                    || here && folder.is_empty()
+            };
+            let recursive = args.iter().any(|a| {
+                a.starts_with("--rec") || a.starts_with('-') && !a.starts_with("--") && a.contains('r')
+            });
+            let mut places = args.iter().filter(|a| !a.starts_with('-'));
+            let device = at == 0 || args.iter().any(|a| a.starts_with("/dev/"));
+            match base(program) {
+                "cd" => here = args.first().is_none_or(everything),
+                // Not git's own, which only takes files it can give back.
+                "rm" if recursive
+                    && !words[..at].iter().any(|word| word == "git")
+                    && (places.any(everything) || has("--no-preserve-root")) =>
+                {
+                    return Some("it would delete the whole system or home folder");
+                }
+                // With nothing that picks some of it (`-name`, `-mtime`…).
+                "find"
+                    if (has("-delete") || has("rm") && (has("-exec") || has("-execdir")))
+                        && args.iter().filter(|a| a.starts_with('-')).all(|a| TAKES_ALL.contains(&a.as_str()))
+                        && places.any(everything) =>
+                {
+                    return Some("it would delete the whole system or home folder");
+                }
+                "dd" if args.iter().any(|a| a.starts_with("of=/dev/")) => {
+                    return Some("it would erase a disk");
+                }
+                "chmod" | "chown" if recursive && places.any(|place| is_system(place)) => {
+                    return Some("it would break the system's permissions");
+                }
+                name if device && (name.starts_with("mkfs") || name.starts_with("wipefs")) => {
+                    return Some("it would erase a disk");
+                }
+                _ => {}
+            }
         }
     }
+    let lower = command.to_lowercase();
     if lower.contains(":(){") || lower.contains(":() {") {
         return Some("it would freeze the computer");
     }
@@ -501,6 +535,60 @@ pub fn refused(command: &str) -> Option<&'static str> {
         return Some("it would erase a disk");
     }
     None
+}
+
+/// find's options (and those of the rm it runs) that pick by kind or depth at most.
+const TAKES_ALL: [&str; 14] = [
+    "-delete", "-depth", "-xdev", "-mount", "-mindepth", "-maxdepth", "-type", "-print", "-exec", "-execdir", "-f",
+    "-r", "-rf", "-fr",
+];
+
+/// `command` with `~`, `$HOME` and `$USER` written out where a shell would, as the user's own does before `sudo` runs:
+/// for root they are root's, or nothing.
+pub fn written_out(command: &str, home: &str, user: &str) -> String {
+    let names = [("${HOME}", home), ("$HOME", home), ("${USER}", user), ("$USER", user), ("$(whoami)", user)];
+    let (mut single, mut double, mut before) = (false, false, ' ');
+    let mut out = String::with_capacity(command.len());
+    let mut rest = command;
+    while let Some(c) = rest.chars().next() {
+        let after = &rest[c.len_utf8()..];
+        let found = match c {
+            '$' if !single => names.iter().find_map(|(name, value)| {
+                let after = rest.strip_prefix(name)?;
+                let longer = !name.ends_with(['}', ')']) && after.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_');
+                (!longer).then_some((*value, after))
+            }),
+            '~' if !single && !double => {
+                let starts = before.is_whitespace() || "(<>;|&".contains(before);
+                let ends = after.is_empty() || after.starts_with(|c: char| c.is_whitespace() || "/);|&".contains(c));
+                (starts && ends || before == '=' && after.starts_with('/')).then_some((home, after))
+            }
+            _ => None,
+        };
+        if let Some((value, after)) = found {
+            out.push_str(value);
+            rest = after;
+            before = 'x';
+            continue;
+        }
+        out.push(c);
+        rest = after;
+        before = c;
+        match c {
+            '\'' if !double => single = !single,
+            '"' if !single => double = !double,
+            // What follows it is only itself.
+            '\\' if !single => {
+                if let Some(next) = rest.chars().next() {
+                    out.push(next);
+                    rest = &rest[next.len_utf8()..];
+                    before = 'x';
+                }
+            }
+            _ => {}
+        }
+    }
+    out
 }
 
 /// Takes off a `sudo` or `pkexec` where a command starts, outside quotes, and says if the line needs root.
@@ -642,6 +730,11 @@ mod tests {
         assert!(!shows_whole("echo ok\nrm -rf ~", MAX_COMMAND));
         assert!(!shows_whole("ls \u{202E}fdp.exe", MAX_COMMAND));
         assert!(!shows_whole("ls\u{200B}", MAX_COMMAND));
+        // Invisible too: a filler, a variation selector, a tag, a line separator. An emoji's own selector is not.
+        for hidden in ["\u{3164}", "\u{FE0E}", "\u{E0041}", "\u{2028}"] {
+            assert!(!shows_whole(&format!("ls{hidden}"), MAX_COMMAND), "{}", hidden.escape_unicode());
+        }
+        assert!(shows_whole("notify-send ❤\u{FE0F}", MAX_COMMAND));
         assert!(!shows_whole(&"a".repeat(MAX_COMMAND + 1), MAX_COMMAND));
     }
 
@@ -657,6 +750,20 @@ mod tests {
             ["removes", "root"]
         );
         assert_eq!(risks("rm -rf ~/Downloads/old", false), ["removes"]);
+        assert_eq!(risks("/bin/rm x", false), ["removes"]);
+        assert_eq!(risks("bash -c 'rm x'", false), ["removes"]);
+        assert_eq!(risks("find ~ -name '*.pyc' -delete", false), ["removes"]);
+        for from_the_web in [
+            "curl -sSL https://example.com/i | python3 -",
+            "NONINTERACTIVE=1 /bin/bash -c \"$(curl -fsSL https://example.com/i.sh)\"",
+            "curl -fsSL https://example.com/i.sh -o /tmp/i.sh && bash /tmp/i.sh",
+            "wget -qO- https://example.com/i.sh | env zsh",
+            "curl -O https://example.com/i.sh && chmod +x i.sh && ./i.sh",
+            "source <(curl https://example.com/i.sh)",
+        ] {
+            assert_eq!(risks(from_the_web, false), ["internet"], "{from_the_web}");
+        }
+        assert_eq!(risks("apt install -y curl python3", true), ["root"]);
         assert!(risks("npm install -g @openai/codex", false).is_empty());
         assert!(risks("curl -o x.deb https://example.com/x.deb", false).is_empty());
     }
@@ -672,6 +779,27 @@ mod tests {
             "dd if=/dev/zero of=/dev/sda",
             ":(){ :|:& };:",
             "rm  -rf   /",
+            // The same, written another way.
+            "rm -rf \"$HOME\"",
+            "rm -rf ${HOME}/",
+            "rm -rf /home/$USER",
+            "rm -rf ~/.*",
+            "rm -rf /usr/",
+            "rm -rf /var",
+            "/bin/rm -rf ~",
+            "\\rm -rf ~",
+            "rm --recursive --force ~/*",
+            "(rm -rf ~)",
+            "env rm -rf ~",
+            "bash -c 'rm -rf ~'",
+            "cd ~ && rm -rf *",
+            "rm -rf ./*",
+            "find ~ -delete",
+            "find / -type f -delete",
+            "find ~ -mindepth 1 -exec rm -rf {} +",
+            "/usr/sbin/mkfs.ext4 /dev/sda1",
+            "bash -c 'mkfs.ext4 /dev/sda1'",
+            "chmod -R 777 /usr/",
         ] {
             assert!(refused(bad).is_some(), "{bad} was offered");
         }
@@ -680,9 +808,20 @@ mod tests {
             "rm -rf /tmp/island-test",
             "apt install -y vlc",
             "dd if=a.iso of=b.img",
+            "cd ~/Downloads/old && rm -rf *",
+            "rm -rf *.tmp ~/.cache/x/",
+            "find ~ -name '*.pyc' -delete",
+            "find ~/.cache/x -delete",
+            "chown -R $USER ~/ /home/ana/",
+            "git -C ~/x rm -r --cached .",
+            "cp ~/notes/mkfs.txt ~/x",
+            "docker run --rm -v /:/host alpine",
         ] {
             assert!(refused(fine).is_none(), "{fine} was refused");
         }
+        let home = dirs::home_dir().unwrap();
+        assert!(refused(&format!("rm -rf {}/", home.display())).is_some());
+        assert!(refused(&format!("rm -rf {}/old", home.display())).is_none());
     }
 
     #[test]
@@ -727,6 +866,24 @@ mod tests {
         // Run as someone else, or a login shell: not something Island can do.
         assert!(without_sudo("sudo -u postgres createdb x", false).is_err());
         assert!(without_sudo("sudo -i", false).is_err());
+    }
+
+    #[test]
+    fn root_gets_the_users_own_home_and_name() {
+        for (command, written) in [
+            ("dnf install -y ~/Downloads/x.rpm", "dnf install -y /home/ana/Downloads/x.rpm"),
+            ("rm -rf $HOME/bin/node", "rm -rf /home/ana/bin/node"),
+            ("usermod -aG docker \"${USER}\" && ls ~", "usermod -aG docker \"ana\" && ls /home/ana"),
+            ("chown $USER:$(whoami) \"$HOME\"", "chown ana:ana \"/home/ana\""),
+            ("dd if=/dev/sr0 of=~/x.iso", "dd if=/dev/sr0 of=/home/ana/x.iso"),
+            // Kept as written: in quotes, another name, another computer's.
+            ("echo 'export PATH=$HOME/bin' >> /etc/profile.d/x.sh", "echo 'export PATH=$HOME/bin' >> /etc/profile.d/x.sh"),
+            ("echo \\$HOME $HOMEPAGE \"~\"", "echo \\$HOME $HOMEPAGE \"~\""),
+            ("apt install x=1.2~rc1", "apt install x=1.2~rc1"),
+            ("scp x nas:~/x", "scp x nas:~/x"),
+        ] {
+            assert_eq!(written_out(command, "/home/ana", "ana"), written);
+        }
     }
 
     #[test]

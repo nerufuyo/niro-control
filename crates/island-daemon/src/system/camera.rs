@@ -31,8 +31,9 @@ struct Camera {
 pub async fn watch(iface: InterfaceRef<SystemService>) -> anyhow::Result<()> {
     let inotify = Inotify::init()?;
     let mut watches = inotify.watches();
-    // Cameras come and go (USB webcams), so watch the directory too.
-    let directory = watches.add(DEVICES, WatchMask::CREATE | WatchMask::DELETE)?;
+    // Cameras come and go (USB webcams), so watch the directory too. A new one is the user's to open (and to watch)
+    // only once udev says so, a moment after it is made: ATTRIB.
+    let directory = watches.add(DEVICES, WatchMask::CREATE | WatchMask::ATTRIB | WatchMask::DELETE)?;
     let mut cameras: HashMap<WatchDescriptor, Camera> = HashMap::new();
     // Count the handles held right now, e.g. a call already running when
     // island-daemon starts.
@@ -58,7 +59,7 @@ pub async fn watch(iface: InterfaceRef<SystemService>) -> anyhow::Result<()> {
                         continue;
                     }
                     let path = Path::new(DEVICES).join(name);
-                    if event.mask.contains(EventMask::CREATE) {
+                    if event.mask.intersects(EventMask::CREATE | EventMask::ATTRIB) {
                         add_camera(&mut watches, &mut cameras, path);
                     } else if event.mask.contains(EventMask::DELETE) {
                         // Unplugged: its handles die with the device, so stop counting them now.

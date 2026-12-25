@@ -30,7 +30,10 @@ export class NotificationCenter extends Signals.EventEmitter {
         this._islandSettings = islandSettings;
         /** Whether Island's own event alert stands in for the calendar reminder with this id, as (id) => boolean. */
         this.remindsOf = null;
-        this._bannersChanged = islandSettings.connect('changed::gnome-banners', () => this._syncBanners());
+        this._bannersChanged = islandSettings.connect('changed::gnome-banners', () => {
+            this._syncBanners();
+            this.showCut();
+        });
         this._syncBanners();
         this._eventAlertsChanged = islandSettings.connect('changed::event-alerts', () => {
             for (const source of this._sources.keys())
@@ -119,6 +122,23 @@ export class NotificationCenter extends Signals.EventEmitter {
         });
         tray._bannerBlocked = true;
         tray._updateState();
+    }
+
+    /** A message GNOME was just showing as its banners were blocked (they waited behind the lock screen) was cut off, marked as seen: put
+     * away properly, it asks for its banner again, which is Island's now. For once `banner` is listened to. */
+    showCut() {
+        const tray = this._tray;
+        const cut = this._blocking && tray._notification;
+        if (!cut || tray._notificationState === 3)   // HIDING: on its way out already
+            return;
+        const {isTransient} = cut;
+        cut.isTransient = false;   // GNOME deletes a transient one (Main.notify's) as its banner goes
+        tray._hideNotification(false);
+        cut.isTransient = isTransient;
+        if (this._listed(cut)) {
+            cut.playSound = () => { delete cut.playSound; };   // it rang as GNOME showed it
+            cut.acknowledged = false;
+        }
     }
 
     // Drops the override and hands the tray back the block others asked for.

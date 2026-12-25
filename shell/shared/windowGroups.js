@@ -1,15 +1,13 @@
-// Window groups and workspace memory core (vNext 7.4 and 7.5). Pure plain data: every function returns a new value and a PLAN of what
+// Window groups core (vNext 7.4). Pure plain data: every function returns a new value and a PLAN of what
 // the shell could do; nothing here touches a window. Windows are matched by app id plus title, with safe fallbacks, and a window or a
-// monitor that is gone is reported in the plan (skipped / redirected), never an error. Bounded: group, member and layout counts are capped.
+// monitor that is gone is reported in the plan (skipped / redirected), never an error. Bounded: group and member counts are capped.
 
 export const MAX_GROUPS = 50;
 export const MAX_MEMBERS = 50;
-export const MAX_LAYOUT = 200;
 export const MAX_NAME = 60;
 
 const clean = v => (typeof v === 'string' ? v.trim().slice(0, 200) : '');
 const nameOf = v => clean(v).slice(0, MAX_NAME);
-const int = (v, d = 0) => (Number.isInteger(v) && v >= 0 ? v : d);
 const lc = v => clean(v).toLowerCase();
 
 /** A member remembers how to find a window again: app id, title and a live id that may have gone stale. */
@@ -46,9 +44,6 @@ export function matchWindow(entry, live, taken = new Set()) {
     // Sole-window fallback counts every live window of the app, so a taken sibling cannot make a wrong window look unique.
     return sameApp.length === 1 && live.filter(w => lc(w.appId) === app).length === 1 ? sameApp[0] : null;
 }
-
-/** Groups store: a plain object {groups: []}. All mutators return a new store. */
-export const emptyStore = () => ({version: 1, groups: []});
 
 const uid = (store, name) => {
     const base = nameOf(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'group';
@@ -132,55 +127,4 @@ export function restorePlan(group, live, monitors = []) {
     if (!group.target || (group.target.workspace === null && group.target.monitor === null))
         return {moves: [], missing: [], redirected: false, notes: ['no target stored for this group']};
     return planMove(group, group.target, live, monitors);
-}
-
-// ---- workspace memory ----
-
-/** Capture a layout: one entry per window, remembering monitor, workspace and size. Capped. */
-export function captureLayout(live, {name = 'layout', at = 0} = {}) {
-    return {
-        name: nameOf(name) || 'layout',
-        at,
-        entries: live.slice(0, MAX_LAYOUT).map(w => ({
-            appId: lc(w.appId), title: clean(w.title), windowId: w.id ?? null,
-            workspace: int(w.workspace), monitor: w.monitor ?? null,
-            rect: w.rect ? {x: int(w.rect.x), y: int(w.rect.y), width: int(w.rect.width, 1), height: int(w.rect.height, 1)} : null,
-        })),
-    };
-}
-
-const clamp = (rect, area) => {
-    if (!rect || !area) return rect;
-    const width = Math.min(rect.width, area.width), height = Math.min(rect.height, area.height);
-    const x = Math.min(Math.max(rect.x, area.x), area.x + area.width - width);
-    const y = Math.min(Math.max(rect.y, area.y), area.y + area.height - height);
-    return {x, y, width, height};
-};
-
-/**
- * Plan restoring a layout. `monitors`: [{key, workArea:{x,y,width,height}, primary?}] currently connected; `workspaces`: count.
- * A vanished monitor falls back to the primary (or the first one); a workspace past the end is clamped to the last. The rect is clamped
- * into the work area so a window cannot be placed off screen. Windows no longer open are listed as `missing`, not launched.
- */
-export function planRestore(layout, live, monitors = [], {workspaces = 1} = {}) {
-    const taken = new Set(), actions = [], missing = [], notes = [];
-    const fallback = monitors.find(m => m.primary) ?? monitors[0] ?? null;
-    for (const e of layout.entries) {
-        const w = matchWindow(e, live, taken);
-        if (!w) { missing.push({appId: e.appId, title: e.title}); continue; }
-        taken.add(w.id);
-        let mon = monitors.find(m => m.key === e.monitor) ?? null, fellBack = false;
-        if (!mon && fallback) { mon = fallback; fellBack = true; }
-        const ws = Math.min(e.workspace, Math.max(0, workspaces - 1));
-        const rect = e.rect ? clamp(e.rect, mon?.workArea) : null;
-        if (fellBack) notes.push(`${e.appId}: monitor gone, placed on ${mon.key}`);
-        if (ws !== e.workspace) notes.push(`${e.appId}: workspace ${e.workspace + 1} gone, placed on ${ws + 1}`);
-        actions.push({windowId: w.id, workspace: ws, monitor: mon ? mon.key : null, rect, fellBack});
-    }
-    return {actions, missing, notes};
-}
-
-/** Layouts kept by name, newest first, capped. */
-export function saveLayout(layouts, layout, max = 10) {
-    return [layout, ...layouts.filter(l => l.name !== layout.name)].slice(0, max);
 }

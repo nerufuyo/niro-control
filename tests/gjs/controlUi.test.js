@@ -65,9 +65,26 @@ if (!display) {
 } else {
     Adw.init();
     const {buildWindow} = await import('../../control/build/window.js');
+    const {ProfileEngine} = await import('../../control/build/profiles.js');
+    const {PRESET_KEYS, PRESETS} = await import('../../control/build/appearance.js');
     const app = new Adw.Application({application_id: 'org.niro.ControlTest'});
     app.register(null);
-    const {window, model, search, shared, select, where, ensureAll} = buildWindow(app);
+    // a look put to use while the panel is closed: the preset's name follows when it opens, and an Undo there gives that look back
+    const engine = new ProfileEngine(stores), look = values => Object.fromEntries(PRESET_KEYS.map(k => [`niro.${k}`, values[k]]));
+    engine.applySettings(look(PRESETS.solid));
+    const {window, model, search, shared, select, where, ensureAll, undo} = buildWindow(app);
+    const preset = want => { if (model.read('niro.preset') !== want) fail(`the look is ${want}, the panel says ${model.read('niro.preset')}`); };
+    preset('solid');
+    const {backup} = engine.applySettings(look(PRESETS.crystal), 'look');
+    preset('crystal');
+    engine.restore(backup, '');
+    const other = PRESET_KEYS.filter(k => model.read(`niro.${k}`) !== PRESETS.solid[k]);
+    if (other.length) fail(`Undo of a look gave another one back (${other})`);
+    for (const k of [...PRESET_KEYS, 'preset']) stores.by.niro.reset(k);
+    // a message is text, not markup: with & in it, it was blank
+    model.history.add('Work & Play', () => {}); undo.emit('clicked');
+    const says = (w, text) => { for (let c = w.get_first_child(); c; c = c.get_next_sibling()) if ((c instanceof Gtk.Label && c.get_text() === text) || says(c, text)) return true; return false; };
+    if (!says(window, 'Put back: Work & Play')) fail('a message with & in it is not shown');
     ensureAll();
     const names = new Set(); let labels = 0;
     const walk = w => {
@@ -159,7 +176,7 @@ if (!display) {
 
 // The shortcut recorder, driven with key events: records, refuses a clash or a bare key, clears, cancels
 if (display) {
-    const {shortcutRecorder} = await import('../../control/build/components.js');
+    const {settingsText, shortcutRecorder} = await import('../../control/build/components.js');
     const {Model} = await import('../../control/build/pages.js');
     const Gdk = (await import('gi://Gdk?version=4.0')).default;
     const toasts = [];
@@ -181,6 +198,12 @@ if (display) {
     rec.click(); rec.press(Gdk.KEY_q, SUPER_ALT); rec.click(); rec.press(Gdk.KEY_Escape, 0);
     if (music.read()[0] !== '<Super><Alt>q') fail('Escape should leave the shortcut as it was');
     music.reset();
+    // rules typed with a mistake are not saved (none would apply any more): the reason is said, and the text stays to be put right
+    for (const id of ['tile.advanced-rules', 'niro.app-rules']) {
+        const item = CATALOG.find(i => i.id === id), rules = model2.binding(item), was = rules.read(), {widget} = settingsText(item, rules, ctx);
+        widget.set_text('[{'); widget.emit('activate');
+        if (rules.read() !== was || widget.get_text() !== '[{' || !/^Couldn't save .*JSON/.test(toasts.at(-1))) fail(`${id}: a typo was saved (${toasts.at(-1)})`);
+    }
     print('controlUi: shortcut recorder ok');
 }
 
@@ -266,7 +289,8 @@ if (display) {
     }
     print('controlUi: narrow widths ok');
 
-    // As much room at the left as at the right, and above as below: measured where the widgets stand, on every page
+    // As much room at the left as at the right, and above as below: measured where the widgets stand, on every page, with GNOME's "Large Text" on
+    Gtk.Settings.get_default().gtk_xft_dpi = 1.25 * 96 * 1024;
     window.present();
     const content = split.get_content();
     const settle = (ms = 150) => { const loop = new GLib.MainLoop(null, false); GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => { loop.quit(); return false; }); loop.run(); };
@@ -275,6 +299,7 @@ if (display) {
     const all = (w, test, out = []) => { if (!w.get_mapped() || !w.get_width()) return out; if (test(w)) out.push(w); for (let c = w.get_first_child(); c; c = c.get_next_sibling()) all(c, test, out); return out; };
     const box = w => { const [, r] = w.compute_bounds(content); return {l: r.get_x(), r: content.get_width() - r.get_x() - r.get_width(), t: r.get_y(), b: r.get_y() + r.get_height()}; };
     const card = w => !w.get_ancestor(Gtk.ListBoxRow) && (w.has_css_class('boxed-list') || w.has_css_class('niro-fold') || w.has_css_class('niro-card') || (w instanceof Gtk.ListBox && w.get_ancestor(Adw.PreferencesGroup)));
+    const whole = id => all(content, w => w instanceof Gtk.Label && w.get_layout().is_ellipsized()).forEach(l => fail(`"${id}" at ${content.get_width()} px: "${l.get_text()}" is cut short`));
     let lines = 0, texts = 0;
     for (const id of PAGES) {
         select(id);
@@ -286,6 +311,7 @@ if (display) {
         const ends = (w, side) => Math.min(...all(all(w, c => c instanceof Adw.HeaderBar)[0], c => c instanceof Gtk.Button).map(b => box(b)[side]));
         const left = split.get_collapsed() ? content : split.get_sidebar(), [, pane] = left.compute_bounds(content);   // (a tiled window may be too narrow for the list)
         if (ends(left, 'l') - pane.get_x() !== 16 || ends(content, 'r') !== 16) fail(`the header of "${id}" is not 16 px from both sides`);
+        whole(id);
         const at = new Map();   // the cards that stand beside each other count as one line
         for (const b of all(content, w => card(w) && !card(w.get_parent())).map(box)) at.set(Math.round(b.t), [...(at.get(Math.round(b.t)) ?? []), b]);
         for (const [y, bs] of at) {
@@ -300,5 +326,8 @@ if (display) {
         }
     }
     if (lines < 60 || texts < 200) fail(`only ${lines} lines of cards and ${texts} rows were measured`);
+    // and no word is cut in the narrowest window either (the groups are still open)
+    window.set_default_size(...window.get_size_request()); settle(600);
+    for (const id of PAGES) { select(id); settle(150); whole(id); }
     print(`controlUi: even margins ok (${lines} lines of cards, ${texts} rows)`);
 }

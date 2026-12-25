@@ -1,9 +1,10 @@
 // @ts-nocheck: GJS and shell imports, as the other extension files
-// What Search's list is made of: a result as a row, a tile, an emoji or an answer, the control of a setting, a question. Rows are 40 px with a 26 px
-// picture; what a row says or changes stands at its end.
+// What Search's list is made of: a result as a row, a tile, an emoji or an answer, the control of a setting, a question. Rows are 40 px (more
+// with a second line about it) with a 26 px picture; what a row says or changes stands at its end.
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import Pango from 'gi://Pango';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -15,6 +16,9 @@ import {allowed, controlOf, nextValue, segmentWidth, valueText} from './settingR
 const {CENTER, START, END} = Clutter.ActorAlign;
 // St.BoxLayout: `vertical` up to GNOME 50, `orientation` from 48 (GNOME 51 dropped `vertical`).
 export const VERTICAL = parseInt(PACKAGE_VERSION, 10) >= 48 ? {orientation: Clutter.Orientation.VERTICAL} : {vertical: true};
+
+/** `n` CSS pixels in stage pixels, for a size set from code: St scales only what CSS sizes, and GNOME 46 to 49 lay out a 200% screen in its own pixels. */
+export const px = n => n * St.ThemeContext.get_for_stage(global.stage).scale_factor;
 
 const add = (parent, ...children) => { for (const c of children) if (c) parent.add_child(c); return parent; };
 const box = (cls, props = {}) => new St.BoxLayout({style_class: cls, y_align: CENTER, ...props});
@@ -32,10 +36,17 @@ function picture(r) {
     return symbol(r.iconName ?? 'application-x-executable-symbolic', 15, {style_class: `niro-search-picture ${r.tint ? 'niro-search-picture-tinted' : ''}`, style: r.tint ? `background-color: ${r.tint};` : null});
 }
 
+/** Niro's own words, on as many lines as they take. */
+function whole(words, cls) {
+    const says = text(words, cls);
+    Object.assign(says.clutter_text, {line_wrap: true, line_wrap_mode: Pango.WrapMode.WORD_CHAR, ellipsize: Pango.EllipsizeMode.NONE});
+    return says;
+}
+
 /** `end`: the actor at the row's end, a control or a button; without one, `hint` says there what Enter does while the row is chosen. */
 export function resultRow(r, end = null, hint = '') {
-    const under = brief(r.subtitle), more = !end && hint ? text(hint, 'niro-search-end', {visible: false}) : null;
-    const words = add(new St.BoxLayout({...VERTICAL, y_align: CENTER, x_expand: true}), text(r.title, 'niro-search-name'), under && text(under, 'niro-search-description'));
+    const under = brief(r.subtitle), more = !end && hint ? text(hint, 'niro-search-end', {opacity: 0}) : null;
+    const words = add(new St.BoxLayout({...VERTICAL, y_align: CENTER, x_expand: true}), r.setting ? whole(r.title, 'niro-search-name') : text(r.title, 'niro-search-name'), under && whole(under, 'niro-search-description'));
     const row = result(r, 'niro-search-row', add(new St.BoxLayout({style_class: 'niro-search-line', x_expand: true}), picture(r), words, end ?? more), {x_expand: true});
     row._hint = more;
     return row;
@@ -49,7 +60,7 @@ export function tile(r, width, accent) {
     return row;
 }
 
-export const emojiCell = (r, width) => result(r, 'niro-search-emoji', text(r.emoji, '', {x_align: CENTER}), {width, accessible_name: r.name ?? r.title});
+export const emojiCell = (r, width) => result(r, `niro-search-emoji ${r.per === 9 ? '' : 'niro-search-emoji-words'}`, text(r.emoji, '', {x_align: CENTER}), {width, accessible_name: r.name ?? r.title});
 
 /** The answer to a sum: the largest thing there, what was asked under it, and Copy. */
 export function answer(r, alone) {
@@ -81,7 +92,7 @@ export function paint(row, accent, alpha) {
     else if (!row._disc) row.set_style(on ? white(0.12 * alpha) : null);
     else if (row._on) row._disc.set_style(`background-color: ${css(accent)};${on ? ` box-shadow: 0 0 0 2px rgba(255, 255, 255, ${(0.7 * alpha).toFixed(3)});` : ''}`);
     else row._disc.set_style(on ? white(0.17 + 0.17 * alpha) : null);
-    if (row._hint) { row._hint.visible = on; row._hint.opacity = Math.round(255 * alpha); }      // (hidden, it leaves its room to the words)
+    if (row._hint) row._hint.opacity = Math.round(255 * alpha);      // (it keeps its room, so a row is as high chosen as not)
 }
 
 /** Waiting: a light runs along a line under the field, and the shape of a row keeps the panel's height. */
@@ -89,7 +100,7 @@ export function waiting(width) {
     const run = new St.Widget({style_class: 'niro-search-wait-run'}), says = text('', 'niro-search-description');
     const line = add(new St.Widget({style_class: 'niro-search-wait-line', width, clip_to_allocation: true}), run);
     const bones = add(box('niro-search-line niro-search-bones'), new St.Widget({style_class: 'niro-search-picture', y_align: CENTER}),
-        add(new St.BoxLayout({...VERTICAL, style_class: 'niro-search-bone-lines', y_align: CENTER}), new St.Widget({style_class: 'niro-search-bone', width: 170}), new St.Widget({style_class: 'niro-search-bone', width: 110})));
+        add(new St.BoxLayout({...VERTICAL, style_class: 'niro-search-bone-lines', y_align: CENTER}), new St.Widget({style_class: 'niro-search-bone', width: px(170)}), new St.Widget({style_class: 'niro-search-bone', width: px(110)})));
     const actor = add(new St.BoxLayout({...VERTICAL, style_class: 'niro-search-wait', visible: false}), line, says, bones);
     return {actor, show(words, accent) {
         says.text = words ?? '';
@@ -99,7 +110,7 @@ export function waiting(width) {
         if (!words) return;
         run.set_style(`background-color: ${css(accent)};`);
         run.translation_x = 0;
-        run.ease({translation_x: width - 120, duration: 900, mode: Clutter.AnimationMode.EASE_IN_OUT_SINE, repeatCount: -1, autoReverse: true});
+        run.ease({translation_x: width - px(120), duration: 900, mode: Clutter.AnimationMode.EASE_IN_OUT_SINE, repeatCount: -1, autoReverse: true});
     }};
 }
 
@@ -151,7 +162,7 @@ export function settingControl(item, store, accent, changed) {
     case 'number': around('list-remove-symbolic', 'list-add-symbolic', 8 * Math.max(valueText(item, item.min).length, valueText(item, item.max).length)); break;
     case 'cycle': around('go-previous-symbolic', 'go-next-symbolic', 7 * Math.max(...item.options.map(o => o.label.length))); break;
     case 'segments': {
-        const parts = item.options.map(o => { const b = press('niro-search-segment', `${item.title}: ${o.label}`, () => set(o.value), text(o.label, '')); b.width = segmentWidth(item); return b; });
+        const parts = item.options.map(o => { const b = press('niro-search-segment', `${item.title}: ${o.label}`, () => set(o.value), text(o.label, '')); b.width = px(segmentWidth(item)); return b; });
         draw = () => parts.forEach((b, i) => { b.checked = item.options[i].value === value; });
         actor = add(box('niro-search-pill niro-search-segments'), ...parts);
         break;

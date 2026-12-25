@@ -170,7 +170,7 @@ class IslandSettingsActivity : NiroScreen() {
             if (listening) null else warning(s(R.string.set_need_listener)) { listenerSettings() },
             if (Settings.canDrawOverlays(this)) null else warning(s(R.string.set_need_overlay)) { overlaySettings() },
         ))
-        c.addView(placeCard(), LinearLayout.LayoutParams(-1, dp(96)).apply { topMargin = dp(12) })
+        c.addView(placeCard(), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
         c.addView(previewStrip())
 
         c.addView(group(null,
@@ -271,16 +271,16 @@ class IslandSettingsActivity : NiroScreen() {
                 }, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
             }, LinearLayout.LayoutParams(dp(maxOf(cal.side, 44)), -1))
             addView(dot(0xFF1A1A1E.toInt()), LinearLayout.LayoutParams(dp(12), dp(12)).apply { marginStart = dp(8); marginEnd = dp(8) })
-            addView(label(13f, IslandTokens.TEXT, medium = true).apply { text = "18:42"; gravity = Gravity.CENTER; fontFeatureSettings = "tnum" }, LinearLayout.LayoutParams(dp(maxOf(cal.side, 44)), -1))
+            addView(label(13f, IslandTokens.TEXT, medium = true).apply { text = "18:42"; setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 13f); gravity = Gravity.CENTER; fontFeatureSettings = "tnum" }, LinearLayout.LayoutParams(dp(maxOf(cal.side, 44)), -1))
         }
         val density = resources.displayMetrics.density
         if (!own) pill.translationX = cal.x * density
         return FrameLayout(this).apply {
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF2B6F78.toInt(), 0xFFB9824A.toInt(), Brand.BRICK_DEEP)).apply { cornerRadius = dp(IslandTokens.RADIUS_GROUP).toFloat() }
-            clipToOutline = true
+            clipToOutline = true; minimumHeight = dp(96)
             addView(pill, FrameLayout.LayoutParams(-2, dp(cal.height), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(14) })
             addView(label(13f, Color.WHITE).apply { text = if (own) name(Island.mode(context)) else "‹   ${s(R.string.set_drag)}   ›" },
-                FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(12) })
+                FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(18 + cal.height); bottomMargin = dp(12) })
             contentDescription = s(R.string.set_place)
             isClickable = true; isFocusable = true
             setOnClickListener { open(Page.PLACE) }
@@ -333,13 +333,13 @@ class IslandSettingsActivity : NiroScreen() {
         listOf("idle" to R.string.chip_idle, "music" to R.string.chip_music, "charging" to R.string.chip_charging, "call" to R.string.chip_call,
             "message" to R.string.chip_message, "timer" to R.string.chip_timer, "route" to R.string.chip_route, "delivery" to R.string.chip_delivery,
             "download" to R.string.chip_download, "bluetooth" to R.string.chip_bluetooth, "multi" to R.string.chip_multi).forEach { (kind, label) ->
-            chips.addView(chip(s(label), false) { sample(kind) }, LinearLayout.LayoutParams(-2, dp(40)).apply { marginEnd = dp(8) })
+            chips.addView(chip(s(label), false) { sample(kind) }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
         }
         val open = chip(s(R.string.chip_open), openSample) {}
         open.setOnClickListener { openSample = !openSample; dressChip(open, openSample) }
         val row = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(open, LinearLayout.LayoutParams(-2, dp(40)).apply { marginEnd = dp(8) })
+            addView(open, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
             addView(View(context).apply { setBackgroundColor(t.divider) }, LinearLayout.LayoutParams(dp(1), dp(24)).apply { marginEnd = dp(8) })
             // "Open" stays in reach while the samples scroll beside it.
             addView(HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(chips) }, LinearLayout.LayoutParams(0, -2, 1f))
@@ -451,8 +451,8 @@ class IslandSettingsActivity : NiroScreen() {
         c.addView(bar(s(R.string.set_focus)))
         c.addView(note(s(R.string.set_focus_note)))
         c.addView(LinearLayout(this).apply {
-            addView(button(s(R.string.set_start), primary = true) { NotificationMirror.instance?.pomodoro(true) }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(8) })
-            addView(button(s(R.string.set_stop)) { NotificationMirror.instance?.pomodoro(false) }, LinearLayout.LayoutParams(0, dp(48), 1f))
+            addView(button(s(R.string.set_start), primary = true) { NotificationMirror.instance?.pomodoro(true) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
+            addView(button(s(R.string.set_stop)) { NotificationMirror.instance?.pomodoro(false) }, LinearLayout.LayoutParams(0, -2, 1f))
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
     }
 
@@ -517,7 +517,7 @@ class IslandSettingsActivity : NiroScreen() {
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         c.addView(button(s(R.string.set_copy)) {
             getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("adb", command))
-        }, LinearLayout.LayoutParams(-2, dp(48)).apply { topMargin = dp(12) })
+        }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(12) })
     }
 
     /** Real notifications of Niro's own: each takes the whole way a notification takes. */
@@ -691,7 +691,7 @@ class IslandSettingsActivity : NiroScreen() {
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(56)
             addView(label(13f, t.text2).apply { text = getString(R.string.ob_step, step + 1, last + 1) }, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(textButton(s(R.string.ob_skip)) { finishWelcome() }, LinearLayout.LayoutParams(-2, dp(48)).apply { marginEnd = -dp(12) }) // the word itself at the edge
+            addView(textButton(s(R.string.ob_skip)) { finishWelcome() }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = -dp(12) }) // the word itself at the edge
         })
         val (title, body) = when (step) {
             0 -> R.string.ob1_title to R.string.ob1_body
@@ -703,9 +703,9 @@ class IslandSettingsActivity : NiroScreen() {
         c.addView(label(26f, t.text, medium = true).apply { text = s(title); setPadding(0, dp(8), 0, 0) })
         c.addView(label(15f, t.text2).apply { text = s(body); setPadding(0, dp(8), 0, dp(8)) })
         fun granted(on: Boolean, ask: () -> Unit) = if (on) c.addView(group(null, info(R.drawable.ic_set_check, s(R.string.set_allowed), null, iconColor = IslandTokens.SUCCESS)))
-            else c.addView(button(s(R.string.ob_allow), primary = true) { ask() }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(8) })
+            else c.addView(button(s(R.string.ob_allow), primary = true) { ask() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         when (step) {
-            0 -> c.addView(button(s(R.string.ob_show)) { sample("music") }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(8) })
+            0 -> c.addView(button(s(R.string.ob_show)) { sample("music") }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
             1 -> granted(Settings.canDrawOverlays(this)) { overlaySettings() }
             2 -> granted(NotificationMirror.instance != null) { listenerSettings() }
             3 -> placeGroup(c)
@@ -713,7 +713,7 @@ class IslandSettingsActivity : NiroScreen() {
         }
         c.addView(button(s(if (step == last) R.string.ob_done else R.string.ob_next), primary = step == 0 || step >= 3) {
             if (step == last) finishWelcome() else { step++; render(0) }
-        }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(24) })
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(24) })
     }
 
     private fun finishWelcome() {
@@ -790,12 +790,13 @@ class IslandSettingsActivity : NiroScreen() {
 
     private fun nav(iconId: Int?, title: String, value: String? = null, sub: String? = null, chevron: Boolean = true, iconColor: Int = t.text,
                     picture: android.graphics.drawable.Drawable? = null, go: () -> Unit): View {
+        val under = !value.isNullOrBlank() && resources.configuration.fontScale > 1.4f // large words have no room beside each other
         val end = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            if (!value.isNullOrBlank()) addView(label(13f, t.text2).apply { text = value; maxWidth = dp(150); setPadding(dp(12), 0, dp(4), 0) })
+            if (!under && !value.isNullOrBlank()) addView(label(13f, t.text2).apply { text = value; maxWidth = dp(150); setPadding(dp(12), 0, dp(4), 0) })
             if (chevron) addView(icon(R.drawable.ic_set_chevron, t.text2), LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = -dp(6) }) // the arrow itself at the edge, not its box
         }
-        return row(iconId, title, sub, end, picture, iconColor = iconColor).apply {
+        return row(iconId, title, if (under) listOfNotNull(value, sub).joinToString("\n") else sub, end, picture, iconColor = iconColor).apply {
             background = press(); isClickable = true; isFocusable = true
             contentDescription = listOfNotNull(title, value, sub).joinToString(". ")
             setOnClickListener { go() }
@@ -893,7 +894,7 @@ class IslandSettingsActivity : NiroScreen() {
     }
 
     private fun button(title: String, primary: Boolean = false, run: () -> Unit) = label(15f, if (primary) t.background else t.text, medium = true).apply {
-        text = title; gravity = Gravity.CENTER; setPadding(dp(20), 0, dp(20), 0)
+        text = title; gravity = Gravity.CENTER; minHeight = dp(48); setPadding(dp(20), dp(6), dp(20), dp(6))
         background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), rounded(if (primary) t.text else t.elevated, 99)
             .apply { if (!primary && !dark) setStroke(1, t.divider) }, null)
         isClickable = true; isFocusable = true
@@ -906,7 +907,7 @@ class IslandSettingsActivity : NiroScreen() {
     }
 
     private fun chip(title: String, on: Boolean, run: () -> Unit) = label(13f, t.text).apply {
-        text = title; gravity = Gravity.CENTER; setPadding(dp(16), 0, dp(16), 0)
+        text = title; gravity = Gravity.CENTER; minHeight = dp(40); setPadding(dp(16), 0, dp(16), 0)
         isClickable = true; isFocusable = true
         dressChip(this, on)
         setOnClickListener { run() }
@@ -944,7 +945,7 @@ class IslandSettingsActivity : NiroScreen() {
                 })
             }
         }
-        dialog.setContentView(list)
+        dialog.setContentView(ScrollView(this).apply { addView(list) })
         dialog.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setGravity(Gravity.BOTTOM)

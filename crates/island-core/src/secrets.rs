@@ -59,8 +59,10 @@ fn has_token(t: &str) -> bool {
             return true;
         }
     }
-    if starts(t, "sk-").any(|rest| run(rest, |c| c.is_ascii_alphanumeric() || c == '_' || c == '-') >= 20) {
-        return true;
+    for prefix in ["sk-", "glpat-", "github_pat_"] {
+        if starts(t, prefix).any(|rest| run(rest, |c| word(c) || c == '-') >= 20) {
+            return true;
+        }
     }
     // `Bearer <token>`: a long opaque value after the word.
     let lower = t.to_ascii_lowercase();
@@ -106,14 +108,25 @@ fn is_card(t: &str) -> bool {
     (13..=19).contains(&digits.len()) && luhn(&digits)
 }
 
+/// A name a secret goes by, on its own or at the end of a longer one, and its value: `password: x`, `DB_PASS=x`, `"api_key": "x"`.
 fn is_password_line(t: &str) -> bool {
-    const KEYS: [&str; 8] = ["password", "passwd", "pwd", "passphrase", "secret", "api_key", "api-key", "apikey"];
-    t.lines().any(|line| {
-        let l = line.trim_start().to_ascii_lowercase();
-        let rest = KEYS.iter().chain(["token"].iter()).find_map(|k| l.strip_prefix(k));
-        let Some(rest) = rest else { return false };
-        let rest = rest.trim_start();
-        rest.strip_prefix([':', '=']).is_some_and(|v| v.trim_start().chars().next().is_some_and(|c| !c.is_whitespace()))
+    const KEYS: [&str; 10] = ["password", "passwd", "pass", "pwd", "passphrase", "secret", "api_key", "api-key", "apikey", "token"];
+    let l = t.to_ascii_lowercase();
+    KEYS.iter().any(|key| {
+        l.match_indices(key).any(|(at, _)| {
+            let rest = &l[at + key.len()..];
+            let rest = rest.strip_prefix(['"', '\'']).unwrap_or(rest).trim_start();
+            !l[..at].ends_with(|c: char| c.is_ascii_alphanumeric())
+                && rest.strip_prefix([':', '=']).is_some_and(|value| !value.trim_start().is_empty())
+        })
+    })
+}
+
+/// An address with a login in it (`postgres://ana:pw@host`), or with one long token there.
+fn has_login(t: &str) -> bool {
+    t.split("://").skip(1).any(|rest| {
+        let host = rest.split(|c: char| c == '/' || c.is_whitespace()).next().unwrap_or_default();
+        host.split_once('@').is_some_and(|(login, _)| login.split_once(':').map_or(login.len() >= 20, |(_, password)| !password.is_empty()))
     })
 }
 
@@ -140,7 +153,7 @@ pub fn sensitive_kind(text: &str) -> Option<SecretKind> {
     if is_card(t) {
         return Some(SecretKind::Card);
     }
-    if is_password_line(t) {
+    if is_password_line(t) || has_login(t) {
         return Some(SecretKind::PasswordLine);
     }
     if is_long_secret(t) {
@@ -162,6 +175,7 @@ mod tests {
         // Built at run time: a literal in the shape of a real key would trip a secret scanner on push.
         assert_eq!(sensitive_kind(&format!("key {}{} here", "AKIA", "FAKE".repeat(4))), Some(SecretKind::Token));
         assert_eq!(sensitive_kind(&format!("{}_{}", "ghp", "FAKE".repeat(9))), Some(SecretKind::Token));
+        assert_eq!(sensitive_kind(&format!("key {}-{} here", "glpat", "FAKE".repeat(5))), Some(SecretKind::Token));
         assert_eq!(sensitive_kind("xoxb-FAKE-FAKE-FAKE"), Some(SecretKind::Token));
         assert_eq!(sensitive_kind(&format!("{}-{}", "sk", "FAKE".repeat(6))), Some(SecretKind::Token));
         assert_eq!(sensitive_kind("Authorization: Bearer fake.fake.fake.fake.fake"), Some(SecretKind::Token));
@@ -175,6 +189,22 @@ mod tests {
         assert_eq!(sensitive_kind("4111 1111 1111 1112"), None);
         assert_eq!(sensitive_kind("user\n  Password = fakepass"), Some(SecretKind::PasswordLine));
         assert_eq!(sensitive_kind("API_KEY: fake"), Some(SecretKind::PasswordLine));
+        // As tests/island/sharedCores.test.js has them for the extension's filter.
+        for named in [
+            "DB_PASS=fake",
+            "export API_TOKEN=fake",
+            "{\"password\": \"fake\"}",
+            "--password=fake",
+            "User: ana, Pass: fake",
+            "Password:\nfake",
+            "postgres://ana:fake@db.example.com/x",
+            "redis://:fake@db.example.com",
+        ] {
+            assert_eq!(sensitive_kind(named), Some(SecretKind::PasswordLine), "{named}");
+        }
+        for plain in ["compass: north", "all tests pass", "ssh://git@example.com/a.git", "https://example.com/a:b@c"] {
+            assert_eq!(sensitive_kind(plain), None, "{plain}");
+        }
         assert_eq!(sensitive_kind("password:"), None);
         assert_eq!(sensitive_kind("token is fine"), None);
         assert_eq!(sensitive_kind("Fake1Fake2Fake3Fake4Fake5Fake6Fake7"), Some(SecretKind::LongSecret));

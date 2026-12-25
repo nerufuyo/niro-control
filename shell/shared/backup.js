@@ -74,11 +74,3 @@ export function migrateBackup(b) {
         return {...b, version: BACKUP_VERSION, skipped: [], stripped: []};
     throw new Error(`cannot migrate backup version ${b.version}`);
 }
-
-/** What a restore would do to `current` ({path: content}): nothing is written here. */
-export function restorePreview(b, current) {
-    const out = {add: [], change: [], same: []};
-    for (const f of b.files)
-        (f.path in current ? (current[f.path] === f.content ? out.same : out.change) : out.add).push(f.path);
-    return out;
-}

@@ -14,6 +14,7 @@ import Pango from 'gi://Pango';
 import St from 'gi://St';
 import {dur, motionOn} from './motion.js';
 
+import {RISKS} from './actionRules.js';
 import {BotIcon} from './botIcon.js';
 import {VERTICAL, onUiScale, px} from './compat.js';
 import * as Format from './format.js';
@@ -25,12 +26,6 @@ const FACE_SIZE = 18;
 const TIME_GAP_MS = 5 * 60000;
 /** A bubble of yours is at most this wide; longer ones wrap. */
 const BUBBLE_MAX = 420;
-/** What a risk badge says, and its icon (see `risksOf` in island-daemon). */
-const RISKS = {
-    removes: ['island-trash', 'Removes files or apps'],
-    internet: ['island-link', 'Runs a script from the web'],
-    root: ['island-lock-symbolic', 'Needs your password'],
-};
 const STATUS = {
     done: ['island-check-symbolic', 'Done', 'island-card-done'],
     failed: ['island-close-symbolic', 'Failed', 'island-card-failed'],

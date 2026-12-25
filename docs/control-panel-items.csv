@@ -3,6 +3,7 @@ Look,Most used,Accent colour,color,,#E8472B,"The colour of what is on or chosen,
 Look,Most used,Opacity,slider,0–100,58,"How see-through the glass is: 0 is clear, 100 is solid.",opacity,niro.opacity
 Look,Most used,"Light by day, dark by night",switch,,false,"Or by the clock, at two times you set.",theme-schedule,niro.theme-schedule
 Look,Most used,Blur,switch,,true,Frosted glass behind the dock and application windows.,blur,niro.blur
+Look,Glass details,Liquid glass,switch,,true,"The dock, Search, menus and notifications are clear glass: the colours behind them come through, and light runs along their edges.",liquid-glass,niro.liquid-glass
 Look,Glass details,Surface tint,color,,#1C1C1E,The colour of the dark surfaces: the dock and the search panel.,tint,niro.tint
 Look,Glass details,Blur strength,slider,0–100,60,"How strong the blur is: the blur radius behind windows and the Shell parts, and the dock.",blur-strength,niro.blur-strength
 Look,Glass details,Appearance preset,select,Balanced / Crystal / Solid / Performance / Custom,balanced,A whole set of glass values in one choice.,preset,niro.preset
@@ -60,6 +61,11 @@ Island,Corners of the screen,Network speed,switch,,true,What comes in and goes o
 Island,Corners of the screen,Processor,switch,,true,"How busy it is, and how warm.",corner-processor,island.corner-processor
 Island,Corners of the screen,Battery,switch,,true,"Its level, on a laptop.",corner-battery,island.corner-battery
 Island,Corners of the screen,The date,switch,,true,"The weekday, the day and the month.",corner-date,island.corner-date
+Island,Widgets on the desktop,Clock widget,switch,,true,The time and the day. Drag a widget to move it.,widget-clock,island.widget-clock
+Island,Widgets on the desktop,City for the weather,text,,,"Its name goes to open-meteo.com. Empty, nothing is asked.",weather-city,island.weather-city
+Island,Widgets on the desktop,Calendar widget,switch,,true,The month and what comes next. Names are hidden while you share the screen.,widget-calendar,island.widget-calendar
+Island,Widgets on the desktop,System widget,switch,,true,"Processor, memory, storage, and battery or temperature.",widget-system,island.widget-system
+Island,Widgets on the desktop,Music widget,switch,,true,"What plays, with its cover and buttons.",widget-music,island.widget-music
 Island,Opening and hiding,"How long the pointer rests before the island opens, in milliseconds",stepper,60–1000,120,,hover-delay,island.hover-delay
 Island,Opening and hiding,Auto-hide the closed island,select,Off / Always / Top bar / Windows,off,"Alerts still show while it is hidden, and pointing at its place brings it back.",auto-hide,island.auto-hide
 Island,Opening and hiding,"How long the closed island waits before hiding, in seconds",stepper,1–60,3,,auto-hide-delay,island.auto-hide-delay
@@ -140,7 +146,7 @@ Dock,Colour and glass,Dock padding,slider,2–40,8,The room between the edge of 
 Dock,Colour and glass,Space between icons,slider,0–24,0,On top of the 8 pixels there always are.,icon-spacing,dock.icon-spacing
 Dock,Colour and glass,Custom dock CSS,textarea,,,A stylesheet of your own for the dock.,custom-css,dock.custom-css
 Dock,Showing and hiding,Hide under maximized and full-screen windows,switch,,true,It stays on the desktop and over small windows.,hide-when-maximized,dock.hide-when-maximized
-Dock,Showing and hiding,"Hide over full-screen apps, show at the edge",switch,,true,Move the pointer to its edge to see it over a game or a video.,fullscreen-reveal,dock.fullscreen-reveal
+Dock,Showing and hiding,"Hide over full-screen apps, show at the edge",switch,,true,"Move the pointer to its edge to see it over a game or a video. Off, it stays away there.",fullscreen-reveal,dock.fullscreen-reveal
 Dock,Showing and hiding,Turn off the system's own dock,switch,,true,Ubuntu Dock and Dash to Dock are off while this one is on.,hide-system-dock,dock.hide-system-dock
 Dock,Showing and hiding,Animation duration,stepper,0–1000,200,How long it takes to slide in and out. 0 is at once.,animation-duration,dock.animation-duration
 Dock,Showing and hiding,How close to the edge to point,stepper,0–200,25,How near the pointer has to come to bring the dock back.,show-threshold,dock.show-threshold
@@ -168,7 +174,7 @@ Windows,Most used,Corner radius,slider,0–40,12,,global-rounded-corner-settings
 Windows,Most used,Blur every app by default,switch,,true,"Off, only the apps listed under ""Only blur these"" get it.",enable-all,blur.enable-all
 Windows,Most used,Tile the windows,switch,,false,"Windows on a monitor are arranged by the chosen layout, none over another.",enabled,tile.enabled
 Windows,Most used,Gap between windows,stepper,0–40,8,"Space between tiled windows, in pixels (0-40).",gap-inner,tile.gap-inner
-Windows,Tiling,Layout,select,Dwindle (BSP) / Spiral / Master left / Master right / Master top / Grid / Horizontal split / Vertical split / Monocle / Center master / Center stage / Center pair / Master and grid / Wide grid / Three columns / Four columns / Accordion / Scrolling,dwindle,How the windows share the screen.,layout,tile.layout
+Windows,Tiling,Layout,select,Dwindle (BSP) / Spiral / Spiral right / Master left / Master right / Master top / Grid / Horizontal split / Vertical split / Monocle / Center master / Center stage / Center pair / Master and grid / Grid and master / Wide grid / Three columns / Four columns / Accordion / Scrolling,dwindle,How the windows share the screen.,layout,tile.layout
 Windows,Tiling,Gap to the screen edge,stepper,0–60,8,"Space between the tiles and the edge of the work area, in pixels (0-60).",gap-outer,tile.gap-outer
 Windows,Tiling,Size of the main window,stepper,0.1–0.9,0.55,"The share of the screen the main window takes in the Master, Center and Accordion layouts (0.1-0.9).",master-factor,tile.master-factor
 Windows,Tiling,Width of a column in Scrolling,stepper,0.2–1,0.5,The share of the screen one column takes in the Scrolling layout (0.2-1).,column-width,tile.column-width

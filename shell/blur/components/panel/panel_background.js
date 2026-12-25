@@ -8,6 +8,10 @@ import { DynamicPipeline } from '../../render/dynamic_surface.js';
 import { RoundedPipeline } from '../../render/rounded_pipeline.js';
 import { get_pipeline_id } from '../../conveniences/style.js';
 
+/// The display a panel belongs to. Island hides the top bar by sliding it off its display, where another one may stand.
+export const monitor_of = panel => Main.layoutManager.panelBox.contains(panel)
+    ? Main.layoutManager.primaryMonitor : Main.layoutManager.findMonitorForActor(panel);
+
 /// Creates the blur behind a panel, inserted at the bottom of its panel box.
 export function create_panel_background(panel_box, monitor, settings, effects_manager) {
     const background_group = new Meta.BackgroundGroup(
@@ -71,7 +75,7 @@ export function place_panel_background(actors) {
 
     if (actors.static_blur) {
         // the static blur shows the whole monitor background, clipped to the panel
-        const monitor = Main.layoutManager.findMonitorForActor(geometry_actor);
+        const monitor = monitor_of(geometry_actor);
         if (!monitor)
             return false;
 

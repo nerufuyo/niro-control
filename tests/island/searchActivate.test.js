@@ -5,7 +5,7 @@ import {test} from 'node:test';
 import {readFileSync} from 'node:fs';
 
 import {canActivateOnReturn, createSearchMachine} from '../../shell/search/build/searchMotion.js';
-import {keyIntent} from '../../shell/search/build/nav.js';
+import {keyIntent, Once} from '../../shell/search/build/nav.js';
 
 test('Return may start a result only while the panel is open', () => {
     for (const s of ['Opening', 'Ready', 'ResultsExpanded']) assert.equal(canActivateOnReturn(s), true, s);   // during the opening animation too
@@ -22,6 +22,23 @@ test('one Return, however many paths it takes, starts one activation', () => {
     press(); press(); press();
     assert.equal(started, 1);
     assert.equal(m.state, 'Executing');
+});
+
+test('a slow action holds Enter for its own opening only', async () => {
+    const js = readFileSync(new URL('../../shell/search/build/extension.js', import.meta.url), 'utf8');
+    const method = head => { const from = js.indexOf(`\n    ${head}`); return js.slice(from, js.indexOf('\n    }\n', from) + 7); };
+    const Panel = new Function('Once', 'Main', 'Shell', 'global', `return class { ${method('async _activate(')} ${method('_open() {')} };`)(
+        Once, {pushModal: () => null}, {ActionMode: {}}, {display: {}});       // (refused the keyboard: _open ends there)
+    const panel = Object.assign(new Panel(), {_live: () => false, _adaptiveSuggestion() {}, _close() {}, _sm: {send() {}}});
+    const ran = [];
+    let finish;
+    panel._open();
+    panel._activate({run: () => new Promise(done => { ran.push('slow'); finish = done; })});
+    panel._activate({run: () => ran.push('twice')});
+    panel._open();
+    await panel._activate({run: () => ran.push('next')});
+    finish();
+    assert.deepEqual(ran, ['slow', 'next']);
 });
 
 test('Return and KP_Enter still mean activate to the key handler', () => {

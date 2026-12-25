@@ -24,7 +24,7 @@ import {calculate} from './calc.js';
 import {dependencyBlocks, searchItems} from './logic.js';
 import {keyIntent, Once, verb} from './nav.js';
 import {agoText, heading, lines, listCap, nearest, panelWidth, sumText, topOf} from './listRules.js';
-import {answer, chevron, emojiCell, joinButton, openSetting, paint, press, question, resultRow, settingControl, switchControl, text as label, tile, VERTICAL, waiting} from './rows.js';
+import {answer, chevron, emojiCell, joinButton, openSetting, paint, press, px, question, resultRow, settingControl, switchControl, text as label, tile, VERTICAL, waiting} from './rows.js';
 import {controlOf, PRESET_KEYS} from './settingRules.js';
 import {arrange, bestScore} from './rank.js';
 import {INDEX} from './settings-index.js';
@@ -44,6 +44,7 @@ import {anchoredScroll, canActivateOnReturn, createSearchMachine, isLive, keepSc
 import {buildEngine, evaluateNow, QUIET_MS} from './adaptive.js';
 import {connectFlowSources, createFlowEmitter} from './flowEvents.js';
 import {savedLayouts} from './actions.js';
+import {tintAlpha} from './shared/tokens.js';
 import {contentNeedle, defineQuery, definitions, grepArgs, historyMatches, historyNeedle, killName, matchProcesses, qrText, translateQuery, translated} from './lookups.js';
 
 const ISLAND_ACTOR = 'islandIsland';       // the Niro Island's actor name; see _findIsland
@@ -96,7 +97,6 @@ export default class NiroSearch extends Extension {
         this._results = [];
         this._rows = [];
         this._selected = 0;
-        this._once = new Once();
         this._sm = createSearchMachine();
         this._keys = [];                   // identity of each result row, so a late update keeps the selection on the same result
         this._rowByKey = new Map();
@@ -408,21 +408,22 @@ export default class NiroSearch extends Extension {
         if (result.cancel) return this._ask(null);
         if (result.yes) return this._activate(result.yes, true);
         if (result.stay) return result.run();
+        const once = this._once;                                 // this opening's: a slow action must not take Enter from the next one
         if (result.run) {                                        // done here, not an action other programs may ask for
-            if (!this._once.begin()) return;
+            if (!once.begin()) return;
             this._sm.send('execute');
             this._close();
-            try { await result.run(); } catch (e) { Main.notify('Niro Search', String(e?.message ?? e)); } finally { this._once.end(); }
+            try { await result.run(); } catch (e) { Main.notify('Niro Search', String(e?.message ?? e)); } finally { once.end(); }
             return;
         }
         const action = this._registry.get(result.action);
         if (!sure && action && action.permission !== 'none' && !action.available?.({})) return this._ask(result);
-        if (!this._once.begin()) return;
+        if (!once.begin()) return;
         this._sm.send('execute');          // the selected row stays lit while the panel fades; the action starts now, never after the fade
         this._close();
         let outcome;
         this._viaAdaptive = Boolean(result.adaptiveRule);
-        try { outcome = await this._run(result.action, result.args, 'ui', 'search', sure); } finally { this._once.end(); this._viaAdaptive = false; }
+        try { outcome = await this._run(result.action, result.args, 'ui', 'search', sure); } finally { once.end(); this._viaAdaptive = false; }
         if (!this._registry) return;                           // switched off meanwhile (a Suspend or Lock screen disables it)
         if (outcome.ok && result.adaptiveRule) { try { this._ad?.engine.recordOutcome(result.adaptiveRule, 'accepted'); this._lastSuggestion = null; } catch (_e) { /* history only */ } }
         if (outcome.ok) {
@@ -474,6 +475,7 @@ export default class NiroSearch extends Extension {
 
     _open() {
         if (this._live()) return;
+        this._once = new Once();
         this._before = global.display.focus_window;
         this._adaptive = this._adaptiveSuggestion();       // before the palette takes the focus: it is about the window that had it
         this._grab = Main.pushModal(this._box, {actionMode: Shell.ActionMode.POPUP});
@@ -482,14 +484,15 @@ export default class NiroSearch extends Extension {
         this._applyLook();
         const monitor = Main.layoutManager.currentMonitor;
         this._monitor = monitor;
-        this._width = panelWidth(monitor.width, monitor.height);
-        this._defaultY = monitor.y + topOf(monitor.height);
+        const width = monitor.width / px(1), height = monitor.height / px(1), top = topOf(height);       // (in CSS pixels)
+        this._width = px(panelWidth(width, height));
+        this._defaultY = monitor.y + px(top);
         this._box.set_width(this._width);
         this._box.set_position(Math.round(monitor.x + (monitor.width - this._width) / 2), this._defaultY);
         this._wait?.actor.destroy();
-        this._wait = waiting(this._width - 2 * EDGE - 16);       // (16: its own padding)
+        this._wait = waiting(this._width - px(2 * EDGE + 16));       // (16: its own padding)
         this._box.insert_child_above(this._wait.actor, this._status);
-        this._scrollMax = this._listCap = listCap(monitor.width, monitor.height, this._defaultY - monitor.y);
+        this._scrollMax = this._listCap = listCap(width, height, top);
         this._scroll.style = `max-height: ${this._scrollMax}px;`;
         this._windows = windows();
         this._sm.send('open');
@@ -595,7 +598,7 @@ export default class NiroSearch extends Extension {
         if (!this._box || !this._motion || !this._fit || !this._live()) return;
         const rect = this._islandRect();
         if (!rect) return;
-        const plan = placeSearch({...this._fit, island: rect, panelX: this._box.x, defaultY: this._defaultY, gap: SAFE_GAP});
+        const plan = placeSearch({...this._fit, island: rect, panelX: this._box.x, defaultY: this._defaultY, gap: px(SAFE_GAP)});
         if (plan.offset <= this._motion.dodge.value) return;
         this._motion.place(plan.offset, false);
         this._box.translation_y = this._motion.pose().dy + this._motion.dodge.value;
@@ -627,12 +630,12 @@ export default class NiroSearch extends Extension {
         const m = this._monitor;
         // Heights are outer boxes: the scroll view's own padding is inside `max-height`'s outside, so it is taken off when the cap is written.
         const pad = this._scroll.get_theme_node().get_vertical_padding();
-        const total = this._box.get_preferred_height(this._width)[1], inner = this._width - 2 * EDGE;
+        const total = this._box.get_preferred_height(this._width)[1], inner = this._width - px(2 * EDGE);
         const fixed = total - this._scroll.get_preferred_height(inner)[1];
-        const wanted = Math.min(this._list.get_preferred_height(inner)[1], this._listCap) + pad;
+        const wanted = Math.min(this._list.get_preferred_height(inner)[1], px(this._listCap)) + pad;
         this._fit = {work: Main.layoutManager.getWorkAreaForMonitor(m.index), panelWidth: this._width, fixedHeight: fixed, wantedResults: wanted};
-        const plan = placeSearch({...this._fit, panelX: this._box.x, defaultY: this._defaultY, island: this._islandRect(), gap: SAFE_GAP});
-        const cap = plan.maxResults < wanted ? Math.max(0, plan.maxResults - pad) : this._listCap;
+        const plan = placeSearch({...this._fit, panelX: this._box.x, defaultY: this._defaultY, island: this._islandRect(), gap: px(SAFE_GAP)});
+        const cap = plan.maxResults < wanted ? Math.max(0, plan.maxResults - pad) / px(1) : this._listCap;
         if (cap !== this._scrollMax) { this._scrollMax = cap; this._scroll.style = `max-height: ${cap}px;`; }
         this._motion.place(plan.offset, instant);
         this._drawMotion();
@@ -684,7 +687,8 @@ export default class NiroSearch extends Extension {
         // an inline colour wins over the stylesheet: without blur it stays solid enough to read over anything
         const flat = !this._look.get_boolean('blur') || this._look.get_boolean('safe-mode') || this._look.get_boolean('performance-mode');
         const milk = (c: number) => flat ? c : Math.round(c + (255 - c) * 0.1);   // frosted, not smoked: a little white in the tint
-        this._box.set_style(`background-color: rgba(${milk(tr)}, ${milk(tg)}, ${milk(tb)}, ${Math.max(this._look.get_int('opacity'), flat ? 94 : 0) / 100});`);
+        const alpha = flat ? Math.max(this._look.get_int('opacity'), 94) / 100 : tintAlpha(this._look.get_int('opacity'), this._look.get_boolean('liquid-glass'));
+        this._box.set_style(`background-color: rgba(${milk(tr)}, ${milk(tg)}, ${milk(tb)}, ${alpha});`);
         this._accent = rgb(this._look.get_string('accent'));
         this._entry.set_style(`caret-color: rgb(${this._accent.join(', ')});`);
     }
@@ -898,7 +902,9 @@ export default class NiroSearch extends Extension {
         const set = emoji._settings, used = set.get_user_value('recently-used') !== null;
         const found = words ? emoji.sqlite.search_description(words, set.get_int('skin-tone'), set.get_int('gender')).map(e => [e.unicode, e.description]) : set.get_strv('recently-used').filter(Boolean).map(e => [e, e]);
         if (!found.length) this._say(`No emoji is called “${words}”.`);
-        return [...new Map(found)].slice(0, words ? 36 : 18).map(([e, name]) => ({section: words || !used ? 'Emoji' : 'Used lately', per: 9, title: e, emoji: e, name, run: () => {
+        // (those made of letters, (•‿•), are wide: three to a line, after the others)
+        const wide = ([e]) => e.includes('(') || e.includes('ノ') || e.includes('['), shown = [...new Map(found)].slice(0, words ? 36 : 18);
+        return [...shown.filter(e => !wide(e)), ...shown.filter(wide)].map(([e, name]) => ({section: words || !used ? 'Emoji' : 'Used lately', per: wide([e]) ? 3 : 9, title: e, emoji: e, name, run: () => {
             emoji.sqlite.increment_selection(e);
             emoji.searchItem.shiftFor(e);
             emoji.searchItem._recents[0].replaceClipboardAndClose(e);
@@ -1368,7 +1374,7 @@ export default class NiroSearch extends Extension {
         this._motion?.dropHighlights();
         if (failure) this._say(`Search failed: ${failure}`);
         else if (!pending && query.trim() && results.every(r => r.extra) && !this._status.visible) this._say(`Nothing here is called “${query.trim()}”.`);
-        const head = heading(results), inner = this._width - 2 * EDGE;
+        const head = heading(results), inner = this._width / px(1) - 2 * EDGE;
         if (head) this._list.add_child(label(head, 'niro-search-head'));
         this._lines = lines(results);
         for (const at of this._lines) {
@@ -1377,9 +1383,9 @@ export default class NiroSearch extends Extension {
             if (group[0].cancel) ({card: line, rows} = question(this._question.words, group, this._question.result));
             else if (per) {
                 // tiles share the line evenly; emoji keep their column in a line that is not full
-                const gap = per === 9 ? 4 : 0, width = Math.floor((inner - gap * (per - 1)) / (per === 9 ? per : group.length));
-                rows = group.map(r => per === 9 ? emojiCell(r, width) : tile(r, width, this._accent));
-                line = new St.BoxLayout({style_class: per === 9 ? 'niro-search-emojis' : 'niro-search-tiles', style: `spacing: ${gap}px; padding-left: ${Math.floor((inner - (width + gap) * (per === 9 ? per : group.length) + gap) / 2)}px;`});
+                const emoji = Boolean(group[0].emoji), gap = emoji ? 4 : 0, width = Math.floor((inner - gap * (per - 1)) / (emoji ? per : group.length));
+                rows = group.map(r => emoji ? emojiCell(r, px(width)) : tile(r, px(width), this._accent));
+                line = new St.BoxLayout({style_class: emoji ? 'niro-search-emojis' : 'niro-search-tiles', style: `spacing: ${gap}px; padding-left: ${Math.floor((inner - (width + gap) * (emoji ? per : group.length) + gap) / 2)}px;`});
                 for (const row of rows) line.add_child(row);
             } else rows = [group[0].answer ? answer(group[0], results.length === 1) : this._row(group[0], query.trim() !== '')];
             this._list.add_child(line ?? rows[0]);
@@ -1505,8 +1511,8 @@ export default class NiroSearch extends Extension {
         const adj = this._scroll.vadjustment ?? this._scroll.get_vscroll_bar?.().adjustment;
         const row = this._rows[this._selected];
         if (scroll && adj && row) {
-            const y = this._top(row), h = row.get_height();
-            if (y - FADE < adj.value) adj.value = y - FADE - 2; else if (y + h + FADE > adj.value + adj.page_size) adj.value = y + h - adj.page_size + FADE;
+            const y = this._top(row), h = row.get_height(), fade = px(FADE);
+            if (y - fade < adj.value) adj.value = y - fade - 2; else if (y + h + fade > adj.value + adj.page_size) adj.value = y + h - adj.page_size + fade;
         }
     }
 

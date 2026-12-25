@@ -54,7 +54,7 @@ const write = (path, text) => {
     Gio.File.new_for_path(tmp).move(Gio.File.new_for_path(path), Gio.FileCopyFlags.OVERWRITE, null, null);
 };
 /** The file a path really is (a symlink is followed, as the user's gtk.css here points at a theme file). */
-const target = path => { let p = path, n = 0; while (isLink(p) && n++ < 8) { const l = GLib.file_read_link(p); p = l.startsWith('/') ? l : GLib.build_filenamev([GLib.path_get_dirname(p), l]); } return p; };
+export const target = path => { let p = path, n = 0; while (isLink(p) && n++ < 8) { const l = GLib.file_read_link(p); p = l.startsWith('/') ? l : GLib.build_filenamev([GLib.path_get_dirname(p), l]); } return p; };
 
 // The block is "\n" + BEGIN ... END + "\n": the leading newline is part of it, so removing it gives back the exact original bytes
 export const withBlock = (text: string | null, _version: number) => `${withoutBlock(text ?? '')}\n${BEGIN}\n@import url("${GENERATED}");\n${END}\n`;

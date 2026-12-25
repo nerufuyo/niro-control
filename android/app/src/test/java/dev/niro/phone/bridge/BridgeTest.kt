@@ -62,6 +62,25 @@ class BridgeTest {
         assertTrue(Live.progress(signals(indeterminate = true)).indeterminate)
     }
 
+    @Test fun aChatOrANoticeIsNoDownload() {
+        for (s in listOf(signals(title = "Budi", text = "Udah transfer 50% ya"), signals(title = "News", text = "Subic Bay: 82% chance of rain"),
+            signals(pkg = "com.android.chrome", title = "Shop", text = "70% of the update is here"),
+            signals(title = "USB file transfer turned on", ongoing = true), signals(title = "31° Jakarta", text = "Updated 14:05", ongoing = true),
+        )) assertNull(s.title, Live.kind(s))
+        for (s in listOf(signals(pkg = "com.android.vending", title = "An app", text = "Downloading 42%", ongoing = true),
+            signals(title = "file.zip", indeterminate = true), signals(pkg = "com.android.updater", title = "System update", ongoing = true),
+        )) assertEquals(s.title, Live.Kind.PROGRESS, Live.kind(s))
+    }
+
+    @Test fun aDownloadThatStoppedIsDoneOnlyIfItSaysSo() {
+        for (text in listOf("Download complete", "Unduhan selesai.", "Successfully installed", "Berhasil diinstal")) assertTrue(text, Live.done(signals(text = text), 17))
+        for (text in listOf("Download paused", "Unduhan dijeda", "Download failed", "Download incomplete", "Not completed", "Couldn’t be completed", "Belum selesai", "1.2 GB"))
+            assertTrue(text, !Live.done(signals(title = "film.mp4", text = text), 17))
+        // As good as there needs no words, but some still say it is not.
+        assertTrue(Live.done(signals(title = "film.mp4", text = "1.2 GB"), 97))
+        assertTrue(!Live.done(signals(title = "Download paused", text = "film.mp4"), 97))
+    }
+
     @Test fun navSplitsDistanceAndInstruction() {
         val n = Live.nav("200 m · Turn left onto Main St", "", "", "12:45 · ETA", 100, 30, "Maps")
         assertEquals("200 m", n.distance)

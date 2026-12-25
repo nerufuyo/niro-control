@@ -2,6 +2,7 @@
 # Runs the GJS tests against a throw-away settings backend (nothing touches the real settings).
 set -e
 cd "$(dirname "$0")/../.."
+trap '' XFSZ   # a test stands in for a full disk with a file size limit: the write must fail, not end gjs
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 for d in control shell/island/schemas shell/dock/schemas shell/blur/schemas shell/corners/schemas shell/tile/schemas shell/emoji/schemas; do
   for f in $d/*.gschema.xml; do cp "$f" "$T/"; done
@@ -27,7 +28,7 @@ DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent-niro-test-bus gjs -m tests/gjs/f
 DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent-niro-test-bus GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR="$T" NIRO_SCHEMA_DIR="$T" gjs -m tests/gjs/flowPage.test.js || rc=1
 DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent-niro-test-bus GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR="$T" NIRO_SCHEMA_DIR="$T" gjs -m tests/gjs/hubPage.test.js || rc=1
 DEEPSEEK_API_KEY= GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR="$T" NIRO_SCHEMA_DIR="$T" gjs -m tests/gjs/aiConnections.test.js || rc=1
-# Backup & Restore (fake backend and pickers; the real Gio backend on the throw-away schemas) and niro-plugin check
+# Backup & Restore (fake backend and pickers; the real Gio backend on the throw-away schemas)
 DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent-niro-test-bus GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR="$T" NIRO_SCHEMA_DIR="$T" gjs -m tests/gjs/backupPage.test.js || rc=1
 # Permissions and Connectivity (stand-in Search on a private bus the test starts itself; the pages against fake backends)
 DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent-niro-test-bus GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR="$T" NIRO_SCHEMA_DIR="$T" gjs -m tests/gjs/permissionsPage.test.js || rc=1

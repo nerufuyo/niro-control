@@ -18,7 +18,8 @@ const monthOf = (w: string): number => MONTHS.findIndex(m => new RegExp(`^(?:${m
 const DAY_MS = 86400000;
 const dateText = (ms: number, lang: 'en' | 'id' = 'en') => new Date(ms).toLocaleDateString(lang === 'id' ? 'id-ID' : 'en-GB', {weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'});
 const DAYS = {en: {one: 'day', many: 'days', earlier: ' earlier', ago: ' ago', until: 'Until', enter: 'Enter copies'}, id: {one: 'hari', many: 'hari', earlier: ' sebelumnya', ago: ' lalu', until: 'Sampai', enter: 'Enter menyalin'}};
-const dayStart = (ms: number) => Math.floor(ms / DAY_MS) * DAY_MS;
+/** Midnight UTC of the day it is here at `ms`: in Jakarta the UTC day is still yesterday until 07:00. */
+const dayStart = (ms: number) => { const d = new Date(ms); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); };
 
 /** "17 agu", "17 aug 2027", "2026-08-17", "today", "hari ini", "besok": midnight UTC of that day, or null. */
 export function parseDate(text: string, now: number): number | null {
@@ -30,7 +31,7 @@ export function parseDate(text: string, now: number): number | null {
     let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t);
     if (m) return valid(+m[1], +m[2] - 1, +m[3]);
     m = /^(\d{1,2})\s+([a-z]{3,9})(?:\s+(\d{4}))?$/.exec(t);
-    if (m && monthOf(m[2]) >= 0) return valid(m[3] ? +m[3] : new Date(now).getUTCFullYear(), monthOf(m[2]), +m[1]);
+    if (m && monthOf(m[2]) >= 0) return valid(m[3] ? +m[3] : new Date(now).getFullYear(), monthOf(m[2]), +m[1]);
     return null;
 }
 function valid(y: number, mo: number, d: number): number | null {
@@ -67,10 +68,11 @@ function dateTool(q: string, now: number, lang: 'en' | 'id' = 'en'): ToolAnswer 
     }
     const until = /^(?:hari sampai|days? (?:until|to|till)|berapa hari lagi ke)\s+(.+)$/i.exec(q);
     if (until) {
-        const b = parseDate(until[1], now);
+        let b = parseDate(until[1], now);
         if (b === null) return null;
+        if (b < dayStart(now) && /^\d+\s+[a-z]+$/i.test(until[1].trim())) b = addMonths(b, 12);   // no year given: the next one
         const days = Math.round((b - dayStart(now)) / DAY_MS);
-        return {title: `${days.toLocaleString('en-US')} ${Math.abs(days) === 1 ? T.one : T.many}${days < 0 ? T.ago : ''}`, subtitle: `${T.until} ${dateText(b, lang)}  ·  ${T.enter}`, copy: String(Math.abs(days))};
+        return {title: `${Math.abs(days).toLocaleString('en-US')} ${Math.abs(days) === 1 ? T.one : T.many}${days < 0 ? T.ago : ''}`, subtitle: `${T.until} ${dateText(b, lang)}  ·  ${T.enter}`, copy: String(Math.abs(days))};
     }
     return null;
 }

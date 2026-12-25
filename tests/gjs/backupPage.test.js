@@ -1,6 +1,6 @@
 // Backup & Restore: the page against a FAKE settings backend and fake pickers (no real settings, no dialogs), the real Gio backend
-// against throw-away schemas (memory GSettings backend) and temp files, the plugin checker's command line against temp folders, and the
-// page's place in the window. Widgets are found by name and text: nothing here was seen on a screen.
+// against throw-away schemas (memory GSettings backend) and temp files, and the page's place in the window. Widgets are found by name
+// and text: nothing here was seen on a screen.
 import Adw from 'gi://Adw?version=1';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -16,8 +16,9 @@ Adw.init();
 const {backupPage} = await import('../../control/build/backupPage.js');
 const {GioSettingsIO, GioFiles, sha256} = await import('../../control/build/backupBackend.js');
 const {exportSettings, parseBackup, planImport, applyPlan} = await import('../../control/build/backupLogic.js');
-const {runPluginCli, manifestPath} = await import('../../control/build/pluginCli.js');
+const {backupCli} = await import('../../control/build/backupCli.js');
 const {Model} = await import('../../control/build/pages.js');
+const {full} = await import('./fullDisk.js');
 
 const all = (w, test, out = []) => { if (test(w)) out.push(w); for (let c = w.get_first_child(); c; c = c.get_next_sibling()) all(c, test, out); return out; };
 const named = (root, name) => all(root, w => w.get_name?.() === name)[0] ?? null;
@@ -27,7 +28,7 @@ const has = (root, re) => texts(root).some(t => re.test(t));
 const tick = (ms = 20) => new Promise(r => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => { r(); return GLib.SOURCE_REMOVE; }));
 const settle = async () => { for (let i = 0; i < 5; i++) await tick(10); };
 const toasts = []; let undoToast = null;
-const ctx = {toast: (m, act) => { toasts.push(m); undoToast = act ?? null; }, openLook: () => {}, go: () => {}, inhibitShortcuts: () => {}, takenShortcuts: () => [], window: null};
+const ctx = {toast: (m, act) => { toasts.push(m); undoToast = act ?? null; }, undoable: (_title, undo) => undo, openLook: () => {}, go: () => {}, inhibitShortcuts: () => {}, takenShortcuts: () => [], window: null};
 
 // ---- a fake settings backend (same contract as GioSettingsIO)
 const TYPES = {niro: {opacity: 'i', accent: 's', 'ai-api-key': 's', open: 'b'}};
@@ -52,9 +53,9 @@ const fakeFiles = (init = {}) => ({store: {...init}, read(p) { if (!(p in this.s
 const initial = () => ({niro: {opacity: '80', accent: "'#E8472B'", 'ai-api-key': "'sk-AAAAAAAAAAAAAAAAAAAA'", open: 'true'}});
 const dialogs = (savePath = null, openPath = null) => ({save: async () => savePath, open: async () => openPath});
 const make = async (e, files, d, load = true) => {
-    const page = backupPage(new Model(ctx), ctx, e.env, files, d);
+    const model = new Model(ctx), page = backupPage(model, ctx, e.env, files, d);
     if (load) { await page.ensure(); await settle(); }
-    return {page, root: page.widget};
+    return {page, root: page.widget, engine: model.engine};
 };
 const shown = p => p.stack.get_visible_child_name();
 
@@ -100,15 +101,21 @@ const shown = p => p.stack.get_visible_child_name();
     const a = fakeEnv(initial()), text = exportSettings(a.env).text;
     const start = {niro: {...initial().niro, opacity: '30', accent: "'#000000'"}};
     const e = fakeEnv(start), files = fakeFiles({'/b.json': text});
-    const {page, root} = await make(e, files, dialogs(null, '/b.json'));
+    const {page, root, engine} = await make(e, files, dialogs(null, '/b.json'));
     need(root, 'backup-choose').emit('clicked'); await settle();
     if (e.store.niro.opacity !== '80') fail('the import did not write');
+    if (engine.backups()[0]?.label !== 'Before importing b.json') fail('no backup was made before the import');
     if (!/Imported: 2 settings changed/.test(toasts.at(-1)) || !undoToast) fail('no import success text with Undo');
     need(root, 'backup-change:niro.opacity'); need(root, 'backup-change:niro.accent');
     if (!has(root, /30\s+→\s+80/)) fail('no before/after text');
+    files.store['/b.json'] = 'damaged';
+    need(root, 'backup-choose').emit('clicked'); await settle();
     undoToast(); await settle();
-    if (e.store.niro.opacity !== '30') fail('Undo did not put it back');
-    if (named(root, 'backup-plan')) fail('what the import changed stays after Undo');
+    if (e.store.niro.opacity !== '30') fail('Undo did not put it back after another file was refused');
+    files.store['/b.json'] = text;
+    need(root, 'backup-choose').emit('clicked'); await settle();
+    undoToast(); await settle();
+    if (e.store.niro.opacity !== '30' || named(root, 'backup-plan')) fail('what the import changed stays after Undo');
     need(root, 'backup-choose').emit('clicked'); await settle();
     need(root, 'backup-undo').emit('clicked'); await settle();
     if (e.store.niro.opacity !== '30') fail('the button did not put it back');
@@ -146,7 +153,7 @@ for (const [content, refused] of [[{nope: {type: 'b', value: 'true'}}, false], [
     need(root, 'backup-choose').emit('clicked'); await settle();
     if (!!named(root, 'backup-problem') !== refused) fail(`problem rows for ${JSON.stringify(content)}`);
     if (JSON.stringify(e.store) !== JSON.stringify(initial())) fail('something was written');
-    if (!refused && !has(root, /Left out, not on this computer: .*nope/)) fail('the unknown setting is not named');
+    if (!refused && !has(root, /Left out, not on this computer.*: .*nope/)) fail('the unknown setting is not named');
     page.dispose();
 }
 
@@ -157,6 +164,8 @@ for (const [content, refused] of [[{nope: {type: 'b', value: 'true'}}, false], [
     if (!io.sources().includes('niro')) fail('the niro schema is not available to the backend');
     const keys = io.keys('niro');
     if (Object.keys(keys).length < 10) fail('too few keys read from the schema');
+    for (const k of ['ha-url', 'snip-upload-url', 'preset']) if (k in keys) fail(`${k} is taken from a settings file`);
+    if ('weather-city' in io.keys('island')) fail('the city is taken from a settings file');
     const r = exportSettings(env);
     if (!r.ok || r.keys < 10) fail(`real export failed: ${r.error}`);
     // change a boolean and a string, then restore from the backup
@@ -185,28 +194,16 @@ for (const [content, refused] of [[{nope: {type: 'b', value: 'true'}}, false], [
     const mode = Gio.File.new_for_path(path).query_info('unix::mode', 0, null).get_attribute_uint32('unix::mode') & 0o777;
     if (mode !== 0o600) fail(`backup file mode is ${mode.toString(8)}, not 600`);
     if (files.read(path) !== r.text) fail('file round trip differs');
+    full(100);
+    let kept = false; try { files.write(path, 'x'.repeat(1000)); } catch (_e) { kept = true; }
+    full('unlimited');
+    if (!kept || files.read(path) !== r.text) fail('a full disk took the backup that was there');
+    settings.set_boolean(boolKey, !was);
+    if (backupCli(['--backup-import', path, '--yes']) !== 0 || settings.get_boolean(boolKey) !== was) fail('the command line did not import');
+    if (new Model(ctx).engine.backups()[0].label !== 'Before importing backup.json') fail('the command line made no backup');
     const big = `${tmp}/out/big.json`; GLib.file_set_contents(big, 'x'.repeat(1024 * 1024 + 5));
     let refused = false; try { files.read(big); } catch (e) { refused = /larger than 1 MB/.test(e.message); }
     if (!refused) fail('an oversize file was read');
-}
-
-// ---- niro-plugin check (validation only), against temp folders
-{
-    const dir = `${tmp}/plug`; GLib.mkdir_with_parents(dir, 0o755);
-    const good = {id: 'com.example.hello', name: 'Hello', version: '1.0.0', apiVersion: '1.0', capabilities: ['notifications'], entryPoint: 'main.js'};
-    GLib.file_set_contents(`${dir}/manifest.json`, JSON.stringify(good));
-    // the entry point is never opened: it does not even exist here
-    if (manifestPath(dir) !== `${dir}/manifest.json`) fail('a folder does not resolve to its manifest.json');
-    if (runPluginCli(['check', dir]) !== 0) fail('a valid manifest was not accepted (folder)');
-    if (runPluginCli(['check', `${dir}/manifest.json`, '--json']) !== 0) fail('a valid manifest was not accepted (file)');
-    GLib.file_set_contents(`${dir}/manifest.json`, JSON.stringify({...good, capabilities: ['network'], entryPoint: '../x.js'}));
-    if (runPluginCli(['check', dir]) !== 1) fail('an invalid manifest was accepted');
-    GLib.file_set_contents(`${dir}/manifest.json`, 'x'.repeat(70 * 1024));
-    if (runPluginCli(['check', dir]) !== 1) fail('an oversize manifest was read');
-    if (runPluginCli(['check', `${tmp}/missing`]) !== 1) fail('a missing path was accepted');
-    if (runPluginCli(['check']) !== 2) fail('check without a target did not say usage');
-    if (runPluginCli(['install', dir]) !== 2) fail('an install command exists');
-    if (runPluginCli(['help']) !== 0) fail('help failed');
 }
 
 // ---- the window: the page opens by the name it always had

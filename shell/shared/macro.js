@@ -148,10 +148,6 @@ export function createPlayer(plan) {
     };
 }
 
-export function exportMacro(macro) {
-    return JSON.stringify({version: 1, name: macro.name(), steps: macro.steps()});
-}
-
 /** Parses and validates every step again (an imported file is untrusted). Returns {ok, macro} or {ok:false, error}. */
 export function importMacro(text, {maxSteps = MAX_STEPS} = {}) {
     if (typeof text !== 'string' || text.length > MAX_IMPORT)
@@ -169,49 +165,4 @@ export function importMacro(text, {maxSteps = MAX_STEPS} = {}) {
             return {ok: false, error: `step ${i + 1}: ${r.error}`};
     }
     return {ok: true, macro};
-}
-
-// ---- shortcuts ---------------------------------------------------------------------------------------------------------
-
-export const RESERVED_ACCELERATORS = ['Super', 'Super+L', 'Super+D', 'Super+Tab', 'Alt+Tab', 'Alt+F4', 'Ctrl+Alt+Delete', 'Ctrl+Alt+T',
-    'Ctrl+Alt+Left', 'Ctrl+Alt+Right', 'Ctrl+Alt+Up', 'Ctrl+Alt+Down', 'Alt+F2', 'Print', 'Ctrl+Alt+L', 'Ctrl+C', 'Ctrl+V', 'Ctrl+X', 'Ctrl+Z', 'Ctrl+Q'];
-
-const MODS = {ctrl: 'Ctrl', control: 'Ctrl', primary: 'Ctrl', alt: 'Alt', shift: 'Shift', super: 'Super', mod4: 'Super', meta: 'Super'};
-
-/** 'Ctrl+Alt+K' or '<Control><Alt>k' -> 'Alt+Ctrl+K' (modifiers sorted, one key), or null when it is not an accelerator. */
-export function normalizeAccelerator(accel) {
-    if (typeof accel !== 'string' || accel.length > 60)
-        return null;
-    const parts = accel.replace(/<([^>]+)>/g, '$1+').split('+').map(s => s.trim()).filter(Boolean);
-    if (parts.length === 0)
-        return null;
-    const mods = new Set();
-    let key = null;
-    for (const p of parts) {
-        const m = MODS[p.toLowerCase()];
-        if (m)
-            mods.add(m);
-        else if (key === null && /^[A-Za-z0-9]$|^F([1-9]|1[0-2])$|^(Print|Escape|Return|space|Tab|Delete|Left|Right|Up|Down)$/i.test(p))
-            key = p.length === 1 ? p.toUpperCase() : p[0].toUpperCase() + p.slice(1);
-        else
-            return null;
-    }
-    if (key === null)
-        return mods.size === 1 && mods.has('Super') ? 'Super' : null;
-    return [...[...mods].sort(), key].join('+');
-}
-
-/** {ok, accelerator?, error?}. A shortcut needs a modifier, must not be reserved, and must not already be taken. */
-export function validateShortcut(accel, {reserved = RESERVED_ACCELERATORS, taken = []} = {}) {
-    const n = normalizeAccelerator(accel);
-    if (!n)
-        return {ok: false, error: 'not a valid shortcut'};
-    if (!n.includes('+') && n !== 'Super')
-        return {ok: false, error: 'a shortcut needs a modifier key'};
-    const set = list => new Set(list.map(normalizeAccelerator).filter(Boolean));
-    if (set(reserved).has(n))
-        return {ok: false, error: `${n} is reserved by the system`};
-    if (set(taken).has(n))
-        return {ok: false, error: `${n} is already used`};
-    return {ok: true, accelerator: n};
 }

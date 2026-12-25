@@ -1,8 +1,6 @@
-// Monitor manager core (vNext 12). Pure PLANNING only: identity, profiles, hotplug diff and move plans. Nothing here writes a display
+// Monitor manager core (vNext 12). Pure PLANNING only: identity, hotplug diff and move plans. Nothing here writes a display
 // configuration (Mutter DisplayConfig is out of scope); the plans say what the shell would do with windows.
 // A monitor's identity is connector + vendor + product + a hash of the serial. The raw serial is never kept or returned.
-
-export const MAX_PROFILES = 20;
 
 const clean = v => (typeof v === 'string' ? v.trim() : '');
 
@@ -108,29 +106,4 @@ export function restorePlan(memory, returned, live) {
             y: Math.min(Math.max(0, e.rect.y), returned.logical.height - height), width, height}});
     }
     return {moves, missing};
-}
-
-/** Monitor profiles: name + the monitor set they belong to + the settings to suggest (data only: layout order, primary key, per-monitor scale). */
-export function saveProfile(profiles, name, monitors, settings = {}) {
-    const key = setKey(monitors);
-    const n = clean(name).slice(0, 60);
-    if (!n || !key) throw new Error('a profile needs a name and at least one monitor');
-    const entry = {name: n, setKey: key, primary: primaryOf(monitors)?.key ?? null,
-        layout: monitors.map(m => ({key: m.key, x: m.x, y: m.y, scale: m.scale})), settings: {...settings}};
-    return [entry, ...profiles.filter(p => p.setKey !== key)].slice(0, MAX_PROFILES);
-}
-
-/** The profile for the current monitor set: exact set first; otherwise none (a different set is a different situation). */
-export const findProfile = (profiles, monitors) => profiles.find(p => p.setKey === setKey(monitors)) ?? null;
-
-/** What changed in a profile versus the live monitors: scale or position drift, for a "restore this layout?" prompt (a plan, not a write). */
-export function profileDrift(profile, monitors) {
-    const d = [];
-    for (const l of profile.layout) {
-        const m = monitors.find(x => x.key === l.key);
-        if (!m) continue;
-        if (m.scale !== l.scale) d.push({key: l.key, field: 'scale', from: m.scale, to: l.scale});
-        if (m.x !== l.x || m.y !== l.y) d.push({key: l.key, field: 'position', from: {x: m.x, y: m.y}, to: {x: l.x, y: l.y}});
-    }
-    return d;
 }

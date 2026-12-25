@@ -47,7 +47,7 @@ Status vocabulary: Existing, Partial, Not Implemented, Requires Research, Blocke
 | 2 | Theme Engine | P1 | Partial | light/dark/system, tone/accent, Universal Appearance, schedule (`themeSchedule.ts`, 1.5.6) | Wallpaper accent, token palette, transitions |
 | 3 | Motion Studio | P1 | Partial | dock animation/magnification keys, `island/src/spring.ts` | Central MotionRegistry, presets, reduced-motion across components |
 | 4 | Panel Builder | P1 | Not Implemented | `barHider.ts` only hides GNOME's bar | Whole feature; Requires Research (actor lifecycle, struts) |
-| 5 | Widget Studio | P1 | Partial | island pages (system, calendar, world clocks, timer, clips) | Free-standing desktop widgets, drag/resize/grid |
+| 5 | Widget Studio | P1 | Partial | island pages (system, calendar, world clocks, timer, clips); four widgets on the desktop that can be dragged | Resizing, more kinds, other displays |
 | 6 | Gesture Studio | P1 | Requires Research | none | Which Shell gestures can be observed on Wayland without taking over system ones |
 | 7 | Workspace Engine | P0 | Partial | Tile: 10 layouts, per-workspace and per-monitor `layout-map`, rules, switcher; Search `layout save/restore` | Window groups, spiral, workspace memory UI, split-ratio persistence |
 | 8 | Window Rules Studio | P0 | Partial | Tile per-app rules (float/tile/workspace); blur per-app rules (vendored) | One declarative engine with conditions (title, time, profile), dry-run, conflict detection |
@@ -166,9 +166,9 @@ All are Implemented and Unit Verified only. None has Headless or Desktop UAT sta
 | S9 | 9 Session Time Machine | `shell/shared/snapshot.js` | v1 to v2 migration, diff, honest restore plan (place / relaunch / unsupported), retention |
 | S17 | 17 Smart Clipboard | `shell/shared/clipboardTools.js` | case, strip formatting, JSON, URL cleanup, sensitive-content detection, expiry, prune |
 | S20 | 20 Notification Hub | `shell/shared/notificationRules.js` | rules, profile rules, quiet hours, snooze, critical never hidden, metadata-only history |
-| S25 | 25 Performance Center | `shell/shared/perfHistory.js` | bounded history, adaptive interval (no polling when hidden), numbers-only diagnostics, processes without command lines |
-| S29 | 29 Extension Compatibility | `shell/shared/extensionConflicts.js` | conflict rules with reason and confidence, false-positive ignore, shortcut clashes; reports only, never disables |
-| S30 | 30 Backup & Restore | `shell/shared/backup.js` | versioned manifest, secrets skipped and stripped, checksum verify, v1 migration, restore preview |
+| S25 | 25 Performance Center | `shell/shared/perfHistory.js` | bounded history, adaptive interval (no polling when hidden), numbers-only diagnostics |
+| S29 | 29 Extension Compatibility | `shell/shared/extensionConflicts.js` | conflict rules with reason and confidence, false-positive ignore; reports only, never disables |
+| S30 | 30 Backup & Restore | `shell/shared/backup.js` | versioned manifest, secrets skipped and stripped, checksum verify, v1 migration |
 
 Verification at this point: `npm test` exit 0 (299 node tests); headless shell all passed; `cargo test -p island-core -p island-daemon -p niro-flow` exit 0 (85 + 435 + 8); biome and clippy unchanged from baseline (clippy clean for niro-flow). Not run: Desktop UAT, GNOME 46 or Ubuntu (only the local Shell was available).
 
@@ -179,8 +179,8 @@ Implemented and Unit Verified only (32 tests, `node --test tests/island/contextE
 | Initiative | File | What it does |
 |---|---|---|
 | 11, 15 Context engine | `shell/shared/contextEngine.js` | signals to snapshot to rules to a suggestion with an explanation, always `autoApply: false`; N-evaluation and dwell hysteresis, battery release threshold, cooldown, minimum confidence, mode lock, manual override, per-source enable flags, bounded metadata-only history that can be cleared |
-| 7.4, 7.5 Window groups | `shell/shared/windowGroups.js` | groups (create, rename, add, remove, delete), move and restore as plans, workspace layout capture and restore plan; matching by app id and title with refusal on ambiguity; vanished windows and monitors are reported, rects clamped on screen |
-| 12 Monitor manager | `shell/shared/monitorManager.js` | identity (connector, vendor, product, serial hash; no raw serial), profiles keyed by the monitor set, hotplug diff, fallback plan to the primary, restore plan when a monitor returns, logical size = physical / scale; plans only, no display configuration is written |
+| 7.4 Window groups | `shell/shared/windowGroups.js` | groups (create, rename, add, remove, delete), move and restore as plans; matching by app id and title with refusal on ambiguity; vanished windows and monitors are reported |
+| 12 Monitor manager | `shell/shared/monitorManager.js` | identity (connector, vendor, product, serial hash; no raw serial), hotplug diff, fallback plan to the primary, restore plan when a monitor returns, logical size = physical / scale; plans only, no display configuration is written |
 
 Limits: no signal collection (the shell must supply app, battery, monitors, calendar), no UI, no persistence, and no Mutter DisplayConfig access. The serial hash is a 32-bit FNV hash for stable keys, not a security boundary.
 
@@ -202,13 +202,13 @@ Pure, tested, **not wired into the shell, daemon or panel** (Unit Verified only;
 
 | Initiative | File | What it does |
 |---|---|---|
-| 21 Smart Audio Router | `shell/shared/audioRouter.js` | parses `pactl -f json list sinks/sources/sink-inputs` and `wpctl status`; per-app volume/mute plan (argv arrays, no boost unless allowed); presets; app -> sink rules with target-missing/unavailable/conflict reporting; loop guard; disconnect fallback. Never emits `set-default-*` unless `allowDefaultChange` and the default itself vanished. |
+| 21 Smart Audio Router | `shell/shared/audioRouter.js` | parses `pactl -f json list sinks/sources/sink-inputs`; per-app volume/mute plan (argv arrays, no boost unless allowed); app -> sink rules with target-missing/unavailable/conflict reporting; loop guard. Never emits `set-default-*`. |
 | 22 Universal HUD | `shell/shared/hud.js` | OverlayManager core: 9 kinds, normalized config, same-kind dedupe (update, not stack), queue with max visible, urgent replace, `suppressNative` for the GNOME OSD kinds, reduced motion => 0 durations via `createMotion`, expiry from a passed clock, `clickThrough` always true. |
-| 26 Privacy Dashboard | `shell/shared/privacy.js` | indicators with supported/unsupported + explanation (unsupported => state `unknown`, never "inactive"), opt-in bounded history (off by default, cleared when turned off), permission overview from a plain input. |
+| 26 Privacy Dashboard | `shell/shared/privacy.js` | indicators with supported/unsupported + explanation (unsupported => state `unknown`, never "inactive"), opt-in bounded history (off by default, cleared when turned off). |
 | 19 Shelf 2.0 | `shell/shared/shelfCollections.js` | collections of references (file, url, text, image), rename, pin, temporary collections with expiry, search, batch move/copy/remove plan (any other op rejected; originals never touched), snippet byte quota, cleanup policy, import of the current flat shelf. |
 
 Tests: `tests/island/{audioRouter,hud,privacy,shelfCollections}.test.js`. Research note for 6, 10 and 16: `docs/research/gesture-pip-macro.md`.
-Limits: `pactl` argv is data only (a caller must execute it, with the existing ordering/permission rules); `wpctl status` does not show a stream's sink, so routing needs pactl; port availability strings are localised, so only an English "no" marks a device unavailable.
+Limits: `pactl` argv is data only (a caller must execute it, with the existing ordering/permission rules); port availability strings are localised, so only an English "no" marks a device unavailable.
 
 ### Cores by the planner/macro/plugin/widget agent
 
@@ -216,10 +216,9 @@ Pure ES modules in `shell/shared/`, Implemented and Unit Verified only (`node --
 
 | Initiative | Files | What it does |
 |---|---|---|
-| 14 AI Command Center | `shell/shared/commandPlanner.js` | typed plan `{steps:[{action,args}]}` checked against a catalog `[{id, params, permission}]` (same arg rules as `validateArgs`, step cap 8); preview text; `needsConfirmation` (any non-`none` action, or a capability without an always/session grant); local rule-based parser for Indonesian and English that maps only onto catalog actions, else `{unknown:true}`; undo descriptors; partial-failure report; `redactForProvider` and `buildProviderPrompt` (catalog ids/params and the redacted text only, context only when passed explicitly); provider replies are re-validated |
-| 16 Macro Recorder | `shell/shared/macro.js` | records action ids and arguments only; refuses flagged, password-like and credential-looking steps; insert/remove/move/set delay; playback plan with loops capped at 20 and a total duration cap; stop flag; validated JSON import/export; shortcut validation against reserved accelerators |
-| 28 Plugin SDK | `shell/shared/pluginManifest.js` | manifest validation (reverse-DNS id, semver, apiVersion, capabilities from `permissions.js`, reasons for risky ones, entryPoint without `..`, absolute paths or schemes, dependencies), API compatibility, `authorize`, uninstall plan; the isolated host is still a design-review item |
-| 5 Desktop Widgets | `shell/shared/widgetRegistry.js` | widget manifests, a hub that shares one schedule per provider (`due(now)`, nothing due when all are hidden), grid snap and size clamp, window overlap report, versioned layout persistence, error isolation |
+| 14 AI Command Center | `shell/shared/commandPlanner.js` | typed plan `{steps:[{action,args}]}` checked against a catalog `[{id, params, permission}]` (same arg rules as `validateArgs`, step cap 8); preview text; local rule-based parser for Indonesian and English that maps only onto catalog actions, else `{unknown:true}`; undo descriptors; partial-failure report |
+| 16 Macro Recorder | `shell/shared/macro.js` | records action ids and arguments only; refuses flagged, password-like and credential-looking steps; insert/remove/move/set delay; playback plan with loops capped at 20 and a total duration cap; stop flag; validated JSON import |
+| 5 Widgets in Search | `shell/shared/widgetRegistry.js` | widget manifests, a hub that shares one schedule per provider (`due(now)`, nothing due when all are hidden), error isolation |
 
 Limits: the local parser is a small phrase table, not language understanding; `app.launch` receives the spoken name, so the caller must resolve it to a desktop id; `window.move-to-workspace` does not exist in the registry yet, so that phrase is `unknown` against today's catalog. The credential detector is heuristic (it also redacts e-mail addresses and long opaque strings) and is a guard, not a guarantee. Not run: any Shell, daemon or Desktop UAT.
 
@@ -239,7 +238,7 @@ Status vocabulary: Core Only, UI Only, Partially Wired, Runtime Integrated, End-
 | 2 | Theme Engine | tokens.js (`deriveAccent`) | no | island and dock derived accent colours (niroSync.ts) | no | no | Partially Wired; see the shell wave below |
 | 3 | Motion Studio | tokens.js (`scaleDuration`) | Appearance Studio (Dock) | island fades and slides via `motion-preset`; Dock via `animation-duration` | motion mode | no | Partially Wired; see the shell wave below |
 | 4 | Panel Builder | none | none | none | no | no | Not Implemented |
-| 5 | Widget Studio | widgetRegistry.js | none (Search results) | Search `widgets.list` / `widgets.show`, opt-in `widgets-in-search` | no | no | Partially Wired; Search text only. Free-standing desktop widgets: Not Implemented, needs a desktop-widget surface design |
+| 5 | Widget Studio | widgetRegistry.js | none (Search results) | Search `widgets.list` / `widgets.show`, opt-in `widgets-in-search` | no | no | Partially Wired; Search text only. On the desktop: `shell/island/src/desktopWidgets.ts` (clock with weather, calendar, system, music), its own rules, not this registry |
 | 6 | Gesture Studio | note only | none | none | no | no | Research note; Not Implemented |
 | 7 | Workspace Engine | windowGroups.js; Tile existing | Tile pages (existing) | Tile existing; groups none | no | no | Groups Core Only |
 | 8 | Window Rules | windowRules.js | Tiling page editor, `niro-tile rules` | Tile `rules-engine` (default off) | headless: shell still clean; rules path not exercised | no | Partially Wired; `profile` condition cannot match, opacity not applied |
@@ -262,7 +261,7 @@ Status vocabulary: Core Only, UI Only, Partially Wired, Runtime Integrated, End-
 | 25 | Performance Center | perfHistory.js | none | none | no | no | Core Only |
 | 26 | Privacy Dashboard | privacy.js (existing privacy.ts is a different, older module) | none | none | no | no | Core Only |
 | 27 | Permission Manager | permissions.js | none | none (Search keeps its own confirm model) | no | no | Core Only |
-| 28 | Plugin SDK | pluginManifest.js | none | none | no | no | Core Only; no host |
+| 28 | Plugin SDK | none | none | none | no | no | Not Implemented; the manifest checker (`niro-plugin`) was removed: no host ever read a manifest |
 | 29 | Extension Compatibility | extensionConflicts.js | none | Search action extensions.check | headless: load only | no | Partially Wired; database lacks `tiling-assistant@ubuntu.com`, which is enabled next to Tile on this machine |
 | 30 | Backup & Restore | backup.js | none | none | no | no | Core Only |
 
@@ -331,7 +330,7 @@ Status (honest)
 |---|---|
 | Groups (7) | Runtime Integrated; End-to-End Verified in a nested shell with real windows (create, add, activate moves a real window across workspaces, closed window, rename, preview moves nothing). Desktop UAT: Not Executed. |
 | Snapshots (9) | Runtime Integrated; End-to-End Verified nested (take, diff, plan, preview, confirmed restore moves a real window, closed app listed for relaunch and not started by restore, launch of an app without a desktop entry reported). A successful launch of a real desktop app was only unit-tested with a fake host: Partially verified. Desktop UAT: Not Executed. |
-| Monitor recovery (12) | Runtime Integrated; behaviour verified in a nested shell with two virtual monitors and a real window, but the hotplug is simulated (layout manager's monitor list cut and `monitors-changed` emitted). A real DisplayConfig hotplug, a different primary, scale changes and a monitor returning on a different port were not exercised in the shell (the port case is unit-tested in the core). Profiles (`saveProfile`/`findProfile`/`profileDrift`) are not wired: Core Only. |
+| Monitor recovery (12) | Runtime Integrated; behaviour verified in a nested shell with two virtual monitors and a real window, but the hotplug is simulated (layout manager's monitor list cut and `monitors-changed` emitted). A real DisplayConfig hotplug, a different primary, scale changes and a monitor returning on a different port were not exercised in the shell (the port case is unit-tested in the core). |
 | Packaging | Not verified: depends on the copy lines below. |
 
 Tests added or extended
@@ -441,10 +440,10 @@ Verified by the lead: `npm test` rc 0 (515 node tests + gjs); `cargo test` 88+46
 ## Integration status after the Core-Only wave (verified by the lead, partly)
 
 Verified by the lead: `npm test` rc 0 (539 node tests + gjs); staged modes headless, tile, tileWorkspace, controls, appearance, motion, niroSync all rc 0, no JS ERROR. The strict `e2e-flow` rerun passed and the real audit-file hash was identical before and after.
-- Backup & Restore: page + CLI (`--backup-export|preview|import`), secrets excluded, transaction with rollback. UI Only (never rendered). `niro-plugin check`: manifest validation only; no plugin host (blocked pending design approval). `packaging/build.sh` now installs `niro-plugin`.
+- Backup & Restore: page + CLI (`--backup-export|preview|import`), secrets excluded, transaction with rollback. UI Only (never rendered).
 - Motion Studio: `motion-preset` for the island, Partially Wired (springs, loops, voice/chat views and the Dock are not covered).
 - Theme Engine: `deriveAccent` feeds the island/dock accent colours, Partially Wired.
-- Widget Studio: Search-only (`widgets.list`, `widgets.show`, setting `widgets-in-search`), Partially Wired; no on-desktop widget surface exists (needs design).
+- Widget Studio: Search-only (`widgets.list`, `widgets.show`, setting `widgets-in-search`), Partially Wired. The widgets on the desktop came later, in the island (`desktopWidgets.ts`).
 - Catalog 243 settings, 78 Search actions. Desktop UAT of this wave and of the fix wave: Not Executed (needs a re-login to load the installed rpm; the installed rpm predates this wave).
 
 ## Integration status after the parallel wave 3 (verified by the lead)

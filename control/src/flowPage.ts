@@ -4,6 +4,7 @@
 // It talks to the daemon only through a backend it is given, so tests pass a fake. It never runs a command: the actions come from
 // Search's registry through the daemon, and only those Flow may run unattended are offered.
 import Adw from 'gi://Adw?version=1';
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Gtk from 'gi://Gtk?version=4.0';
@@ -11,7 +12,7 @@ import Gtk from 'gi://Gtk?version=4.0';
 import {askFirst, spinRow} from './components.js';
 import {DBusFlowBackend} from './flowBackend.js';
 import {
-    argsText, COMPARISONS, CONDITION_KINDS, CONDITION_VARS, createFlow, emptyForm, lastRun, newAction, previewLines, summarizeRun, triggerDef,
+    appId, argsText, COMPARISONS, CONDITION_KINDS, CONDITION_VARS, createFlow, emptyForm, lastRun, newAction, previewLines, summarizeRun, triggerDef,
     triggerSentence, TRIGGERS, uniqueId, workflowToForm,
 } from './flowLogic.js';
 
@@ -203,7 +204,12 @@ export function flowPage(model, ctx, backend = new DBusFlowBackend()) {
         const bar = new Gtk.Box({spacing: 8, margin_top: 4, margin_bottom: 14, margin_start: 16, margin_end: 16});
         bar.append(button('Cancel', closeEditor, [], 'flow-form-cancel'));
         bar.append(new Gtk.Label({label: draftIsNew ? 'New workflow' : 'Edit workflow', hexpand: true, css_classes: ['heading']}));
-        const save = button('Save', async () => { if (await flow.save(form, {isNew: draftIsNew})) closeEditor(); else showProblems(); }, ['suggested-action'], 'flow-form-save');
+        const save = button('Save', async () => {
+            const apps = Gio.AppInfo.get_all(), c = form.condition;
+            form.trigger.app = appId(form.trigger.app, apps);
+            if (c.var === 'app') c.value = appId(c.value, apps);
+            if (await flow.save(form, {isNew: draftIsNew})) closeEditor(); else showProblems();
+        }, ['suggested-action'], 'flow-form-save');
         save.set_sensitive(!draftLossy.length);
         bar.append(save);
         editor.append(bar); editor.append(scroll);

@@ -36,9 +36,12 @@ Gio._promisify(Gtk.FileDialog.prototype, 'open', 'open_finish');
 
 /** `env` and `files` default to the real settings and files; `dialogs` to GTK's pickers. */
 export function backupPage(model, ctx, env = realEnv(appVersion()), files = new GioFiles(), dialogs = gtkDialogs(ctx), history = null) {
-    const flow = createBackupFlow(env, files);
+    // shortcut: this backup holds the settings the panel lists, not those only an extension keeps (Tile's window rules, the dock's own CSS):
+    // Undo puts those back too, but only while this window is open. Keep an export beside it when somebody needs them later.
+    const flow = createBackupFlow(env, files, file => model.engine.backup(`Before importing ${file}`));
     const S = flow.state;
     let disposed = false, loaded = false;
+    let takeBack = null;   // of the last import: the toast's Undo, the page's and the header's are one
 
     const stack = new Gtk.Stack({vexpand: true, hexpand: true, transition_type: Gtk.StackTransitionType.CROSSFADE});
     const statusSpinner = new Gtk.Spinner({spinning: true, width_request: 32, height_request: 32, halign: Gtk.Align.CENTER});
@@ -93,9 +96,9 @@ export function backupPage(model, ctx, env = realEnv(appVersion()), files = new 
 
         const plan = S.plan ?? S.applied;
         if (plan) {
-            const left = plan.skipped.length ? `Left out, not on this computer: ${plan.skipped.map(k => SOURCES.find(x => x[0] === k)?.[1] ?? k).join(', ')}` : '';
+            const left = plan.skipped.length ? `Left out, not on this computer or never taken from a file: ${plan.skipped.map(k => SOURCES.find(x => x[0] === k)?.[1] ?? k).join(', ')}` : '';
             const pv = group(plan.ok ? `Changed by ${plan.file}` : `Not used: ${plan.file}`, left); pv.set_name('backup-plan');
-            if (plan.ok && plan.changes.length) { const ub = button('Undo', () => flow.undo(), [], 'backup-undo'); ub.set_sensitive(!busy()); pv.set_header_suffix(ub); }
+            if (plan.ok && plan.changes.length) { const ub = button('Undo', () => takeBack(), [], 'backup-undo'); ub.set_sensitive(!busy()); pv.set_header_suffix(ub); }
             for (const p of plan.problems.slice(0, MAX_SHOWN)) pv.add(textRow(p, '', 'backup-problem', ['error']));
             if (plan.ok && !plan.changes.length) pv.add(textRow('Nothing to change', 'Every setting in the file already has this value', 'backup-nochange'));
             for (const c of plan.changes.slice(0, MAX_SHOWN)) pv.add(textRow(c.id, `${shortValue(c.before)}  →  ${shortValue(c.after)}`, `backup-change:${c.id}`));
@@ -112,7 +115,12 @@ export function backupPage(model, ctx, env = realEnv(appVersion()), files = new 
     }
 
     const unsubscribe = flow.subscribe(() => {
-        if (S.status?.kind === 'success') { const {text} = S.status; S.status = null; ctx.toast(text, S.applied?.changes.length ? () => flow.undo() : undefined, 'Undo'); }
+        if (S.status?.kind === 'success') {
+            const {text, plan} = S.status;
+            S.status = null;
+            if (plan) takeBack = ctx.undoable(`Settings from ${plan.file}`, () => flow.undo(plan));
+            ctx.toast(text, plan && takeBack, 'Undo');
+        }
         render();
     });
     const ensure = () => { if (loaded) return Promise.resolve(); loaded = true; render(); return flow.refresh(); };

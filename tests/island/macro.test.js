@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
-import {createMacro, createPlayer, exportMacro, importMacro, normalizeAccelerator, playbackPlan, validateShortcut} from '../../shell/shared/macro.js';
+import {createMacro, createPlayer, importMacro, playbackPlan} from '../../shell/shared/macro.js';
 
 const rec = (m, action = 'app.launch', args = {id: 'firefox'}, delayMs = 0) => m.record({action, args, delayMs});
 
@@ -81,11 +81,10 @@ test('stop flag halts playback', () => {
     assert.equal(createPlayer(playbackPlan([])).next(), null);
 });
 
-test('export and import validate every step', () => {
+test('import validates every step', () => {
     const m = createMacro({name: 'Morning'});
     rec(m, 'app.launch', {id: 'firefox'}, 200);
-    const text = exportMacro(m);
-    const r = importMacro(text);
+    const r = importMacro(JSON.stringify({version: 1, name: m.name(), steps: m.steps()}));
     assert.equal(r.ok, true);
     assert.equal(r.macro.name(), 'Morning');
     assert.deepEqual(r.macro.steps(), m.steps());
@@ -95,18 +94,4 @@ test('export and import validate every step', () => {
     assert.match(importMacro(evil).error, /step 2/);
     assert.equal(importMacro(JSON.stringify({version: 1, steps: Array.from({length: 101}, () => ({action: 'a.b'}))})).ok, false);
     assert.equal(importMacro('x'.repeat(300000)).ok, false);
-});
-
-test('shortcut validation', () => {
-    assert.equal(normalizeAccelerator('<Control><Alt>k'), 'Alt+Ctrl+K');
-    assert.equal(normalizeAccelerator('ctrl+alt+k'), 'Alt+Ctrl+K');
-    assert.equal(normalizeAccelerator('Ctrl+Alt+'), null);
-    assert.equal(normalizeAccelerator('Ctrl+Foo'), null);
-    assert.equal(validateShortcut('Ctrl+Alt+K').ok, true);
-    assert.equal(validateShortcut('Super+L').ok, false);
-    assert.equal(validateShortcut('<Alt>Tab').ok, false);
-    assert.equal(validateShortcut('<Primary>c').ok, false);
-    assert.match(validateShortcut('K').error, /modifier/);
-    assert.match(validateShortcut('Ctrl+Alt+K', {taken: ['<Alt><Control>k']}).error, /already used/);
-    assert.equal(validateShortcut(42).ok, false);
 });

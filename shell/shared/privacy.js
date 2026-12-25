@@ -92,22 +92,3 @@ export function createPrivacy({caps = {}} = {}) {
         clearHistory() { history = []; open = new Map(); },
     };
 }
-
-/**
- * Permission overview from a plain input `[{app, mic?, camera?, location?, screen?}]` where each value is 'granted' | 'denied' | 'ask' | undefined
- * (undefined -> 'unknown'). Returns rows sorted by how many permissions are granted, and counts. Reads nothing itself: the caller supplies
- * what the portal permission store (or anything else) reported.
- */
-export function permissionOverview(entries) {
-    const KEYS = ['mic', 'camera', 'location', 'screen'];
-    const ok = v => (v === 'granted' || v === 'denied' || v === 'ask') ? v : 'unknown';
-    const rows = (entries ?? []).filter(e => typeof e?.app === 'string' && e.app).slice(0, 500).map(e => {
-        const row = {app: e.app.slice(0, 80)};
-        for (const k of KEYS)
-            row[k] = ok(e[k]);
-        row.granted = KEYS.filter(k => row[k] === 'granted').length;
-        return row;
-    }).sort((a, b) => b.granted - a.granted || a.app.localeCompare(b.app));
-    const counts = Object.fromEntries(KEYS.map(k => [k, {granted: rows.filter(r => r[k] === 'granted').length, denied: rows.filter(r => r[k] === 'denied').length, unknown: rows.filter(r => r[k] === 'unknown').length}]));
-    return {rows, counts};
-}

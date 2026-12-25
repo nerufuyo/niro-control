@@ -1388,8 +1388,15 @@ const ACTIONS = {
     type_text: (action, {screen}) => screen.type(action),
     // Closed first, so the keys go back to the window the user asked from.
     write: ({text}, {closeThen, target, writer}) => {
-        if (typeof text === 'string' && text)
-            closeThen(() => writer.write(text, target));
+        if (typeof text !== 'string' || !text)
+            return;
+        closeThen(() => {
+            if (writer.write(text, target))
+                return;
+            // Another window in front by now, or a terminal: kept where it can be used.
+            St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, text);
+            Main.notify('The text is on the clipboard', 'Island could not type it into that window. Paste it where you want it.');
+        });
     },
 };
 
