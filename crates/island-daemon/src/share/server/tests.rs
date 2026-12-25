@@ -466,10 +466,8 @@ async fn a_cut_upload_leaves_nothing_behind() {
     );
     let mut stream = TcpStream::connect(rig.addr()).await.unwrap();
     stream.write_all(head.as_bytes()).await.unwrap();
-    // The phone goes quiet, then away.
+    // The phone goes quiet but stays connected; one that leaves is `an_upload_broken_off_is_dropped`.
     tokio::time::sleep(Duration::from_millis(500)).await;
-    drop(stream);
-    tokio::time::sleep(Duration::from_millis(100)).await;
     assert!(rig.files_in_dir().is_empty(), "{:?}", rig.files_in_dir());
     assert!(rig.host.items.lock().unwrap().is_empty());
     assert_eq!(rig.session.room_left(), Limits::default().max_session);
@@ -1200,4 +1198,42 @@ async fn back_from_the_picker_it_can_go_away_again() {
     rig.state(&cookie).await;
     tokio::time::sleep(Duration::from_millis(700)).await;
     assert_eq!(allowed(&rig), [("127.0.0.1".to_owned(), false)]);
+}
+
+#[tokio::test]
+async fn only_this_network_connects() {
+    let rig = Rig::new(Limits::default(), &[]).await;
+    assert!(rig.session.connect("127.0.0.9".parse().unwrap()).is_some());
+    assert!(rig.session.connect("203.0.113.9".parse().unwrap()).is_none());
+}
+
+#[tokio::test]
+async fn an_upload_broken_off_is_dropped() {
+    let rig = Rig::new(Limits::default(), &[]).await;
+    let cookie = rig.allowed().await;
+    let head = format!(
+        "PUT {} HTTP/1.1\r\nHost: {}\r\nCookie: island={cookie}\r\nContent-Length: 1000\r\n\r\nonly part",
+        rig.at("api/upload?name=x.jpg"), rig.addr());
+    let mut stream = TcpStream::connect(rig.addr()).await.unwrap();
+    stream.write_all(head.as_bytes()).await.unwrap();
+    drop(stream);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(rig.files_in_dir().is_empty() && rig.host.items.lock().unwrap().is_empty(), "{:?}", rig.files_in_dir());
+}
+
+#[tokio::test]
+async fn a_download_ends_with_the_sharing() {
+    let big = vec![1u8; 64 * 1024 * 1024];
+    let rig = Rig::new(Limits::default(), &[("a.bin", &big)]).await;
+    let cookie = rig.allowed().await;
+    let state = rig.state(&cookie).await;
+    let path = rig.at(&format!("f/{}", state["items"][0]["id"].as_str().unwrap()));
+    let mut stream = TcpStream::connect(rig.addr()).await.unwrap();
+    stream.write_all(format!("GET {path} HTTP/1.1\r\nHost: {}\r\nCookie: island={cookie}\r\n\r\n", rig.addr()).as_bytes()).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    rig.session.end(session::Ended::Locked);
+    tokio::time::sleep(Duration::from_millis(900)).await;
+    let mut got = Vec::new();
+    let _ = stream.read_to_end(&mut got).await;
+    assert!(got.len() < big.len());
 }

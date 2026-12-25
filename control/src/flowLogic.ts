@@ -114,6 +114,15 @@ export const CONDITION_VARS = [
 export const CONDITION_KINDS = [['none', 'Always'], ['eq', 'A value is'], ['cmp', 'A number is above or below'], ['time', 'Between two times']] as const;
 export const COMPARISONS = [['lt', 'is below'], ['le', 'is at most'], ['gt', 'is above'], ['ge', 'is at least']] as const;
 
+interface App {get_id(): string | null; get_name(): string; get_display_name(): string; should_show(): boolean}
+/** The id of the app `text` stands for (its id or its name, in any case), or `text` itself: the desktop tells Flow ids alone. */
+export function appId(text: string, apps: App[]): string {
+    const t = text.trim().toLowerCase();
+    const app = apps.find(a => [t, `${t}.desktop`].includes(a.get_id()?.toLowerCase() ?? ''))
+        ?? apps.find(a => a.should_show() && [a.get_name(), a.get_display_name()].some(n => n.toLowerCase() === t));
+    return app?.get_id() ?? text;
+}
+
 export const triggerSentence = (t: any) => {
     const d = triggerDef(t?.type);
     const f = d.field;

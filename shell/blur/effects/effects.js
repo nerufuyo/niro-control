@@ -5,8 +5,6 @@ import { get_texture_effects } from './texture/info.js';
 import { get_refraction_effects } from './refraction/info.js';
 import { get_wave_effects } from './wave/info.js';
 
-export { get_effects_groups } from './effect_groups.js';
-
 export function get_supported_effects(_ = () => "") {
     return {
         ...get_blur_effects(_),

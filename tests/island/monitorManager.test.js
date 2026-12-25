@@ -1,4 +1,4 @@
-// Monitor manager core (vNext 12): identity, profiles, hotplug diff, fallback and restore plans. Planning only.
+// Monitor manager core (vNext 12): identity, hotplug diff, fallback and restore plans. Planning only.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
@@ -78,26 +78,4 @@ test('restore plan returns displaced windows when the monitor comes back; closed
     const r2 = m.restorePlan(mem, B, [{id: 3, monitor: B.key}]);
     assert.deepEqual(r2.missing, [2]);
     assert.deepEqual(m.restorePlan({}, B, nowLive), {moves: [], missing: []});
-});
-
-test('profiles are keyed by the monitor set, replaced per set and capped', () => {
-    let ps = m.saveProfile([], 'Desk', [A, B], {note: 'x'});
-    assert.equal(m.findProfile(ps, [B, A]).name, 'Desk');
-    assert.equal(m.findProfile(ps, [A]), null, 'a different set is a different situation');
-    ps = m.saveProfile(ps, 'Desk v2', [B, A]);
-    assert.equal(ps.length, 1); assert.equal(ps[0].name, 'Desk v2');
-    assert.equal(ps[0].primary, A.key);
-    assert.throws(() => m.saveProfile([], '', [A]));
-    assert.throws(() => m.saveProfile([], 'x', []));
-    let many = [];
-    for (let i = 0; i < 30; i++) many = m.saveProfile(many, `p${i}`, [m.monitorIdentity(raw({serial: `s${i}`}))]);
-    assert.equal(many.length, m.MAX_PROFILES);
-    assert.ok(!JSON.stringify(ps).includes('SECRET'));
-});
-
-test('profile drift reports scale and position changes without writing anything', () => {
-    const ps = m.saveProfile([], 'Desk', [A, B]);
-    assert.deepEqual(m.profileDrift(ps[0], [A, B]), []);
-    const d = m.profileDrift(ps[0], [{...A, scale: 1}, {...B, x: 0}]);
-    assert.deepEqual(d.map(x => x.field), ['scale', 'position']);
 });

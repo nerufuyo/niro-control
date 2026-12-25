@@ -62,7 +62,7 @@ on a phone. **Not done**. **Not possible** (class 6). **In progress**.
 | Orders by stage (Gojek, Grab, Shopee, Tokopedia, Lazada, Kopi Kenangan), offers off: the app's words, the arrival time large, a line of steps with the picture of the one it is at; closed, the time and the ring | 2, 3 | Grab: seen with a real food order on the POCO X8 Pro while the shop was preparing it; the other stages with samples. Other apps, a Grab ride, and Kopi Kenangan: unit tests only, their words not seen yet |
 | Delivery plate, picture and arrival (minutes or a time), when the app's words and picture carry them | 3 | Arrival seen with a real Grab order; plate unit-tested. The driver's name is not read: apps word it too many ways |
 | Orders an app draws itself (`Drawn.kt`): Grab sends no title or text, only its own layout, which is built off screen, its visible words read once and dropped; its offers under the order are left out. Words with no known stage still show, without the line of steps | 3 | Seen with the same Grab order |
-| Downloads and progress, completion tick | 2, 3 | Seen with the sample |
+| Downloads and progress, a tick once done (a paused or failed one just goes) | 2, 3 | Seen with the sample; paused and failed: unit tests only |
 | Network speed (off by default): download or upload over about 200 KB/s for 4 s, from the phone's byte counters every 2 s while the screen is on, gone 6 s after it slows; the pill says "↓ 1.2 MB/s", or "↓1.2M" or "1.2M" where that does not fit | 1 | Seen in the emulator with a test download (1.5 and 12.4 MB/s, sampling stops with the screen off); the short forms beside a centred camera not seen |
 | Timers and stopwatches of other apps | 2, 3 | Seen with the sample |
 | Quick Timer (5 min) through the clock app | 1, 3 | Seen; Xiaomi's clock opens its own screen despite SKIP_UI |
@@ -114,6 +114,7 @@ on a phone. **Not done**. **Not possible** (class 6). **In progress**.
 | Permission or access | What for | Without it |
 |---|---|---|
 | Notification access (`NotificationMirror`) | Notifications and media sessions, the island's whole input | No island at all |
+| `POST_NOTIFICATIONS` (Android 13 and later, asked when the app opens) | Niro's own notifications: the link to the computer, the settings' samples, and Xiaomi's island, which is one | None of them shows |
 | Display over other apps (`SYSTEM_ALERT_WINDOW`) | Niro's overlay window, and a 1 px see-through window that tells when an app hides the status bar. That window is there only while a full-screen rule other than "Everything" is set: while any such app window is there, Android posts "displaying over other apps" again at each unlock and deletes its channel when the screen locks, so it cannot be turned off for good | Only HyperOS's own island, on Xiaomi phones; elsewhere none. The island cannot tell full screen |
 | Accessibility service `IslandOnTop` (optional) | A window layer above the status bar: the pill hides only the icons it covers and takes taps. Asks for no events and no screen content | The pill sits in the status bar and cannot be tapped (opened cards can), or under it with "Below the status bar" |
 | `BLUETOOTH_CONNECT` | A Bluetooth device's name | The card says "Bluetooth device" |

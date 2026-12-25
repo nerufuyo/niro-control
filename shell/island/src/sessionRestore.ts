@@ -282,15 +282,16 @@ export class SessionRestore {
     _place(win) {
         if (!this._settings.get_boolean('restore-positions') || win.window_type !== Meta.WindowType.NORMAL)
             return;
-        const app = Shell.WindowTracker.get_default().get_window_app(win);
-        const wanted = app ? this._pending.get(app.get_id()) : null;
-        if (!wanted)
-            return;
-        this._pending.delete(app.get_id());
-        const saved = wanted.entry.windows[0];
-        // Once the window has its first frame: placed sooner, the application's own sizing would win.
+        // Once the window has its first frame: placed sooner, the application's own sizing would win, and on Wayland it does not
+        // say whose it is before.
         const actor = win.get_compositor_private();
         const apply = () => {
+            const app = Shell.WindowTracker.get_default().get_window_app(win);
+            const wanted = app ? this._pending.get(app.get_id()) : null;
+            if (!wanted)
+                return;
+            this._pending.delete(app.get_id());
+            const saved = wanted.entry.windows[0];
             try {
                 if (saved.workspace >= 0 && saved.workspace < global.workspace_manager.get_n_workspaces())
                     win.change_workspace_by_index(saved.workspace, false);

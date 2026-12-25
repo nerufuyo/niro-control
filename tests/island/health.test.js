@@ -41,7 +41,7 @@ test('a pending recovery journal offers the restore and outranks attention', () 
     const f = {...ok(), interrupted: {label: 'Applying Gaming'}, daemon: false};
     assert.deepEqual(row(f, 'recovery').action, {kind: 'recover', label: 'Restore backup'});
     assert.equal(overall(assess(f)), 'recovery');
-    assert.match(summary(assess(f)), /1 to recover, 1 need attention/);
+    assert.match(summary(assess(f)), /1 to recover, 1 to check/);
 });
 
 test('a pending login names the parts and offers Log out; config problems are attention', () => {

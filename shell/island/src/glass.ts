@@ -196,8 +196,10 @@ class AreaClone extends Clutter.Clone {
  * radius larger all round (its edges blur what is there); the cut on this actor, so its shader's pixels are the shape's. */
 export const GlassBackdrop = GObject.registerClass(
 class GlassBackdrop extends St.Widget {
-    _init() {
+    /** `desktop`: for what lies on the wallpaper itself, under the windows (desktopWidgets.ts): there is nothing else behind it. */
+    _init({desktop = false} = {}) {
         super._init({visible: false, clip_to_allocation: true});
+        this._desktop = desktop;
         this._pad = 0;
         this._on = false;
         this._rect = null;
@@ -250,9 +252,11 @@ class GlassBackdrop extends St.Widget {
             return;
         this._on = true;
         this._wallpaper = new AreaClone(Main.layoutManager._backgroundGroup);
+        this._layers.add_child(this._wallpaper);
+        if (this._desktop)
+            return;
         // The bar alone, not its box: Blur my Shell puts its blur there, and copied it flickers (#31, as #23).
         this._bar = new AreaClone(Main.panel);
-        this._layers.add_child(this._wallpaper);
         this._layers.add_child(this._bar);
         // Each let go of when either side goes, so nothing is left behind as the shell shuts down.
         const later = () => this._queueSync();
@@ -288,7 +292,7 @@ class GlassBackdrop extends St.Widget {
     }
 
     _syncVisible() {
-        this.visible = this._on && !Main.overview.visible;
+        this.visible = this._on && (this._desktop || !Main.overview.visible);
     }
 
     /** Looks again at the windows once before the next frame, however many changed. */
@@ -335,6 +339,10 @@ class GlassBackdrop extends St.Widget {
     _syncWindows() {
         if (!this._on)
             return;
+        if (this._desktop) {
+            this._placeCopies();
+            return;
+        }
         const places = this._windowPlaces();
         const rect = this._frameRect();
         const under = rect ? places.filter(({x, y, width, height}) => x < rect.x + rect.width && x + width > rect.x &&
@@ -387,6 +395,8 @@ class GlassBackdrop extends St.Widget {
             clone.paintArea = {x: rect.x - x, y: rect.y - y, width: rect.width, height: rect.height};
         };
         place(this._wallpaper, 0, 0);
+        if (this._desktop)
+            return;
         const bar = Main.layoutManager.panelBox;
         this._bar.visible = bar.mapped;
         place(this._bar, bar.x + bar.translation_x + Main.panel.x, bar.y + bar.translation_y + Main.panel.y);

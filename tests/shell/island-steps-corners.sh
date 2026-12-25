@@ -24,8 +24,20 @@ ok "same room at both sides" "$(ev "(function(){ const m = Main.layoutManager.pr
 ev "$C._corners._items.get('processor').button.emit('clicked', 1); 1" > /dev/null; sleep 1.5; shot corners-open
 ok "a press opens the page" "$(ev "$C._presentation + ' ' + $C._expanded.page.name")" '"expanded system"'
 ok "nothing under the open island" "$(ev "(function(){ const {left, right} = $C._island.bodyEdges, x = $C._island.x; return [...$C._corners._items.values()].filter(({button}) => button.visible && button.opacity > 0).filter(({button}) => { const [bx] = button.get_transformed_position(); return bx + button.width > x + left && bx < x + right; }).length; })()")" 0
-ev "$C.collapse(); 1" > /dev/null; sleep 1.5
+# Pressed again, it closes; another one turns to its page. With a real pointer: a press outside the island does things of its own.
+ev "globalThis.__press = key => { const {GLib, Clutter} = imports.gi, now = () => GLib.get_monotonic_time(), {button} = $C._corners._items.get(key);
+  const p = globalThis.__ptr ??= global.stage.context.get_backend().get_default_seat().create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+  const [x, y] = button.get_transformed_position(); [0, 1].forEach(i => p.notify_absolute_motion(now(), x + button.width / 2 + i, y + button.height / 2));
+  GLib.timeout_add(0, 150, () => { p.notify_button(now(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.PRESSED); return false; });
+  GLib.timeout_add(0, 250, () => { p.notify_button(now(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.RELEASED); return false; }); }; 1" > /dev/null
+press() { ev "__press('$1'); 1" > /dev/null; sleep 1.5; ev "$C._presentation + ' ' + $C._expanded.page.name"; }
+ok "pressed again it closes" "$(press processor)" '"compact system"'
 ok "all back once it closes" "$(ev "__seen()")" '"ai own event network processor battery date"'
+ok "and opens once more" "$(press processor)" '"expanded system"'
+ok "another item turns to its page" "$(press date)" '"expanded calendar"'
+ok "which closes it as well" "$(press date)" '"compact calendar"'
+ev "$C._toggleFromKeyboard('system'); 1" > /dev/null; sleep 1.5
+ok "opened from the keyboard it closes too" "$(press processor)" '"compact system"'
 # While the screen is shared, what is private goes; a switch takes one away; a program that hangs or fails takes nothing with it.
 ev "$C._privacy.screenShare = true; $C._corners.sync(); 1" > /dev/null; sleep 0.5
 ok "private while sharing" "$(ev "__seen()")" '"ai network processor battery date"'

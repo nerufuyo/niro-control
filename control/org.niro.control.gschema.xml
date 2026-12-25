@@ -12,6 +12,11 @@
       <summary>Blur</summary>
       <description>Frosted glass behind the dock and application windows. Only visible where the window itself is see-through.</description>
     </key>
+    <key name="liquid-glass" type="b">
+      <default>true</default>
+      <summary>Liquid glass</summary>
+      <description>The dock, Search, menus and notifications are clear glass: the colours behind them come through, and light runs along their edges. Off gives plain frosted glass. Needs Blur.</description>
+    </key>
     <key name="blur-strength" type="i">
       <range min="0" max="100"/>
       <default>60</default>

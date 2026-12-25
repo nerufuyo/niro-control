@@ -573,8 +573,15 @@ fn marks_passed(
             } else {
                 0
             };
+            // Money used so far in the label ("Today · $1.20", see `add_usage`) is no part of the window's name; a
+            // model ("Week · Opus") is.
+            let name = window
+                .label
+                .split_once(" · ")
+                .filter(|(_, after)| !after.starts_with(char::is_alphabetic))
+                .map_or(window.label.as_str(), |(name, _)| name);
             // A reset read again a moment off (its fraction of a second changes) is the same window.
-            let prefix = format!("{}/{}/", provider.id, window.label);
+            let prefix = format!("{}/{name}/", provider.id);
             let key = alerted
                 .keys()
                 .find(|key| {
@@ -1871,6 +1878,32 @@ mod tests {
             marks_passed(&at(82.0, next), &config, &mut alerted, 5_000).len(),
             1
         );
+    }
+
+    #[test]
+    fn money_in_the_label_does_not_make_it_another_window() {
+        let config = Config {
+            enabled: true,
+            ..Config::default()
+        };
+        let mut alerted = Alerted::new();
+        let mut passed = |labels: &[&str]| {
+            let window = |label: &&str| Window {
+                label: (*label).into(),
+                percent: 85.0,
+                resets_at_ms: 2_000,
+            };
+            let provider = Provider {
+                id: "deepseek".into(),
+                windows: labels.iter().map(window).collect(),
+                ..Provider::default()
+            };
+            marks_passed(&[provider], &config, &mut alerted, 1_000).len()
+        };
+        assert_eq!(passed(&["Today · $1.20", "Week · $1.20"]), 2);
+        assert_eq!(passed(&["Today · $1.35", "Week · 1.35"]), 0);
+        // A model's own limit is another window.
+        assert_eq!(passed(&["Week · Opus", "Week · Sonnet 5"]), 2);
     }
 
     #[test]

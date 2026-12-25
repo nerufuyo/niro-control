@@ -54,24 +54,14 @@
                         'name': <'Liquid Glass'>,
                         'effects': <[
                             <{
-                                'type': <'luminosity'>,
-                                'id': <'effect_liquid_glass_luminosity'>,
-                                'params': <{
-                                    'saturation_multiplicator': <1.1>
-                                }>
-                            }>,
-                            <{
                                 'type': <'refraction'>,
                                 'id': <'effect_liquid_glass_refraction'>,
                                 'params': <{
-                                    'tint': <0>
-                                }>
-                            }>,
-                            <{
-                                'type': <'noise'>,
-                                'id': <'effect_liquid_glass_noise'>,
-                                'params': <{
-                                    'noise': <0.1>
+                                    'blur_radius': <24.>,
+                                    'tint': <0.>,
+                                    'light_ceiling': <0.45>,
+                                    'specular_strength': <0.45>,
+                                    'shadow': <0.5>
                                 }>
                             }>
                         ]>

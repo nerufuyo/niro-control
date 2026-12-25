@@ -8,6 +8,7 @@
 //! `niro-phone relay set HOST:PORT TOKEN` names a relay (crates/niro-relay) for phones on other networks;
 //! `niro-phone screen on` offers this computer's remote desktop through it, to the phones and to other computers.
 
+use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
@@ -237,11 +238,19 @@ async fn try_pair(service: &discovery::Service, id: &Identity, secret: &[u8], na
     }
 }
 
+/// Says what went wrong, once until the next link: a phone that is away is tried again every few seconds.
+fn complain(said: &mut HashSet<String>, why: String) {
+    if said.insert(why.clone()) {
+        eprintln!("niro-phone: {why}");
+    }
+}
+
 async fn run(dir: &std::path::Path, phone: &str) -> Result<()> {
     let id = Identity::load_or_create(dir)?;
     let want = format!("niro-{phone}");
     let mut stdin = BufReader::new(tokio::io::stdin()).lines();
     let mut stdout = tokio::io::stdout();
+    let mut said = HashSet::new();
     // Read again each time: its addresses may have changed, or it was forgotten.
     while let Some(paired) = Paired::find(dir, phone) {
         let key: [u8; 32] = pair::unhex(&paired.key).and_then(|k| k.try_into().ok()).context("the phone's file is damaged")?;
@@ -264,7 +273,7 @@ async fn run(dir: &std::path::Path, phone: &str) -> Result<()> {
                     joined = Some((tls, NEARBY));
                     break;
                 }
-                Err(e) => eprintln!("niro-phone: {addr}:{port}: {e:#}"),
+                Err(e) => complain(&mut said, format!("{addr}:{port}: {e:#}")),
             }
         }
         // Not nearby: through the relay, where the phone waits while no computer is linked.
@@ -276,14 +285,15 @@ async fn run(dir: &std::path::Path, phone: &str) -> Result<()> {
             match relay::dial(relay, &relay::room(&paired.key)).await {
                 Ok(tcp) => match link::over(tcp, ServerName::try_from("niro-relay").expect("a name"), &id, Some(key)).await {
                     Ok((tls, _)) => joined = Some((tls, RELAYED)),
-                    Err(e) => eprintln!("niro-phone: through the relay: {e:#}"),
+                    Err(e) => complain(&mut said, format!("through the relay: {e:#}")),
                 },
                 // The usual answer while the phone is off, nearby or linked elsewhere: no line each time.
                 Err(e) if e.to_string().contains("isn't waiting") => {}
-                Err(e) => eprintln!("niro-phone: relay: {e:#}"),
+                Err(e) => complain(&mut said, format!("relay: {e:#}")),
             }
         }
         if let Some((mut tls, beat)) = joined {
+            said.clear();
             // Where to wait while no computer is linked; none named, and the phone waits nowhere.
             let mut given = match &relay {
                 Some(r) => json!({"t": "relay", "owner": paired.owner, "address": r.address, "token": r.token}),

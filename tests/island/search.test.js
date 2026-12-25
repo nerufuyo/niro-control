@@ -43,6 +43,18 @@ test('calculator: percentages', () => {
     assert.equal(calc('100 + 10%'), '110');
     assert.equal(calc('200 - 25%'), '150');
     assert.equal(calc('50%'), '0.5');
+    // the percentage is of what stands before the plus or minus, and a minus after it takes off
+    const sums = {'100000 - 20% - 5000': '75,000', '150000 * 10% - 5000': '10,000', '200 + 100 * 10%': '210', '50 - 20 * 5%': '49', '1000 + 500 / 50%': '2,000',
+        '100 + 10% + 5': '115', '100 + 5 + 10%': '115.5', '15% of (100+100)': '30', '17 % 5': '2', '10 % (3)': '1'};
+    for (const [sum, answer] of Object.entries(sums))
+        assert.equal(calc(sum), answer, sum);
+});
+
+test('calculator: a minus before a power, whole parts of large numbers, decimal commas', () => {
+    const sums = {'-2^2': '-4', '2^-1': '0.5', '2 * -3': '-6', '2^40': '1,099,511,627,776', '999999*999999': '999,998,000,001', '15250750255 + 1': '15,250,750,256',
+        '100000000000 / 3': '33,333,333,333.33', '10/3': '3.333333333', '4.35*100': '435', '0,125 * 8': '1', '1,5 * 2': '3', '1,2,3 * 2': null};
+    for (const [sum, answer] of Object.entries(sums))
+        assert.equal(calc(sum), answer, sum);
 });
 
 test('calculator: what is not a calculation is left alone, and nothing is evaluated as code', () => {
@@ -60,6 +72,10 @@ test('conversion: length, data, time, speed, volume, mass', () => {
     assert.equal(convert('1 gallon to l').text, '3.785411784 l');
     assert.equal(convert('10 lb to kg').text, '4.5359237 kg');
     assert.equal(convert('1,500 m to km').text, '1.5 km');
+    const commas = {'1,5 km to m': '1,500 m', '2,5 kg to lb': '5.511556555 lb', '1,234,567.5 m to km': '1,234.5675 km', '37,5 c to f': '99.5 °F', '0,5 l to ml': '500 ml',
+        '1 tib to b': '1,099,511,627,776 B'};
+    for (const [query, answer] of Object.entries(commas))
+        assert.equal(convert(query).text, answer, query);
 });
 
 test('conversion: temperature, and refusals', () => {
@@ -149,6 +165,7 @@ test('money: both sides must be currencies; units stay units', () => {
     assert.deepEqual(moneyQuery('150 usd to idr'), {amount: 150, from: 'USD', to: 'IDR'});
     assert.deepEqual(moneyQuery('20 euro in rupiah'), {amount: 20, from: 'EUR', to: 'IDR'});
     assert.deepEqual(moneyQuery('1,000 JPY = usd'), {amount: 1000, from: 'JPY', to: 'USD'});
+    assert.deepEqual(['1,5 usd to idr', '2,50 eur to idr', '1,500 usd to idr'].map(q => moneyQuery(q).amount), [1.5, 2.5, 1500]);
     assert.equal(moneyQuery('5 km to miles'), null);
     assert.equal(moneyQuery('20 gb to mb'), null);
     assert.equal(moneyQuery('5 usd to usd'), null);
@@ -188,6 +205,7 @@ test('calculator: names and ans, and 8jt / 5rb / 2k', () => {
     const set = calculate('gaji = 8jt');
     assert.deepEqual([set.assign, set.value], ['gaji', 8000000]);
     assert.equal(calculate('gaji * 12', {gaji: 8000000})?.text, '96,000,000');
+    assert.deepEqual([calculate('gaji_pokok = 8jt').assign, calculate('gaji_pokok * 12', {gaji_pokok: 8000000})?.text], ['gaji_pokok', '96,000,000']);
     assert.equal(calculate('ans / 2', {ans: 10})?.value, 5);
     assert.equal(calculate('gaji', {gaji: 5}), null);           // a lone name is not a sum
     assert.equal(calculate('sqrt = 4'), null);                  // a function's name cannot be taken
@@ -208,6 +226,21 @@ test('tools: dates', () => {
     assert.equal(toolQuery('days until 25 dec', env).copy, '34');
     assert.equal(toolQuery('selisih 31 feb ke 1 mar', env), null);   // no such day
     assert.equal(parseDate('2026-08-17', env.now), Date.UTC(2026, 7, 17));
+    // a day without a year that is past is next year's; one with its year stays past
+    const xmas = {...env, now: Date.UTC(2026, 11, 25, 10)};
+    const untils = {'1 jan': '7 days', '14 feb': '51 days', '25 dec': '0 days', '31 dec': '6 days', '24 dec 2026': '1 day ago', '2027-01-01': '7 days'};
+    for (const [day, title] of Object.entries(untils))
+        assert.equal(toolQuery(`days until ${day}`, xmas).title, title, day);
+});
+test('tools: "today" is the day it is here, also in the hours when UTC still has yesterday', () => {
+    const zone = process.env.TZ;
+    process.env.TZ = 'Asia/Jakarta';
+    try {
+        assert.equal(toolQuery('0 days from now', {...env, now: Date.parse('2026-12-25T03:00+07:00')}).copy, 'Fri, 25 Dec 2026');
+    } finally {
+        if (zone === undefined) delete process.env.TZ;
+        else process.env.TZ = zone;
+    }
 });
 test('tools: uuid, passwords, base64, hashes', () => {
     assert.equal(toolQuery('uuid', env).copy, '00000000-0000-4000-8000-000000000000');

@@ -23,7 +23,7 @@ const GAMEMODE = 'com.feralinteractive.GameMode';
 function run(args) {
     return new Promise(resolve => {
         try {
-            const proc = Gio.Subprocess.new(args, Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE);
+            const proc = Gio.Subprocess.new(args, Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE | Gio.SubprocessFlags.INHERIT_FDS);
             proc.communicate_utf8_async(null, null, (_p, res) => {
                 try {
                     const out = proc.communicate_utf8_finish(res)[1].trim();
@@ -47,7 +47,7 @@ export class GameMode {
         this._post = post;
         this._active = false;
         this._clients = 0; // gamemoded's ClientCount
-        // What Game Mode changed and owes back: {power: mode to return to, dnd: true, profile: id to return to ('' for none)}.
+        // What Game Mode changed and owes back: {power: mode to return to, dnd: true, profile: file of the backup to put back}.
         this._own = this._load();
         this._last = null;
         this._timer = 0;
@@ -144,13 +144,12 @@ export class GameMode {
 
     async _applyProfile() {
         const before = await run(['niro-control', '--current-profile']);
-        if (before === null || !this._active)
+        if (before === null || !this._active || before.split(' ')[0] === 'gaming')
             return;
-        const id = before.split(' ')[0];
-        if (id === 'gaming')
-            return;
-        if (await run(['niro-control', '--apply-profile', 'gaming']) !== null) {
-            this._own.profile = id === 'none' ? '' : id;
+        // The backup made before the switch is what to give back (none: nothing changed).
+        const backup = await run(['niro-control', '--apply-profile', 'gaming', '--backup-file']);
+        if (backup) {
+            this._own.profile = backup;
             this._save();
         }
         // Left while it applied: put it back at once.
@@ -164,8 +163,11 @@ export class GameMode {
             return;
         delete this._own.profile;
         this._save();
-        // No profile before: the backup every apply makes is the way back.
-        await run(back === '' ? ['niro-control', '--restore-backup', 'latest'] : ['niro-control', '--apply-profile', back]);
+        // Another profile was chosen during the game: it stays.
+        if ((await run(['niro-control', '--current-profile']))?.split(' ')[0] !== 'gaming')
+            return;
+        // (a claim older than the backup's path is the id of the profile before, '' for none)
+        await run(['niro-control', ...(back && !back.startsWith('/') ? ['--apply-profile', back] : ['--restore-backup', back || 'latest'])]);
     }
 
     _restorePower() {

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the control panel's catalog from the schemas: docs/control-panel-items.{md,csv} and control/src/catalog.ts.
 
-Every setting the panel shows is one item here (251 in all). The schemas are the source of truth for keys, types, ranges and
+Every setting the panel shows is one item here (257 in all). The schemas are the source of truth for keys, types, ranges and
 defaults; this script adds what a person sees (title, help, group), the control to use, and a few UI-only hints
 (advanced, managed by Look, depends on). Run it again after a schema changes (`make catalog`)."""
 import csv, json, re, xml.etree.ElementTree as ET
@@ -47,6 +47,7 @@ MANAGED = {('island', 'glass-tint'): 'niro.opacity', ('dock', 'dock-opacity'): '
 # (the strength is applied to the blur whether or not blur is on).
 UNIVERSAL = {'app-rules', 'legacy-global-fade', 'shell-surfaces', 'universal-enabled', 'preset', 'sidebar-opacity', 'content-opacity', 'elevated-opacity', 'color-scheme', 'performance-mode', 'affect-shell', 'affect-gtk', 'affect-thirdparty', 'safe-mode'}
 DEPENDS = {
+    'niro.liquid-glass': ('niro.blur', 'on', None), 'island.weather-city': ('island.widget-clock', 'on', None),
     'niro.adaptive-live': ('niro.adaptive-suggestions', 'on', None),
     'niro.smart-clipboard-minutes': ('niro.smart-clipboard', 'on', None), 'niro.notification-hub-apply': ('niro.notification-hub', 'on', None),
     'niro.privacy-history': ('niro.privacy-dashboard', 'on', None),
@@ -93,7 +94,7 @@ MOST_USED = 'Most used'
 LAYOUT = {
     'Look': ([('niro.accent', 'Colour'), ('niro.opacity', 'Glass'), ('niro.theme-schedule', 'Light or dark'),
          ('niro.blur', 'Blur behind the glass')], [
-        ('Glass details', 'niro.tint niro.blur-strength niro.preset niro.sidebar-opacity niro.content-opacity niro.elevated-opacity'),
+        ('Glass details', 'niro.liquid-glass niro.tint niro.blur-strength niro.preset niro.sidebar-opacity niro.content-opacity niro.elevated-opacity'),
         ('Light and dark', 'niro.color-scheme niro.theme-light-from niro.theme-dark-from'),
         ('Where the look applies', 'niro.universal-enabled niro.affect-shell niro.shell-surfaces niro.affect-gtk niro.affect-thirdparty '
          'niro.legacy-global-fade niro.app-rules'),
@@ -107,6 +108,7 @@ LAYOUT = {
          'island.track-peek niro.notification-hub niro.notification-hub-apply niro.dnd-schedule niro.dnd-from niro.dnd-until'),
         ('Size and clock', 'island.island-theme island.open-size island.clock-date island.clock-format island.glass-tint island.motion-preset island.island-monitor'),
         ('Corners of the screen', ' '.join(f'island.corner-{k}' for k in ('ai', 'own', 'event', 'network', 'processor', 'battery', 'date'))),
+        ('Widgets on the desktop', 'island.widget-clock island.weather-city island.widget-calendar island.widget-system island.widget-music'),
         ('Opening and hiding', 'island.hover-delay island.auto-hide island.auto-hide-delay island.fullscreen-reveal'),
         ('Pages', 'island.hidden-pages island.app-usage island.devices-page island.niro-device-page island.world-clocks '
          'island.lyrics-online island.clipboard-history'),
@@ -237,6 +239,10 @@ HELP = {
     'island.corner-ai': 'How full each plan is, or the money left.',
     'island.corner-own': 'What a program of yours prints, at ~/.config/niro-control/corner.',
     'island.corner-event': 'With a time, within a week. Hidden while you share the screen.',
+    'island.widget-clock': 'The time and the day. Drag a widget to move it.',
+    'island.weather-city': 'Its name goes to open-meteo.com. Empty, nothing is asked.',
+    'island.widget-calendar': 'The month and what comes next. Names are hidden while you share the screen.',
+    'island.widget-system': 'Processor, memory, storage, and battery or temperature.',
     'island.clock-date': 'Like "Fri 6", while the island shows the clock alone.',
     'island.clock-format': 'As GNOME\'s own clock, 24 hours, or AM and PM.',
     'island.motion-preset': 'Its springs stay the same. GNOME\'s "reduce animations" turns them all off.',
@@ -261,7 +267,7 @@ HELP = {
     'island.shortcut-controls': 'Volume, brightness, Bluetooth, Wi-Fi and power mode.',
     'island.shortcut-system': 'Processor, memory, temperature and network.',
     'dock.hide-when-maximized': 'It stays on the desktop and over small windows.',
-    'dock.fullscreen-reveal': 'Move the pointer to its edge to see it over a game or a video.',
+    'dock.fullscreen-reveal': 'Move the pointer to its edge to see it over a game or a video. Off, it stays away there.',
     'dock.hide-system-dock': 'Ubuntu Dock and Dash to Dock are off while this one is on.',
     'dock.minimized-in-dock': 'As a small picture. Click it to bring the window back.',
     'blur.enable-all': 'Off, only the apps listed under "Only blur these" get it.',
@@ -417,7 +423,7 @@ for name, k in schema_keys('tile').items():
 OPTION_LABELS = {'island.open-on': {'hover': 'Point at it', 'click': 'Click it'}, 'island.beside-clock': {'none': 'None', 'one': 'One', 'two': 'Up to two'}}
 LAYOUT_LABELS = {'dwindle': 'Dwindle (BSP)', 'master-left': 'Master left', 'master-right': 'Master right', 'center-master': 'Center master', 'grid': 'Grid',
                  'three-columns': 'Three columns', 'horizontal': 'Horizontal split', 'vertical': 'Vertical split', 'scrolling': 'Scrolling', 'monocle': 'Monocle',
-                 'spiral': 'Spiral', 'master-top': 'Master top', 'center-stage': 'Center stage', 'center-pair': 'Center pair', 'master-grid': 'Master and grid',
+                 'spiral': 'Spiral', 'spiral-right': 'Spiral right', 'master-top': 'Master top', 'center-stage': 'Center stage', 'center-pair': 'Center pair', 'master-grid': 'Master and grid', 'grid-master': 'Grid and master',
                  'wide-grid': 'Wide grid', 'four-columns': 'Four columns', 'accordion': 'Accordion'}
 for it in items:
     if it['id'] == 'tile.layout':
@@ -467,7 +473,7 @@ for id_, menu, group in places:
     items.append(it)
 
 # ---- checks
-assert len(items) == 251, f'expected 251 items, got {len(items)}'
+assert len(items) == 257, f'expected 257 items, got {len(items)}'
 for i in items:
     assert '&' not in re.sub(r'&\s', '', i['title'] + i['help']) or '&apos;' not in i['title'], i
 

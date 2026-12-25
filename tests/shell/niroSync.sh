@@ -6,9 +6,10 @@ set -u
 cd "$(dirname "$0")/../.."
 WORK=$(mktemp -d); RUNTIME=$(mktemp -d); chmod 700 "$RUNTIME"; trap 'rm -rf "$WORK" "$RUNTIME"' EXIT
 EXTS="$WORK/share/gnome-shell/extensions"; mkdir -p "$EXTS" "$WORK/config"
-for u in island blur; do cp -r ${NIRO_EXT_ROOT:-/usr/share/gnome-shell/extensions}/$u@niro.local "$EXTS/"; chmod -R u+w "$EXTS/$u@niro.local"; done
-cp shell/island/build/src/{niroSync,appearance,appearanceTokens,gtkAdapter,shellTheme}.js "$EXTS/island@niro.local/src/"
+for u in island blur dock; do cp -r ${NIRO_EXT_ROOT:-/usr/share/gnome-shell/extensions}/$u@niro.local "$EXTS/"; chmod -R u+w "$EXTS/$u@niro.local"; done
+cp shell/island/build/src/{blurPipeline,niroSync,appearance,appearanceTokens,gtkAdapter,shellTheme}.js "$EXTS/island@niro.local/src/"
 cp shell/island/stylesheet.css "$EXTS/island@niro.local/"; cp shell/shared/tokens.js "$EXTS/island@niro.local/src/shared/"
+cp shell/blur/schemas/*.xml "$EXTS/blur@niro.local/schemas/"; glib-compile-schemas "$EXTS/blur@niro.local/schemas"
 cp shell/blur/components/applications/index.js "$EXTS/blur@niro.local/components/applications/index.js"
 SCHEMAS="$WORK/schemas"; mkdir "$SCHEMAS"; cp control/org.niro.control.gschema.xml "$SCHEMAS/"; glib-compile-schemas "$SCHEMAS"
 cat > "$WORK/install.js" <<J
@@ -38,10 +39,25 @@ ev "$APPS.set_int(\"opacity\", 204); $(bs panel).set_boolean(\"blur\", false); $
 ev "import(\"file://$EXT/island@niro.local/src/niroSync.js\").then(m => { const isl = global.__S(\"island@niro.local\", \"org.gnome.shell.extensions.island\"); global.__ns = new m.NiroSync(isl); }); 1" > /dev/null
 sleep 2
 echo "MIGRATE apps=$(ev "$APPS.get_int(\"opacity\")") saved=$(ev "global.__N.get_int(\"legacy-window-opacity\")")" >> '"$OUT"'
+DOCK="global.__S(\"dock@niro.local\", \"org.gnome.shell.extensions.dock\")"
+glass() { echo "popup=$(ev "$(bs popup).get_string(\"pipeline\")") dock=$(ev "$(bs dash-to-dock).get_string(\"pipeline\")") tint=$(ev "$DOCK.get_int(\"dock-opacity\")")"; }
+niro() { ev "global.__N.set_boolean(\"$1\", $2); 1" > /dev/null; sleep 1; }
+echo "GLASS_START $(glass)" >> '"$OUT"'
+niro liquid-glass false; echo "GLASS_FROSTED $(glass)" >> '"$OUT"'
+niro liquid-glass true; niro safe-mode true; echo "GLASS_SAFE $(glass)" >> '"$OUT"'
+niro safe-mode false; ev "$(bs popup).set_string(\"pipeline\", \"mine\"); 1" > /dev/null
+niro liquid-glass false; echo "GLASS_OWN $(glass)" >> '"$OUT"'
+niro universal-enabled false; niro liquid-glass true; echo "GLASS_LEFT_ALONE $(glass)" >> '"$OUT"'
+niro universal-enabled true; ev "$(bs popup).reset(\"pipeline\"); 1" > /dev/null
 ev "global.__N.set_boolean(\"legacy-global-fade\", true); 1" > /dev/null; sleep 1
 echo "LEGACY_ON apps=$(ev "$APPS.get_int(\"opacity\")")" >> '"$OUT"'
 ev "global.__N.set_boolean(\"legacy-global-fade\", false); 1" > /dev/null; sleep 1
 echo "LEGACY_OFF apps=$(ev "$APPS.get_int(\"opacity\")") saved=$(ev "global.__N.get_int(\"legacy-window-opacity\")")" >> '"$OUT"'
+surf() { echo "panel=$(ev "$(bs panel).get_boolean(\"blur\")") overview=$(ev "$(bs overview).get_boolean(\"blur\")") popup=$(ev "$(bs popup).get_boolean(\"blur\")")"; }
+ev "global.__N.set_boolean(\"safe-mode\", true); 1" > /dev/null; sleep 1
+echo "PLAIN_SAFE $(surf)" >> '"$OUT"'
+ev "global.__N.set_boolean(\"safe-mode\", false); 1" > /dev/null; sleep 1
+echo "PLAIN_BACK $(surf) backup=$(ev "global.__N.get_string(\"shell-surfaces-backup\")")" >> '"$OUT"'
 ev "global.__N.set_boolean(\"shell-surfaces\", true); 1" > /dev/null; sleep 1
 echo "SURF_ON panel=$(ev "$(bs panel).get_boolean(\"blur\")") overview=$(ev "$(bs overview).get_boolean(\"blur\")") popup=$(ev "$(bs popup).get_boolean(\"blur\")")" >> '"$OUT"'
 SHELLCSS="'"$WORK"'/cache/niro/shell-appearance.css"
@@ -90,8 +106,15 @@ echo "PRESET_SOLID shell=$(grep -c "#panel { background-color: rgba(28, 28, 30, 
 kill $SP' > /dev/null 2>&1
 cat "$OUT"; grep -iE "JS ERROR|Island:" "$WORK/shell.log" | head -4
 has "legacy fade saved once and windows back to 255" "MIGRATE apps=255 saved=204"
+has "clear glass from the start, with its lighter tint on the dock" "GLASS_START popup=pipeline_liquid_glass dock=pipeline_liquid_glass tint=44"
+has "Liquid glass off: frosted, with the full tint" "GLASS_FROSTED popup=pipeline_default dock=pipeline_default tint=58"
+has "safe mode: a solid dock and no clear glass" "GLASS_SAFE popup=pipeline_default dock=pipeline_default tint=100"
+has "a recipe of one's own stays" "GLASS_OWN popup=mine dock=pipeline_default tint=58"
+has "one look for everything off: the glass is left as it is" "GLASS_LEFT_ALONE popup=mine dock=pipeline_default tint=58"
 has "the old fade switch restores the saved value" "LEGACY_ON apps=204"
 has "and switching it off returns to 255, keeping the saved value" "LEGACY_OFF apps=255 saved=204"
+has "safe mode drops the shell blur too while Niro does not style those surfaces" "PLAIN_SAFE panel=false overview=false popup=false"
+has "and gives it back afterwards" "PLAIN_BACK panel=false overview=true popup=false backup={}"
 has "shell surfaces: blur on for top bar, Overview, popups" "SURF_ON panel=true overview=true popup=true"
 # Ubuntu's top bar is opaque (Niro paints it); Fedora's is see-through, which Niro leaves to the theme: either way the accent must be there
 has "shell stylesheet is loaded with the accent (and the panel surface when the theme's own bar is opaque)" "SHELL_ON loaded=1 panel=[01] accent=2"

@@ -2,16 +2,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Draws Niro the slime (slime.js) with Cairo alone, so the island, Settings and the tests can all draw it. The drawing is made in a
-// 240-pixel square, as on the device's screen, and scaled to `size`. The body is the same shape the device draws: a mound with a
-// soft peak, found as the outline of two shapes melted together.
+// 240-pixel square, as on the device's screen, and scaled to `size`. It is a drop of frosted glass without a colour of its
+// own; the board draws the same character in blue.
 
 import Cairo from 'cairo';
 
 import {BODY} from './slime.js';
 
-const LIGHT = [150, 222, 255], DEEP = [52, 146, 240], RIM = [22, 98, 206], INK = [14, 24, 44], MOUTH = [20, 44, 104];
-const TONGUE = [255, 120, 150], ICE = [170, 215, 255], PINK = [255, 105, 150], RED = [255, 69, 58], AMBER = [255, 159, 10];
-const SHADOW = [8, 40, 96];
+// frosted glass: white that lets through what is behind it, less at the top (its light) than at the bottom
+const GLASS = [255, 255, 255], CLEAR = [0.96, 0.76], EDGE = [16, 19, 26], INK = [21, 22, 27], ICE = [255, 255, 255];
+const EMBER = [232, 71, 43], RED = [255, 69, 58], AMBER = [255, 159, 10], SHADOW = [0, 0, 0];
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * clamp(t, 0, 1));
@@ -63,48 +63,20 @@ function arc(cr, x0, x1, y, sag, width, colour, alpha = 1) {
     cr.stroke();
 }
 
-/** Where the body ends: the outline of an ellipse melted with a small circle on top, as points round the middle. */
-function outline(f, tr, tcx, tcy, cy, top) {
-    const p = f.pose, m = Math.min(f.rx, f.ry), points = [];
-    const field = (x, y) => {
-        const ex = (x - f.cx) / f.rx, ey = (y - cy) / f.ry;
-        const dBody = (Math.hypot(ex, ey) - 1) * m;
-        if (p.tip <= 0.01)
-            return dBody;
-        const dTip = Math.hypot(x - tcx, y - tcy) - tr;
-        const k = 26, h = Math.max(k - Math.abs(dBody - dTip), 0) / k;
-        return Math.min(dBody, dTip) - h * h * k * 0.25;
-    };
-    const N = 96;
-    for (let i = 0; i < N; i++) {
-        const a = i / N * 2 * Math.PI, dx = Math.cos(a), dy = Math.sin(a);
-        let lo = 0, hi = f.rx + 80;
-        for (let k = 0; k < 18; k++) {
-            const mid = (lo + hi) / 2;
-            if (field(f.cx + dx * mid, cy + dy * mid) < 0) lo = mid; else hi = mid;
-        }
-        const x = f.cx + dx * lo, y = cy + dy * lo;
-        // The top leans with a sway.
-        points.push([x + f.shear * clamp((f.ground - y) / (2 * f.ry), 0, 1.4), y]);
-    }
-    return points;
-}
-
-/** A closed smooth path through `points` (Catmull-Rom turned to Béziers). */
-function smoothPath(cr, pts) {
-    const n = pts.length;
+/** The body: a dome on a soft flat base, the shape of docs/images/src/niro.js (92 wide and 83 high to each side of its middle). */
+function dome(cr, f, height) {
+    const p = (x, y) => [f.cx + x / 92 * f.rx + (f.shear + f.pose.tipDx) * (83 - y) / 166, f.ground - (83 - y) / 166 * height];
     cr.newPath();
-    cr.moveTo(pts[0][0], pts[0][1]);
-    for (let i = 0; i < n; i++) {
-        const p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n];
-        cr.curveTo(p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6, p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6, p2[0], p2[1]);
-    }
+    cr.moveTo(...p(0, -83));
+    for (const [c1, c2, end] of [[[52, -83], [92, -37], [92, 27]], [[92, 65], [54, 83], [0, 83]], [[-54, 83], [-92, 65], [-92, 27]], [[-92, -37], [-52, -83], [0, -83]]])
+        cr.curveTo(...p(...c1), ...p(...c2), ...p(...end));
     cr.closePath();
 }
 
 function heart(cr, x, y, s, colour, alpha) {
     circle(cr, x - s * 0.5, y - s * 0.25, s * 0.56, colour, alpha);
     circle(cr, x + s * 0.5, y - s * 0.25, s * 0.56, colour, alpha);
+    circle(cr, x, y + s * 0.3, s * 0.5, colour, alpha);
     cr.setLineCap(Cairo.LineCap.ROUND);
     line(cr, x - s * 0.9, y + s * 0.05, x, y + s * 1.1, s * 0.42, colour, alpha);
     line(cr, x + s * 0.9, y + s * 0.05, x, y + s * 1.1, s * 0.42, colour, alpha);
@@ -153,11 +125,8 @@ export function drawSlime(cr, f, size = 240) {
     cr.setLineJoin(Cairo.LineJoin.ROUND);
     const p = f.pose, t = f.t;
     const dim = p.dim, warm = p.warm;
-    const light = mix(mix(LIGHT, [255, 190, 170], warm * 0.16), [60, 90, 130], dim);
-    const deep = mix(mix(DEEP, [255, 110, 110], warm * 0.22), [40, 70, 120], dim);
-    const rim = mix(mix(RIM, RED, warm), [30, 55, 105], dim);
-    const cy = f.ground - f.ry, top = cy - f.ry;
-    const tr = 10 + 12 * p.tip, tcx = f.cx + p.tipDx, tcy = top - tr * 0.1 - 12 * p.tip + 10;
+    const glass = mix(GLASS, RED, warm * 0.16), rim = mix(EDGE, RED, warm);
+    const cy = f.ground - f.ry, height = 2 * f.ry + 8 + 12 * p.tip;
 
     // A red glow when it is alert.
     if (warm > 0.05) {
@@ -169,36 +138,28 @@ export function drawSlime(cr, f, size = 240) {
     const lift = clamp(f.lift / 70, 0, 1);
     fillEllipse(cr, 120, BODY.ground + 3, (BODY.rx + 8) * (1 - 0.35 * lift), 9 * (1 - 0.4 * lift), SHADOW, 0.55 * (1 - 0.5 * lift));
 
-    // The body: a gradient, a rim that darkens inside the edge, a highlight and two small bubbles within.
-    const pts = outline(f, tr, tcx, tcy, cy, top);
-    smoothPath(cr, pts);
-    const grad = new Cairo.LinearGradient(0, top - tr, 0, f.ground);
+    // The body: glass that clears towards the ground, darker just inside its edge, with light along the edge and under the top.
+    dome(cr, f, height);
+    const grad = new Cairo.LinearGradient(0, f.ground - height, 0, f.ground);
     for (let i = 0; i <= 4; i++) {
-        const u = i / 4, c = mix(light, deep, Math.pow(u, 1.25));
-        grad.addColorStopRGBA(u, c[0] / 255, c[1] / 255, c[2] / 255, 1);
+        const u = i / 4;
+        grad.addColorStopRGBA(u, ...glass.map(v => v / 255), (CLEAR[0] + (CLEAR[1] - CLEAR[0]) * u) * (1 - dim));
     }
     cr.setSource(grad);
     cr.fillPreserve();
     cr.save();
     cr.clip();
-    smoothPath(cr, pts);
-    cr.setLineWidth(15);
-    rgba(cr, rim, 0.5);
-    cr.stroke();
-    smoothPath(cr, pts);
-    cr.setLineWidth(7);
-    rgba(cr, rim, 0.55);
+    for (const [width, alpha] of [[18, 0.1], [11, 0.1], [5, 0.12]]) {
+        dome(cr, f, height);
+        cr.setLineWidth(width);
+        rgba(cr, rim, alpha + 0.3 * warm);
+        cr.stroke();
+    }
+    dome(cr, f, height);
+    cr.setLineWidth(3.6);
+    rgba(cr, mix(GLASS, RED, warm), 0.85);
     cr.stroke();
     cr.restore();
-    smoothPath(cr, pts);
-    cr.setLineWidth(2.2);
-    rgba(cr, rim, 0.9);
-    cr.stroke();
-    const lean = f.shear * 0.6, shine = 1 - dim;
-    fillEllipse(cr, f.cx - f.rx * 0.46 + lean, top + f.ry * 0.5, f.rx * 0.2, f.ry * 0.12, [255, 255, 255], 0.55 * shine);
-    fillEllipse(cr, f.cx - f.rx * 0.6 + lean * 0.8, top + f.ry * 0.78, f.rx * 0.045, f.ry * 0.045, [255, 255, 255], 0.5 * shine);
-    circle(cr, f.cx + f.rx * 0.52, cy + f.ry * 0.5, 4, [255, 255, 255], 0.22 * shine);
-    circle(cr, f.cx + f.rx * 0.62, cy + f.ry * 0.28, 2.5, [255, 255, 255], 0.2 * shine);
 
     // The face sits on the body and moves with it.
     const scaleX = f.rx / BODY.rx, scaleY = f.ry / BODY.ry;
@@ -208,7 +169,7 @@ export function drawSlime(cr, f, size = 240) {
         const ex = f.cx + f.shear * 0.3 + side * gap + f.gx, ey = faceCy + f.gy;
         const lid = side < 0 ? f.lidL : f.lidR;
         if (f.mood === 'love') {
-            heart(cr, ex, ey - 4, 11 + 1.5 * Math.sin(t * 5), PINK, 1);
+            heart(cr, ex, ey - 4, 11 + 1.5 * Math.sin(t * 5), EMBER, 1);
         } else if (f.arch > 0.5 && f.shut < 0.5) {
             arc(cr, ex - erx * 1.05, ex + erx * 1.05, ey + ery * 0.45, -erx * 0.95, 5.2, INK, 1);
         } else if (f.shut > 0.5 || f.blink > 0.9) {
@@ -231,7 +192,7 @@ export function drawSlime(cr, f, size = 240) {
             line(cr, ex - erx * 1.1, ey - ery * 1.45 - 3 * brow, ex + erx * 1.1, ey - ery * 1.45 - 7 * brow, 4.2, INK, 1);
         if (p.blush > 0.02) {
             ellipse(cr, ex + side * 15, ey + ery + 9, 10.5, 6.2);
-            rgba(cr, PINK, 0.5 * p.blush);
+            rgba(cr, EMBER, 0.5 * p.blush);
             cr.fill();
         }
     }
@@ -242,11 +203,11 @@ export function drawSlime(cr, f, size = 240) {
     if (f.open > 0.08 && f.mood !== 'love') {
         const h = 3.5 + f.open * 15;
         const w = f.mood === 'listening' ? 6 + f.open * 3 : mw * (0.6 + 0.4 * (1 - f.open * 0.4));
-        fillEllipse(cr, mx, my + h * 0.35, w, h, MOUTH, 1);
+        fillEllipse(cr, mx, my + h * 0.35, w, h, INK, 1);
         if (h > 8)
-            fillEllipse(cr, mx, my + h * 0.75, w * 0.6, h * 0.35, TONGUE, 0.9);
+            fillEllipse(cr, mx, my + h * 0.75, w * 0.6, h * 0.35, EMBER, 0.9);
     } else {
-        arc(cr, mx - mw, mx + mw, my, f.curve * mw * 0.7, 3.6, MOUTH, 1);
+        arc(cr, mx - mw, mx + mw, my, f.curve * mw * 0.7, 3.6, INK, 1);
     }
     if (f.bubble > 0.02) {
         const r = 3 + f.bubble * 19;
@@ -301,7 +262,7 @@ export function drawSlime(cr, f, size = 240) {
     case 'love':
         for (let i = 0; i < 3; i++) {
             const ph = (t * 0.6 + i * 0.33) % 1;
-            heart(cr, 70 + i * 50, 70 - ph * 50, 5, PINK, 1 - ph * 0.6);
+            heart(cr, 70 + i * 50, 70 - ph * 50, 5, EMBER, 1 - ph * 0.6);
         }
         break;
     default:

@@ -4,7 +4,8 @@ import type Meta from "gi://Meta";
 import Shell from "gi://Shell";
 import St from "gi://St";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
-import { box } from "./compat.js";
+import { box, px } from "./compat.js";
+import { previewGrid } from "./dockLogic.js";
 import { SignalManager } from "./signalManager.js";
 
 type IconActor = InstanceType<typeof St.BoxLayout>;
@@ -19,7 +20,6 @@ const UPDATE_INTERVAL_MS = 200; // 5fps
 const CLOSE_DELAY_MS = 300;
 /** How long the pointer rests on an icon before the first preview opens. */
 const OPEN_DELAY_MS = 400;
-const MAX_COLUMNS = 4;
 
 export class WindowPreviewPopup {
   private _signals: SignalManager;
@@ -34,13 +34,13 @@ export class WindowPreviewPopup {
   private _closing = false;
   private _restY = 0;
   private _dismissed = false;
-  private _previewWidth: number;
+  private _previewWidth = 200;
   private _lastIconActor: IconActor | null = null;
   private _currentApp: Shell.App | null = null;
 
-  constructor() {
+  /** `placeFor` says where a popup `w` × `h` goes for an icon (IconManager.placePreview). */
+  constructor(private _placeFor: (icon: IconActor, w: number, h: number) => [number, number]) {
     this._signals = new SignalManager();
-    this._previewWidth = 200;
   }
 
   setPreviewWidth(width: number): void {
@@ -49,6 +49,11 @@ export class WindowPreviewPopup {
 
   isVisible(): boolean {
     return this._visible;
+  }
+
+  /** Up, or still fading in. */
+  isOpen(): boolean {
+    return this._popup !== null && !this._dismissed;
   }
 
   /**
@@ -156,64 +161,23 @@ export class WindowPreviewPopup {
     this._currentApp = app;
     const grid = new St.BoxLayout({
       style_class: "dock-preview-grid",
-      ...box(false),
+      ...box(true),
       reactive: true,
     });
 
-    const columns = Math.min(windows.length, MAX_COLUMNS);
-    const thumbHeight = Math.round(this._previewWidth * 0.625);
-    const thumbSpacing = 6;
-
-    let col = 0;
-    let row = 0;
-    const rows: ThumbData[][] = [];
-
-    // First pass: non-minimized windows
-    for (const metaWin of windows) {
-      if (metaWin.minimized) continue;
-
-      const thumbData = this._createThumb(app, metaWin, thumbHeight);
-      this._thumbs.push(thumbData);
-
-      if (!rows[row]) rows[row] = [];
-      rows[row].push(thumbData);
-
-      col++;
-      if (col >= columns) {
-        col = 0;
-        row++;
-      }
-    }
-
-    // If all windows are minimized, show them with reduced opacity
-    if (this._thumbs.length === 0) {
-      for (const metaWin of windows) {
-        const thumbData = this._createThumb(app, metaWin, thumbHeight);
-        thumbData.actor.opacity = 128;
-        this._thumbs.push(thumbData);
-
-        if (!rows[row]) rows[row] = [];
-        rows[row].push(thumbData);
-
-        col++;
-        if (col >= columns) {
-          col = 0;
-          row++;
-        }
-      }
-    }
-
-    // Build row layout
-    for (const rowData of rows) {
-      const rowBox = new St.BoxLayout({
-        style_class: "dock-preview-row",
-        ...box(false),
-      });
-      rowBox.set_style(`spacing: ${thumbSpacing}px;`);
-      for (const thumbData of rowData) {
-        rowBox.add_child(thumbData.actor);
-      }
-      grid.add_child(rowBox);
+    // The minimized ones only when there is no other, and then faded
+    const up = windows.filter((w) => !w.minimized);
+    const shown = up.length > 0 ? up : windows;
+    // (the rest of the screen is the dock's, with an icon grown out of it and its name)
+    const { width = 0, height = 0 } = Main.layoutManager.primaryMonitor ?? {};
+    const [across, down] = [(width * 0.7) / px(1), (height * 0.7) / px(1)];
+    const fit = previewGrid(shown.length, this._previewWidth, across, down);
+    this._thumbs = shown.map((w) => this._createThumb(app, w, fit.width));
+    if (up.length === 0) for (const { actor } of this._thumbs) actor.opacity = 128;
+    for (let i = 0; i < shown.length; i += fit.columns) {
+      const row = new St.BoxLayout({ style_class: "dock-preview-row", ...box(false) });
+      for (const { actor } of this._thumbs.slice(i, i + fit.columns)) row.add_child(actor);
+      grid.add_child(row);
     }
 
     // Create outer popup container
@@ -246,7 +210,8 @@ export class WindowPreviewPopup {
     this._startUpdateTimer();
   }
 
-  private _createThumb(app: Shell.App, metaWin: Meta.Window, thumbHeight: number): ThumbData {
+  private _createThumb(app: Shell.App, metaWin: Meta.Window, width: number): ThumbData {
+    const thumbHeight = Math.round(width * 0.625);
     const thumbBox = new St.BoxLayout({
       style_class: "dock-preview-thumb",
       ...box(true),
@@ -267,7 +232,7 @@ export class WindowPreviewPopup {
         const [actorWidth, actorHeight] = wa.get_size();
         if (actorWidth > 0 && actorHeight > 0) {
           // Fit inside width x thumbHeight so tall windows can't overflow the popup.
-          const scale = Math.min(this._previewWidth / actorWidth, thumbHeight / actorHeight);
+          const scale = px(1) * Math.min(width / actorWidth, thumbHeight / actorHeight);
           clone.set_size(Math.round(actorWidth * scale), Math.round(actorHeight * scale));
         }
         thumbBox.add_child(clone);
@@ -329,8 +294,7 @@ export class WindowPreviewPopup {
     }
 
     // Set size
-    const thumbWidth = this._previewWidth;
-    thumbBox.set_size(thumbWidth + 8, thumbHeight + 8 + 24);
+    thumbBox.set_size(px(width + 8), px(thumbHeight + 8 + 24));
 
     return { actor: thumbBox, metaWindow: metaWin, app };
   }
@@ -338,31 +302,9 @@ export class WindowPreviewPopup {
   private _positionPopup(iconActor: IconActor): void {
     if (!this._popup) return;
 
-    const monitor = Main.layoutManager.primaryMonitor;
-    if (!monitor) return;
-
-    const [iconX, iconY] = iconActor.get_transformed_position();
-    const [iconW, iconH] = iconActor.get_size();
-    const [, popupW] = this._popup.get_preferred_width(-1);
-    const [, popupH] = this._popup.get_preferred_height(-1);
-
-    // Try positioning above the icon first
-    let x = iconX + (iconW - popupW) / 2;
-    let y = iconY - popupH - 10;
-
-    // If it goes above the screen, position below
-    if (y < monitor.y) {
-      y = iconY + iconH + 10;
-    }
-
-    // Clamp horizontal to monitor bounds
-    if (x < monitor.x) {
-      x = monitor.x + 4;
-    } else if (x + popupW > monitor.x + monitor.width) {
-      x = monitor.x + monitor.width - popupW - 4;
-    }
-
-    this._popup.set_position(Math.round(x), Math.round(y));
+    const [, w] = this._popup.get_preferred_width(-1);
+    const [, h] = this._popup.get_preferred_height(-1);
+    this._popup.set_position(...this._placeFor(iconActor, w, h));
   }
 
   private _animateIn(): void {

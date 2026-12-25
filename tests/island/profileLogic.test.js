@@ -25,6 +25,8 @@ test('ranges, choices, colours and whole numbers are enforced', () => {
     assert.match(validateValue(byId('island.auto-hide'), 'sometimes'), /one of/);
     assert.equal(validateValue(byId('dock.dock-position'), 2), null);
     assert.match(validateValue(byId('niro.accent'), 'red'), /#RRGGBB/);
+    assert.equal(validateValue(byId('tile.advanced-rules'), '[]'), null);
+    assert.match(validateValue(byId('tile.advanced-rules'), '[{'), /not JSON/);
     assert.equal(validateValue(byId('niro.accent'), '#aBc123'), null);
     assert.match(validateValue(byId('dock.focus-app'), [['<Super>1']]), /10 lists/);
 });

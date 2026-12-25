@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
-import {cellRect, clampSize, createHub, intersects, loadLayout, overlaps, pixelsToCells, serializeLayout, snapToGrid, validateWidgetManifest} from '../../shell/shared/widgetRegistry.js';
+import {createHub, validateWidgetManifest} from '../../shell/shared/widgetRegistry.js';
 
 const mk = (id, provider = 'sys.cpu', intervalMs = 2000) => ({id, title: id, size: {min: {w: 1, h: 1}, max: {w: 4, h: 3}, default: {w: 2, h: 2}},
     refresh: {policy: 'interval', intervalMs}, provider, permissions: []});
@@ -70,52 +70,4 @@ test('manual and event widgets never poll; bad manifests and overflow are refuse
     assert.equal(hub.count(), 40);
     hub.unsubscribe('a');
     assert.equal(hub.count(), 39);
-});
-
-test('grid snapping and size clamping', () => {
-    const grid = {cols: 12, rows: 8};
-    assert.deepEqual(snapToGrid({x: 2.6, y: 1.2, w: 2.4, h: 1.6}, grid), {x: 3, y: 1, w: 2, h: 2});
-    assert.deepEqual(snapToGrid({x: 11, y: 7, w: 4, h: 3}, grid), {x: 8, y: 5, w: 4, h: 3});
-    assert.deepEqual(snapToGrid({x: -5, y: -5, w: 99, h: 0}, grid), {x: 0, y: 0, w: 12, h: 1});
-    const m = mk('a');
-    assert.deepEqual(clampSize({w: 9, h: 0}, m), {w: 4, h: 1});
-    assert.deepEqual(clampSize({w: 4, h: 3}, m, grid, {x: 10, y: 0}), {w: 2, h: 3});
-});
-
-test('cell and pixel conversion round trips', () => {
-    const cell = {w: 100, h: 80, gap: 10};
-    const px = cellRect({x: 1, y: 2, w: 2, h: 1}, cell, {x: 50, y: 20});
-    assert.deepEqual(px, {x: 160, y: 200, w: 210, h: 80});
-    assert.deepEqual(pixelsToCells({x: 110, y: 180, w: 210, h: 80}, cell), {x: 1, y: 2, w: 2, h: 1});
-});
-
-test('overlap check reports the windows a widget would cover', () => {
-    const widget = {x: 100, y: 100, w: 200, h: 100};
-    const windows = [{x: 0, y: 0, w: 50, h: 50}, {x: 250, y: 150, w: 100, h: 100}, {x: 100, y: 100, w: 200, h: 100}];
-    const o = overlaps(widget, windows);
-    assert.deepEqual(o.map(x => x.index), [2, 1]);
-    assert.equal(o[0].fraction, 1);
-    assert.equal(o[1].area, 50 * 50);
-    assert.deepEqual(overlaps(widget, []), []);
-    assert.equal(intersects({x: 0, y: 0, w: 10, h: 10}, {x: 10, y: 0, w: 5, h: 5}), false);   // touching edges do not overlap
-});
-
-test('layout persistence is versioned and untrusted-input safe', () => {
-    const grid = {cols: 12, rows: 8};
-    const text = serializeLayout(grid, [{id: 'cpu-1', widget: 'cpu', x: 1, y: 1, w: 2, h: 2}]);
-    assert.deepEqual(loadLayout(text), {grid, widgets: [{id: 'cpu-1', widget: 'cpu', x: 1, y: 1, w: 2, h: 2}], skipped: 0});
-    assert.equal(loadLayout('nope').error, 'not valid JSON');
-    assert.match(loadLayout(JSON.stringify({version: 99})).error, /version/);
-    assert.match(loadLayout(JSON.stringify({version: 1, grid: {cols: 0, rows: 3}, widgets: []})).error, /grid/);
-    const messy = JSON.stringify({version: 1, grid, widgets: [
-        {id: 'a', widget: 'cpu', x: 0, y: 0, w: 2, h: 2},
-        {id: 'a', widget: 'cpu', x: 4, y: 0, w: 2, h: 2},     // duplicate instance
-        {id: 'b', widget: 'gone', x: 0, y: 4, w: 2, h: 2},    // not installed
-        {id: 'c', widget: 'cpu', x: 'x', y: 0, w: 2, h: 2},   // junk
-        {id: 'd', widget: 'cpu', x: 11, y: 7, w: 9, h: 9},    // too big: clamped then snapped
-    ]});
-    const r = loadLayout(messy, {cpu: mk('cpu')});
-    assert.equal(r.skipped, 3);
-    assert.deepEqual(r.widgets.map(w => w.id), ['a', 'd']);
-    assert.deepEqual(r.widgets[1], {id: 'd', widget: 'cpu', x: 8, y: 5, w: 4, h: 3});
 });

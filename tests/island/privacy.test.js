@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
-import {createPrivacy, describeSupport, permissionOverview} from '../../shell/shared/privacy.js';
+import {createPrivacy, describeSupport} from '../../shell/shared/privacy.js';
 
 const full = {wayland: true, audioServer: true, cameraProbe: true, recorderSignal: true};
 
@@ -52,17 +52,4 @@ test('history is off by default, opt-in, bounded, clearable, and cleared when sw
     }
     assert.ok(p.history().length <= 200);
     assert.deepEqual(Object.keys(p.history()[0]).sort(), ['app', 'end', 'kind', 'start']);   // no content, no arguments
-});
-
-test('permission overview from plain input', () => {
-    const o = permissionOverview([
-        {app: 'Zoom', mic: 'granted', camera: 'granted', screen: 'ask'},
-        {app: 'Browser', mic: 'denied'},
-        {app: 'Alpha', camera: 'granted'},
-        {bad: true},
-    ]);
-    assert.deepEqual(o.rows.map(r => r.app), ['Zoom', 'Alpha', 'Browser']);
-    assert.equal(o.rows[0].location, 'unknown');
-    assert.deepEqual(o.counts.mic, {granted: 1, denied: 1, unknown: 1});
-    assert.deepEqual(permissionOverview(null).rows, []);
 });

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Adapted from HyperBridge (https://github.com/D4vidDf/HyperBridge), Copyright D4vidDf, Apache License 2.0
-// (android/LICENSES/Apache-2.0.txt). Changed by Niro Control, 2026: package, and the system updater's package name inlined.
+// (android/LICENSES/Apache-2.0.txt). Changed by Niro Control, 2026: package, the system updater's package name inlined,
+// and a notification without a progress bar counts only while it is ongoing and has a percentage.
 package dev.niro.phone.bridge
 
 /**
@@ -12,10 +13,9 @@ package dev.niro.phone.bridge
  *  - the **notification itself** says so: a download/install channel, or a download word in its
  *    title/text.
  *
- * A notification with no progress extras and no percentage in its text only counts as progress
- * when it is ongoing *and* the notification itself says it is a download. The package hint alone
- * used to be enough, so every ongoing notification from a browser became a 0 % progress circle:
- * Chrome's "Close all Incognito tabs", and the same one in every Chromium browser (#231).
+ * Both are only words, and everyday ones: a notification with no progress extras counts as progress
+ * only when it is ongoing *and* has a percentage in its text. A chat's "Udah transfer 50% ya" is not
+ * ongoing, and "USB file transfer turned on" says no percentage.
  *
  * Pure Kotlin so it can be unit-tested without an Android runtime.
  */
@@ -79,13 +79,6 @@ object DownloadNotificationClassifier {
     fun hasProgress(signals: Signals): Boolean =
         signals.progressMax > 0 ||
             signals.isIndeterminate ||
-            (signals.textPercent != null && isDownload(signals)) ||
-            (signals.isOngoing && isOngoingDownload(signals))
-
-    /**
-     * An ongoing notification without any progress value. The system updater keeps its old
-     * behaviour (its package is matched exactly, so it is not a guess).
-     */
-    private fun isOngoingDownload(signals: Signals): Boolean =
-        signals.packageName.lowercase() == SYSTEM_UPDATER || hasDownloadContent(signals)
+            // The system updater needs no percentage: its package is matched exactly, so it is not a guess.
+            (signals.isOngoing && (signals.packageName.lowercase() == SYSTEM_UPDATER || (signals.textPercent != null && isDownload(signals))))
 }

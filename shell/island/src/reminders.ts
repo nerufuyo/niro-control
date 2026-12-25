@@ -44,7 +44,7 @@ export class ReminderWatcher {
             this._shown.add(item.id);
             // island-daemon keeps it until it was really shown (the island may be hidden by a fullscreen window).
             // One marked /daily, /weekdays, /weekly or /monthly is put back for its next time once it was shown, and is shown without the marker.
-            const again = recurrence(item.text);
+            const again = recurrence(item.text, item.due_ms);
             this._onDue(again ? {...item, text: again.text} : item, async () => {
                 // Put back before it goes: if island-daemon refuses the next one, this one stays and shows again the next time Island starts.
                 if (again && !await this._daemon.call('reminders', 'Add', Math.max(1000, again.next(item.due_ms, Date.now()) - Date.now()), again.marked))

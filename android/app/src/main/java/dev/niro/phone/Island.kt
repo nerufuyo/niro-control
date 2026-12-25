@@ -461,7 +461,7 @@ class Island(private val service: NotificationMirror) {
         private val last = HashMap<String, Long>()
         @android.annotation.SuppressLint("MissingPermission") // the device's name: in runCatching
         override fun onReceive(context: Context, intent: Intent) {
-            if (!settings.on(Feature.DEVICES)) return
+            if (isInitialStickyBroadcast || !settings.on(Feature.DEVICES)) return // (Android repeats the ringer's last change to each new listener: no news)
             val card = when (intent.action) {
                 Intent.ACTION_BATTERY_LOW -> (battery()?.let(::percent) ?: -1).let { now ->
                     IslandCard("battery-low", service.getDrawable(R.drawable.ic_island_bolt), "Battery low", "Plug in soon", app = "Battery", accent = RED, level = now, fraction = if (now < 0) -1f else now / 100f)
@@ -638,7 +638,7 @@ class Island(private val service: NotificationMirror) {
         )
         val shown = if (hidden) "" else title
         val said = if (hidden || senderOnly) "" else text
-        val kind = Live.kind(signals) ?: return finished(sbn, if (hidden) appName(sbn.packageName) else title)
+        val kind = Live.kind(signals) ?: return finished(sbn, signals, if (hidden) appName(sbn.packageName) else title)
         val feature = when (kind) { Live.Kind.NAVIGATION -> Feature.NAVIGATION; Live.Kind.TIMER -> Feature.TIMERS; Live.Kind.PROGRESS -> Feature.PROGRESS; Live.Kind.DELIVERY -> Feature.DELIVERY }
         if (!settings.on(feature)) return true
         val key = "live:${sbn.key}"
@@ -732,10 +732,14 @@ class Island(private val service: NotificationMirror) {
         null -> null
     }?.let(service::getDrawable)
 
-    /** A download whose notification stops showing progress is done: its tick, said for a moment like any alert. True when it was one. */
-    private fun finished(sbn: StatusBarNotification, title: String): Boolean {
+    /**
+     * A download whose notification stops showing progress: done, its tick is said for a moment like any alert (true). Paused or
+     * failed, its card goes and the notification is one like any other.
+     */
+    private fun finished(sbn: StatusBarNotification, signals: Live.Signals, title: String): Boolean {
         val was = lives[sbn.key]?.takeIf { it.kind == Live.Kind.PROGRESS } ?: return false
         lives.remove(sbn.key)
+        if (!Live.done(signals, was.card.percent)) { update(); return false }
         done.add(sbn.key)
         val n = sbn.notification
         alert(IslandCard(was.card.key, was.card.icon, title.ifBlank { was.card.title }, "", app = was.card.app, open = n.contentIntent,

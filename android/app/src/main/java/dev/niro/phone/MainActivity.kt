@@ -116,6 +116,9 @@ class MainActivity : NiroScreen() {
         column.addView(footer, block(top = 20))
 
         setContentView(page(column))
+        // Android 13 and later hide Niro's own notifications (the link's, Xiaomi's island) until this is allowed.
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 2)
     }
 
     override fun onResume() {

@@ -10,11 +10,13 @@
 
 use std::collections::HashSet;
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use zbus::proxy::{CacheProperties, MethodFlags};
+
+use super::files::is_hidden;
 
 const BUS_NAME: &str = "org.niro.Search";
 const OBJECT_PATH: &str = "/org/niro/Search";
@@ -140,6 +142,12 @@ pub(crate) async fn run_action(id: &str, args_json: &str) -> Result<Value, Strin
     serde_json::from_str(&text).map_err(|_| "the action registry's answer is not readable".to_owned())
 }
 
+/// Whether the action opens a hidden file (settings, keys): Search may, for the user; the AI may not, as with its own
+/// `open_file`.
+fn opens_hidden(id: &str, args: &Value, home: &Path) -> bool {
+    id == "file.open" && args["path"].as_str().is_some_and(|path| is_hidden(Path::new(path), home))
+}
+
 /// Runs one `{"type": "niro", "action": id, "args": {…}}` the AI asked for, and returns what to tell it: a JSON outcome.
 /// `{"action": "list"}` returns what exists.
 pub async fn execute(call: &Value, seen: &mut Seen) -> String {
@@ -192,6 +200,11 @@ pub async fn execute(call: &Value, seen: &mut Seen) -> String {
         audit(&id, &args, &result, started);
         return format!("niro {id}: {result}");
     }
+    if opens_hidden(&id, &args, &dirs::home_dir().unwrap_or_default()) {
+        let result = outcome(false, "denied", "hidden files and folders are not opened from here");
+        audit(&id, &args, &result, started);
+        return format!("niro {id}: {result}");
+    }
     let result = match proxy(RUN_WITHIN).await {
         Err(e) => outcome(false, "unavailable", &format!("the action registry is not reachable: {e}")),
         Ok(proxy) => {
@@ -228,6 +241,21 @@ mod tests {
     #[test]
     fn arguments_are_compared_in_a_fixed_order() {
         assert_eq!(canonical(&json!({"b": 1, "a": 2})), canonical(&json!({"a": 2, "b": 1})));
+    }
+
+    #[test]
+    fn the_ai_opens_no_hidden_file_through_the_registry() {
+        let home = Path::new("/home/user");
+        let opens = |id: &str, path: &str| opens_hidden(id, &json!({"path": path}), home);
+        for path in ["/home/user/.ssh/config", "/home/user/.bashrc", "/home/user/Documents/.keys/a.txt", "/home/user/./.ssh", "/home/user//.ssh/x",
+                     "/home/user/.."] {
+            assert!(opens("file.open", path), "{path}");
+        }
+        for path in ["/home/user/Documents/report.pdf", "/home/user/v1.2/notes.txt"] {
+            assert!(!opens("file.open", path), "{path}");
+        }
+        // Its own folder of kept snips is hidden, and the registry opens nothing else with it.
+        assert!(!opens("snip.open", "/home/user/.local/share/niro-snip/history/a.png"));
     }
 
     #[test]

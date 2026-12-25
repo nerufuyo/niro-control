@@ -654,8 +654,12 @@ impl<E: Executor> Flow<E> {
     /// The next wall-clock minute boundary, but only while Flow is on and an enabled workflow has a schedule: otherwise
     /// no timer is armed at all.
     pub fn next_tick_deadline(&self) -> Option<i64> {
-        let st = self.lock();
+        let mut st = self.lock();
         let wanted = st.enabled && st.workflows.iter().any(|w| w.enabled && matches!(w.trigger, niro_flow::Trigger::Schedule { .. }));
+        if !wanted {
+            // Turned on again, a schedule starts from then: the hours in between are not caught up on.
+            st.last_tick = None;
+        }
         wanted.then(|| (self.inner.clock.wall_ms().div_euclid(60_000) + 1) * 60_000)
     }
 

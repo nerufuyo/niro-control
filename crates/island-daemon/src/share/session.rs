@@ -19,7 +19,7 @@ use tokio::time::Instant;
 
 use super::net::Lan;
 
-/// The limits a session keeps; see SECURITY.md.
+/// The limits a session keeps.
 #[derive(Debug, Clone)]
 pub struct Limits {
     /// Sharing stops after this long without a page, download or upload (polls don't count).

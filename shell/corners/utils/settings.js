@@ -18,7 +18,6 @@ export const Schema = {
     'unfocused-shadow': 'a{si}',
     'debug-mode': 'b',
     'tweak-kitty-terminal': 'b',
-    'enable-preferences-entry': 'b',
 };
 /** The raw GSettings object for direct manipulation. */
 export let prefs;

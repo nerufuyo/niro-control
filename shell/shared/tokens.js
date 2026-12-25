@@ -7,7 +7,6 @@ export const MOTION_PRESETS = {
     dynamic:   {fast: 160, normal: 260, slow: 420, easing: 'ease-out-back',  spring: {stiffness: 170, damping: 16}},
     cinematic: {fast: 240, normal: 400, slow: 640, easing: 'ease-in-out-cubic', spring: {stiffness: 120, damping: 20}},
 };
-export const MOTION_COMPONENTS = ['dock', 'island', 'window-open', 'window-close', 'workspace', 'notification', 'hover', 'hud'];
 
 /**
  * `settings`: {preset, reduced (the system's "reduce animations"), off: components with motion switched off, scale: 0.5..2}.
@@ -121,7 +120,8 @@ export function deriveAccent(accent, tint = '#1c1c1e') {
     };
 }
 
-export const COLOR_TOKENS = ['primary', 'secondary', 'surface', 'surfaceVariant', 'foreground', 'muted', 'border', 'accent', 'danger', 'success', 'warning'];
+/** A surface's tint, 0 to 1, from the Look's opacity. Liquid glass already holds back what is light behind it, so it takes less; 100 stays solid. */
+export const tintAlpha = (opacity, liquid) => (opacity / 100) ** (liquid ? 1.5 : 1);
 
 /** A palette for `accent` on a light or dark surface, with the text and accent guaranteed readable. */
 export function buildPalette(accent, dark) {

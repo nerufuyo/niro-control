@@ -3,6 +3,11 @@
 # Nothing newer (or no repository added, see the README) is not an error. A new version is loaded by GNOME Shell at the next login.
 set -eu
 if command -v dnf >/dev/null 2>&1; then
+    # A package installed now would void a system update that waits for the next restart (GNOME Software's): that one goes first.
+    if LC_ALL=C dnf5 offline status 2>/dev/null | grep -q '^An offline transaction was initiated'; then
+        echo "niro-control-update: a system update waits for the next restart, nothing is installed before it" >&2
+        exit 75
+    fi
     exec dnf -y --refresh upgrade niro-control
 fi
 echo "niro-control-update: dnf is not installed, nothing to do" >&2

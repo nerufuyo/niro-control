@@ -36,7 +36,7 @@ const readObject = file => {
 const read = file => { try { return new TextDecoder().decode(Gio.File.new_for_path(file).load_contents(null)[1]); } catch (_e) { return null; } };
 function write(file, text) {
     GLib.mkdir_with_parents(GLib.path_get_dirname(file), 0o755);
-    Gio.File.new_for_path(file).replace_contents(new TextEncoder().encode(text), null, false, Gio.FileCreateFlags.REPLACE_DESTINATION, null);
+    GLib.file_set_contents(file, text);   // (whole or not at all; GIO's replace puts half a file in its place on a full disk)
 }
 const safe = name => name.trim().replace(/[^\w .-]/g, '_').slice(0, 60);
 
@@ -173,6 +173,7 @@ export class TileBackend {
     apply(layout, {workspace = null, monitor = null} = {}) {
         if (!LAYOUT_IDS.includes(layout))
             throw new Error(`"${layout}" is not a layout. Layouts: ${LAYOUT_IDS.join(', ')}`);
+        this.backup('layout');
         const live = this._call('ApplyLayout', new GLib.Variant('(sii)', [layout, workspace ?? 0, monitor ?? -1]));
         if (live)
             return live[0] === true;
@@ -191,6 +192,7 @@ export class TileBackend {
     }
 
     clear({workspace = null, monitor = null} = {}) {
+        this.backup('layout');
         const live = this._call('ClearLayout', new GLib.Variant('(ii)', [workspace ?? 0, monitor ?? -1]));
         if (live !== null)
             return;

@@ -13,7 +13,7 @@ const code = {
     dock: sources('shell/dock/src').map(f => readFileSync(f, 'utf8')).join('\n'),
 };
 // keys the extensions build their names from (`alert-${kind}`, `shortcut-${page}`, `focus-app-${n}`)
-const TEMPLATED = /^(corner-|alert-|shortcut-|focus-app|agent-alerts-)/;
+const TEMPLATED = /^(corner-|widget-|alert-|shortcut-|focus-app|agent-alerts-)/;
 
 test('every island and dock setting in the panel is used by its extension', () => {
     for (const item of CATALOG.filter(i => i.source === 'island' || i.source === 'dock')) {

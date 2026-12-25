@@ -3,7 +3,7 @@
 
 //! Sharing the shelf with a phone: a QR code on the island opens a page in the phone's browser that
 //! lists the shelf's files and sends files to it. A small web server runs only while sharing, on the
-//! local network alone, behind a secret token and an Allow on the island. See SECURITY.md.
+//! local network alone, behind a secret token and an Allow on the island.
 
 mod files;
 mod http;

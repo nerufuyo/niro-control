@@ -33,28 +33,33 @@ export function repoSigned() {
 
 export const canUpdate = () => repoSigned() === true && GLib.file_test(UPDATE_SCRIPT, GLib.FileTest.EXISTS);
 
-/** Runs `argv`; whether it exited well. Never throws. */
-export const succeeds = argv => new Promise(resolve => {
+/** Runs `argv`: its exit status, -1 when it could not run or was killed. Never throws. */
+const exitStatus = argv => new Promise(resolve => {
     try {
         const process = Gio.Subprocess.new(argv, Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE);
         process.wait_async(null, (_process, result) => {
             try {
                 process.wait_finish(result);
-                resolve(process.get_successful());
+                resolve(process.get_if_exited() ? process.get_exit_status() : -1);
             } catch {
-                resolve(false);
+                resolve(-1);
             }
         });
     } catch {
-        resolve(false);
+        resolve(-1);
     }
 });
 
-/** Installs the newer package: its version, '' when the repository has none yet, null when it was cancelled, refused or failed. */
+/** Runs `argv`; whether it exited well. Never throws. */
+export const succeeds = async argv => await exitStatus(argv) === 0;
+
+/** Installs the newer package: its version, '' when the repository has none yet, null when it was cancelled, refused or failed, false when
+ * a system update waits for the next restart (the script's 75), which this one would cancel. */
 export async function update() {
     const before = installedVersion();
-    if (!await succeeds(['pkexec', UPDATE_SCRIPT]))
-        return null;
+    const status = await exitStatus(['pkexec', UPDATE_SCRIPT]);
+    if (status !== 0)
+        return status === 75 ? false : null;
     const now = installedVersion();
     return isNewer(now, before) ? now : '';
 }

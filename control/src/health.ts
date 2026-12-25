@@ -118,5 +118,5 @@ export function overall(rows: Row[]): State { return rows.reduce<State>((w, r) =
 export function summary(rows: Row[]): string {
     const n = (s: State) => rows.filter(r => r.state === s).length;
     if (overall(rows) === 'healthy') return 'Healthy';
-    return [n('recovery') && `${n('recovery')} to recover`, n('attention') && `${n('attention')} need attention`, n('unavailable') && `${n('unavailable')} unknown`].filter(Boolean).join(', ');
+    return [n('recovery') && `${n('recovery')} to recover`, n('attention') && `${n('attention')} to check`, n('unavailable') && `${n('unavailable')} unknown`].filter(Boolean).join(', ');
 }

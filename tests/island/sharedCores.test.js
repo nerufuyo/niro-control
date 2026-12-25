@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {test} from 'node:test';
 
-import {createBackup, migrateBackup, restorePreview, stripSecrets, verifyBackup} from '../../shell/shared/backup.js';
+import {createBackup, migrateBackup, stripSecrets, verifyBackup} from '../../shell/shared/backup.js';
 import {cleanUrl, convertCase, formatJson, isExpired, prune, removeFormatting, sensitiveKind} from '../../shell/shared/clipboardTools.js';
 import {diffSnapshots, migrateSnapshot, restorePlan, retain} from '../../shell/shared/snapshot.js';
 import {beginTransaction} from '../../shell/shared/transaction.js';
@@ -28,10 +28,17 @@ test('sensitive content is recognised (fixtures are built at run time, none is a
     assert.equal(sensitiveKind('-----BEGIN ' + 'RSA PRIVATE KEY-----\nabc'), 'private-key');
     assert.equal(sensitiveKind('AKIA' + 'X'.repeat(16)), 'token');
     assert.equal(sensitiveKind('ghp_' + 'a1'.repeat(20)), 'token');
+    assert.equal(sensitiveKind('key glpat' + '-' + 'FAKE'.repeat(5) + ' here'), 'token');
     assert.equal(sensitiveKind('eyJhbGciOi.eyJzdWIiOi.sig'), 'jwt');
     assert.equal(sensitiveKind('4242 4242 4242 4242'), 'card');
     assert.equal(sensitiveKind('4242 4242 4242 4241'), null);
     assert.equal(sensitiveKind('password: correct-horse'), 'password-line');
+    // As crates/island-core/src/secrets.rs has them for island-daemon's filter.
+    for (const named of ['DB_PASS=fake', 'export API_TOKEN=fake', '{"password": "fake"}', '--password=fake', 'User: ana, Pass: fake', 'Password:\nfake',
+        'postgres://ana:fake@db.example.com/x', 'redis://:fake@db.example.com'])
+        assert.equal(sensitiveKind(named), 'password-line', named);
+    for (const plain of ['compass: north', 'all tests pass', 'ssh://git@example.com/a.git', 'https://example.com/a:b@c', 'password:'])
+        assert.equal(sensitiveKind(plain), null, plain);
     assert.equal(sensitiveKind('a1'.repeat(20)), 'long-secret');
     assert.equal(sensitiveKind('meet at 5 pm, bring the 2 laptops'), null);
 });
@@ -45,7 +52,7 @@ test('expiry and pruning: pinned stay, sensitive go unless asked', () => {
     assert.equal(prune(items, 1000, {ttlMs: 500, keepSensitive: true}).length, 3);
 });
 
-test('backup leaves secrets out, verifies, detects tampering, previews a restore, migrates v1', () => {
+test('backup leaves secrets out, verifies, detects tampering, migrates v1', () => {
     const b = createBackup([
         {path: 'ai/connections.json', content: JSON.stringify({provider: 'x', apiToken: 'abc', nested: {password: 'p', ok: 1}})},
         {path: 'secrets.json', content: '{}'}, {path: '../escape', content: 'x'}, {path: 'tile/rules.json', content: '[]'},
@@ -58,7 +65,6 @@ test('backup leaves secrets out, verifies, detects tampering, previews a restore
     const bad = structuredClone(b); bad.files[1].content = '[1]';
     assert.match(verifyBackup(bad, sha)[0], /checksum/);
     assert.match(verifyBackup({version: 99, files: []}, sha)[0], /newer/);
-    assert.deepEqual(restorePreview(b, {'tile/rules.json': '[]', 'ai/connections.json': 'old'}), {add: [], change: ['ai/connections.json'], same: ['tile/rules.json']});
     assert.equal(migrateBackup({version: 1, files: []}).version, 2);
     assert.throws(() => migrateBackup({version: 7, files: []}), /cannot migrate/);
     assert.equal(stripSecrets('not json').text, 'not json');

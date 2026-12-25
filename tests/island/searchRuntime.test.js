@@ -316,4 +316,16 @@ test('a permission dialog nobody answers closes by itself and counts as no', asy
     assert.match(actions, /function confirm\([^)]*timeoutSeconds = 0\)/);
     // the D-Bus Grant asks with a limit
     assert.match(ext, /'Allow', 60\)/);
+    // an Enter meant for something else, pressed as a dialog comes up, never says yes
+    const enter = actions.split('\n').filter(line => line.includes('default: true')).map(line => /label: '(\w+)'/.exec(line)?.[1]);
+    assert.deepEqual(enter, ['Cancel', 'Deny']);
+});
+
+test('a note goes after what its file holds, and one that cannot be read is not written over', () => {
+    const files = {read: 'one', unread: 'kept\n'};
+    const Gio = {FileCreateFlags: {}, File: {new_for_path: path => ({append_to: () => ({write_all: bytes => { files[path] += new TextDecoder().decode(bytes); }, close() {}})})}};
+    const append = new Function('Gio', 'readText', `${/const appendLine = [\s\S]*?\n\};/.exec(src('build/actions.js'))[0]}\nreturn appendLine;`)(Gio, path => (path === 'read' ? files.read : null));
+    append('read', 'two\n');
+    append('unread', 'two\n');
+    assert.deepEqual(files, {read: 'one\ntwo\n', unread: 'kept\ntwo\n'});
 });

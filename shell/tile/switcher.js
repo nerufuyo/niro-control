@@ -21,7 +21,9 @@ const box = (vertical, props = {}) => {
 
 /** A picture of `layout` for five windows on a screen of this shape, in the colour of the text around it. */
 function diagram(layout, width, height, strong) {
-    const area = new St.DrawingArea({style_class: 'tile-switcher-diagram', width, height});
+    // (St scales what CSS sizes, not what code sets: GNOME 46 to 49 lay out a 200% screen in its own pixels)
+    const {scale_factor: one} = St.ThemeContext.get_for_stage(global.stage);
+    const area = new St.DrawingArea({style_class: 'tile-switcher-diagram', width: width * one, height: height * one});
     area.connect('repaint', () => {
         const cr = area.get_context();
         const [w, h] = area.get_surface_size();

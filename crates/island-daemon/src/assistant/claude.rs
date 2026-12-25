@@ -39,6 +39,36 @@ pub struct Claude {
     launch: (PathBuf, String, PathBuf, String),
 }
 
+/// What Claude Code is started with, its sign-in aside.
+fn arguments<'a>(model: &'a str, resume: Option<&'a str>, instructions: &'a str, web: bool) -> Vec<&'a str> {
+    let mut args = vec![
+        "-p",
+        "--input-format",
+        "stream-json",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        // Its words as they come, for the island to show while it writes.
+        "--include-partial-messages",
+    ];
+    args.extend(["--tools", TOOLS, "--allowedTools", TOOLS]);
+    // None of the user's settings, hooks, CLAUDE.md or MCP servers: only its sign-in, and how they
+    // sign in (an API key helper, Bedrock or Vertex in their settings' `env`).
+    args.extend(["--setting-sources", "", "--strict-mcp-config"]);
+    args.extend(["--system-prompt", instructions, "--json-schema", SCHEMA]);
+    if !web {
+        // A denial wins over --allowedTools.
+        args.extend(["--disallowedTools", TOOLS]);
+    }
+    if !model.is_empty() {
+        args.extend(["--model", model]);
+    }
+    if let Some(id) = resume {
+        args.extend(["--resume", id]);
+    }
+    args
+}
+
 impl Claude {
     /// The same conversation in a new process without the web tools.
     pub fn cut_web(&mut self) -> anyhow::Result<()> {
@@ -59,22 +89,7 @@ impl Claude {
     ) -> anyhow::Result<Self> {
         std::fs::create_dir_all(workspace)?;
         let mut command = Command::new(program);
-        command
-            .args([
-                "-p",
-                "--input-format",
-                "stream-json",
-                "--output-format",
-                "stream-json",
-                "--verbose",
-                // Its words as they come, for the island to show while it writes.
-                "--include-partial-messages",
-            ])
-            .args(["--tools", TOOLS, "--allowedTools", TOOLS])
-            // None of the user's settings, hooks, CLAUDE.md or MCP servers: only its sign-in, and how they
-            // sign in (an API key helper, Bedrock or Vertex in their settings' `env`).
-            .args(["--setting-sources", "", "--strict-mcp-config"])
-            .args(["--system-prompt", instructions, "--json-schema", SCHEMA]);
+        command.args(arguments(model, resume, instructions, web));
         // A file only the user can read: on the command line, any user could read an API key in it.
         let sign_in = crate::store::data_dir().join("claude-sign-in.json");
         match sign_in_settings() {
@@ -85,16 +100,6 @@ impl Claude {
             None => {
                 std::fs::remove_file(&sign_in).ok();
             }
-        }
-        if !web {
-            // A denial wins over --allowedTools.
-            command.args(["--disallowedTools", TOOLS]);
-        }
-        if !model.is_empty() {
-            command.args(["--model", model]);
-        }
-        if let Some(id) = resume {
-            command.args(["--resume", id]);
         }
         command
             .current_dir(workspace)
@@ -400,6 +405,17 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn it_gets_the_web_and_nothing_of_this_computer() {
+        for web in [true, false] {
+            let args = arguments("", None, "job", web);
+            let has = |pair: [&str; 2]| args.windows(2).any(|two| two == pair);
+            assert!(has(["--tools", "WebSearch,WebFetch"]) && has(["--allowedTools", "WebSearch,WebFetch"]));
+            assert!(has(["--setting-sources", ""]) && args.contains(&"--strict-mcp-config"));
+            assert_eq!(has(["--disallowedTools", "WebSearch,WebFetch"]), !web);
+        }
+    }
 
     #[test]
     fn its_sign_in_is_the_users_alone() {

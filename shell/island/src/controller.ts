@@ -61,6 +61,7 @@ import {buttonCommand} from './niroDeviceRules.js';
 import {circlesFor} from './pageRules.js';
 import {Circles} from './circles.js';
 import {Corners} from './corners.js';
+import {DesktopWidgets} from './desktopWidgets.js';
 import {openPanel} from './shared/panel.js';
 import {canUpdate, update} from './shared/update.js';
 import * as Theme from './theme.js';
@@ -368,8 +369,11 @@ export class Controller {
             this._island.addView(view);
         this._circles = new Circles(this._island, {onPress: page => this._showPage(page), progressOf: name => this._progressOf(name)});
         this._compact.beside = this._besideMost > 0;
+        /** The island's size as it is now, or as it will be once it has moved. */
+        this._takes = {width: 0, height: 0};
         // (before the island, which stands over them as it opens)
-        this._corners = new Corners(this._settings, this._daemon, {calendar: this._expanded.pageNamed('calendar'), isPrivate: () => this._sharing, onPress: page => this._showPage(page)});
+        this._corners = new Corners(this._settings, this._daemon, {calendar: this._expanded.pageNamed('calendar'), isPrivate: () => this._sharing, onPress: page => this._togglePage(page)});
+        this._desktopWidgets = new DesktopWidgets(this._settings, this._daemon, {calendar: this._expanded.pageNamed('calendar'), isPrivate: () => this._sharing, onPress: page => this._togglePage(page)});
         Main.layoutManager.addChrome(this._island, this._chromeParams());
         this._chrome = this._chromeParams();
         // GNOME Shell shutting down takes the island with the stage, Island still on, and GNOME 51 runs on a
@@ -865,6 +869,7 @@ export class Controller {
         notifications.connect('seen-changed', () => this._syncUnseen());
         this._setCompact('doNotDisturb', notifications.dnd);
         this._syncUnseen();
+        notifications.showCut();
     }
 
     /** Tells the closed island, and its copies on other displays, what it shows: `name` is a CompactView setter. */
@@ -1403,6 +1408,7 @@ export class Controller {
         Theme.setTheme(this._settings.get_string('island-theme'), this._settings.get_int('glass-tint'));
         for (const island of [this._island, ...this._mirrors.map(mirror => mirror.island)])
             this._styleIsland(island);
+        this._desktopWidgets?.restyle();
         // An agent's alert glows in the new theme's colours on the copies too.
         for (const mirror of this._mirrors) {
             mirror.glowAlert = null;
@@ -1684,7 +1690,7 @@ export class Controller {
         }
         // An even width: centred on the display to the pixel, as much room on either side.
         size.width = 2 * Math.round(size.width / 2);
-        this._takes = size.width;
+        this._takes = size;
         view.set_size(size.width, size.height);
         if (this._onBar)
             this._topBar.reserveWidth(this._compact.preferredWidth + 2 * (this._circles?.room ?? 0));
@@ -2295,6 +2301,15 @@ export class Controller {
             this._pagePickedAt = Date.now();
     }
 
+    /** A corner or a desktop widget opens its page; pressed again, it closes the island. */
+    _togglePage(name) {
+        const page = this._expanded.pageNamed(name);
+        if (this._expandWanted && (!page?.available || this._expanded.page === page))
+            this.collapse();
+        else
+            this._showPage(name);
+    }
+
     /** What runs now, whether the island shows it or not (see `circlesFor`). */
     _liveThings() {
         const {nowPlaying, pomodoro, meeting} = this._daemon.state;
@@ -2347,7 +2362,15 @@ export class Controller {
         this._circles.show({left, right}, {size, top: Math.round(inset + Math.max(0, height - inset - size) / 2)});
         if (this._onBar && this._circles.room !== room)
             this._topBar.reserveWidth(this._compact.preferredWidth + 2 * this._circles.room);
-        this._corners.leaveRoom(this._onBar ? this._takes + 2 * this._circles.room : 0);
+        const {width, height: tall} = this._onBar ? this._takes : {width: 0, height: 0};
+        this._corners.leaveRoom(width && width + 2 * this._circles.room);
+        this._desktopWidgets?.leaveRoom(width, tall);
+        this._dockLeavesRoom(tall);
+    }
+
+    /** A dock at the top of the display goes away while the island reaches down to it. */
+    _dockLeavesRoom(tall) {
+        Main.extensionManager.lookup('dock@niro.local')?.stateObj?.leaveRoom?.(tall);
     }
 
     /** Closes the open island or the assistant, then shows what waited. */
@@ -2805,6 +2828,7 @@ export class Controller {
         this._expanded.pageNamed('notifications').sharing = this._sharing;
         this._expanded.pageNamed('niro').sharing = this._sharing;
         this._corners.sync();
+        this._desktopWidgets.sync();
         // A message on screen as sharing starts loses its text at once; one gone meanwhile goes.
         const redone = this._alert?.fresh?.(this._sharing);
         if (this._alert?.fresh && !redone)
@@ -3312,10 +3336,11 @@ export class Controller {
             // A command's card comes from island-daemon; a link's is the extension's own.
             if (action.link)
                 this._voice.askCard(action);
-            if (this._voiceOpen)
-                this._setKeyboard(true);
-            else
+            if (!this._voiceOpen)
                 this._askInAlert(action);
+            // only peeked at, the keyboard is still the app's: an Enter meant for it would run the command
+            else if (!this._voiceByHover)
+                this._setKeyboard(true);
         });
     }
 
@@ -3647,8 +3672,11 @@ export class Controller {
         this._destroyMirrors();
         this._circles.destroy();
         this._circles = null;
+        this._dockLeavesRoom(0);
         this._corners.destroy();
         this._corners = null;
+        this._desktopWidgets.destroy();
+        this._desktopWidgets = null;
         this._island.destroy();
         this._screen.destroy();
         this._writer.destroy();

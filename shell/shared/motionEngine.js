@@ -156,38 +156,6 @@ export function gaussianScale(distance, amplitude, sigma) {
     return 1 + amplitude * Math.exp(-(distance * distance) / (2 * sigma * sigma));
 }
 
-/**
- * Layout for a row of icons magnified around the pointer. `centers` are the resting centre x of each icon,
- * `sizes` their resting size. Returns [{scale, offset}] where `offset` is the shift that keeps neighbours from
- * overlapping: each icon is pushed out by half the growth of everything between it and the pointer's icon.
- */
-export function magnifyRow(centers, sizes, pointerX, amplitude, sigma) {
-    const scales = centers.map((c, i) => gaussianScale(Math.abs(c - pointerX), amplitude, sigma));
-    // Growth of each icon beyond its resting size.
-    const growth = scales.map((s, i) => (s - 1) * sizes[i]);
-    // The icon nearest the pointer stays put; the rest shift outward by the accumulated growth between them.
-    let anchor = 0;
-    for (let i = 1; i < centers.length; i++) {
-        if (Math.abs(centers[i] - pointerX) < Math.abs(centers[anchor] - pointerX))
-            anchor = i;
-    }
-    const offsets = new Array(centers.length).fill(0);
-    for (let i = anchor + 1; i < centers.length; i++)
-        offsets[i] = offsets[i - 1] + (growth[i - 1] + growth[i]) / 2;
-    for (let i = anchor - 1; i >= 0; i--)
-        offsets[i] = offsets[i + 1] - (growth[i + 1] + growth[i]) / 2;
-    return scales.map((scale, i) => ({scale, offset: offsets[i]}));
-}
-
-/** A small pull toward the pointer, fading to nothing at `radius`: `strength` is the pull at the centre (px per px). */
-export function magneticPull(dx, dy, radius, strength) {
-    const d = Math.hypot(dx, dy);
-    if (d >= radius || d === 0 || radius <= 0)
-        return {x: 0, y: 0};
-    const fall = 1 - d / radius;
-    return {x: dx * strength * fall, y: dy * strength * fall};
-}
-
 /** Delay in ms for item `index` of a staggered reveal, capped so a long list still finishes quickly. */
 export function staggerDelay(index, step = MOTION_TOKENS.stagger.step, max = MOTION_TOKENS.stagger.max) {
     return Math.min(Math.max(index, 0) * step, max);

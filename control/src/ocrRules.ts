@@ -1,5 +1,5 @@
 // Finding what to hide in a screenshot from tesseract's TSV output: e-mail addresses, phone and card numbers, long keys and tokens.
-// Pure (text in, boxes out) so tests can run it; niro-snip.ts runs tesseract and turns the boxes into pixelate marks.
+// Pure (text in, boxes out) so tests can run it; niro-snip.ts runs tesseract and paints the boxes over the picture.
 
 // @ts-ignore: shell/shared is copied next to the build by `npm run build`
 import {sensitiveKind} from './shared/clipboardTools.js';

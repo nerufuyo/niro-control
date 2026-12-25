@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 
 import {cpuLoad, cpuTimes, howManyFit, limitsOf, netTotals, parseOwn, shortRate} from '../../shell/island/build/src/cornerRules.js';
@@ -36,6 +38,12 @@ test('your own program: a line of text or of JSON, and only a web address opens'
     assert.deepEqual(parseOwn('{"text":"Jobs","detail":"3 left","icon":"mail-send-symbolic","tone":"warn","open":"https://example.org"}'),
         {text: 'Jobs', detail: '3 left', icon: 'mail-send-symbolic', tone: 'warn', open: 'https://example.org'});
     assert.deepEqual(parseOwn('{"text":"x","tone":"loud","open":"file:///etc/passwd","icon":5}'), {text: 'x', detail: '', icon: '', tone: '', open: ''});
+});
+
+test('your own program: one that never stops printing is cut off at its first 4096 bytes', () => {
+    const [, line] = /'sh', '-c', '(.*?)', OWN/.exec(readFileSync(new URL('../../shell/island/src/corners.ts', import.meta.url), 'utf8'));
+    const {stdout, error} = spawnSync('sh', ['-c', line, 'yes'], {timeout: 10000});
+    assert.deepEqual([error, stdout.length], [undefined, 4096]);
 });
 
 test('what has no room goes, the innermost first', () => {

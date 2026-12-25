@@ -3,7 +3,8 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import {CATALOG} from '../../control/build/catalog.js';
-import {ProfileEngine} from '../../control/build/profiles.js';
+import {LEFT_OUT} from '../../control/build/profileLogic.js';
+import {MANUAL, ProfileEngine} from '../../control/build/profiles.js';
 import {Stores} from '../../control/build/store.js';
 
 const fail = m => { throw new Error(m); };
@@ -14,11 +15,11 @@ const stores = new Stores();
 const engine = new ProfileEngine(stores, {root: tmp, builtinDir});
 const value = id => engine.readItem(CATALOG.find(i => i.id === id));
 
-// capture covers every registered setting that has an owner, and the ones Look owns are covered by Look
+// capture covers every registered setting that has an owner, less those no file may hold, and the ones Look owns are covered by Look
 const captured = engine.capture();
-eq(Object.keys(captured).length, CATALOG.filter(i => !i.managed).length, 'captured settings');
+eq(Object.keys(captured).length, CATALOG.filter(i => !i.managed && !LEFT_OUT.has(i.id)).length, 'captured settings');
 for (const m of CATALOG.filter(i => i.managed)) if (!(m.managed in captured)) fail(`${m.id} is not covered by ${m.managed}`);
-eq(CATALOG.length, 251, 'registered settings');
+eq(CATALOG.length, 257, 'registered settings');
 
 // built-in profiles are listed first, protected, and resolve through extends
 const names = engine.list().map(p => p.name);
@@ -58,7 +59,7 @@ eq(backups[0].count, Object.keys(before).length, 'backup holds every setting');
 const restored = engine.restore(backups[0].file);
 if (!restored.ok) fail('restore failed');
 eq(engine.capture(), before, 'restoring the backup brings back every setting');
-eq(engine.active(), null, 'a restore clears the active profile');
+eq(engine.active(), null, 'a restore brings back which profile was in use (none)');
 
 // create (all, partial), rename, duplicate, delete
 stores.by.niro.set_int('opacity', 61);
@@ -107,6 +108,21 @@ eq(bad.ok, false, 'a failed write is reported');
 eq(bad.failed.error, 'disk full', 'the failure is named');
 eq(bad.rolledBack, true, 'the earlier writes were put back');
 eq(engine.capture(), start, 'nothing changed after the rollback');
+
+// a file from somebody else cannot change where the Home Assistant token or the snips go, and none of yours says where that is
+{
+    const own = {'ha-url': 'http://203.0.113.5:8123', 'snip-upload-url': 'https://203.0.113.5/up'}, theirs = 'https://203.0.113.9';
+    for (const [key, url] of Object.entries(own)) stores.by.niro.set_string(key, url);
+    if (JSON.stringify([engine.create('Shared'), engine.settingsOf(engine.get('shared'))]).includes('203.0.113')) fail('a profile holds an address');
+    const file = `${tmp}/theirs.json`, settings = {'niro.accent': '#112233', 'niro.ha-url': theirs, 'niro.snip-upload-url': theirs, 'niro.preset': 'balanced'};
+    GLib.file_set_contents(file, JSON.stringify({format: 'niro-profile', version: 1, name: 'Theirs', settings}));
+    const {profile, warnings} = engine.importFrom(file);
+    eq([Object.keys(profile.settings), warnings.length], [['niro.accent'], 3], 'an import leaves the addresses and the preset out, and says so');
+    GLib.file_set_contents(file, JSON.stringify({format: 'niro-backup', version: 1, createdAt: '', label: 'x', settings, unset: [...LEFT_OUT]}));
+    if (!engine.apply(profile.id).ok || !engine.restore(file).ok) fail('the rest was not applied');
+    for (const [key, url] of Object.entries(own)) eq(stores.by.niro.get_string(key), url, key);
+    for (const key of Object.keys(own)) stores.by.niro.reset(key);
+}
 
 // backups are capped
 for (let i = 0; i < 14; i++) { GLib.usleep(2000); engine.backup(`n${i}`); }
@@ -230,4 +246,27 @@ print('profiles reliability: ok');
     eq([restored.ok, restored.skipped.length], [true, 1], 'the backup restores, less the bad value');
     if (value('niro.opacity') === 500) fail('an invalid value was written');
     print('profiles: invalid values and taken files ok');
+}
+
+// a game, as Island's Game Mode asks for it on the command line: what was changed by hand and the profile in use come back after it, and
+// however many games there were, a backup made by hand is still there
+{
+    GLib.setenv('NIRO_CONFIG_DIR', tmp, true); GLib.setenv('NIRO_BUILTIN_DIR', builtinDir, true);
+    const {runCli} = await import('../../control/build/cli.js');
+    const niro = (...args) => { let out = ''; const say = globalThis.print; globalThis.print = t => { out += t; }; try { eq(runCli(args), 0, args.join(' ')); } finally { globalThis.print = say; } return out; };
+    engine.apply('everyday');
+    stores.by.niro.set_int('opacity', 47);
+    const was = engine.capture(), manual = engine.backup(MANUAL).file;
+    for (let i = 0; i < 7; i++) {
+        const backup = niro('--apply-profile', 'gaming', '--backup-file');
+        eq(niro('--current-profile'), 'gaming', 'the game has its profile');
+        niro('--restore-backup', backup);
+        eq([engine.capture(), niro('--current-profile')], [was, 'everyday modified'], 'after the game');
+    }
+    if (!engine.backups().some(b => b.file === manual)) fail('the backup made by hand was pushed out');
+    // an Undo is no new state to come back to: it makes no backup
+    const {backup} = engine.apply('gaming');
+    engine.restore(backup, '');
+    eq(engine.backups()[0].file, backup, 'the newest backup after an Undo');
+    print('profiles: games and backups by hand ok');
 }

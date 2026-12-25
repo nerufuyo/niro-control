@@ -60,6 +60,8 @@ if [ -n "${WITH_SEARCH:-}" ]; then   # the search extension beside it, for scena
     SX="$WORK/data/gnome-shell/extensions/search@niro.local"; mkdir -p "$SX/shared"
     cp shell/search/build/*.js shell/search/metadata.json shell/search/stylesheet.css "$SX/"; cp shell/shared/*.js "$SX/shared/"
 fi
+# The shared settings of this checkout, not those of the installed package.
+mkdir "$WORK/schemas"; cp control/org.niro.control.gschema.xml "$WORK/schemas/"; glib-compile-schemas "$WORK/schemas"; export GSETTINGS_SCHEMA_DIR="$WORK/schemas"
 # DAEMON=<path>: that island-daemon (a built one), not the installed.
 if [ -n "${DAEMON:-}" ]; then
     mkdir -p "$WORK/data/dbus-1/services"

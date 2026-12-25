@@ -780,6 +780,17 @@ function clearOldCovers(dir) {
     });
 }
 
+/** Deletes a copy that was shown. Emptied in place first: St keeps a file's picture in memory until the file changes, and being
+ * deleted (or replaced, as GLib.file_set_contents does) is no change to it. */
+function dropCover(path) {
+    try {
+        const stream = Gio.File.new_for_path(path).open_readwrite(null);
+        stream.truncate(0, null);
+        stream.close(null);
+    } catch { /* gone already */ }
+    GLib.unlink(path);
+}
+
 /** Calls `callback` with each file in the folder at `path`, read off the main loop's way; none if it is not there. */
 export function forEachChild(path, callback, cancellable = null) {
     Gio.File.new_for_path(path).enumerate_children_async('standard::name', Gio.FileQueryInfoFlags.NONE,
@@ -860,7 +871,7 @@ export const smallCover = memoByFile(async path => {
             });
         });
         if (coversMade.length > COVERS_KEPT)
-            GLib.unlink(coversMade.shift());
+            dropCover(coversMade.shift());
         return copy;
     } catch {
         // Nothing half written is left behind.

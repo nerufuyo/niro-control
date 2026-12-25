@@ -51,7 +51,9 @@ object Live {
         ),
     )
 
-    private val FINISHED = listOf("downloaded", "completed", "finished", "installed", "done", "successful", "succeeded")
+    private val FINISHED = Regex("\\b(?:downloaded|completed?|finished|installed|done|successful(?:ly)?|succeeded|selesai|berhasil)\\b", RegexOption.IGNORE_CASE)
+    /** Why it stopped, or that one of the words above is not so ("not completed", "belum selesai"). */
+    private val STOPPED = Regex("paus|jeda|fail|gagal|cancel|batal|error|unable|n['’]t|\\b(?:not|belum|tidak)\\b", RegexOption.IGNORE_CASE)
 
     /** [percent] 0..100; [indeterminate] when nothing says how far; [finished] at 100 or when the text says it is done. */
     class Progress(val percent: Int, val indeterminate: Boolean, val finished: Boolean)
@@ -62,9 +64,13 @@ object Live {
         val percent = (if (s.progressMax > 0) (s.progress * 100L / s.progressMax).toInt() else textPercent ?: 0).coerceIn(0, 100)
         // The words only count where nothing says it still runs: "2 of 5 downloaded" at 40% is not done.
         val counted = s.progressMax > 0 || textPercent != null || s.indeterminate
-        val finished = percent >= 100 || (!counted && FINISHED.any { s.text.contains(it, ignoreCase = true) })
+        val finished = percent >= 100 || (!counted && FINISHED.containsMatchIn(s.text))
         return Progress(percent, s.indeterminate && textPercent == null && s.progressMax <= 0, finished)
     }
+
+    /** Whether a download that stopped showing progress, last at [percent], is done: it was as good as there, or it says so. */
+    fun done(s: Signals, percent: Int) =
+        !STOPPED.containsMatchIn("${s.title}\n${s.text}") && (percent >= 95 || FINISHED.containsMatchIn(s.text))
 
     /** A route's next step: what to do, how far, and when you arrive (each possibly empty), and how much of the route is done. */
     class Nav(val instruction: String, val distance: String, val eta: String, val percent: Int)

@@ -72,14 +72,16 @@ export function sensitiveKind(text) {
     const t = text.trim();
     if (/-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(t))
         return 'private-key';
-    if (/\b(AKIA|ASIA)[0-9A-Z]{16}\b|\bgh[pousr]_[A-Za-z0-9]{30,}\b|\bxox[abp]-[A-Za-z0-9-]{10,}\b|\bsk-[A-Za-z0-9_-]{20,}\b/.test(t))
+    if (/\b(AKIA|ASIA)[0-9A-Z]{16}\b|\bgh[pousr]_[A-Za-z0-9]{30,}\b|\bxox[abp]-[A-Za-z0-9-]{10,}\b|\b(sk-|glpat-|github_pat_)[A-Za-z0-9_-]{20,}\b/.test(t))
         return 'token';
     if (/^eyJ[\w-]+\.eyJ[\w-]+\.[\w-]*$/.test(t))
         return 'jwt';
     const digits = t.replace(/[ -]/g, '');
     if (/^\d{13,19}$/.test(digits) && /^[\d -]+$/.test(t) && luhn(digits))
         return 'card';
-    if (/^\s*(password|passwd|pwd|passphrase|secret|api[_-]?key|token)\s*[:=]\s*\S+/im.test(t))
+    // The name may end a longer one (DB_PASS=…) or stand in quotes; or an address holds a login (postgres://ana:…@host).
+    if (/(^|[^a-z0-9])(password|passwd|pass|pwd|passphrase|secret|api[_-]?key|token)["']?\s*[:=]\s*\S/i.test(t) ||
+        /:\/\/([^\s:@/]*:[^\s@/]+|[^\s:@/]{20,})@/.test(t))
         return 'password-line';
     if (!/\s/.test(t) && t.length >= 32 && /[A-Za-z]/.test(t) && /\d/.test(t) && /^[A-Za-z0-9+/_=-]+$/.test(t))
         return 'long-secret';

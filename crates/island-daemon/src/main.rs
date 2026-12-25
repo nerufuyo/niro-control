@@ -379,6 +379,9 @@ async fn report() {
                 "--user",
                 "-u",
                 "island-daemon",
+                // Not niro-phone's lines: they give the phones' addresses.
+                "_COMM=island-daemon",
+                "_COMM=systemd",
                 "-n",
                 "60",
                 "--no-pager",

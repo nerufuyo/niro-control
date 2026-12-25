@@ -36,8 +36,8 @@ globalThis.global = Object.assign(globalThis, {get_window_actors: () => []});
 const fake = src => ({url: `data:text/javascript,${encodeURIComponent(src)}`, shortCircuit: true});
 registerHooks({resolve(spec, ctx, next) {
     if (spec.startsWith('gi://')) return fake(`export default globalThis.__fake['${spec.slice(5)}'] ?? {};`);
-    if (spec.endsWith('/ui/main.js')) return fake('export const layoutManager = {primaryMonitor: {x: 0, y: 0, width: 1920}, addTopChrome() {}, removeChrome() {}};');
-    if (spec === './compat.js') return fake('export const box = () => ({});');
+    if (spec.endsWith('/ui/main.js')) return fake('export const layoutManager = {primaryMonitor: {x: 0, y: 0, width: 1920, height: 1080}, addTopChrome() {}, removeChrome() {}};');
+    if (spec === './compat.js') return fake('export const box = () => ({}), px = n => n;');
     if (spec === './signalManager.js') return fake('export class SignalManager { connect() {} disconnectAll() {} }');
     return next(spec, ctx);
 }});
@@ -46,7 +46,7 @@ const app = n => ({get_windows: () => Array.from({length: n}, () => ({minimized:
 
 test('dock window preview does not blink when the pointer returns', async () => {
     const {WindowPreviewPopup} = await import('../../shell/dock/dist/lib/windowPreview.js');
-    const p = new WindowPreviewPopup();
+    const p = new WindowPreviewPopup(() => [400, 700]);
     const a = app(1), icon = new Actor();
 
     p.show(a, icon);
@@ -67,7 +67,7 @@ test('dock window preview does not blink when the pointer returns', async () => 
 
 test('a dismissed dock preview is not revived by a returning pointer', async () => {
     const {WindowPreviewPopup} = await import('../../shell/dock/dist/lib/windowPreview.js');
-    const p = new WindowPreviewPopup();
+    const p = new WindowPreviewPopup(() => [400, 700]);
     const a = app(1), icon = new Actor();
     p.show(a, icon);
     linger();
@@ -84,7 +84,7 @@ test('a dismissed dock preview is not revived by a returning pointer', async () 
 
 test('a sweep along the dock opens nothing: the pointer has to rest on an icon', async () => {
     const {WindowPreviewPopup} = await import('../../shell/dock/dist/lib/windowPreview.js');
-    const p = new WindowPreviewPopup();
+    const p = new WindowPreviewPopup(() => [400, 700]);
     const before = built;
     p.show(app(1), new Actor());
     p.scheduleHide();                                   // the pointer left before the delay

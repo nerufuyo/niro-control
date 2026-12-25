@@ -69,6 +69,10 @@ export class ScreenControl {
         close();
         await this._sleep(SETTLE_MS);
         const [width, height] = await this._capture(picturePath());
+        // (moved while the picture was taken: `_at` below would forget it, and the next click would go through)
+        const moved = this._takenOver();
+        if (moved)
+            return failed(moved);
         this._factor = global.stage.width / width;
         this._at = global.get_pointer().slice(0, 2);
         return `screenshot ${width}×${height} attached: give x and y in its pixels`;

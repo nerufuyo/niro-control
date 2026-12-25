@@ -8,6 +8,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {PACKAGE_VERSION} from 'resource:///org/gnome/shell/misc/config.js';
 
+import {px} from './rows.js';
 import {move, perRow, rowOf, rowsFor} from './switcherRules.js';
 
 // St.BoxLayout: `vertical` up to GNOME 50, `orientation` from 48.
@@ -43,7 +44,7 @@ export class Switcher {
 
         const monitor = Main.layoutManager.primaryMonitor;
         const work = Main.layoutManager.getWorkAreaForMonitor(monitor.index);
-        this._rows = rowsFor(windows.length, perRow(work.width));
+        this._rows = rowsFor(windows.length, perRow(work.width / px(1)));
         this._shade = new St.Bin({style: 'background-color: rgba(0, 0, 0, 0.45);', reactive: true, can_focus: true, x: monitor.x, y: monitor.y, width: monitor.width, height: monitor.height, x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER});
         const panel = new St.BoxLayout({...VERTICAL, style_class: 'niro-switcher bms-popup-blur-target niro-glass', style: 'border-radius: 28px; padding: 16px 4px;'});
         panel.translation_y = work.y - monitor.y - (monitor.height - work.height) / 2;     // in the middle of what the bars leave
@@ -57,9 +58,9 @@ export class Switcher {
         panel.add_child(head);
         // more rows than the screen has room for: they scroll, whole rows at a time, and the pictures keep their size
         const list = new St.BoxLayout({...VERTICAL, style: `spacing: ${GAP}px; padding: 0 12px;`});     // (room for the scroll bar beside the cards)
-        const shown = Math.max(1, Math.floor((work.height - 2 * 16 - 2 * 16 - HEAD_H + GAP) / (CARD_H + GAP)));
+        const shown = Math.max(1, Math.floor((work.height / px(1) - 2 * 16 - 2 * 16 - HEAD_H + GAP) / (CARD_H + GAP)));
         this._scroll = new St.ScrollView({hscrollbar_policy: St.PolicyType.NEVER, overlay_scrollbars: true});
-        if (this._rows.length > shown) this._scroll.height = shown * (CARD_H + GAP) - GAP;
+        if (this._rows.length > shown) this._scroll.height = px(shown * (CARD_H + GAP) - GAP);
         this._scroll.set_child(list);
         panel.add_child(this._scroll);
         for (const count of this._rows) {
@@ -81,14 +82,14 @@ export class Switcher {
     }
 
     _card(win, i) {
-        const card = new St.BoxLayout({...VERTICAL, reactive: true, track_hover: true, width: CARD_W, height: CARD_H, style: CARD});
+        const card = new St.BoxLayout({...VERTICAL, reactive: true, track_hover: true, width: px(CARD_W), height: px(CARD_H), style: CARD});
         const frame = win.get_frame_rect();
-        const scale = Math.min(PIC_W / frame.width, PIC_H / frame.height, 1);
+        const width = px(PIC_W), height = px(PIC_H), scale = Math.min(width / frame.width, height / frame.height, 1);
         const actor = win.get_compositor_private();
-        const holder = new St.Widget({width: PIC_W, height: PIC_H, x_align: Clutter.ActorAlign.CENTER});
+        const holder = new St.Widget({width, height, x_align: Clutter.ActorAlign.CENTER});
         if (actor) {
             const clone = new Clutter.Clone({source: actor, width: Math.round(frame.width * scale), height: Math.round(frame.height * scale)});
-            clone.set_position(Math.round((PIC_W - clone.width) / 2), Math.round((PIC_H - clone.height) / 2));
+            clone.set_position(Math.round((width - clone.width) / 2), Math.round((height - clone.height) / 2));
             holder.add_child(clone);
         }
         card.add_child(holder);

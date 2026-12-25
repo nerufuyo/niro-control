@@ -7,4 +7,6 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 ExecStart=/usr/libexec/niro-control/auto-update
+# A system update waits for the next restart: the next day will do.
+SuccessExitStatus=75
 Nice=10

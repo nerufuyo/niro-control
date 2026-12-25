@@ -6,8 +6,9 @@
 // taken from it here and the inner gap is kept between tiles.
 
 export const LAYOUTS = [
-    ['dwindle', 'Dwindle (BSP)', 'Splits the space in two again and again: the first window half, the next half of the rest'],
-    ['spiral', 'Spiral', 'Like Dwindle, but the windows turn inwards around the middle'],
+    ['dwindle', 'Dwindle (BSP)', 'Splits the space in two again and again; on a wide screen the right and the left half in turn'],
+    ['spiral', 'Spiral', 'A large window on the left, the others turn inwards on the right'],
+    ['spiral-right', 'Spiral right', 'A large window on the right, the others turn inwards on the left'],
     ['master-left', 'Master left', 'A large window on the left, the others stacked on the right'],
     ['master-right', 'Master right', 'A large window on the right, the others stacked on the left'],
     ['master-top', 'Master top', 'A large window above, the others in a row below'],
@@ -19,6 +20,7 @@ export const LAYOUTS = [
     ['center-stage', 'Center stage', 'The main window stays in the middle, even alone: no window is stretched over a wide screen'],
     ['center-pair', 'Center pair', 'Two large windows in the middle, the others on both sides'],
     ['master-grid', 'Master and grid', 'A large window on the left, the others in a grid on the right'],
+    ['grid-master', 'Grid and master', 'A large window on the right, the others in a grid on the left'],
     ['wide-grid', 'Wide grid', 'As many columns as keep the cells near square'],
     ['three-columns', 'Three columns', 'Three equal columns; more windows stack in them'],
     ['four-columns', 'Four columns', 'Four equal columns; more windows stack in them'],
@@ -76,42 +78,42 @@ const stack = (area, n, gap, vertical) => (vertical ? column(area, n, gap) : row
 const clampRatio = r => Math.max(0.1, Math.min(0.9, r));
 
 /**
- * Each split of Dwindle: the space it divides, whether it divides it left/right (`wide`), and the share the window takes. A `spiral` changes
- * sides at every second split of a direction (`flip`): the window then takes the right or the lower part.
+ * Each split of Dwindle, in the order the windows bring them: the space it divides (`rest`), whether left/right (`wide`), and the `share` that the
+ * windows in `first` take of it from the `others`. `rects` has the windows' places. On a landscape area the windows after the second go to the right
+ * and the left half in turn, and the left half is the mirror of the right one: the small windows are at both edges. A `spiral` stays one chain that
+ * changes sides at every second split of a direction.
  */
 export function dwindleSplits(n, area, gap, ratios = [], spiral = false) {
-    const out = [];
-    const turns = {true: 0, false: 0};
-    let rest = area;
-    for (let i = 0; i < n - 1; i++) {
+    const out = [], turns = {true: 0, false: 0}, all = Array.from({length: n}, (_, i) => i);
+    out.rects = [];
+    const split = (first, others, rest, mirrored) => {
         const wide = rest.width >= rest.height;   // a wide space splits into left and right, a tall one into top and bottom
-        const share = clampRatio(ratios[i] ?? 0.5);
-        const flip = spiral && turns[wide]++ % 2 === 1;
-        out.push({rest, wide, share, flip});
-        if (wide) {
-            const aw = Math.round((rest.width - gap) * share);
-            rest = rect(rest.x + (flip ? 0 : aw + gap), rest.y, rest.width - gap - aw, rest.height);
-        } else {
-            const ah = Math.round((rest.height - gap) * share);
-            rest = rect(rest.x, rest.y + (flip ? 0 : ah + gap), rest.width, rest.height - gap - ah);
-        }
+        const at = others[0] - 1, share = clampRatio(ratios[at] ?? 0.5);
+        const flip = (mirrored && wide) || (spiral && turns[wide]++ % 2 === 1);
+        // the second part is what the first leaves: the rounding of the one never pushes the other out
+        const room = (wide ? rest.width : rest.height) - gap, size = Math.round(room * share), left = room - size;
+        const part = (from, length) => (wide ? rect(rest.x + from, rest.y, length, rest.height) : rect(rest.x, rest.y + from, rest.width, length));
+        out[at] = {rest, wide, share, first, others};
+        return flip ? [part(left + gap, size), part(0, left)] : [part(0, size), part(size + gap, left)];
+    };
+    const chain = (windows, rest, mirrored) => {
+        for (; windows.length > 1; windows = windows.slice(1))
+            [out.rects[windows[0]], rest] = split([windows[0]], windows.slice(1), rest, mirrored);
+        out.rects[windows[0]] = rest;
+    };
+    if (n > 2 && !spiral && area.width >= area.height) {
+        const isLeft = i => i === 0 || (i > 2 && i % 2 === 1), left = all.filter(isLeft), right = all.filter(i => !isLeft(i));
+        const [l, r] = split(left, right, area, false);
+        chain(left, l, true);
+        chain(right, r, false);
+    } else {
+        chain(all, rect(area.x, area.y, area.width, area.height), false);
     }
-    out.last = rest;
     return out;
 }
 
-function dwindle(n, area, gap, ratios, spiral) {
-    const splits = dwindleSplits(n, area, gap, ratios, spiral);
-    const out = splits.map(({rest, wide, share, flip}) => {
-        // the second half ends where the space ends: the rounding of the first never pushes it out
-        const size = Math.round(((wide ? rest.width : rest.height) - gap) * share);
-        return wide
-            ? rect(rest.x + (flip ? rest.width - size : 0), rest.y, size, rest.height)
-            : rect(rest.x, rest.y + (flip ? rest.height - size : 0), rest.width, size);
-    });
-    out.push(rect(splits.last.x, splits.last.y, splits.last.width, splits.last.height));
-    return out;
-}
+/** The same places with left and right changed over. */
+const mirror = (area, rects) => rects.map(r => ({...r, x: 2 * area.x + area.width - r.x - r.width}));
 
 /** The master on one side (`left`, `right`, `top`, `bottom`), `factor` of the space; the rest stacked on the other. */
 function master(side, n, area, gap, factor) {
@@ -244,6 +246,7 @@ export function arrange(layout, count, area, options = {}) {
     case 'master-right': return master('right', count, a, gapInner, factor);
     case 'master-top': return master('top', count, a, gapInner, factor);
     case 'master-grid': return masterGrid(count, a, gapInner, factor);
+    case 'grid-master': return mirror(a, masterGrid(count, a, gapInner, factor));
     case 'center-master': return centerMaster(count, a, gapInner, factor);
     case 'center-stage': return centerMaster(count, a, gapInner, factor, true);
     case 'center-pair': return centerPair(count, a, gapInner, factor);
@@ -252,12 +255,13 @@ export function arrange(layout, count, area, options = {}) {
     case 'three-columns': return columns(count, a, gapInner, 3);
     case 'four-columns': return columns(count, a, gapInner, 4);
     case 'accordion': return accordion(count, a, gapInner, factor, options.focus ?? 0);
-    case 'spiral': return dwindle(count, a, gapInner, options.ratios, true);
+    case 'spiral': return dwindleSplits(count, a, gapInner, options.ratios, true).rects;
+    case 'spiral-right': return mirror(a, dwindleSplits(count, a, gapInner, options.ratios, true).rects);
     case 'horizontal': return row(a, count, gapInner, options.weights);
     case 'vertical': return column(a, count, gapInner, options.weights);
     case 'scrolling': return scrolling(count, a, gapInner, options.columnWidth ?? 0.5, options.focus ?? 0);
     case 'monocle': return Array.from({length: count}, () => rect(a.x, a.y, a.width, a.height));
-    default: return dwindle(count, a, gapInner, options.ratios);
+    default: return dwindleSplits(count, a, gapInner, options.ratios).rects;
     }
 }
 

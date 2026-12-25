@@ -39,6 +39,13 @@ test('recurring reminders: weekdays skip the weekend, months keep the day (or th
     assert.equal(mo.next(at(2026, 11, 15), at(2026, 11, 16)), at(2026, 12, 15));
     assert.equal(mo.next(at(2026, 1, 31), at(2026, 2, 1)), at(2026, 2, 28));                  // February has no 31st
     assert.equal(mo.next(at(2026, 12, 20), at(2026, 12, 21)), at(2027, 1, 20));               // over the year's end
+    // one of the 31st goes back with its day, or it would stay on the 28th after February
+    const rent = recurrence('rent /monthly', at(2026, 1, 31));
+    assert.equal(rent.marked, 'rent /monthly 31');
+    const later = recurrence(rent.marked, at(2026, 2, 28));
+    assert.deepEqual([later.text, later.marked], ['rent', 'rent /monthly 31']);
+    assert.equal(later.next(at(2026, 2, 28), at(2026, 2, 28, 10)), at(2026, 3, 31));
+    assert.equal(recurrence('rent /monthly', at(2026, 1, 15)).marked, 'rent /monthly');
 });
 
 test('recurring reminders: fixed-period helper', () => {
@@ -60,7 +67,8 @@ test('recurring reminders: put back before the shown one goes, and kept when isl
         await shown();
         assert.deepEqual(calls.map(([method]) => method), answer ? ['Add', 'Dismiss'] : ['Add']);
         const [, delay, text] = calls[0];
-        assert.equal(text, 'rent /monthly');
+        const day = new Date(daemon.state.reminders[0].due_ms).getDate();
+        assert.equal(text, day > 28 ? `rent /monthly ${day}` : 'rent /monthly');
         assert.ok(delay > 7 * 86400000 && delay <= 32 * 86400000, `${delay} ms: past a week, within island-daemon's 32 days`);
         watcher.destroy();
     }

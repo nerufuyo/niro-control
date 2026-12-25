@@ -10,6 +10,7 @@ GLib.setenv('XDG_STATE_HOME', `${tmp}/state`, true);
 
 const {TileBackend, MANAGED, profileDir, reportsActive} = await import('../../control/build/tileBackend.js');
 const {Stores} = await import('../../control/build/store.js');
+const {full} = await import('./fullDisk.js');
 
 const fail = m => { throw new Error(m); };
 const eq = (a, b, what) => JSON.stringify(a) === JSON.stringify(b) || fail(`${what}: expected ${JSON.stringify(b)}, got ${JSON.stringify(a)}`);
@@ -53,10 +54,26 @@ b.change({layout: 'scrolling'}, 'to scrolling');
 eq(b.undo(), 'to scrolling', 'undo names the change');
 eq(b.current().layout, 'grid', 'undone');
 
+// a layout is a change like any other: its undo takes back the layout alone, never the change before it
+{
+    b.change({'gap-inner': 20, 'window-rules': '[{"match":"org.gnome.Calculator","action":"float"}]'}, 'rules');
+    const {layout, ...rest} = b.current();
+    b.apply('monocle');
+    b.apply('grid', {workspace: 2});
+    b.clear({workspace: 2});
+    for (const _of of ['clear', 'workspace', 'general']) eq(b.undo(), 'layout', 'the undo names the layout');
+    eq(b.current(), {layout, ...rest}, 'the layout is back, the rule and the gap stay');
+    b.undo();
+}
+
 // profiles: save, list, load, export, import, delete, and refusing bad files
 b.change({'layout-map': '{"workspaces":{"2":"monocle"},"monitors":{}}', 'window-rules': '[{"match":"org.gnome.Calculator","action":"float"}]'}, 'rules');
 eq(b.saveProfile('Work desk!'), 'Work desk_', 'a name is made safe');
 eq(b.profiles().map(p => p.name), ['Work desk_'], 'listed');
+full(100);
+throws(() => b.saveProfile('Work desk!'), /./, 'a full disk is said');
+full('unlimited');
+eq(b.readProfile(GLib.build_filenamev([profileDir(), 'Work desk_.json'])).settings.layout, 'grid', 'and leaves the profile that was there');
 b.change({layout: 'dwindle', 'layout-map': '{}', 'window-rules': '[]'}, 'plain');
 const loaded = b.loadProfile('Work desk_');
 eq(loaded.includes('layout-map') && loaded.includes('window-rules'), true, 'a profile brings its map and rules back');

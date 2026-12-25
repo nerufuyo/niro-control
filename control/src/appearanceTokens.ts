@@ -153,7 +153,7 @@ window.niro-window:not(.maximized):not(.fullscreen):not(.tiled), window.niro-win
 .niro-window .niro-nav > button:checked { background-color: #FFFFFF; color: #17181D; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); }
 .niro-fold { background-color: @niro_group; border-radius: 12px; }
 .niro-window .niro-fold .boxed-list { background: none; }
-.niro-window button.niro-fold-head { background: none; border-radius: 12px; min-height: 44px; }
+.niro-window button.niro-fold-head { background: none; border-radius: 12px; min-height: 28px; padding-top: 8px; padding-bottom: 8px; }
 .niro-window button.niro-fold-head:hover { background-color: @niro_hover; }
 .niro-fold-name { font-size: 13px; font-weight: 600; }
 .niro-window .niro-fold-head .dim-label { font-weight: 400; }
@@ -213,7 +213,7 @@ window.niro-window:not(.maximized):not(.fullscreen):not(.tiled), window.niro-win
 .niro-window entry, .niro-window searchentry { color: @niro_text_1; }
 .niro-window entry text placeholder, .niro-window searchentry text placeholder { color: @niro_text_3; opacity: 1; }
 .niro-window separator { background-color: @niro_divider; }
-`;
+`.replace(/font-size: (\d+)px/g, (_m, px) => `font-size: ${Number(px) * 0.75}pt`);   // (the same size, but GNOME's text size scales pt and never px)
 }
 
 /**
