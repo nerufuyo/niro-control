@@ -11,6 +11,7 @@ const layoutManager = {_startingUp: false, connect: () => 1, getWorkAreaForMonit
 globalThis.__fake = {
     Meta: {GrabOp: {}, WindowType: {NORMAL: 0}, KeyBindingFlags: {}},
     Shell: {ActionMode: {}},
+    Mtk: {Rectangle: function (r) { Object.assign(this, r); }},
     GLib: {PRIORITY_DEFAULT: 0, timeout_add: (_p, _ms, run) => timers.push(run), build_filenamev: p => p.join('/'), get_user_config_dir: () => '/fake'},
     Gio: {IOErrorEnum: {NOT_FOUND}, File: {new_for_path: () => ({load_contents() { throw loadError; }})}},
     main: {layoutManager, wm: {addKeybinding() {}}},
@@ -94,4 +95,11 @@ test('a window the person snapped to half the screen afterwards stays there', ()
     const half = {window_type: 0, maximized_horizontally: false, maximized_vertically: true, resizeable: true, get_transient_for: () => null, is_on_all_workspaces: () => false};
     const eligible = placed => Object.assign(new Tile(), {_settings: {get_strv: () => []}, _placed: new Map(placed), _floating: new Set(), _rules: [], _engineActions: () => ({}), _classes: () => []})._eligible(half);
     assert.deepEqual([eligible([]), eligible([[half, {}]])], [true, false]);
+});
+
+test('the layout is told the size each window insists on; a window or a GNOME that does not say is left out', () => {
+    const tile = Object.assign(new Tile(), {_settings: {...settings, get_int: () => 8, get_double: () => 0.5}, _shape: new Map(), _layoutAt: () => 'dwindle'});
+    const shadow = r => ({width: r.width - 28, height: r.height - 29});
+    const windows = [{get_min_size: () => [true, 628, 429], client_rect_to_frame_rect: shadow}, {get_min_size: () => [false, 0, 0]}, {}];
+    assert.deepEqual(tile._options(0, 0, 3, windows).least, [{width: 600, height: 400}, {width: 0, height: 0}, {width: 0, height: 0}]);
 });
