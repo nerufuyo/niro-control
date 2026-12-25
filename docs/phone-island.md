@@ -7,7 +7,7 @@ device). Nothing it shows leaves the phone.
 Two engines draw it:
 
 - **Niro's overlay** (`IslandOverlay.kt`): a window of its own, a black pill round the camera that opens into a
-  card below the status bar. Gestures, quick reply, seek bar, second activity, quick actions, calibration. With
+  card below the status bar. Gestures, quick reply, seek bar, a second activity in a circle beside it, quick actions, calibration. With
   the optional accessibility layer (`IslandOnTop.kt`) the pill sits above the status bar and takes taps.
 - **HyperOS's own island** (`HyperIsland.kt`): on Xiaomi phones, Niro posts a focus notification and the system
   draws it. No gestures, replies or second activity. Chosen in Island settings ("Use the phone's own island").
@@ -22,7 +22,7 @@ Where the code lives, under `android/app/src/main/java/dev/niro/phone/`:
 | `HyperIsland.kt` | The HyperOS focus notification. |
 | `IslandSources.kt` | What the phone itself says, each off until turned on: network speed, volume, screenshots, the next meeting. |
 | `IslandWellness.kt` | Prayer times, water and stand-up reminders, Health Connect steps: when each is due, and its cards. |
-| `bridge/*.kt` | Pure logic with JVM tests: settings, calibration, look, activity order, live notification kinds, delivery stages, masking, charge sums, speed, meeting links and the next event (`Sources.kt`), prayer times and reminder hours, rain (`Rain.kt`). |
+| `bridge/*.kt` | Pure logic with JVM tests: settings, calibration, look, activity order, live notification kinds, delivery stages, masking, the messages that wait (`Waiting.kt`), charge sums, speed, meeting links and the next event (`Sources.kt`), prayer times and reminder hours, rain (`Rain.kt`). |
 | `IslandSettingsActivity.kt` | The settings screen and its "Try it" samples. |
 
 ## Capability matrix
@@ -49,14 +49,15 @@ on a phone. **Not done**. **Not possible** (class 6). **In progress**.
 | Picture-in-picture and split screen of other apps as their own states | 6 | Not possible: no public signal. Usage events say only which activities resumed; a window's mode is told to its own app, and otherwise only to an accessibility service that reads windows, which Niro does not ask for |
 | Screen recording or sharing by other apps | 6 | Not possible |
 | Spring motion, interruptible, still when system animations are off | 1 | Seen |
-| Gestures: tap (answered at once; a second one pauses the song on the pill), long press, swipes, outside tap | 1 | Seen |
+| Gestures: tap (answered at once; a second one pauses the song on the pill), long press (on the closed pill the quick actions, whatever goes on), swipes (also from a button), outside tap | 1 | Seen |
 | A swipe down on the closed pill opens the notification shade, as anywhere on the status bar (through the accessibility service; under the status bar it opens the card) | 1 | Seen on HyperOS |
-| What opens a card: news. An app's quiet update of what it said already (`FLAG_ONLY_ALERT_ONCE`) changes the card while it is up; older alerts do not come back by themselves ("+2 more", swipe sideways); a new song opens one only where the pill takes no tap | 1 | Seen on HyperOS; quiet updates: unit test only |
+| What opens a card: news. An app's quiet update of what it said already (`FLAG_ONLY_ALERT_ONCE`) changes the card while it is up; older alerts do not come back by themselves ("+2" after the app's name, swipe sideways; messages wait on the pill); a new song opens one only where the pill takes no tap | 1 | Seen on HyperOS; quiet updates: unit test only |
 | The phone's own banners, hidden while the island says what arrives, come back while a camera in use keeps it away (a video call; HyperOS's own Camera app uses a camera Android does not report) | 2 | Built; not yet seen on a phone |
 | A notification's card: a tap opens its app (also in the half second it takes to close); a swipe down or a long press opens it whole, all its text, until it is put away (swipe up, a tap outside, the screen going off) | 1 | Seen on HyperOS with samples; another app's notification not tapped yet |
 | Haptics (long press, swipe, focus timer end, charge reminder), switch to turn off | 1 | Built |
 | Music: cover, artist and album, seek, previous/play/next, cover colour, bars | 2 | Seen (controls shown only if the session says it can) |
-| Messages: preview, quick reply (RemoteInput, also one kept for a watch) with ready answers (the app's own, the phone's suggestions, then OK, 👍, 🙏, 😂), the app's "Mark as read", smart buttons | 2, 3 | Seen with the sample; a real WhatsApp message with this build: not yet |
+| Messages: preview, and one row to answer with: the reply's field, two short answers sent with one press, the app's "Mark as read". Opened whole, all the ready answers (the app's own, the phone's suggestions, then OK, 👍, 🙏, 😂). RemoteInput, also one kept for a watch; the keyboard's own Send key sends. A tick on the pill says the app took it. A reply left half-written is kept, and its message waits | 2, 3 | Seen with the settings' sample: typed, left, taken up again, sent. A real WhatsApp message with this build: not yet |
+| Messages that wait: a message whose card closed before it was read stays on the closed pill (who wrote, or how many chats, five at most), also one that came with the screen off, in a call or in full screen. A tap opens it whole, a swipe sideways goes to the next, a swipe up puts it away; read, answered or dismissed elsewhere it goes by itself. Only where the pill takes taps | 2 | Seen with samples; one that came with the screen off, in a call or in full screen: not yet |
 | Message count on one card for a chat's re-posts | 2, 3 | Built |
 | Notification content: everything, sender only, app only (global) | 2 | Built |
 | Per-app preview modes: touch and hold an app in Island settings > Apps (everything, who it is from, only the app, or as for all apps) | 1 | Built; not yet seen on a phone |
@@ -75,7 +76,7 @@ on a phone. **Not done**. **Not possible** (class 6). **In progress**.
 | Stopwatch: pause, resume, lap, reset | 1 | Seen |
 | Focus timer (25/5) | 1 | Seen on the phone in an earlier session |
 | Flashlight card with time on and Turn off | 1 | Seen |
-| Quick actions on the empty pill, each with its name: flashlight, timer, stopwatch, focus, camera, internet panel, Bluetooth, screenshot (with the accessibility layer) | 1 | Seen; the screenshot not pressed |
+| Quick actions, on a tap on the empty pill or a long press on any: the day, the battery, what is worn and the steps, then, each with its name and in colour while on: flashlight, timer, stopwatch, focus, camera, internet panel, Bluetooth, screenshot (with the accessibility layer) | 1 | Seen; the screenshot not pressed |
 | Charging: level, ≈ watts, temperature, progress round the edge | 1 | Seen (simulated with `dumpsys battery`) |
 | Unplugged: level and what the charge gave | 1 | Seen (simulated) |
 | Charge reminder at 80–100% | 1 | Built |
@@ -102,11 +103,11 @@ on a phone. **Not done**. **Not possible** (class 6). **In progress**.
 | Status bar matching (§37): system font at the clock's size and weight, icons at status icon size, offsets, sliders with a live sample beside the clock | 1 | Seen: figures as tall as the clock's (33 px, rows 70 to 102 like the clock's), same stroke (5 px) |
 | Closed pill geometry: centred on the camera, two side zones as wide as the wider's content, the camera's room between, figures centred by their outline, symbols normalized to what shows of them, figures in tabular widths | 1 | Seen, measured from screenshots: pill centre on the camera's (634 px), side zones and paddings equal to the pixel, pill 33 to 142 px like HyperOS's own island, symbols and figures centred within 1 px of the pill's middle, 1 % to 100 % and 00:01 to 59:59 without the pill moving |
 | Geometry guides (debug builds): `adb shell am broadcast -a dev.niro.phone.dev.SAMPLE --ez guides true` | 1 | Seen |
-| Open cards, one layout for every kind: where it comes from, title and words, one large figure at the right (level, share, distance, arrival, speed, time), and one line that fills up to where it is, marked by the app's own symbol, an order's stage or a knob (`Track`); symbols of Niro's own stand in a square of the card's colour, the likeliest button takes that colour; buttons stand at the right, under the figure, the likeliest last, drawn 36 dp high but taking touches on 48; a song's stand in the middle | 1 | Seen with samples on the POCO X8 Pro: song, charging, order, download, route, timer, message, volume, meeting, call. A timer of another app has no line: its notification does not say how long it was set for |
+| Open cards, one layout for every kind: where it comes from, title and words, one large figure at the right (level, share, distance, arrival, speed, time), and one line that fills up to where it is, marked by the app's own symbol, an order's stage or a knob (`Track`); symbols of Niro's own stand in a square of the card's colour, the likeliest button takes that colour; buttons share the line under it evenly from edge to edge, the likeliest last, drawn 36 dp high but taking touches on 48; a song's stand in the middle | 1 | Seen with samples on the POCO X8 Pro: song, charging, order, download, route, timer, message, volume, meeting, call. A timer of another app has no line: its notification does not say how long it was set for |
 | Glass icons (`ic_island_*`, `ic_set_*`, `ic_turn_*`): a known silhouette in two layers, a frosted part at 50 % and a solid one for what matters. Colours: ember for Niro, mint done, honey time and warnings, crimson errors, ice information (`IslandTokens`) | 1 | Seen on HyperOS |
 | Frosted glass: an open card is a dark tint (`IslandTokens.GLASS`) over the system's own window blur, with a lit top and rim; the closed pill stays the camera's black. Solid when the system does not blur (before Android 12, blurs turned off, power saving). Words keep at least 4.5:1 over a white app (worked out from the colours, not measured on one) | 1 | Seen on HyperOS, with blurs on and off |
 | Motion: one spring moves the shape, the glass, the words, the picture (which goes between pill and card) and the line, so a change halfway turns back from where it is; the last card fades out as the next comes in; all at once when the system's animations are off | 1 | Seen on HyperOS, frame by frame; under 0.5% late frames at 120 Hz while recording the screen; no frame drawn while a card stands still, unless it has a clock or a song's bars |
-| A second activity as a circle under an open card (a ring shows how far it is), a tap brings it to the front, also from a new alert or a call going on | 1 | Seen on the emulator with a route and a timer; a call not tried |
+| A second activity in a circle (a ring shows how far it is): at the closed pill's left, where a tap swaps the two and the choice stays while it lasts, and under an open card, where a tap brings its card to the front. At the left because the status bar has more room there: on the POCO X8 Pro 135 px beside the pill, 107 px at the right. Two of a kind (two downloads) keep their order as they go on | 1 | Swap seen on HyperOS with the stopwatch and the focus timer; two downloads of real apps not seen |
 | Movement: Full, or Calm (each change is there at once) | 1 | Switch tried on the emulator |
 | Quiet at night: from 22:00 to 06:00 as the Sleep profile, whatever profile is chosen. Takes hold at the next thing shown or screen turned on | 1 | Unit-tested |
 | The pill dragged to its place on the settings' picture, held at the middle | 1 | Seen on the emulator |

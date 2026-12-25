@@ -47,6 +47,14 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
+/** Told to a screen reader as a button. */
+private object AsButton : View.AccessibilityDelegate() {
+    override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(host, info)
+        info.className = android.widget.Button::class.java.name
+    }
+}
+
 /** A button. [open] is the activity it starts, for the system's island (which cannot run [run]); [type] says what [open] is. */
 internal class IslandButton(
     val label: String, val color: Int, val icon: Int = 0,
@@ -78,9 +86,9 @@ internal class IslandCard(
     val persistent: Boolean = false,
     /** The colour of its progress, and how far that is (0..1, or less than 0 for none) round the island's edge. */
     val accent: Int = Color.WHITE, val fraction: Float = -1f,
-    /** Sends a reply to the conversation, when its notification takes one. */
-    val reply: ((String) -> Unit)? = null,
-    /** Ready answers, sent with one press once the reply is open. */
+    /** Sends a reply to the conversation, when its notification takes one; false when it did not go. */
+    val reply: ((String) -> Boolean)? = null,
+    /** Ready answers, sent with one press: the shortest beside the reply's field, all of them over it. */
     val replies: List<String> = emptyList(),
     /** A call that rings: open until it is answered. */
     val ringing: Boolean = false,
@@ -103,8 +111,10 @@ internal class IslandCard(
     /** All a notification says, for its card opened whole; empty: [sub] is all of it. */
     val full: String = "",
 ) {
-    /** Set when others wait behind it ("+2 more"). */
+    /** Set when others wait behind it ("+2"). */
     var more: String = ""
+    /** Set on a message that waits on the closed pill: how many chats do. */
+    var chats: Int = 1
 
     /** How far it is now, 0..1, or less than 0 when nothing says. */
     fun part(): Float = if (from in 1 until until) ((System.currentTimeMillis() - from).toFloat() / (until - from)).coerceIn(0f, 1f) else fraction
@@ -112,7 +122,7 @@ internal class IslandCard(
 
 /**
  * The island Niro draws itself: a black pill around the camera with what is going on at its two ends, a
- * second thing in a bubble beside it, and a card below the status bar (never over its icons) when opened.
+ * second thing in a bubble at its left (a tap swaps the two), and a card below the status bar (never over its icons) when opened.
  * One shape does all of it, moved on one spring ([SPRING_K]), and at once when the system's animations are off.
  * The window only changes size before and after a move, never during one, so the move is drawn and nothing is
  * laid out. Main thread only.
@@ -121,9 +131,16 @@ internal class IslandCard(
 internal class IslandOverlay(private val context: Context, private val events: Events) {
     interface Events {
         fun tap()
+        /** The circle: its thing takes the pill, and the pill's goes into the circle. */
         fun tapSecond()
         fun expand()
+        /** A long press. */
+        fun hold()
         fun collapse()
+        /** A reply was left unsent: its message waits. */
+        fun later()
+        /** The reply to [card] went out. */
+        fun sent(card: IslandCard)
         /** A touch elsewhere on the screen. */
         fun outside()
         /** Whether a song is on the pill, which two quick taps pause; if not, one tap need not wait for a second. */
@@ -139,13 +156,14 @@ internal class IslandOverlay(private val context: Context, private val events: E
     private companion object {
         const val SPRING_K = 400f // nine tenths of the way in 1/6 s, at rest in 1/2 s
         const val SPRING_C = 34f // damping ratio 0.85: under 1% past the target, no bounce
-        /** A card just opened takes no tap this long: it was meant for what was there before it. */
-        const val ARMED_MS = 300L
+        /** A card just opened takes no touch this long: it was meant for what was there before it, and one press can send an answer. */
+        const val ARMED_MS = 400L
         /** About the camera's size: what it grows from and goes back to. */
         const val SEED_W = 60
-        const val GAP = 6
-        /** Round the second thing's circle: takes touches, is not drawn. */
-        const val REACH = 7
+        const val GAP = 4
+        /** The second thing's circle, and the room round it that takes touches but is not drawn. */
+        const val BUBBLE = 28
+        const val REACH = 10
         /** Left free on each side of the camera, so nothing crowds it. */
         const val CLEAR = 8
         const val SETTLE_MS = 150L
@@ -300,23 +318,16 @@ internal class IslandOverlay(private val context: Context, private val events: E
     // Sized by [applyLook]: the status bar's clock's size when matching it, else 11 dp.
     private val endText = Chronometer(context).also { style(it, 11f, Color.WHITE, true); it.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 11f) }
     private val endBars = Bars()
-    /** In the status bar a bubble would cover the bar's own icons: the second thing is a small picture beside the first, never on it. */
-    private val badge = picture(0.5f).apply { setBackgroundColor(Color.BLACK); setPadding(dp(1), dp(1), dp(1), dp(1)) }
-    // Three zones: the picture (and the second thing's beside it) centred in the left one, the camera's in the middle,
+    // Three zones: the picture centred in the left one, the camera's in the middle,
     // the figure or the bars centred in the right one; both ends as wide as the wider's content ([layout]).
-    private val leftGroup = LinearLayout(context).apply {
-        gravity = Gravity.CENTER_VERTICAL
-        addView(endIcon, LinearLayout.LayoutParams(dp(22), dp(22)))
-        addView(badge, LinearLayout.LayoutParams(dp(12), dp(12)))
-    }
-    private val leftEnd = FrameLayout(context).apply { addView(leftGroup, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER)) }
+    private val leftEnd = FrameLayout(context).apply { addView(endIcon, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER)) }
     private val rightEnd = FrameLayout(context).apply {
         addView(endText, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         addView(endBars, FrameLayout.LayoutParams(dp(20), dp(16), Gravity.CENTER))
     }
     private val closed = LinearLayout(context).apply {
         // Its picture comes from where the open card had it: only the pill's edge cuts it.
-        listOf(this, leftEnd, leftGroup).forEach { it.clipChildren = false; it.clipToPadding = false }
+        listOf(this, leftEnd).forEach { it.clipChildren = false; it.clipToPadding = false }
         forceHasOverlappingRendering(false) // or fading it would cut at its bounds too
         addView(leftEnd); addView(View(context)); addView(rightEnd)
     }
@@ -335,7 +346,7 @@ internal class IslandOverlay(private val context: Context, private val events: E
     private val words = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; addView(source); addView(title); addView(sub) }
     private val opened: LinearLayout = object : LinearLayout(context) {
         /** A card on its way out takes no new touch: its buttons are there still, but not seen. */
-        override fun dispatchTouchEvent(event: MotionEvent) = (open || event.actionMasked != MotionEvent.ACTION_DOWN) && super.dispatchTouchEvent(event)
+        override fun dispatchTouchEvent(event: MotionEvent) = (event.actionMasked != MotionEvent.ACTION_DOWN || (open && event.downTime - since >= ARMED_MS)) && super.dispatchTouchEvent(event)
     }.apply {
         orientation = LinearLayout.VERTICAL
         clipChildren = false; clipToPadding = false // its parts slide in; only the glass's edge cuts them
@@ -409,7 +420,22 @@ internal class IslandOverlay(private val context: Context, private val events: E
         override fun onDraw(canvas: Canvas) { canvas.translate((width - was.width) / 2f, 0f); canvas.drawPicture(was) }
     }.apply { alpha = 0f }
 
-    private val body: FrameLayout = FrameLayout(context).apply {
+    /** Its buttons fill much of a card: a swipe that starts on one is a swipe of the card, not a press. */
+    private val body: FrameLayout = object : FrameLayout(context) {
+        private var down: MotionEvent? = null
+        private val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+        override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) { down?.recycle(); down = MotionEvent.obtain(event) }
+            val from = down
+            if (event.actionMasked != MotionEvent.ACTION_MOVE || from == null || composing) return false
+            val dx = abs(event.rawX - from.rawX); val dy = abs(event.rawY - from.rawY)
+            if (maxOf(dx, dy) < slop || (dx > dy && scrolls(from))) return false
+            gesture(from) // the gestures saw nothing of it so far
+            return true
+        }
+        /** The ready answers scroll sideways themselves (a song's bar keeps its touches by itself). */
+        private fun scrolls(event: MotionEvent) = answers?.let { v -> val at = IntArray(2); v.getLocationOnScreen(at); event.rawY.toInt() in at[1]..at[1] + v.height } == true
+    }.apply {
         background = surface
         clipToOutline = true; clipChildren = false
         outlineProvider = object : ViewOutlineProvider() {
@@ -441,9 +467,8 @@ internal class IslandOverlay(private val context: Context, private val events: E
         }
     }.apply {
         background = android.graphics.drawable.InsetDrawable(GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.BLACK); setStroke(dp(1), IslandTokens.CONTROL) }, dp(REACH))
-        addView(bubbleIcon, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
-        setOnClickListener { events.tapSecond() }
-        alpha = 0f; scaleX = 0f; scaleY = 0f
+        addView(bubbleIcon, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
+        setOnClickListener { feel(this, android.view.HapticFeedbackConstants.CLOCK_TICK); events.tapSecond() }
     }
 
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeWidth = dpf(2f) }
@@ -536,31 +561,41 @@ internal class IslandOverlay(private val context: Context, private val events: E
             if (composing && event.keyCode == KeyEvent.KEYCODE_BACK) { if (event.action == KeyEvent.ACTION_UP) closeReply(); return true }
             return super.dispatchKeyEvent(event)
         }
-    }.apply { addView(body, FrameLayout.LayoutParams(-1, -1)); addView(bubble, FrameLayout.LayoutParams(tall() + 2 * dp(REACH), tall() + 2 * dp(REACH))) }
+    }.apply { addView(body, FrameLayout.LayoutParams(-1, -1)); addView(bubble, FrameLayout.LayoutParams(dp(BUBBLE + 2 * REACH), dp(BUBBLE + 2 * REACH))) }
 
     private val gestures = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent) = true
         /** A second tap would pause the song. Asked at the first, which opens the card at once: it waits for no second. */
         private var twice = false
         override fun onSingleTapUp(e: MotionEvent): Boolean {
+            if (!on(e)) { events.outside(); return true }
             twice = !open && events.song()
             if (!(open && e.downTime - since < ARMED_MS)) events.tap()
             return true
         }
         override fun onDoubleTap(e: MotionEvent): Boolean { if (twice) events.doubleTap(); return true }
-        override fun onLongPress(e: MotionEvent) { feel(body, android.view.HapticFeedbackConstants.LONG_PRESS); events.expand() }
+        override fun onLongPress(e: MotionEvent) { if (!on(e)) return; feel(body, android.view.HapticFeedbackConstants.LONG_PRESS); events.hold() }
         override fun onFling(from: MotionEvent?, to: MotionEvent, vx: Float, vy: Float): Boolean {
-            if (abs(vx) > abs(vy)) { feel(body, android.view.HapticFeedbackConstants.CLOCK_TICK); events.swipe(if (vx < 0) 1 else -1) } else if (vy < 0) events.collapse() else if (open || below || !shade()) events.expand()
+            if (abs(vx) > abs(vy)) { feel(body, android.view.HapticFeedbackConstants.CLOCK_TICK); events.swipe(if (vx < 0) 1 else -1) } else if (vy < 0) events.collapse() else if (open || below || !shade(from ?: to)) events.expand()
             return true
         }
     })
 
-    /** The notification shade, as a swipe down anywhere on the status bar opens it: here the pill lies over the bar and takes the swipe. */
-    private fun shade() = IslandOnTop.instance?.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS) == true
+    /** Whether a touch is on the shape, not on the empty room the window has beside it for the circle. */
+    private fun on(e: MotionEvent): Boolean {
+        val at = IntArray(2).also { root.getLocationOnScreen(it) }
+        return abs(e.rawX - at[0] - root.width / 2f) <= shape() / 2f + dp(8) && e.rawY - at[1] <= pillY.value + pillH.value + dp(8)
+    }
+
+    /** What a swipe down there opens on the status bar, which lies under the window: the notifications, or at the right the quick settings. */
+    private fun shade(e: MotionEvent) = IslandOnTop.instance?.performGlobalAction(if (!on(e) && e.rawX > anchorX) android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS
+        else android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS) == true
+
+    /** By the place on the screen: the window grows between the two taps of a double one. */
+    private fun gesture(event: MotionEvent) = MotionEvent.obtain(event).run { setLocation(event.rawX, event.rawY); gestures.onTouchEvent(this).also { recycle() } }
 
     init {
-        // By the place on the screen: the window grows between the two taps of a double one.
-        body.setOnTouchListener { _, event -> MotionEvent.obtain(event).run { setLocation(event.rawX, event.rawY); gestures.onTouchEvent(this).also { recycle() } } }
+        body.setOnTouchListener { _, event -> gesture(event) }
         body.setOnClickListener { events.tap() } // a screen reader's press: a finger's goes to the gestures
     }
 
@@ -585,6 +620,8 @@ internal class IslandOverlay(private val context: Context, private val events: E
     private val mix = Spring()
     private val fresh = Spring()
     private val far = Spring()
+    /** The second thing's circle: 0 gone, 1000 there. */
+    private val pop = Spring()
     /** What the open card's views hold: the card shown, but for one that is closing onto something else. */
     private var held = ""
     private var attached = false
@@ -630,9 +667,9 @@ internal class IslandOverlay(private val context: Context, private val events: E
         bindEnds(card)
         // Closing onto something else, the card goes as it was: its words do not change on the way out.
         if (opened || held == card.key || mix.value <= 0f) { bindCard(card, held == card.key && mix.value > 500); held = card.key }
-        bubbleCard = second?.takeIf { opened || below }
-        badge.setImageDrawable(second?.let { face(it, badge.layoutParams.width) })
-        badge.visibility = if (second != null && !below) View.VISIBLE else View.GONE
+        // Another thing in the circle, there already: it springs up as the new one.
+        if (second != null && second.key != bubbleCard?.key && pop.value > 500f) pop.value = 500f
+        bubbleCard = second
         body.contentDescription = listOf(card.app, card.title, card.figure, card.sub, card.more).filter { it.isNotBlank() }.joinToString(". ")
         layout()
         return true
@@ -720,7 +757,7 @@ internal class IslandOverlay(private val context: Context, private val events: E
         Choreographer.getInstance().removeFrameCallback(frame)
         if (attached) runCatching { wm.removeViewImmediate(root) }
         if (Build.VERSION.SDK_INT >= 31) glass?.close()
-        glass = null; mix.set(0f); fresh.set(0f); held = ""; ghost.alpha = 0f
+        glass = null; mix.set(0f); fresh.set(0f); pop.set(0f); held = ""; ghost.alpha = 0f
         attached = false; hiding = false; composing = false; shown = null; open = false; bound = ""
     }
 
@@ -776,7 +813,6 @@ internal class IslandOverlay(private val context: Context, private val events: E
         params.y = if (below) bars + dp(4) + dp(tune.y) else if (cut != null) (anchorY - tall() / 2).coerceAtLeast(dp(2)) else dp(6) + dp(tune.y)
         drop = if (below) 0 else (bars + dp(6) - params.y).coerceAtLeast(0)
         applyLook()
-        bubble.layoutParams = FrameLayout.LayoutParams(tall() + 2 * dp(REACH), tall() + 2 * dp(REACH))
     }
 
     /**
@@ -801,11 +837,9 @@ internal class IslandOverlay(private val context: Context, private val events: E
         }
         endText.translationY = glyphShift(endText) + if (l.match) half(l.textY) else 0f
         lift = if (l.match) half(l.iconY) else 0f
-        listOf(endIcon, badge, endBars).forEach { it.translationY = lift }
+        listOf(endIcon, endBars).forEach { it.translationY = lift }
         val bars = if (l.match) half(l.bars).roundToInt() else dp(16)
         endBars.layoutParams = FrameLayout.LayoutParams(bars * 5 / 4, bars, Gravity.CENTER)
-        val b = iconPx(glyph = false)
-        badge.layoutParams = LinearLayout.LayoutParams(if (l.match) b else dp(12), if (l.match) b else dp(12)).apply { marginStart = dp(4) }
     }
 
     /** How far down a figure's outline is from the middle of its line: added, the figures' middle is the view's. */
@@ -880,7 +914,7 @@ internal class IslandOverlay(private val context: Context, private val events: E
     private fun bindEnds(card: IslandCard) {
         val size = iconPx(!card.symbol && card.kind == HyperIsland.Kind.NAV)
         endIcon.setImageDrawable(face(card, size))
-        if (endIcon.layoutParams?.width != size) endIcon.layoutParams = LinearLayout.LayoutParams(size, size)
+        if (endIcon.layoutParams?.width != size) endIcon.layoutParams = FrameLayout.LayoutParams(size, size, Gravity.CENTER)
         val player = card.player
         endBars.visibility = if (player != null) View.VISIBLE else View.GONE
         endText.visibility = if (player == null) View.VISIBLE else View.GONE
@@ -892,6 +926,7 @@ internal class IslandOverlay(private val context: Context, private val events: E
 
     /** The one short thing the closed pill's right end says: a figure, or a first name; never a sentence cut short. */
     private fun short(card: IslandCard): String = when {
+        card.chats > 1 -> "${card.chats}"
         card.pill.isNotEmpty() -> card.pill.first()
         card.finished -> "✓"
         card.figure.length in 1..8 -> card.figure
@@ -929,10 +964,12 @@ internal class IslandOverlay(private val context: Context, private val events: E
         if (long == title.isSingleLine) { title.isSingleLine = !long; if (long) title.maxLines = if (largeWords) 3 else 2 }
         if (largeWords == source.isSingleLine) { source.isSingleLine = !largeWords; if (largeWords) source.maxLines = 2 }
         title.ellipsize = if (file) TextUtils.TruncateAt.MIDDLE else TextUtils.TruncateAt.END
-        sub.maxLines = if (whole) 12 else if (card.kind == HyperIsland.Kind.MESSAGE) 5 else 2
-        source.text = if (card.app.isEmpty()) "" else card.app + if (card.time > 0) " · " + android.text.format.DateUtils.getRelativeTimeSpanString(
-            card.time, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS, android.text.format.DateUtils.FORMAT_ABBREV_RELATIVE) else ""
-        source.visibility = if (card.app.isEmpty()) View.GONE else View.VISIBLE
+        sub.maxLines = if (whole) 12 else if (card.kind == HyperIsland.Kind.MESSAGE) 3 else 2
+        val now = System.currentTimeMillis()
+        val ago = if (card.app.isEmpty() || card.time <= 0) "" else if (now - card.time < 60_000) context.getString(R.string.isl_now) else android.text.format.DateUtils.getRelativeTimeSpanString(
+            card.time, now, android.text.format.DateUtils.MINUTE_IN_MILLIS, android.text.format.DateUtils.FORMAT_ABBREV_RELATIVE).toString()
+        source.text = listOf(card.app, ago, card.more).filter { it.isNotEmpty() }.joinToString(" · ")
+        source.visibility = if (source.text.isEmpty()) View.GONE else View.VISIBLE
         track.visibility = if (card.part() >= 0 && card.player == null) View.VISIBLE else View.GONE
         track.steps = card.stages; track.color = card.accent; track.glyph = if (card.finished) check else card.glyph
         track.contentDescription = if (card.stages > 1) "Step ${(card.stages * card.fraction).roundToInt()} of ${card.stages}" else null
@@ -957,13 +994,13 @@ internal class IslandOverlay(private val context: Context, private val events: E
         figure.visibility = if (bigClock || big.isNotEmpty()) View.VISIBLE else View.GONE
         clock(sub, card, when {
             card.finished -> "Complete"
-            nav -> (listOf(card.eta) + card.sub.split(" • ")).filter { it.isNotBlank() && it != card.distance }.distinct().plus(card.more).filter { it.isNotBlank() }.joinToString(" · ")
-            whole && card.full.isNotEmpty() -> listOf(card.full, card.more).filter { it.isNotBlank() }.joinToString("\n")
-            else -> listOf(card.sub, card.more).filter { it.isNotBlank() }.joinToString(" · ")
+            nav -> (listOf(card.eta) + card.sub.split(" • ")).filter { it.isNotBlank() && it != card.distance }.distinct().joinToString(" · ")
+            whole && card.full.isNotEmpty() -> card.full
+            else -> card.sub
         }, timed = !bigClock)
         sub.visibility = if ((timed && !bigClock) || sub.text.isNotBlank()) View.VISIBLE else View.GONE
         // The buttons are made again only when they are others: a tick of the song must not take one from under a finger.
-        val shape = card.key + card.accent + card.buttons.joinToString { it.label } + (card.player?.seek != null) + (card.player?.duration ?: 0) + (card.reply != null)
+        val shape = card.key + card.accent + card.buttons.joinToString { it.label } + (card.player?.seek != null) + (card.player?.duration ?: 0) + (card.reply != null) + card.replies + whole
         if (shape != bound) { bound = shape; build(card) } else current = card
         card.player?.let { p ->
             if (!dragging) { bar?.progress = p.position.toInt(); elapsed?.text = time(p.position) }
@@ -979,7 +1016,7 @@ internal class IslandOverlay(private val context: Context, private val events: E
 
     private fun build(card: IslandCard) {
         current = card
-        inline.removeAllViews(); extra.removeAllViews()
+        inline.removeAllViews(); extra.removeAllViews(); answers = null
         bar = null; played = null; elapsed = null; total = null; dragging = false
         val player = card.player
         // The round buttons of a player carry room of their own.
@@ -1001,30 +1038,60 @@ internal class IslandOverlay(private val context: Context, private val events: E
             card.buttons.forEachIndexed { i, b -> inline.addView(button(b, i), LinearLayout.LayoutParams(if (b.icon != 0) dp(48) else -2, dp(48)).apply { marginStart = dp(8) }) }
             return
         }
-        // Four to a line at most, so each stays wide enough to hit.
-        val all = listOfNotNull(card.reply?.let { IslandButton("Reply", GREY) { writeReply() } to -1 }) + card.buttons.mapIndexed { i, b -> b to i }
+        // With a reply its pictures stand beside the field; else four to a line at most, so each stays wide enough to hit.
+        val (beside, all) = card.buttons.mapIndexed { i, b -> b to i }.partition { card.reply != null && it.first.icon != 0 }
         val pictures = all.isNotEmpty() && all[0].first.icon != 0
         val inset = if (pictures) INSET_PICTURE else INSET
         all.chunked(4).forEachIndexed { row, line ->
             extra.addView(LinearLayout(context).apply {
-                // Pictures stand in columns; words are as wide as they are, and share the line only when they need all of it.
-                val views = line.map { (b, i) -> button(b, i, main = b === all[0].first).let { if (pictures) named(it, b.label.substringBefore(",")) else it } }
-                val share = pictures || views.sumOf { it.measure(0, 0); it.measuredWidth + dp(8) } - dp(8) > width() - dp(32)
-                // At the right, under the figure and by the thumb, the main one last: at the left they crowd the words.
-                gravity = Gravity.END
-                (if (share) views else views.reversed()).forEach { addView(it, LinearLayout.LayoutParams(if (share) 0 else -2, if (pictures) -2 else dp(48), if (share) 1f else 0f).apply { marginStart = if (childCount > 0 && !pictures) dp(8) else 0 }) }
+                // Even columns from edge to edge, as the line above them: the main one at the right, by the thumb.
+                (if (pictures) line else line.reversed()).forEach { (b, i) ->
+                    val view = button(b, i, main = b === all[0].first && card.reply == null, round = pictures).let { if (pictures) named(it, b.label.substringBefore(",")) else it }
+                    addView(view, LinearLayout.LayoutParams(0, if (pictures) -2 else dp(48), 1f).apply { marginStart = if (childCount > 0 && !pictures) dp(8) else 0 })
+                }
                 if (pictures && row > 0) repeat(4 - line.size) { addView(View(context), LinearLayout.LayoutParams(0, 1, 1f)) }
             }, LinearLayout.LayoutParams(-1, -2).apply {
-                topMargin = dp(if (row == 0) 12 - inset else 0); bottomMargin = if (row == all.lastIndex / 4 && !pictures) -dp(inset) else 0
-                if (pictures) { marginStart = -dp(inset); marginEnd = -dp(inset) }
+                topMargin = dp(if (row == 0) 12 - inset else 4); bottomMargin = if (row == all.lastIndex / 4 && !pictures) -dp(inset) else 0
             })
         }
+        if (card.reply == null) return
+        if (whole) addAnswers(card)
+        extra.addView(LinearLayout(context).apply {
+            addView(label(15f, if (card.key in drafts) Color.WHITE else SOFT).apply {
+                text = drafts[card.key] ?: context.getString(R.string.isl_reply); gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), 0, dp(16), 0)
+                background = android.graphics.drawable.InsetDrawable(RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), pill(IslandTokens.CONTROL), pill(Color.WHITE)), 0, dp(INSET_PICTURE), 0, dp(INSET_PICTURE))
+                setPadding(dp(16), 0, dp(16), 0) // an inset background sets its own
+                contentDescription = "Reply to ${card.title}"
+                accessibilityDelegate = AsButton
+                setOnClickListener { writeReply() }
+            }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(4) })
+            // One press answers: the two shortest, where the whole card has all of them.
+            if (!whole) card.replies.filter { it.length <= 3 }.take(2).forEach { words -> addView(button(IslandButton(words, GREY) { send(card, words) }, -1, round = true), LinearLayout.LayoutParams(dp(48), dp(48))) }
+            beside.forEach { (b, i) -> addView(button(b, i, round = true), LinearLayout.LayoutParams(dp(48), dp(48))) }
+            // The last circle's drawn edge, not its room, stands on the card's padding.
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12 - INSET_PICTURE); bottomMargin = -dp(INSET_PICTURE); marginEnd = -dp(INSET_PICTURE) })
+    }
+
+    private fun pill(color: Int) = GradientDrawable().apply { cornerRadius = dpf(24f); setColor(color) }
+
+    private var answers: View? = null
+    /** All the ready answers in one line that scrolls. */
+    private fun addAnswers(card: IslandCard) {
+        if (card.replies.isNotEmpty()) extra.addView(android.widget.HorizontalScrollView(context).apply {
+            answers = this
+            isHorizontalScrollBarEnabled = false
+            isHorizontalFadingEdgeEnabled = true; setFadingEdgeLength(dp(24)) // more of them than fit fade out, not cut off
+            addView(LinearLayout(context).apply {
+                card.replies.forEach { words -> addView(button(IslandButton(words, GREY) { send(card, words) }, -1), LinearLayout.LayoutParams(-2, dp(48)).apply { marginEnd = dp(8) }) }
+            })
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12 - INSET); bottomMargin = -dp(INSET) })
     }
 
     /** A picture's button with its name under it, which presses it too. */
     private fun named(button: View, name: String) = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
-        addView(button, LinearLayout.LayoutParams(-1, dp(48)))
+        gravity = Gravity.CENTER_HORIZONTAL
+        addView(button, LinearLayout.LayoutParams(dp(56), dp(56)))
         addView(label(11f, IslandTokens.GLASS_TEXT_2).apply { text = name; gravity = Gravity.CENTER; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(-1, -2))
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO // the button says it
         getChildAt(1).importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -1061,35 +1128,40 @@ internal class IslandOverlay(private val context: Context, private val events: E
     }
 
     /** [index] finds the button again in the card shown when pressed, whose action is the newest; -1 runs [b] itself. */
-    /** [main]: the one most likely meant, in the card's colour. */
-    private fun button(b: IslandButton, index: Int, main: Boolean = false): View {
+    /** [main]: the one most likely meant, in the card's colour. [round]: a circle, for a picture or an answer of a sign or two. */
+    private fun button(b: IslandButton, index: Int, main: Boolean = false, round: Boolean = false): View {
         val tinted = main && b.icon == 0 && b.color == GREY
         val accent = current?.accent ?: Color.WHITE
         val view: View = if (b.icon != 0) ImageView(context).apply {
             // A filled one (a quick action) holds a smaller picture than a player's bare one.
             val pad = dp(if (Color.alpha(b.color) > 0) 12 else 9)
             setImageResource(b.icon); setColorFilter(Color.WHITE); setPadding(dp(11), pad, dp(11), pad); contentDescription = b.label
-        } else label(13f, if (tinted) accent else Color.WHITE, bold = true).apply { text = b.label; gravity = Gravity.CENTER; minWidth = dp(64); setPadding(dp(16), 0, dp(16), 0) }
-        fun round(color: Int) = GradientDrawable().apply { cornerRadius = dpf(24f); setColor(color) }
+        } else label(if (round) 15f else 13f, if (tinted) accent else Color.WHITE, bold = true).apply { text = b.label; gravity = Gravity.CENTER; minWidth = dp(if (round) 0 else 48); (if (round) 0 else dp(12)).let { setPadding(it, 0, it, 0) } }
         // Drawn smaller than the 48 dp a finger needs: 36 dp for words, 40 for a picture.
-        val shape = RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), round(if (tinted) faint(accent) else if (b.color == GREY) IslandTokens.CONTROL else b.color), round(Color.WHITE))
+        val shape = RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), pill(if (tinted) faint(accent) else if (b.color == GREY) IslandTokens.CONTROL else b.color), pill(Color.WHITE))
         val (x, y) = view.paddingLeft to view.paddingTop
-        view.background = if (b.icon != 0) android.graphics.drawable.InsetDrawable(shape, dp(INSET_PICTURE)) else android.graphics.drawable.InsetDrawable(shape, 0, dp(INSET), 0, dp(INSET))
+        view.background = if (b.icon != 0 || round) android.graphics.drawable.InsetDrawable(shape, dp(INSET_PICTURE)) else android.graphics.drawable.InsetDrawable(shape, 0, dp(INSET), 0, dp(INSET))
         view.setPadding(x, y, x, y) // an inset background sets its own
         fun size(to: Float, ms: Long) = android.animation.ObjectAnimator.ofPropertyValuesHolder(view, android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, to),
             android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, to)).apply { duration = ms; interpolator = DecelerateInterpolator() }
         view.stateListAnimator = android.animation.StateListAnimator().apply { addState(intArrayOf(android.R.attr.state_pressed), size(0.93f, 90)); addState(intArrayOf(), size(1f, 150)) }
-        view.accessibilityDelegate = object : View.AccessibilityDelegate() {
-            override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {
-                super.onInitializeAccessibilityNodeInfo(host, info)
-                info.className = android.widget.Button::class.java.name
-            }
-        }
+        view.accessibilityDelegate = AsButton
         view.setOnClickListener { (current?.buttons?.getOrNull(index) ?: b).run() }
         return view
     }
 
     // MARK: Replying
+
+    /** What was typed and not sent, by its card: there again when the reply is. */
+    private val drafts = HashMap<String, String>()
+
+    private fun send(card: IslandCard, text: String) {
+        if (text.isEmpty() || card.reply?.invoke(text) != true) return // not sent: it stays as typed
+        feel(body, android.view.HapticFeedbackConstants.CONFIRM)
+        endReply()
+        drafts.remove(card.key)
+        events.sent(card)
+    }
 
     private fun writeReply() {
         val card = current ?: return
@@ -1102,46 +1174,49 @@ internal class IslandOverlay(private val context: Context, private val events: E
                 if (has) post { requestFocus(); context.getSystemService(InputMethodManager::class.java).showSoftInput(this, 0) }
             }
         }.apply {
-            hint = "Reply to ${card.title}"; setHintTextColor(SOFT); setTextColor(Color.WHITE); textSize = 15f; maxLines = 4
-            background = GradientDrawable().apply { cornerRadius = dpf(22f); setColor(IslandTokens.CONTROL) }
-            setPadding(dp(16), dp(10), dp(16), dp(10))
-            inputType = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_FLAG_MULTI_LINE or EditorInfo.TYPE_TEXT_FLAG_CAP_SENTENCES
-            imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
+            hint = "Reply to ${card.title}"; setHintTextColor(SOFT); setTextColor(Color.WHITE); textSize = 15f
+            background = GradientDrawable().apply { cornerRadius = dpf(20f); setColor(IslandTokens.CONTROL) }
+            setPadding(dp(16), dp(9), dp(16), dp(9)); minHeight = dp(40)
+            // Said to be one line, so the keyboard has Send by the thumb and not Enter; it still wraps to four.
+            inputType = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_FLAG_CAP_SENTENCES or EditorInfo.TYPE_TEXT_FLAG_AUTO_CORRECT
+            setHorizontallyScrolling(false); maxLines = 4
+            imeOptions = EditorInfo.IME_ACTION_SEND or EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
+            setOnEditorActionListener { _, _, event -> if (event == null || event.action == KeyEvent.ACTION_DOWN) send(card, text.toString().trim()); true }
+            setText(drafts[card.key].orEmpty()); setSelection(text.length)
             addOnLayoutChangeListener { _, _, t, _, b, _, ot, _, ob -> if (b - t != ob - ot) main.post { if (composing) layout() } }
         }
-        fun send(text: String) {
-            if (text.isEmpty() || !composing) return // one press, one message
-            closeReply()
-            card.reply?.invoke(text)
-        }
-        if (card.replies.isNotEmpty()) extra.addView(android.widget.HorizontalScrollView(context).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(LinearLayout(context).apply {
-                card.replies.forEach { words -> addView(button(IslandButton(words, GREY) { send(words) }, -1), LinearLayout.LayoutParams(-2, dp(48)).apply { marginEnd = dp(8) }) }
-            })
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12 - INSET); bottomMargin = -dp(INSET) })
+        writing = card.key to field
+        addAnswers(card)
         extra.addView(LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(field, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(button(IslandButton("Send", Color.TRANSPARENT, R.drawable.ic_island_send) { send(field.text.toString().trim()) }, -1), LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginStart = dp(8) })
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+            addView(field, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(4) })
+            addView(button(IslandButton("Send", card.accent.takeIf { it != Color.WHITE } ?: IslandTokens.ACCENT, R.drawable.ic_island_send) { send(card, field.text.toString().trim()) }, -1, round = true), LinearLayout.LayoutParams(dp(48), dp(48)))
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12 - INSET_PICTURE); bottomMargin = -dp(INSET_PICTURE); marginEnd = -dp(INSET_PICTURE) })
         params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
         runCatching { wm.updateViewLayout(root, params) }
         layout()
         field.requestFocus()
     }
+    private var writing: Pair<String, EditText>? = null
 
     /** A call rings: it needs the island more than a half-written reply does. */
     fun cancelReply() = closeReply()
 
+    /** Left without sending: what was typed is kept, and its message waits. */
     private fun closeReply() {
         if (!composing) return
-        composing = false
+        writing?.let { (key, field) -> field.text.toString().trim().let { if (it.isEmpty()) drafts.remove(key) else drafts[key] = it } }
+        endReply()
+        events.later()
+    }
+
+    private fun endReply() {
+        if (!composing) return
+        composing = false; writing = null
         context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(root.windowToken, 0)
         params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
         runCatching { wm.updateViewLayout(root, params) }
         bound = ""
-        events.collapse()
     }
 
     // MARK: Moving
@@ -1160,12 +1235,11 @@ internal class IslandOverlay(private val context: Context, private val events: E
             endText.text = shown?.pill.orEmpty().firstOrNull { endText.paint.measureText(it) <= endText.maxWidth }.orEmpty()
         // Three zones: both ends as wide as the wider's content (a figure at its widest form), each centred in
         // its own, the camera's room between; the same outer padding at both ends.
-        leftGroup.measure(any, any)
         val right = maxOf(
             if (endText.visibility == View.VISIBLE) { endText.measure(any, any); maxOf(endText.measuredWidth, steadyWidth(endText.text).coerceAtMost(endText.maxWidth)) } else 0,
             if (endBars.visibility == View.VISIBLE) endBars.layoutParams.width else 0)
-        val pad = padPx()
-        val side = pad + maxOf(dp(tune.side) - pad, leftGroup.measuredWidth, right)
+        val pad = if (bubbleCard == null || open) padPx() else minOf(padPx(), dp(4)) // with the circle beside it, both keep off the bar's own icons
+        val side = pad + maxOf(dp(tune.side) - pad, endIcon.layoutParams.width, right)
         val gap = if (camera > 0) camera + 2 * clearPx() else dp(16)
         var h = tall()
         var w = side * 2 + gap
@@ -1189,29 +1263,31 @@ internal class IslandOverlay(private val context: Context, private val events: E
     private fun moveBubble() {
         val on = bubbleCard != null
         bubbleCard?.let { bubbleIcon.setImageDrawable(it.icon); bubbleIcon.imageTintList = if (it.symbol) ColorStateList.valueOf(it.accent) else null }
-        bubble.contentDescription = bubbleCard?.title
+        bubble.contentDescription = bubbleCard?.let { "Switch to ${it.title}" }
         bubble.isClickable = on
         bubble.invalidate()
-        val to = if (on) 1f else 0f
-        if (bubble.scaleX != to) { bubble.animate().cancel(); bubble.animate().alpha(to).scaleX(to).scaleY(to).setDuration(if (still) 0 else 150).setInterpolator(DecelerateInterpolator()).start() }
+        pop.target = if (on) 1000f else 0f
     }
 
-    /** The room the second thing's circle takes: at the pill's side, under an open card. */
-    private fun beside() = if (bubbleCard != null && !open) 2 * (tall() + dp(GAP + REACH)) else 0
-    private fun under() = if (bubbleCard != null && open) tall() + dp(GAP + REACH) else 0
+    /** The room the second thing's circle takes: at the pill's side (the window is even round the camera), under an open card. */
+    private fun beside() = if (bubbleCard != null && !open) 2 * dp(BUBBLE + GAP + REACH) else 0
+    private fun under() = if (bubbleCard != null && open) dp(BUBBLE + 2 * GAP + REACH) else 0
 
-    /** The circle goes with the shape: from the pill's side to the middle under the card, and back. */
+    /** The circle goes with the shape: from the pill's left, where the status bar has more room than among its icons, to the middle under the card, and back. */
     private fun placeBubble() {
         val p = (mix.value / 1000).coerceIn(0f, 1f)
-        val size = tall() + 2 * dp(REACH)
-        val side = (root.width + pillW.value) / 2 + dp(GAP) - dp(REACH)
+        val size = dp(BUBBLE + 2 * REACH)
+        val side = (root.width - pillW.value) / 2 - dp(GAP) - size + dp(REACH)
+        val level = (tall() - size) / 2f // on the pill's middle line
         bubble.translationX = side + ((root.width - size) / 2f - side) * p
-        bubble.translationY = (pillY.value + pillH.value + dp(GAP)) * p - dp(REACH)
+        bubble.translationY = level + (pillY.value + pillH.value + 2 * dp(GAP) - dp(REACH) - level) * p
+        val s = pop.value / 1000
+        bubble.scaleX = s; bubble.scaleY = s; bubble.alpha = s.coerceIn(0f, 1f)
     }
 
     private fun target(w: Int, h: Int, y: Int) {
         pillW.target = w.toFloat(); pillH.target = h.toFloat(); pillY.target = y.toFloat()
-        val moving = pillW.value != pillW.target || pillH.value != pillH.target || pillY.value != pillY.target
+        val moving = pillW.value != pillW.target || pillH.value != pillH.target || pillY.value != pillY.target || pop.value != pop.target
         // The window first, as big as either shape; it shows nothing but the pill.
         if (moving) fit(maxOf(w + beside(), params.width), maxOf(h + y + under(), params.height))
         if (still) springs.forEach { it.snap() }
@@ -1231,7 +1307,7 @@ internal class IslandOverlay(private val context: Context, private val events: E
         runCatching { wm.updateViewLayout(root, params) }
     }
 
-    private val springs = listOf(pillW, pillH, pillY, mix, fresh, far)
+    private val springs = listOf(pillW, pillH, pillY, mix, fresh, far, pop)
     /** The open card's parts in the order they come in, each a little after the one before. */
     private val parts = listOf(words to 0, figure to 0, inline to 0, track to 1, extra to 2)
 
