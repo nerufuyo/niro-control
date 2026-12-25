@@ -186,6 +186,32 @@ test('horizontal and vertical weights size the columns and rows in proportion', 
     assert.deepEqual(arrange('horizontal', 3, AREA, {...OPT, weights: [3, 1]}), arrange('horizontal', 3, AREA, OPT));
 });
 
+test('a window that insists on a size gets it from its neighbours, in every layout', () => {
+    for (const layout of LAYOUT_IDS.filter(l => l !== 'monocle')) for (const gapInner of [0, 10]) for (let n = 2; n <= 6; n++) for (let big = 0; big < n; big++) {
+        const least = Array.from({length: n}, (_, i) => (i === big ? {width: 700, height: 400} : {width: 150, height: 100}));
+        const opt = {...OPT, gapInner, masterFactor: 0.2, columnWidth: 0.2, focus: (big + 1) % n, ratios: [0.1, 0.9, 0.1, 0.9, 0.1], weights: Array.from({length: n}, (_, i) => (i === big ? 1 : 9))};
+        const at = `${layout}, ${n} windows, gap ${gapInner}, window ${big}`;
+        const rects = arrange(layout, n, AREA, {...opt, least});
+        rects.forEach((r, i) => {
+            assert.ok(r.width >= least[i].width && r.height >= least[i].height, `${at}: ${i} got ${r.width}x${r.height}`);
+            assert.ok(r.x >= 12 - 1 && r.y >= 44 - 1 && r.x + r.width <= 2548 + 1 && r.y + r.height <= 1068 + 1, `${at}: ${i} outside`);
+        });
+        const shown = rects.filter(r => !r.hidden);
+        // (a gap of 0 lets two tiles share the pixel their edges were rounded to, as without minimums)
+        shown.forEach((r, i) => shown.slice(i + 1).forEach(o => assert.ok(!hit({...r, width: r.width - 1, height: r.height - 1}, o), `${at}: overlap`)));
+    }
+});
+
+test('minimums that already fit change nothing; ones that cannot fit are shared out without overlap', () => {
+    for (const layout of LAYOUT_IDS) for (let n = 1; n <= 12; n++)
+        assert.deepEqual(arrange(layout, n, AREA, {...OPT, least: Array(n).fill({width: 1, height: 1})}), arrange(layout, n, AREA, OPT), `${layout} ${n}`);
+    // Orca (600 wide at least) beside a file manager whose edge was pulled over it, on a 2560x1080 screen
+    const [orca, files] = arrange('dwindle', 2, {x: 0, y: 36, width: 2560, height: 1002}, {gapInner: 8, gapOuter: 8, ratios: [0.224], least: [{width: 600, height: 400}, {width: 0, height: 0}]});
+    assert.deepEqual([orca.x, orca.width, files.x, files.width], [8, 600, 616, 1936]);
+    const [a, b] = arrange('horizontal', 2, AREA, {...OPT, least: [{width: 2000, height: 1}, {width: 2000, height: 1}]});
+    assert.deepEqual([a.width, b.x, b.width], [1263, 12 + 1263 + 10, 1263]);
+});
+
 test('searching the layouts: every word must be in the id, name or description', async () => {
     const {searchLayouts} = await import('../../shell/tile/layouts.js');
     assert.equal(searchLayouts('').length, 20);

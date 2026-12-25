@@ -209,9 +209,10 @@ function columns(n, area, gap, most) {
 }
 
 /** Columns of `columnWidth` of the area, side by side; the ones that do not fit sit behind the nearest visible one (`hidden`). */
-function scrolling(n, area, gap, columnWidth, focus) {
+function scrolling(n, area, gap, columnWidth, focus, least = []) {
     const width = Math.max(0.15, Math.min(1, columnWidth));
-    const w = (area.width - gap * (Math.floor(1 / width) - 1)) * width;
+    // no narrower than the widest minimum: that window would lie over the next column
+    const w = Math.min(area.width, Math.max((area.width - gap * (Math.floor(1 / width) - 1)) * width, ...least.map(l => l.width)));
     const visible = Math.max(1, Math.floor((area.width + gap) / (w + gap)));
     const f = Math.max(0, Math.min(n - 1, focus));
     const firstVisible = Math.max(0, Math.min(n - visible, f - Math.floor((visible - 1) / 2)));
@@ -228,13 +229,58 @@ function scrolling(n, area, gap, columnWidth, focus) {
 }
 
 /**
+ * The same tiles with the borders between them moved, so that every window has the size it insists on (`least`: `{width, height}` for each);
+ * its neighbours give the room. The tiles are cut apart straight through, again and again, as the layouts put them together. Where two sides
+ * ask for more than there is, each gets its part of what they ask.
+ */
+function makeRoom(rects, least, gap) {
+    if (!rects.some((r, i) => r.width < least[i].width || r.height < least[i].height)) return rects;
+    const out = [];
+    const cut = tiles => {
+        for (const [at, size, across] of [['x', 'width', 'height'], ['y', 'height', 'width']]) {
+            const line = [...tiles].sort((a, b) => rects[a][at] - rects[b][at]);
+            const end = k => Math.max(...line.slice(0, k).map(i => rects[i][at] + rects[i][size]));
+            const k = line.findIndex((i, n) => n > 0 && rects[i][at] >= end(n) - 1);   // (-1: every tile is rounded by itself)
+            if (k > 0) return {at, size, across, first: line.slice(0, k), second: line.slice(k)};
+        }
+        throw new Error('tiles that no straight line parts');
+    };
+    const needs = tiles => {
+        if (tiles.length === 1) return least[tiles[0]];
+        const {size, across, first, second} = cut(tiles), a = needs(first), b = needs(second);
+        return {[size]: a[size] + gap + b[size], [across]: Math.max(a[across], b[across])};
+    };
+    const span = (tiles, at, size) => Math.max(...tiles.map(i => rects[i][at] + rects[i][size])) - Math.min(...tiles.map(i => rects[i][at]));
+    const place = (tiles, space) => {
+        if (tiles.length === 1) {
+            out[tiles[0]] = space;
+            return;
+        }
+        const {at, size, first, second} = cut(tiles), a = needs(first)[size], b = needs(second)[size];
+        const room = space[size] - gap, was = span(first, at, size);
+        const part = Math.round(a + b > room ? (room * a) / (a + b) : Math.max(a, Math.min(room - b, (room * was) / (was + span(second, at, size)))));
+        place(first, {...space, [size]: part});
+        place(second, {...space, [at]: space[at] + part + gap, [size]: room - part});
+    };
+    const all = rects.map((_, i) => i), [x, y] = ['x', 'y'].map(at => Math.min(...rects.map(r => r[at])));
+    place(all, {x, y, width: span(all, 'x', 'width'), height: span(all, 'y', 'height')});
+    return out;
+}
+
+/**
  * @param layout one of LAYOUT_IDS
  * @param count how many windows
  * @param area `{x, y, width, height}`: the work area of the monitor
  * @param options `{gapInner, gapOuter, masterFactor (0.1 to 0.9), columnWidth (scrolling, share of the area), focus (index of the focused window: Scrolling, Accordion),
- *   ratios (Dwindle and Spiral: the share each split gives its first half), weights (Horizontal and Vertical: relative sizes)}`
+ *   ratios (Dwindle and Spiral: the share each split gives its first half), weights (Horizontal and Vertical: relative sizes),
+ *   least (`{width, height}` of each window: the size it does not get smaller than)}`
  */
 export function arrange(layout, count, area, options = {}) {
+    const rects = cells(layout, count, area, options);
+    return options.least && layout !== 'monocle' && layout !== 'scrolling' ? makeRoom(rects, options.least, options.gapInner ?? 8) : rects;
+}
+
+function cells(layout, count, area, options) {
     if (count <= 0) return [];
     const gapInner = options.gapInner ?? 8;
     const gapOuter = options.gapOuter ?? 8;
@@ -259,7 +305,7 @@ export function arrange(layout, count, area, options = {}) {
     case 'spiral-right': return mirror(a, dwindleSplits(count, a, gapInner, options.ratios, true).rects);
     case 'horizontal': return row(a, count, gapInner, options.weights);
     case 'vertical': return column(a, count, gapInner, options.weights);
-    case 'scrolling': return scrolling(count, a, gapInner, options.columnWidth ?? 0.5, options.focus ?? 0);
+    case 'scrolling': return scrolling(count, a, gapInner, options.columnWidth ?? 0.5, options.focus ?? 0, options.least);
     case 'monocle': return Array.from({length: count}, () => rect(a.x, a.y, a.width, a.height));
     default: return dwindleSplits(count, a, gapInner, options.ratios).rects;
     }

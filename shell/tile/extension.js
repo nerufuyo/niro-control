@@ -7,6 +7,7 @@ import GDesktopEnums from 'gi://GDesktopEnums';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
+import Mtk from 'gi://Mtk';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 
@@ -56,6 +57,17 @@ const UNCONSTRAINED = Meta.GrabOp.MOVING_UNCONSTRAINED & ~Meta.GrabOp.MOVING;
 let kept = null;
 // one way is enough: a half the person snapped with Super+arrow (GNOME's own) is as fixed as a maximized window, and Mutter ignores a move of it
 const isMaximized = win => Boolean(win.maximized_horizontally || win.maximized_vertically);
+/** The size a window gets no smaller than, as its application says (0: it does not say, or this GNOME does not pass it on). */
+const leastOf = win => {
+    const [told, width, height] = win.get_min_size?.() ?? [];
+    // it is told with the shadow the application draws around itself, which is no part of the tile
+    return told ? win.client_rect_to_frame_rect(new Mtk.Rectangle({width, height})) : {width: 0, height: 0};
+};
+/** What about a window the tiling is made anew for when it changes with its size. */
+const stateOf = win => {
+    const {width, height} = leastOf(win);
+    return `${isMaximized(win)}|${win.fullscreen}|${width}x${height}`;
+};
 const KEYS = ['toggle', 'layout', 'promote', 'float', 'grow', 'shrink', 'switcher',
     'focus-left', 'focus-right', 'focus-up', 'focus-down', 'swap-left', 'swap-right', 'swap-up', 'swap-down'];
 
@@ -87,7 +99,7 @@ export default class Tile extends Extension {
         this._glides = new Map();         // window: {x, y} springs, the offset of its picture from its frame
         this._frames = null;
         this._column = new Map();         // monitor: the tiled window focused last, where the strip stays
-        this._state = new Map();          // window: "maximized|fullscreen" when last looked at
+        this._state = new Map();          // window: what `stateOf` said when last looked at
         this._dragging = null;            // the tiled window being moved with the pointer
         this._ghosts = [];                // the preview of the layout shown while a window is carried
         this._ghostTimer = 0;
@@ -468,16 +480,19 @@ export default class Tile extends Extension {
             const ids = [w.connect('workspace-changed', () => this._schedule())];
             ids.push(w.connect('notify::title', () => { if (this._wantsOpacity) this._schedule(); }));   // a rule may match on the title
             ids.push(w.connect('position-changed', () => this._glide(w)));
-            // maximizing or full screen takes a window out of the tiling and back: looked at when its size changes
-            ids.push(w.connect('size-changed', () => {
-                const now = `${isMaximized(w)}|${w.fullscreen}`;
+            // maximizing or full screen takes a window out of the tiling and back, and a new minimum needs a new tile: looked at when its size
+            // changes, a moment later (Mutter takes in a minimum after the size that came with it)
+            ids.push(w.connect('size-changed', () => Promise.resolve().then(() => {
+                if (!this._state?.has(w))
+                    return;   // the window is gone, or Tile is off
+                const now = stateOf(w);
                 if (this._state.get(w) !== now) {
                     this._state.set(w, now);
                     this._schedule();
                 }
-            }));
+            })));
             this._winSignals.set(w, ids);
-            this._state.set(w, `${isMaximized(w)}|${w.fullscreen}`);
+            this._state.set(w, stateOf(w));
         }
     }
 
@@ -527,7 +542,7 @@ export default class Tile extends Extension {
             if (windows.includes(focus))
                 this._column.set(monitor, focus);
             const rects = arrange(layout, windows.length, {x: area.x, y: area.y, width: area.width, height: area.height},
-                this._options(Math.max(0, windows.indexOf(this._column.get(monitor))), monitor, windows.length));
+                this._options(Math.max(0, windows.indexOf(this._column.get(monitor))), monitor, windows.length, windows));
             windows.forEach((w, i) => this._place(w, rects[i]));
             if (layout === 'monocle' && focus && windows.includes(focus))
                 focus.raise();
@@ -770,7 +785,7 @@ export default class Tile extends Extension {
         return resolveLayout(this._map, workspace, monitor, this._settings.get_string('layout'));
     }
 
-    _options(focus = 0, monitor = -1, count = 0) {
+    _options(focus = 0, monitor = -1, count = 0, windows = undefined) {
         // what resizing made belongs to one layout and one number of windows on a monitor: another, and it starts over
         const key = `${this._layoutAt(monitor)}:${count}`;
         const mine = this._shape.get(monitor) === key;
@@ -782,6 +797,7 @@ export default class Tile extends Extension {
             focus,
             ratios: mine ? this._ratios.get(monitor) : undefined,
             weights: mine ? this._weights.get(monitor) : undefined,
+            least: windows?.map(leastOf),
         };
     }
 
@@ -868,7 +884,7 @@ export default class Tile extends Extension {
             return;
         const layout = this._layoutAt(monitor);
         const area = Main.layoutManager.getWorkAreaForMonitor(monitor);
-        const opts = this._options(i, monitor, n);
+        const opts = this._options(i, monitor, n, windows);
         const a = inner({x: area.x, y: area.y, width: area.width, height: area.height}, opts.gapOuter);
         const rects = arrange(layout, n, {x: area.x, y: area.y, width: area.width, height: area.height}, opts);
         const f = win.get_frame_rect();

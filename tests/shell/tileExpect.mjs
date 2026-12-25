@@ -1,5 +1,5 @@
 // Compares the windows a real shell tiled with what `arrange()` says they should be. Reads JSON on stdin:
-// {layout, area, focus, windows: [{title, x, y, width, height}]} (windows in the order they were opened). Prints one line per problem, nothing when it all matches.
+// {layout, area, focus, windows: [{title, x, y, width, height, least?: {width, height}}]} (windows in the order they were opened). Prints one line per problem, nothing when it all matches.
 // A window may be bigger than its tile when it cannot be smaller (its own minimum size): that is respected, not a failure.
 import {readFileSync} from 'node:fs';
 
@@ -7,7 +7,7 @@ import {arrange} from '../../shell/tile/layouts.js';
 
 const input = JSON.parse(readFileSync(0, 'utf8'));
 const {layout, area, windows} = input;
-const expect = arrange(layout, windows.length, area, {gapInner: 8, gapOuter: 8, masterFactor: 0.55, columnWidth: 0.5, focus: input.focus});
+const expect = arrange(layout, windows.length, area, {gapInner: 8, gapOuter: 8, masterFactor: 0.55, columnWidth: 0.5, focus: input.focus, least: windows.map(w => w.least ?? {width: 0, height: 0})});
 const problems = [];
 let constrained = 0;
 windows.forEach((w, i) => {

@@ -282,8 +282,9 @@ is restored or imported at once with Undo (`backupPage.ts`), and Wi-Fi, Bluetoot
 window: the layouts as cards with a diagram each, a search box (`searchLayouts()` in layouts.js: every word must be in the id, name or description), a larger preview
 of the one chosen, arrows/Tab to move, Enter or a click to apply it to the active workspace, Escape or a click outside to leave. Keys are taken on their way down
 (`captured-event` on the backdrop) because the text field would otherwise keep arrows, Enter and Escape for itself. `tests/shell/tile.sh` (part of `run-staged.sh`) opens 1, 2, 3, 4, 6 and 10 real
-windows in a headless shell, applies each layout, and compares every window's frame with `arrange()` (`tileExpect.mjs`); a window that cannot be as small as
-its tile keeps its own minimum size at the tile's corner (`_holdMinimum`), moved in where it would run off the screen (`_inside`), which the check accepts. It then closes a window and checks the nine left are laid out again.
+windows in a headless shell, applies each layout, and compares every window's frame with `arrange()` (`tileExpect.mjs`); a window gets the minimum size it
+tells Mutter (`leastOf`; GNOME 51 has it) and its neighbours give the room (`makeRoom`). Where that cannot be, or the window does not tell, it keeps its
+minimum at the tile's corner (`_holdMinimum`), moved in where it would run off the screen (`_inside`), which the check accepts. It then closes a window and checks the nine left are laid out again.
 It runs with its own settings file (keyfile backend) so `gsettings` and the extension see the same values.
 
 ## Emoji picker: kaomoji, text symbols, the shortcut
