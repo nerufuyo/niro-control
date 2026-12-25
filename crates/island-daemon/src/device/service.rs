@@ -19,7 +19,7 @@ use zbus::{Connection, fdo, interface};
 
 use super::enroll::Offer;
 use super::pair::{LIFETIME, Pairing};
-use super::paired::PairedDevices;
+use super::paired::{PairedDevices, Screen};
 use super::proto::{Face, FromDevice, Kind, ToDevice};
 use crate::clock::{now_ms, wait_until};
 use crate::store::Store;
@@ -252,6 +252,7 @@ impl DeviceService {
             brightness: device.brightness,
             language: device.language.clone(),
             wake: device.wake,
+            screen: device.screen,
         })
     }
 
@@ -397,6 +398,7 @@ impl DeviceService {
                     "brightness": device.brightness,
                     "language": device.language,
                     "wake": device.wake,
+                    "screen": device.screen,
                 })
             })
             .collect();
@@ -519,6 +521,36 @@ impl DeviceService {
             return Err(fdo::Error::InvalidArgs("a language is codes like `id,en`".into()));
         }
         if !self.devices.set_config(device_id, volume as u8, brightness as u8, language) {
+            return Err(fdo::Error::InvalidArgs(format!("no device `{device_id}` is paired")));
+        }
+        self.store.save(&self.devices);
+        if let Some(config) = self.config_for(device_id) {
+            self.send_to(device_id, &config);
+        }
+        Ok(self.devices_changed(&emitter).await?)
+    }
+
+    /// Sets how a device's screen behaves: the picture's quarter turns clockwise (0 to 3), the seconds without news or a
+    /// button until it dims (0 is never), the percentage of the brightness left then (5 to 100), and the seconds until a page
+    /// gives way to Home (0 is never). The device is told at once. GNOME Shell only.
+    #[allow(clippy::too_many_arguments)]
+    async fn set_screen(
+        &mut self,
+        device_id: &str,
+        turn: u32,
+        dim_after_s: u32,
+        dim_to: u32,
+        page_s: u32,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
+    ) -> fdo::Result<()> {
+        crate::caller::shell_only(connection, &header).await?;
+        if turn > 3 || dim_after_s > 3600 || !(5..=100).contains(&dim_to) || page_s > 3600 {
+            return Err(fdo::Error::InvalidArgs("turn is 0 to 3, the times up to 3600 seconds and what is left 5 to 100".into()));
+        }
+        let screen = Screen { turn: turn as u8, dim_after_s: dim_after_s as u16, dim_to: dim_to as u8, page_s: page_s as u16 };
+        if !self.devices.set_screen(device_id, screen) {
             return Err(fdo::Error::InvalidArgs(format!("no device `{device_id}` is paired")));
         }
         self.store.save(&self.devices);

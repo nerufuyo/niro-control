@@ -71,3 +71,20 @@ void store_clear_pairing(void) {
     nvs_commit(h);
     nvs_close(h);
 }
+
+int store_get_turn(void) {
+    nvs_handle_t h;
+    uint8_t turn = 3;
+    if (nvs_open(NS, NVS_READONLY, &h) != ESP_OK) return turn;
+    nvs_get_u8(h, "turn", &turn);
+    nvs_close(h);
+    return turn & 3;
+}
+
+void store_set_turn(int turn) {
+    nvs_handle_t h;
+    if (nvs_open(NS, NVS_READWRITE, &h) != ESP_OK) return;
+    nvs_set_u8(h, "turn", (uint8_t)turn);
+    nvs_commit(h);
+    nvs_close(h);
+}

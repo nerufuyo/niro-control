@@ -15,26 +15,11 @@
 
 static const char *TAG = "gfx";
 
-// A Kconfig bool that is off is not defined at all, so each is read with #ifdef.
+// A Kconfig bool that is off is not defined at all, so it is read with #ifdef.
 #ifdef CONFIG_NIRO_LCD_INVERT
 #define LCD_INVERT true
 #else
 #define LCD_INVERT false
-#endif
-#ifdef CONFIG_NIRO_LCD_SWAP_XY
-#define LCD_SWAP_XY true
-#else
-#define LCD_SWAP_XY false
-#endif
-#ifdef CONFIG_NIRO_LCD_MIRROR_X
-#define LCD_MIRROR_X true
-#else
-#define LCD_MIRROR_X false
-#endif
-#ifdef CONFIG_NIRO_LCD_MIRROR_Y
-#define LCD_MIRROR_Y true
-#else
-#define LCD_MIRROR_Y false
 #endif
 static esp_lcd_panel_handle_t panel;
 static uint16_t *fb;
@@ -46,7 +31,7 @@ static bool on_sent(esp_lcd_panel_io_handle_t io, esp_lcd_panel_io_event_data_t 
     return woken == pdTRUE;
 }
 
-void gfx_init(void) {
+void gfx_init(int turn) {
     gpio_deep_sleep_hold_dis();  // after gfx_off
     gpio_hold_dis(PIN_LCD_BL);
     ledc_timer_config_t timer = {
@@ -82,9 +67,7 @@ void gfx_init(void) {
     ESP_ERROR_CHECK(esp_lcd_panel_reset(panel));
     ESP_ERROR_CHECK(esp_lcd_panel_init(panel));
     ESP_ERROR_CHECK(esp_lcd_panel_invert_color(panel, LCD_INVERT));
-    ESP_ERROR_CHECK(esp_lcd_panel_swap_xy(panel, LCD_SWAP_XY));
-    ESP_ERROR_CHECK(esp_lcd_panel_mirror(panel, LCD_MIRROR_X, LCD_MIRROR_Y));
-    ESP_ERROR_CHECK(esp_lcd_panel_set_gap(panel, CONFIG_NIRO_LCD_GAP_X, CONFIG_NIRO_LCD_GAP_Y));
+    gfx_turn(turn);
 
     fb = heap_caps_calloc(LCD_W * LCD_H, 2, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
     if (!fb) {
@@ -95,6 +78,17 @@ void gfx_init(void) {
     ESP_ERROR_CHECK(esp_lcd_panel_disp_on_off(panel, true));
     gfx_backlight(100);
     ESP_LOGI(TAG, "display ready: %dx%d", LCD_W, LCD_H);
+}
+
+void gfx_turn(int turn) {
+    // The ST7789 has 320 rows and the panel shows the first 240: read from the other end, the picture starts 80 in.
+    static const struct {
+        bool swap, mirror_x, mirror_y;
+        int gap_x, gap_y;
+    } turns[4] = {{false, false, false, 0, 0}, {true, true, false, 0, 0}, {false, true, true, 0, 80}, {true, false, true, 80, 0}};
+    ESP_ERROR_CHECK(esp_lcd_panel_swap_xy(panel, turns[turn].swap));
+    ESP_ERROR_CHECK(esp_lcd_panel_mirror(panel, turns[turn].mirror_x, turns[turn].mirror_y));
+    ESP_ERROR_CHECK(esp_lcd_panel_set_gap(panel, turns[turn].gap_x, turns[turn].gap_y));
 }
 
 void gfx_backlight(int percent) {

@@ -87,6 +87,7 @@ const INTERFACES = {
             <method name="Rename"><arg name="device_id" type="s" direction="in"/><arg name="name" type="s" direction="in"/></method>
             <method name="Forget"><arg name="device_id" type="s" direction="in"/></method>
             <method name="SetConfig"><arg name="device_id" type="s" direction="in"/><arg name="volume" type="u" direction="in"/><arg name="brightness" type="u" direction="in"/><arg name="language" type="s" direction="in"/></method>
+            <method name="SetScreen"><arg name="device_id" type="s" direction="in"/><arg name="turn" type="u" direction="in"/><arg name="dim_after_s" type="u" direction="in"/><arg name="dim_to" type="u" direction="in"/><arg name="page_s" type="u" direction="in"/></method>
             <signal name="Button"><arg name="device_id" type="s"/><arg name="id" type="u"/><arg name="action" type="s"/></signal>
             <method name="SetQuiet"><arg name="quiet" type="b" direction="in"/></method>
             <method name="SetWake"><arg name="device_id" type="s" direction="in"/><arg name="on" type="b" direction="in"/></method>

@@ -32,7 +32,7 @@
 #include "update.h"
 
 static const char *TAG = "niro";
-#define FIRMWARE "0.4.0"
+#define FIRMWARE "0.5.0"
 
 static QueueHandle_t buttons;
 static bool wake_on;          // the daemon wants the microphone sent, to wait for "Momo Niro" (its `config` says so)
@@ -120,7 +120,7 @@ static int face_in(const char *json) {
     return found;
 }
 
-/** The volume and the screen's brightness the user set in the panel. */
+/** What the user set on the device's page in Island. */
 static void config_in(const char *json) {
     cJSON *msg = cJSON_Parse(json);
     const cJSON *volume = msg ? cJSON_GetObjectItem(msg, "volume") : NULL;
@@ -130,6 +130,15 @@ static void config_in(const char *json) {
     // A daemon from before the keyword says nothing of it: the microphone is then only for the button.
     const cJSON *wake = msg ? cJSON_GetObjectItem(msg, "wake") : NULL;
     wake_on = cJSON_IsTrue(wake);
+    // Nor of these, one from before 0.5.0: they stay as they are.
+    const cJSON *after = cJSON_GetObjectItem(msg, "dim_after_s"), *to = cJSON_GetObjectItem(msg, "dim_to"), *page = cJSON_GetObjectItem(msg, "page_s");
+    if (cJSON_IsNumber(after) && cJSON_IsNumber(to) && cJSON_IsNumber(page)) ui_idle(after->valueint, to->valueint, page->valueint);
+    const cJSON *turn = cJSON_GetObjectItem(msg, "turn");
+    if (cJSON_IsNumber(turn) && turn->valueint >= 0 && turn->valueint < 4 && turn->valueint != store_get_turn()) {
+        store_set_turn(turn->valueint);
+        ui_turn(turn->valueint);
+    }
+    ESP_LOGI(TAG, "settings: %s", json);
     cJSON_Delete(msg);
 }
 
@@ -451,7 +460,7 @@ static void serve(const uint8_t daemon_id[16], const uint8_t key[32]) {
 void app_main(void) {
     store_init();
     battery_init();
-    gfx_init();
+    gfx_init(store_get_turn());
     uint8_t mac[6];
     esp_read_mac(mac, ESP_MAC_WIFI_STA);
     snprintf(device_id, sizeof device_id, "%02x:%02x:%02x:%02x:%02x:%02x", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);

@@ -489,7 +489,7 @@ mod tests {
             .unwrap();
         device.send(&FromDevice::Ping).await.unwrap();
         // What its pages show comes as soon as it is connected, and again every few seconds between the rest.
-        assert_eq!(device.receive().await.unwrap(), ToDevice::Config { volume: 70, brightness: 100, language: String::new(), wake: true });
+        assert_eq!(device.receive().await.unwrap(), ToDevice::Config { volume: 70, brightness: 100, language: String::new(), wake: true, screen: Default::default() });
         let (mut info, mut pong) = (false, false);
         while !(info && pong) {
             match device.receive().await.unwrap() {
@@ -652,7 +652,7 @@ mod tests {
             }
         }
         assert_eq!(next_line(&mut lines).await, "CONNECTED");
-        assert_eq!(next_line(&mut lines).await, "MSG {\"t\":\"config\",\"volume\":70,\"brightness\":100,\"language\":\"\",\"wake\":true}");
+        assert_eq!(next_line(&mut lines).await, "MSG {\"t\":\"config\",\"volume\":70,\"brightness\":100,\"language\":\"\",\"wake\":true,\"turn\":3,\"dim_after_s\":120,\"dim_to\":40,\"page_s\":30}");
         assert_eq!(next_line(&mut lines).await, "MSG {\"t\":\"pong\"}");
         let listed = loop {
             let listed = iface.get().await.devices_json();
