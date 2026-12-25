@@ -81,7 +81,7 @@ certificate a LAN device could check.
    direction (`niro-device v1 d2s` and `s2d`) and one for the MAC (`mac`).
 4. Device sends `auth` `{mac = HMAC-SHA256(mac_key, "device" | nonce_daemon)}`; the daemon checks it in
    constant time and answers `ready` `{mac = HMAC-SHA256(mac_key, "daemon" | nonce_device)}`.
-5. From here every frame is ChaCha20-Poly1305 over `[type][data]` (`0` JSON control message, `1` Opus audio),
+5. From here every frame is ChaCha20-Poly1305 over `[type][data]` (`0` JSON control message, `1` audio, `2` firmware),
    with a 64-bit counter as the nonce, one counter per direction. A frame that is changed, repeated,
    dropped or reordered fails to open and the connection ends.
 
@@ -101,8 +101,9 @@ JSON text frames for control; binary frames for audio. `t` is the type.
 | `listen.stop` | | The user let go (or 15 s passed). The daemon turns the audio into words (whisper), asks the assistant and sends `face`, `stt` and `answer`. A tap under a third of a second is answered "I did not catch that". One question at a time per connection; the longest is 30 s. |
 | *(binary)* | PCM (or Opus) frame, 20 ms | Audio, only between `listen.start` and `listen.stop`. |
 | `button` | `id`, `action: press\|long` | BOOT (1) and DOWN (2) with nothing on the screen (UP, 0, is for talking). The daemon raises `Devices1.Button`; the island plays or skips the music, or starts the focus timer. |
-| `status` | `battery`, `charging`, `temp_c`, `rssi`, `fw` | Every 30 s and when something changes. `battery` is 0 to 100, or 255 when the device does not read it. |
+| `status` | `battery`, `charging`, `temp_c`, `rssi`, `fw` | Every 30 s and when something changes. `battery` is 0 to 100, or 255 when none is fitted (the firmware's default). `temp_c` is the chip's own temperature. |
 | `ack` | `id` | A notification was shown or dismissed. |
+| `update` | `state`, `percent`, `error` | How an update goes: `ready` (send it), `writing` every 5 %, `done` (it restarts now), `failed` with the `error`. |
 | `ping` | | Keep-alive, every 15 s. |
 
 ### Daemon to device
@@ -113,9 +114,11 @@ JSON text frames for control; binary frames for audio. `t` is the type.
 | `answer` | `id`, `text`, `done`, `audio` | The AI's reply. Today one message with `done: true`, cut to 400 characters and 800 escaped bytes (the device's receive buffer is 1024 bytes: a larger frame ends the connection); a cut answer ends in an ellipsis. |
 | *(binary)* | ADPCM frame, 20 ms, 16 kHz | Spoken reply (espeak-ng on the PC, in the device's language), after an `answer` with `audio: true`; the device plays each frame as it arrives, which also paces the daemon. |
 | `audio.end` | | The speech is over. |
-| `notify` | `id`, `kind`, `title`, `body`, `urgency`, `expire_ms` | An alert. `kind`: `agent`, `reminder`, `meeting`, `battery`, `system`. |
+| `update` | `size` | New firmware waits, `size` bytes. After the device's `ready` it follows in binary frames of type `2`, 1024 bytes each. |
+| `notify` | `id`, `kind`, `title`, `body`, `urgent`, `expire_ms`, `from`, `ago` | An alert. `kind`: `agent`, `reminder`, `meeting`, `battery`, `system`. For an AI `title` is its session's name, `body` what it said or asks, `from` (left out when empty) the AI and its project, and `id` is the same for one session, whatever it reports. With `ago` (seconds) it was told before, or came while the user is not to be disturbed: the device only puts it on its page of AI sessions. The whole message fits in 1024 bytes. |
 | `face` | `name` | The mood of the mascot, a slime (see `firmware/niro-device/MASCOT.md`): `idle`, `listening`, `thinking`, `speaking`, `happy`, `alert`, `sleepy`, `sad`, `curious`, `love`. The device also has moods of its own for what it is doing (waking, searching for Wi-Fi). |
 | `config` | `volume`, `brightness`, `language`, `wake` | Set by the user in the panel (`Devices1.SetConfig`), kept by the daemon and sent when the device connects and when they change. The device applies the volume (0 is mute) and the backlight. |
+| `info` | `now`, `next`, `ai`, `music`, `timer` | What the device's own pages show, every 5 s (`device/info.rs`). `now` is the PC's local time in seconds since 1970 as if it were UTC; `next` up to three of `title`, `when` (Island's own events and reminders, in words); `ai` up to three of `name`, `percent`, `resets`; `music` (`title`, `artist`, `playing`, `position`, `length`) and `timer` (`label`, `running`, `left`) only when there is one. Times are in seconds from the moment it is sent. Texts are cut to 48 bytes, and rows are left out until the message fits in 1024. |
 | `pong` | | |
 | `bye` | `reason` | The daemon is closing (`forgotten`, `shutdown`). |
 
@@ -124,6 +127,16 @@ does not allow the device: a device that typed the wrong code is not told anythi
 be told apart.
 
 Notifications come from what the daemon already has, sent to every connected device by `device/feed.rs`: an AI that needs the user or has finished (the agent hooks, `agent`), the PC's battery low or full (`battery`), and, from the island, reminders and meetings that fall due (`reminder`, `meeting`, through `Devices1.Notify`). Which kinds reach a device is its own setting (`Devices1.SetKind`, the chips under each device on the island's Niro Device page; all on until turned off).
+
+An AI's hook does not say what its session is called, so the daemon looks it up when one reports (`agents/session.rs`): Claude Code's transcript, Codex's `session_index.jsonl` (also in the homes Orca gives its accounts), `opencode export`. Without a name the project's stands there. OpenCode is called DeepSeek when that is the model behind it. The last three sessions are kept in memory and sent again, with `ago`, to a device that connects.
+
+## Updating the firmware
+
+An image named `device-firmware.bin` beside `devices.json` (`~/.local/share/island/`) is offered to the next device that sends its
+`status`. The device writes it to the app slot that is not running, checks it, and restarts into it; the daemon deletes the file.
+An image that is not the Niro Device's, or that the device refuses, is renamed to `device-firmware.failed`. A connection that ends
+in the middle changes nothing: the device runs what it ran, and is offered the image again. New firmware that crashes, or does not
+reach the daemon within three minutes, gives way to the one before it.
 
 ## Failure behaviour
 

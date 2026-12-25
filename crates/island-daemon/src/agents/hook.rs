@@ -384,7 +384,7 @@ fn from_codex(payload: &Value) -> Option<Event> {
 }
 
 /// What was said: the `say` of an answer written as the schema's JSON, else its first line.
-fn said(text: &str) -> String {
+pub(super) fn said(text: &str) -> String {
     let trimmed = text.trim();
     if let Some(say) = spoken(trimmed) {
         return first_line(&say).to_owned();

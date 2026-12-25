@@ -1,7 +1,7 @@
-// Niro, a little slime: a soft blue jelly that sits on the ground, with two shiny eyes and a small mouth. An expression is a
+// Niro, a drop of frosted glass that sits on the ground, with two shiny eyes and a small mouth. An expression is a
 // pose, a few numbers; the body is a spring, so it squashes, stretches and wobbles, and the face eases toward each pose, blinks,
 // looks about and now and then does something of its own (a hop, a sway, a yawn, a wink, a bubble), so it is never still and
-// never the same. Pure arithmetic and drawing: it runs on the PC too (test/host/face_preview.c).
+// never the same. Pure arithmetic and drawing: it runs on the PC too (test/host/screen_preview.c).
 #pragma once
 #include <stdint.h>
 
@@ -32,7 +32,7 @@ void face_poke(void);
 float face_act(int act);
 /** Moves the animation on by `dt_ms`. */
 void face_step(int dt_ms);
-/** Draws the face into a 240 x 240 RGB565 buffer (the pixels in native order). */
+/** Draws the face over what is in a 240 x 240 RGB565 buffer (the pixels in native order), where draw_view puts it. */
 void face_draw(uint16_t *px);
 
 const char *face_name(face_mood_t mood);

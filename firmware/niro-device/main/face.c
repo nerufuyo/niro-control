@@ -5,20 +5,11 @@
 
 #include "draw.h"
 
-// ---- Palette: one slime, one accent. ---------------------------------------------------------------------------------
-static const rgb_t BODY_LIGHT = {150, 222, 255};
-static const rgb_t BODY_DEEP = {52, 146, 240};
-static const rgb_t BODY_RIM = {22, 98, 206};
-static const rgb_t INK = {14, 24, 44};          // eyes, brows
-static const rgb_t MOUTH = {20, 44, 104};
-static const rgb_t TONGUE = {255, 120, 150};
+// ---- Palette: clear glass, ink, and one accent, as in the island (shell/island/src/slimeDraw.ts). ------------------------
+static const rgb_t INK = {21, 22, 27};
 static const rgb_t WHITE = {255, 255, 255};
-static const rgb_t ICE = {170, 215, 255};
-static const rgb_t PINK = {255, 105, 150};
-static const rgb_t RED = {255, 69, 58};
-static const rgb_t AMBER = {255, 159, 10};
-static const rgb_t VIOLET = {160, 135, 255};
-static const rgb_t SHADOW = {8, 40, 96};
+static const rgb_t EMBER = {232, 71, 43};
+static const rgb_t SHADOW = {40, 12, 8};
 
 #define GROUND 208.f
 #define BODY_RX 82.f
@@ -248,7 +239,7 @@ void face_step(int dt_ms) {
             F.act_t += dt;
             if (F.act_t >= F.act_len) { F.act = 0; F.bubble = 0; }
         }
-        if (F.idle_age > 90.f) face_set(FACE_SLEEPY);
+        if (F.idle_age > 600.f) face_set(FACE_SLEEPY);
     } else {
         F.act = 0; F.bubble = 0;
     }
@@ -264,12 +255,8 @@ void face_step(int dt_ms) {
 }
 
 // ---- Drawing ----------------------------------------------------------------------------------------------------------
-static rgb_t mixc(rgb_t a, rgb_t b, float t) {
-    t = clampf(t, 0.f, 1.f);
-    return (rgb_t){(uint8_t)(a.r + (b.r - a.r) * t), (uint8_t)(a.g + (b.g - a.g) * t), (uint8_t)(a.b + (b.b - a.b) * t)};
-}
-
 static void heart(uint16_t *px, float cx, float cy, float s, rgb_t c, float a) {
+    draw_circle(px, cx, cy + s * .25f, s * .5f, c, a);
     draw_circle(px, cx - s * .5f, cy - s * .25f, s * .56f, c, a);
     draw_circle(px, cx + s * .5f, cy - s * .25f, s * .56f, c, a);
     draw_line(px, cx - s * .9f, cy + s * .05f, cx, cy + s * 1.1f, s * .42f, c, a);
@@ -299,15 +286,16 @@ static void zee(uint16_t *px, float x, float y, float s, rgb_t c, float a) {
 static void waves(uint16_t *px, float x, float y, int side, float t) {
     for (int i = 0; i < 3; i++) {
         float r = 11.f + i * 10.f, a = clampf(.15f + .85f * (.5f + .5f * sinf(t * 6.f - i * 1.1f)), .12f, 1.f);
+        // Lighter ink, not thinner: thin strokes would show where they overlap.
+        rgb_t c = {(uint8_t)(218 - 197 * a), (uint8_t)(219 - 197 * a), (uint8_t)(217 - 190 * a)};
         for (int k = -3; k < 3; k++) {
             float a0 = k * .2f, a1 = (k + 1) * .2f;
-            draw_line(px, x + side * r * cosf(a0), y + r * sinf(a0), x + side * r * cosf(a1), y + r * sinf(a1), 3.2f, ICE, a);
+            draw_line(px, x + side * r * cosf(a0), y + r * sinf(a0), x + side * r * cosf(a1), y + r * sinf(a1), 3.2f, c, 1.f);
         }
     }
 }
 
 void face_draw(uint16_t *px) {
-    draw_clear(px, (rgb_t){0, 0, 0});
     const pose_t *p = &F.pose;
 
     // Idle acts bend the pose a little on top of it.
@@ -326,33 +314,16 @@ void face_draw(uint16_t *px) {
     float rx = BODY_RX * (1.f + sq), ry = BODY_RY / (1.f + sq * .85f);
     float ground = GROUND - F.hy;
     float cx = 120.f + F.shiver;
-    float cy = ground - ry, top = cy - ry;
+    float cy = ground - ry;
     float scale_x = rx / BODY_RX;
-
-    // An alert glows red around the slime, pulsing.
-    if (p->warm > .05f) {
-        float pulse = .5f + .5f * sinf(F.t * 7.f);
-        draw_ellipse(px, 120.f, GROUND - 70.f, 118.f, 96.f, RED, .07f * p->warm * (.5f + pulse));
-        draw_ellipse(px, 120.f, GROUND - 70.f, 96.f, 78.f, RED, .07f * p->warm * (.5f + pulse));
-    }
 
     // A shadow that shrinks as the slime leaves the ground.
     float lift = clampf(F.hy / 70.f, 0.f, 1.f);
-    draw_ellipse(px, 120, GROUND + 3, (BODY_RX + 8) * (1.f - .35f * lift), 9.f * (1.f - .4f * lift), SHADOW, .55f * (1.f - .5f * lift));
+    draw_ellipse(px, 120, GROUND + 3, (BODY_RX + 8) * (1.f - .35f * lift), 9.f * (1.f - .4f * lift), SHADOW, .22f * (1.f - .5f * lift));
 
     float dim = p->dim, warm = p->warm;
-    slime_t body = {.cx = cx, .ground = ground, .rx = rx, .ry = ry, .tip = p->tip, .tip_dx = p->tip_dx, .shear = F.shear,
-                    .light = mixc(mixc(BODY_LIGHT, (rgb_t){255, 190, 170}, warm * .3f), (rgb_t){60, 90, 130}, dim),
-                    .deep = mixc(mixc(BODY_DEEP, (rgb_t){255, 110, 110}, warm * .35f), (rgb_t){40, 70, 120}, dim),
-                    .outline = mixc(mixc(BODY_RIM, RED, warm), (rgb_t){30, 55, 105}, dim)};
-    draw_slime(px, &body);
-
-    // Shine: a soft highlight and two small bubbles inside.
-    float lean_top = F.shear * .6f;
-    draw_ellipse(px, cx - rx * .46f + lean_top, top + ry * .5f, rx * .2f, ry * .12f, WHITE, .55f * (1.f - dim));
-    draw_ellipse(px, cx - rx * .6f + lean_top * .8f, top + ry * .78f, rx * .045f, ry * .045f, WHITE, .5f * (1.f - dim));
-    draw_circle(px, cx + rx * .52f, cy + ry * .5f, 4.f, WHITE, .22f * (1.f - dim));
-    draw_circle(px, cx + rx * .62f, cy + ry * .28f, 2.5f, WHITE, .2f * (1.f - dim));
+    glass_t body = {.cx = cx, .ground = ground, .rx = rx, .height = 2.f * ry + 8.f + 12.f * p->tip, .lean = F.shear + p->tip_dx, .warm = warm, .dim = dim};
+    draw_glass(px, &body);
 
     // The face sits on the body and moves with it: its spacing follows the width, its height the squash.
     float face_cy = cy + p->eye_dy * (ry / BODY_RY) + F.shear * .25f;
@@ -365,7 +336,7 @@ void face_draw(uint16_t *px) {
         float lid = side < 0 ? lid_l : lid_r;
         float sh = fmaxf(shut, 0.f);
         if (F.mood == FACE_LOVE) {
-            heart(px, ex, ey - 4, 11.f + 1.5f * sinf(F.t * 5.f), PINK, 1.f);
+            heart(px, ex, ey - 4, 11.f + 1.5f * sinf(F.t * 5.f), EMBER, 1.f);
         } else if (arch > .5f && sh < .5f) {
             // A smiling eye: an arch.
             draw_arc_stroke(px, ex - erx * 1.05f, ex + erx * 1.05f, ey + ery * .45f, -erx * .95f, 5.2f, INK, 1.f);
@@ -389,7 +360,7 @@ void face_draw(uint16_t *px) {
         }
         if (br > .1f && F.mood != FACE_LOVE) draw_line(px, ex - erx * 1.1f, ey - ery * 1.45f - 3.f * br, ex + erx * 1.1f, ey - ery * 1.45f - 7.f * br, 4.2f, INK, 1.f);
         // Blush.
-        if (p->blush > .02f) draw_ellipse(px, ex + side * 15.f, ey + ery + 9.f, 10.5f, 6.2f, PINK, .5f * p->blush);
+        if (p->blush > .02f) draw_ellipse(px, ex + side * 15.f, ey + ery + 9.f, 10.5f, 6.2f, EMBER, .5f * p->blush);
     }
 
     // The mouth.
@@ -398,22 +369,22 @@ void face_draw(uint16_t *px) {
     if (open > .08f && F.mood != FACE_LOVE) {
         float h = 3.5f + open * 15.f, w = mw * (.6f + .4f * (1.f - open * .4f));
         if (F.mood == FACE_LISTENING) w = 6.f + open * 3.f;
-        draw_ellipse(px, mx, my + h * .35f, w, h, MOUTH, 1.f);
-        if (h > 8.f) draw_ellipse(px, mx, my + h * .75f, w * .6f, h * .35f, TONGUE, .9f);
+        draw_ellipse(px, mx, my + h * .35f, w, h, INK, 1.f);
+        if (h > 8.f) draw_ellipse(px, mx, my + h * .75f, w * .6f, h * .35f, EMBER, .9f);
     } else {
-        draw_arc_stroke(px, mx - mw, mx + mw, my, curve * mw * .7f, 3.6f, MOUTH, 1.f);
+        draw_arc_stroke(px, mx - mw, mx + mw, my, curve * mw * .7f, 3.6f, INK, 1.f);
     }
     // A bubble at the mouth.
     if (F.bubble > .02f) {
         float r = 3.f + F.bubble * 19.f;
-        draw_circle(px, mx + 14.f + r * .5f, my - 2.f, r, ICE, .5f);
+        draw_circle(px, mx + 14.f + r * .5f, my - 2.f, r, WHITE, .5f);
         draw_ellipse(px, mx + 14.f + r * .5f - r * .35f, my - 2.f - r * .35f, r * .22f, r * .14f, WHITE, .75f);
     }
 
     // What the mood adds, above and around the slime.
     switch (F.mood) {
     case FACE_THINKING:
-        for (int i = 0; i < 3; i++) draw_circle(px, 176 + i * 15, 40 - fmaxf(0.f, sinf(F.t * 5.f - i * .9f)) * 7.f, 4.5f, ICE, .95f);
+        for (int i = 0; i < 3; i++) draw_circle(px, 176 + i * 15, 40 - fmaxf(0.f, sinf(F.t * 5.f - i * .9f)) * 7.f, 4.5f, INK, .95f);
         break;
     case FACE_LISTENING:
         waves(px, cx - rx - 2.f, cy - 6.f, -1, F.t);
@@ -421,45 +392,44 @@ void face_draw(uint16_t *px) {
         break;
     case FACE_ALERT: {
         float pulse = .75f + .25f * sinf(F.t * 9.f);
-        draw_round_rect(px, 120, 28, 4.8f, 12.f, 3.f, RED, pulse);
-        draw_circle(px, 120, 52, 4.8f, RED, pulse);
+        draw_round_rect(px, 120, 24, 4.8f, 12.f, 3.f, EMBER, pulse);
+        draw_circle(px, 120, 47, 4.8f, EMBER, pulse);
         break;
     }
     case FACE_CURIOUS:
-        question(px, 182, 16 + sinf(F.t * 3.f) * 2.f, .8f, ICE, .95f);
+        question(px, 182, 16 + sinf(F.t * 3.f) * 2.f, .8f, INK, .95f);
         break;
     case FACE_SLEEPY:
         for (int i = 0; i < 3; i++) {
             float ph = fmodf(F.t * .45f + i * .33f, 1.f);
-            zee(px, 168 + ph * 26, 96 - ph * 66, 4.5f + i * 1.8f, ICE, (1.f - ph) * .9f);
+            zee(px, 168 + ph * 26, 96 - ph * 66, 4.5f + i * 1.8f, INK, (1.f - ph) * .9f);
         }
         break;
     case FACE_HAPPY:
-        sparkle(px, 194, 66, 8.f + 2.f * sinf(F.t * 4.f), ICE, .9f);
-        sparkle(px, 48, 82, 5.f + 1.5f * sinf(F.t * 4.f + 1.f), ICE, .8f);
+        sparkle(px, 194, 66, 8.f + 2.f * sinf(F.t * 4.f), INK, .9f);
+        sparkle(px, 48, 82, 5.f + 1.5f * sinf(F.t * 4.f + 1.f), INK, .8f);
         break;
     case FACE_SEARCHING:
         for (int i = 0; i < 3; i++) {
             float on = fmodf(F.t * 1.3f, 3.f) > i ? 1.f : .2f, r = 9.f + i * 8.f;
-            draw_arc_stroke(px, 120 - r, 120 + r, 38 - r * .6f + 18, -r * .55f, 3.f, AMBER, on);
+            draw_arc_stroke(px, 120 - r, 120 + r, 38 - r * .6f + 18, -r * .55f, 3.f, INK, on);
         }
-        draw_circle(px, 120, 56, 3.2f, AMBER, 1.f);
+        draw_circle(px, 120, 56, 3.2f, INK, 1.f);
         break;
     case FACE_SAD:
         if (fmodf(F.t, 6.f) < 2.4f) {
             float f = fmodf(F.t, 6.f) / 2.4f;
-            draw_ellipse(px, cx - gap - 10, face_cy + ery + 4 + f * 36, 3.2f, 4.6f, ICE, 1.f - f);
+            draw_ellipse(px, cx - gap - 10, face_cy + ery + 4 + f * 36, 3.2f, 4.6f, INK, 1.f - f);
         }
         break;
     case FACE_LOVE:
         for (int i = 0; i < 3; i++) {
             float ph = fmodf(F.t * .6f + i * .33f, 1.f);
-            heart(px, 70 + i * 50, 70 - ph * 50, 5.f, PINK, 1.f - ph * .6f);
+            heart(px, 70 + i * 50, 70 - ph * 50, 5.f, EMBER, 1.f - ph * .6f);
         }
         break;
     default: break;
     }
-    (void)VIOLET;
 }
 
 const char *face_name(face_mood_t m) {

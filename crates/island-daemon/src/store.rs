@@ -37,6 +37,11 @@ impl<T: Serialize + DeserializeOwned + Default> Store<T> {
     }
 
     /// A store at any path; tests point it at a temporary folder.
+    /// Where it is kept.
+    pub(crate) fn path(&self) -> &Path {
+        &self.path
+    }
+
     pub(crate) fn at(path: PathBuf) -> Self {
         let writer = Arc::new(Writer {
             path: path.clone(),

@@ -33,6 +33,7 @@ const MAX_FRAME: usize = 1 + MAX_PLAIN + TAG;
 /// The type byte inside a sealed frame.
 const CONTROL: u8 = 0;
 const AUDIO: u8 = 1;
+const FIRMWARE: u8 = 2;
 
 /// Why a connection ended or was not accepted.
 #[derive(Debug)]
@@ -291,6 +292,10 @@ impl<W: AsyncWrite + Unpin> Writer<W> {
 
     pub async fn send_audio(&mut self, frame: &[u8]) -> Result<(), Error> {
         send_sealed(&mut self.stream, &mut self.send, AUDIO, frame).await
+    }
+
+    pub async fn send_firmware(&mut self, frame: &[u8]) -> Result<(), Error> {
+        send_sealed(&mut self.stream, &mut self.send, FIRMWARE, frame).await
     }
 }
 

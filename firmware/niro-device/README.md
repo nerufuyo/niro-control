@@ -5,22 +5,50 @@ one user's Niro by a six-digit code and shows the notifications Niro sends it. T
 [`docs/device-protocol.md`](../../docs/device-protocol.md); the board's pins, and how each was learned, are in
 [`docs/device-hardware.md`](../../docs/device-hardware.md).
 
-**This firmware has been built and tested on a PC against the daemon, and has not been run on the board.** See
-"What is not proven" before flashing it.
-
 ## What it does
 
-1. Joins the Wi-Fi network you give it over the serial console (`wifi <ssid> <password>`; also `forget`, `unpair`, `restart`).
-2. Not paired: shows "NOT PAIRED". In Niro (the Niro Device page) press **Add a device**; on the board press **BOOT**, type the
+1. Joins the Wi-Fi network you give it over the serial console (`wifi <ssid> <password>`; also `forget`, `unpair`, `restart`, `hw`, which checks every part of the board, and `heat <degrees>`, which tests its protection).
+2. Not paired: shows "Press BOOT to pair". In Niro (the Niro Device page) press **Add a device**; on the board press **BOOT**, type the
    six digits with **UP** / **DOWN** (BOOT moves to the next digit, a long BOOT gives up), and allow the device on the PC.
-3. Paired: finds the daemon on the local network (mDNS, `_niro-device._tcp`), connects, and shows `CONNECTED`. It answers the
+3. Paired: finds the daemon on the local network (mDNS, `_niro-device._tcp`), connects, and shows its pages (below). It answers the
    daemon's pings, reports its signal strength every 30 seconds, and shows a notification (any button dismisses it).
 4. If the daemon stops knowing it (it was forgotten on the PC), the screen says so and a long BOOT forgets the pairing here too.
 
-The screen shows [Niro, a little slime](MASCOT.md), whose face follows what the device is doing (waking, looking for Wi-Fi, curious when it is not
+The screen shows [Niro, a little drop of glass](MASCOT.md), whose face follows what the device is doing (waking, looking for Wi-Fi, curious when it is not
 paired, happy when it is connected, alert for an urgent notification, sad when offline, sleepy when left alone) and what the daemon sets.
 
-Not done yet: audio (the microphone and the speaker), asking questions, and the battery level (it reports 255, "unknown").
+## The screen
+
+![The screens](../../docs/images/niro-device-screens.png)
+
+One thing at a time, in Niro's look: the same margin on every side, dark words on glass, one orange. A tap on **VOL+** slides to
+the next page, like a move between virtual desktops (about 60 frames a second on the board):
+
+| Page | What it shows |
+|---|---|
+| Home | the date, the device's own temperature (orange when it runs warm), a large clock, and the one thing that matters most now: the focus timer, else what comes next, else the music |
+| AI sessions | what Claude, ChatGPT, OpenCode or DeepSeek did last: the session's name, the result or what it asks, and how long ago; **VOL−** shows an older one, of three |
+| Next up | the next three of Island's own events and reminders |
+| AI limits | the three fullest limits, when each starts over, orange from 80 % |
+| Now playing | title, artist and place in the song; **BOOT** pauses, **VOL−** goes to the next |
+| Device | Wi-Fi, power, temperature, version |
+
+Home comes back after 30 seconds. All of it comes from the paired computer (`info` in the protocol). A notification, an answer or the code
+takes the whole screen until it is dealt with. Holding **VOL+** asks a question.
+
+The screen dims after two minutes without news or a button, and the device slows down, dims and at last switches itself off when it runs
+hot: see "Heat" in [the board](../../docs/device-hardware.md).
+
+`main/screen.c` draws every one of them from a plain description and runs on the PC too, so a change is looked at and tested there first:
+
+```sh
+J=~/esp/esp-idf/components/json/cJSON
+gcc -O2 -o /tmp/screens test/host/screen_preview.c main/screen.c main/face.c main/draw.c $J/cJSON.c -Imain -I$J -lm
+mkdir -p /tmp/frames && /tmp/screens sheet /tmp/frames && test/host/screen_sheet.py /tmp/frames /tmp/screens.png 6   # needs Pillow
+/tmp/screens test       # every screen and mood, with the longest and the oddest texts: nothing cut off, nothing outside
+```
+
+`main/ui.c` holds the description on the board and draws it. The letters are Niro's own Inter, made by `tools/make_font.py`.
 
 ## Build
 
@@ -35,7 +63,22 @@ idf.py set-target esp32s3 && idf.py build
 The display's orientation and colours are not known for this board; `idf.py menuconfig` → *Niro Device* sets them (the colours
 inverted, the axes mirrored or swapped, an offset).
 
-## Flashing
+## Updating over Wi-Fi
+
+A paired board that is connected takes new firmware from the computer, without a cable or a button (since firmware 0.2.0, with a
+daemon that knows it):
+
+```sh
+cp build/niro-device.bin ~/.local/share/island/device-firmware.tmp
+mv ~/.local/share/island/device-firmware.tmp ~/.local/share/island/device-firmware.bin   # taken within 30 seconds
+journalctl --user -f | grep firmware
+```
+
+If the new firmware crashes or cannot reach the computer within three minutes, the board goes back to the one before it. How it
+works: "Updating the firmware" in `docs/device-protocol.md`. The cable is needed for the first install, for a change of
+`partitions.csv` or the bootloader, and when both slots are broken.
+
+## Flashing with the cable
 
 **Writing the firmware replaces the one the board came with, which cannot be put back:** only the first 4 MB of its flash was
 backed up (`~/niro-device-backups/`), not all of its 5 MB app.
@@ -59,18 +102,13 @@ NIRO_DEVICE_SIM=/tmp/niro-host/device_sim \
 
 ## Using it
 
-Pair it (BOOT, then type the six digits). Then **hold the UP button** (the volume-up one, GPIO 10) and speak; let go to send. The
-slime listens, thinks, and the answer appears on the screen: DOWN turns the pages, BOOT closes it. The PC does the hearing (whisper, set up
+Pair it (BOOT, then type the six digits). Then **hold VOL+** (GPIO 10) and speak; let go to send. The
+mascot listens, thinks, and the answer appears on the screen: VOL− turns its pages, BOOT closes it. The PC does the hearing (whisper, set up
 in the island's assistant) and the answering (the AI chosen in Settings): an unset-up assistant is said so on the screen. Notifications
-(an AI that needs you or is done, a reminder, a meeting, the PC's battery) come the same way, with the slime's mood to match.
+(an AI that needs you or is done, a reminder, a meeting, the PC's battery) come the same way, with the mascot's mood to match.
 
 ## What is not proven
 
-- **Nothing here has run on the board** (the battery reading, the charger pin, the microphone, the answer screen and the talk button included: see `docs/device-hardware.md` for what is a guess). The code compiles for the ESP32-S3 (about 930 KB of the 3 MB the app may use), and the parts that
-  do not touch the hardware (`srp_device.c`, `link.c`, `pair.c`) run on the PC against the daemon. The display, the buttons, Wi-Fi, mDNS on the
-  board's own stack and the console have only been compiled.
-- The display's pins MOSI 41, SCLK 42 and CS 21 come from reading the old firmware's code, not its log (DC 40 and RST 45 were confirmed by
-  the log). A wrong one shows a black screen.
-- The mascot has been looked at on the PC, not on the screen, and how fast it runs on the board is not known (see [MASCOT.md](MASCOT.md)).
-- The fonts, colours and layout have not been seen on the screen.
+- **The speaker**: it was unplugged when the board was tested; plug it in and run `hw`, which plays a tone and listens for it.
+- **A battery**: the board on hand has none, so the pins that read one are a guess (`docs/device-hardware.md`), and it is off by default.
 - `esp_srp`'s own salt handling has a flaw (one salt in 256 is read one byte too long); `srp_device.c` makes the salt itself to avoid it.

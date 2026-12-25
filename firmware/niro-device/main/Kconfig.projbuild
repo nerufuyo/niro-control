@@ -20,6 +20,12 @@ menu "Niro Device"
     config NIRO_LCD_GAP_Y
         int "Display row offset"
         default 0
+    config NIRO_BATTERY
+        bool "A battery is fitted"
+        default n
+        help
+            Off, the device shows and reports no battery: it runs from USB. The board cannot tell by itself, because without
+            a cell its charger holds the battery pin near 4 V, which reads as a battery that is nearly full.
     config NIRO_BATTERY_DIVIDER_X10
         int "Battery divider ratio, times ten (20 is a divider of 2)"
         default 20

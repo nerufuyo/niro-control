@@ -21,9 +21,10 @@ static inline uint8_t battery_percent_from_mv(int mv) {
 
 /** Sets up the ADC and the charge pin. Safe to call once; reading fails quietly if it did not work. */
 void battery_init(void);
-/** The cell's charge, 0 to 100, or 255 when it cannot be read. Averages a few samples. */
+/** The cell's charge, 0 to 100, or 255 when it cannot be read or none is fitted (CONFIG_NIRO_BATTERY). */
 uint8_t battery_percent(void);
-/** The cell's voltage in millivolts, or -1 when it cannot be read (for the log: the divider is a guess to check). */
+/** What the pin says in millivolts, or -1 when it cannot be read. Without a cell it is the charger's own voltage, which wanders between about
+ * 3.9 and 4.2 V and looks like a cell that is nearly full. */
 int battery_mv(void);
-/** Whether the charger says it is charging. */
+/** Whether the charger says it is charging; never without a cell. */
 bool battery_charging(void);

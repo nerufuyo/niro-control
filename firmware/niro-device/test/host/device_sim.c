@@ -1,7 +1,8 @@
 // The firmware's own link.c and pair.c, built for the PC and driven from the command line, so the daemon's test can
 // pair and connect with them over a real socket.
 //   device_sim pair  HOST PORT CODE DEVICE_ID NAME   -> "OK <daemon id hex> <device key hex>" or "FAIL <n>"
-//   device_sim hello HOST PORT KEY_HEX DEVICE_ID     -> "CONNECTED", then "MSG <json>" for each message until the end
+//   device_sim hello HOST PORT KEY_HEX DEVICE_ID     -> "CONNECTED", then "MSG <json>" for each message until the end; an
+//                                                       update is taken by update.c: "UPDATE <result> <bytes> <sum>"
 #include <arpa/inet.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,8 +11,10 @@
 
 #include "esp_random.h"
 #include "adpcm.h"
+#include "esp_ota_ops.h"
 #include "link.h"
 #include "pair.h"
+#include "update.h"
 
 static unsigned long long rng = 88172645463325252ULL;
 static unsigned long long next(void) { rng ^= rng << 13; rng ^= rng >> 7; rng ^= rng << 17; return rng; }
@@ -23,6 +26,26 @@ void esp_fill_random(void *buf, size_t len) {
     for (size_t i = 0; i < len; i++) p[i] = (unsigned char)(next() >> 24);
 }
 uint32_t esp_random(void) { uint32_t v; esp_fill_random(&v, sizeof v); return v; }
+
+// The other slot of the flash. An image that ends in 0xEE is taken for a damaged one, as the real esp_ota_end would find.
+static const esp_partition_t slot = {0x300000};
+static size_t written;
+static uint32_t sum;
+static uint8_t last;
+static int bootable;
+const esp_partition_t *esp_ota_get_next_update_partition(const esp_partition_t *from) { (void)from; return &slot; }
+esp_err_t esp_ota_begin(const esp_partition_t *p, size_t size, esp_ota_handle_t *out) { (void)p; (void)size; *out = 1; return ESP_OK; }
+esp_err_t esp_ota_write(esp_ota_handle_t h, const void *data, size_t size) {
+    (void)h;
+    for (size_t i = 0; i < size; i++) sum = sum * 31 + (last = ((const uint8_t *)data)[i]);
+    written += size;
+    return ESP_OK;
+}
+esp_err_t esp_ota_end(esp_ota_handle_t h) { (void)h; return last == 0xEE ? ESP_FAIL : ESP_OK; }
+esp_err_t esp_ota_abort(esp_ota_handle_t h) { (void)h; return ESP_OK; }
+esp_err_t esp_ota_set_boot_partition(const esp_partition_t *p) { (void)p; bootable = 1; return ESP_OK; }
+const char *esp_err_to_name(esp_err_t err) { return err == ESP_ERR_INVALID_SIZE ? "ESP_ERR_INVALID_SIZE" : "ESP_FAIL"; }
+static void shown(int percent) { (void)percent; }
 
 static int dial(const char *host, int port) {
     int fd = socket(AF_INET, SOCK_STREAM, 0);
@@ -67,6 +90,13 @@ int main(int argc, char **argv) {
         int got = link_recv(&link, text, sizeof text, &len, 8000);
         if (got < 0) { printf("END\n"); return 0; }
         if (got == 2) { int16_t pcm[480]; printf("AUDIO %d\n", adpcm_decode((const uint8_t *)text, len, pcm, 480)); fflush(stdout); }
+        if (got == 1 && strstr(text, "\"t\":\"update\"")) {
+            int result = update_receive(&link, text, shown);
+            printf("UPDATE %d %zu %u %s\n", result, written, sum, bootable ? "starts" : "stays");
+            fflush(stdout);
+            if (result) return 0;
+            continue;
+        }
         if (got == 1 && len) { printf("MSG %s\n", text); fflush(stdout); }
         if (got == 0) { printf("IDLE\n"); return 0; }
     }

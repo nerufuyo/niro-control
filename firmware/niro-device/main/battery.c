@@ -53,6 +53,8 @@ int battery_mv(void) {
     return pin_mv * CONFIG_NIRO_BATTERY_DIVIDER_X10 / 10;
 }
 
+// Without a cell the charger keeps its output near 4 V, which reads as a full battery: only the build can say whether one is there.
+#ifdef CONFIG_NIRO_BATTERY
 uint8_t battery_percent(void) {
     int mv = battery_mv();
     return mv < 0 ? 255 : battery_percent_from_mv(mv);
@@ -63,3 +65,7 @@ bool battery_charging(void) {
     int level = gpio_get_level(PIN_CHARGING);
     return CONFIG_NIRO_CHARGING_ACTIVE_LOW ? level == 0 : level == 1;
 }
+#else
+uint8_t battery_percent(void) { return 255; }
+bool battery_charging(void) { return false; }
+#endif

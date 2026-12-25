@@ -6,6 +6,7 @@
 #include "argtable3/argtable3.h"
 #include "esp_console.h"
 #include "esp_system.h"
+#include "hw.h"
 #include "net.h"
 #include "store.h"
 
@@ -55,10 +56,21 @@ static int cmd_restart(int argc, char **argv) {
     return 0;
 }
 
+static int cmd_hw(int argc, char **argv) {
+    hw_check();
+    return 0;
+}
+
+static int cmd_heat(int argc, char **argv) {
+    hw_pretend_c(argc > 1 ? strtof(argv[1], NULL) : 0.f);
+    return 0;
+}
+
 void console_start(void) {
     esp_console_repl_t *repl = NULL;
     esp_console_repl_config_t repl_config = ESP_CONSOLE_REPL_CONFIG_DEFAULT();
     repl_config.prompt = "niro> ";
+    repl_config.task_stack_size = 8192;  // `hw` reads the microphone in it
     esp_console_dev_uart_config_t uart = ESP_CONSOLE_DEV_UART_CONFIG_DEFAULT();
     ESP_ERROR_CHECK(esp_console_new_repl_uart(&uart, &repl_config, &repl));
 
@@ -72,6 +84,10 @@ void console_start(void) {
     const esp_console_cmd_t restart = {.command = "restart", .help = "Restart", .func = cmd_restart};
     const esp_console_cmd_t status = {.command = "status", .help = "Show the network and whether it is paired", .func = cmd_status};
     const esp_console_cmd_t scan = {.command = "scan", .help = "List the Wi-Fi networks in range", .func = cmd_scan};
+    const esp_console_cmd_t hw = {.command = "hw", .help = "Check every part of the board; plays a tone", .func = cmd_hw};
+    ESP_ERROR_CHECK(esp_console_cmd_register(&hw));
+    const esp_console_cmd_t heat = {.command = "heat", .help = "Pretend the chip is this warm, to test its protection; alone: the real one again", .func = cmd_heat};
+    ESP_ERROR_CHECK(esp_console_cmd_register(&heat));
     ESP_ERROR_CHECK(esp_console_cmd_register(&scan));
     ESP_ERROR_CHECK(esp_console_cmd_register(&status));
     ESP_ERROR_CHECK(esp_console_cmd_register(&wifi));

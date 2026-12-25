@@ -1,12 +1,40 @@
-// The static screens: what the face cannot say. Each takes the screen from the face and draws a whole frame.
+// The screen on the board: keeps what is to be shown (screen.h) and the task that draws it. All calls may come from any task.
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
 
-/** Entering the code: six digits and which one the cursor is on. */
-void ui_code_entry(const uint8_t digits[6], int cursor, const char *hint);
-/** A notification; `urgent` is drawn in red. */
-void ui_notification(const char *title, const char *body, bool urgent);
+#include "face.h"
+#include "screen.h"
 
-/** The assistant's answer, `page` of it (0 first); returns how many pages it has. Pages turn with DOWN. */
-int ui_answer(const char *text, int page);
+void ui_start(const char *name, const char *firmware);
+/** The mascot in a mood with a few words under it (NULL for none). Calm and without words, it gives way to the pages once the computer has
+ * said what to put on them. */
+void ui_mood(face_mood_t mood, const char *caption);
+/** An update that arrives, 0 to 100. */
+void ui_update(int percent);
+/** Something happened: a sleepy mascot wakes, and the screen is bright again. */
+void ui_poke(void);
+/** Entering the code: six digits and which one the cursor is on. */
+void ui_code_entry(const uint8_t digits[6], int cursor);
+void ui_notification(const told_t *note);
+/** What an AI's session reports, for the page of them: in place of what the same one said before. */
+void ui_told(const told_t *report);
+/** The session before the one shown; false when that page is not on or has no other. */
+bool ui_older(void);
+/** The assistant's answer, its first page; returns how many it has. */
+int ui_answer(const char *text);
+void ui_answer_page(int page);
+/** What the computer sends for the pages (an `info` message). */
+void ui_info(const char *json);
+/** The next page, when the pages are shown; home comes back by itself after a while. */
+void ui_next_page(void);
+/** How the device is doing. `battery` is 255 with none fitted. */
+void ui_status(int rssi, uint8_t battery, bool charging, bool wake);
+/** How bright the user wants the screen, 0 to 100. It dims by itself when nothing happens, and when the chip runs warm. */
+void ui_brightness(int percent);
+/** How warm the chip runs, and what is done about it (heat.h). */
+heat_t ui_heat(void);
+/** How loud the microphone hears the room, 0..1. */
+void ui_level(float level);
+/** How long the last frames took to draw, in milliseconds, and how many there were in the last second. */
+void ui_speed(int *draw_ms, int *fps);

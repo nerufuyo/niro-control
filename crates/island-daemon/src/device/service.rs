@@ -6,6 +6,7 @@
 //! program on the bus could read; the properties hold what is safe to show, and never a key.
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -45,6 +46,9 @@ struct Live {
     outbox: mpsc::UnboundedSender<ToDevice>,
 }
 
+/// How many of the AIs' reports a device's AI page holds (`told` in the firmware's `screen.h`).
+const TOLD: usize = 3;
+
 /// The paired devices and the pairing in progress.
 pub struct DeviceService {
     pub(super) devices: PairedDevices,
@@ -62,6 +66,10 @@ pub struct DeviceService {
     pub(super) hub: Arc<Notify>,
     /// Do Not Disturb is on: the slime sleeps, and only what is urgent is shown (see `set_quiet`).
     quiet: bool,
+    /// The AIs' last reports, one for each session, oldest first, with when they came: for a device that connects later.
+    told: Vec<(Instant, ToDevice)>,
+    /// Where new firmware is put for the devices (see `update.rs`).
+    pub(super) firmware: PathBuf,
 }
 
 impl DeviceService {
@@ -73,6 +81,7 @@ impl DeviceService {
     pub(super) fn with_store(mut store: Store<PairedDevices>) -> Self {
         let devices = store.load();
         Self {
+            firmware: store.path().with_file_name(super::update::FILE),
             devices,
             store,
             pairing: None,
@@ -81,6 +90,7 @@ impl DeviceService {
             status: HashMap::new(),
             next_connection: 0,
             quiet: false,
+            told: Vec::new(),
             port: None,
             wake: Arc::default(),
             hub: Arc::default(),
@@ -284,7 +294,7 @@ impl DeviceService {
             _ => None,
         };
         // Quiet: what is not urgent waits for the user to be free (it is not kept).
-        if self.quiet && matches!(message, ToDevice::Notify { urgent: false, .. }) {
+        if self.quiet && matches!(message, ToDevice::Notify { urgent: false, ago: None, .. }) {
             return 0;
         }
         self.connections
@@ -293,6 +303,43 @@ impl DeviceService {
             .filter(|c| kind.as_deref().is_none_or(|kind| self.devices.wants(&c.device_id, kind)))
             .filter(|c| c.outbox.send(message.clone()).is_ok())
             .count()
+    }
+
+    /// Whether a paired device shows notifications of `kind`.
+    pub(super) fn any_wants(&self, kind: &str) -> bool {
+        self.devices.devices.iter().any(|device| self.devices.wants(&device.device_id, kind))
+    }
+
+    /// Shows an AI's report on the devices and keeps it for their AI page, in place of its session's last one.
+    pub(super) fn tell(&mut self, mut message: ToDevice) -> usize {
+        let ToDevice::Notify { id, body, urgent, ago, .. } = &mut message else { return 0 };
+        if let Some(at) = self.told.iter().position(|(_, told)| matches!(told, ToDevice::Notify { id: old, .. } if old == id)) {
+            // It finished and now only waits: what it said is still the news.
+            if let (_, ToDevice::Notify { body: said, urgent: false, .. }) = self.told.remove(at)
+                && body == super::feed::WAITING
+            {
+                *body = said;
+            }
+        }
+        if self.quiet && !*urgent {
+            *ago = Some(0);
+        }
+        self.told.push((Instant::now(), message.clone()));
+        self.told.drain(..self.told.len().saturating_sub(TOLD));
+        self.broadcast(&message)
+    }
+
+    /// The AIs' last reports for a device that connects, oldest first.
+    pub(super) fn told_to(&self, device_id: &str) -> Vec<ToDevice> {
+        let told = self.told.iter().filter(|_| self.devices.wants(device_id, "agent"));
+        told.map(|(at, message)| {
+            let mut message = message.clone();
+            if let ToDevice::Notify { ago, .. } = &mut message {
+                *ago = Some(at.elapsed().as_secs());
+            }
+            message
+        })
+        .collect()
     }
 
     /// The device's key stops working and its connections are told to end.
@@ -577,12 +624,14 @@ impl DeviceService {
         let message = ToDevice::Notify {
             id: now_ms() as u64,
             kind,
-            title: title.chars().take(80).collect(),
-            body: body.chars().take(240).collect(),
+            title: title.to_owned(),
+            body: body.to_owned(),
             urgent,
             expire_ms: 30_000,
+            from: String::new(),
+            ago: None,
         };
-        Ok(self.broadcast(&message) as u32)
+        Ok(self.broadcast(&super::feed::fit(message)) as u32)
     }
 
     /// Sets the face on every connected device (`idle`, `listening`, `thinking`, `speaking`, `happy`, `alert`, `sleepy`,
@@ -640,8 +689,6 @@ pub async fn run(iface: InterfaceRef<DeviceService>) {
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
-
     use super::*;
 
     const MAC: &str = "10:b4:1d:e9:9d:34";
@@ -668,7 +715,7 @@ mod tests {
         service.devices.add(MAC, "Desk", 1);
         let (outbox, mut received) = mpsc::unbounded_channel();
         service.connected(MAC, outbox);
-        let notice = |kind| ToDevice::Notify { id: 1, kind, title: "t".into(), body: "b".into(), urgent: false, expire_ms: 1 };
+        let notice = |kind| ToDevice::Notify { id: 1, kind, title: "t".into(), body: "b".into(), urgent: false, expire_ms: 1, from: String::new(), ago: None };
         assert_eq!(service.broadcast(&notice(Kind::Agent)), 1);
         service.devices.set_kind(MAC, "agent", false);
         assert_eq!(service.broadcast(&notice(Kind::Agent)), 0);
@@ -679,12 +726,40 @@ mod tests {
     }
 
     #[test]
+    fn an_ai_s_last_reports_wait_for_a_device_that_connects_later() {
+        let (mut service, dir) = service("told");
+        let report = |id, body: &str, urgent| ToDevice::Notify {
+            id, kind: Kind::Agent, title: format!("s{id}"), body: body.into(), urgent, expire_ms: 1, from: String::new(), ago: None,
+        };
+        service.open_pairing();
+        service.complete_pairing("aa:bb:cc:dd:ee:01", "Desk").unwrap();
+        for id in 1..=4 {
+            assert_eq!(service.tell(report(id, "Fixed it.", false)), 0);
+        }
+        // Only waiting after it finished: its result stays, now urgent, and it is the newest.
+        service.tell(report(2, crate::device::feed::WAITING, true));
+        let told = service.told_to("aa:bb:cc:dd:ee:01");
+        let ids: Vec<_> = told.iter().map(|m| match m { ToDevice::Notify { id, body, ago, .. } => (*id, body.as_str(), *ago), _ => panic!() }).collect();
+        assert_eq!(ids, [(3, "Fixed it.", Some(0)), (4, "Fixed it.", Some(0)), (2, "Fixed it.", Some(0))]);
+        service.devices.set_kind("aa:bb:cc:dd:ee:01", "agent", false);
+        assert!(service.told_to("aa:bb:cc:dd:ee:01").is_empty() && !service.any_wants("agent"));
+        // While quiet a result only goes to the page.
+        service.devices.set_kind("aa:bb:cc:dd:ee:01", "agent", true);
+        let (outbox, mut inbox) = tokio::sync::mpsc::unbounded_channel();
+        service.connected("aa:bb:cc:dd:ee:01", outbox);
+        service.quiet = true;
+        assert_eq!(service.tell(report(5, "Done.", false)), 1);
+        assert!(matches!(inbox.try_recv().unwrap(), ToDevice::Notify { ago: Some(0), .. }));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn while_quiet_only_what_is_urgent_is_shown() {
         let (mut service, _dir) = service("quiet");
         service.devices.add(MAC, "Desk", 1);
         let (outbox, _received) = mpsc::unbounded_channel();
         service.connected(MAC, outbox);
-        let notice = |urgent| ToDevice::Notify { id: 1, kind: Kind::Agent, title: "t".into(), body: "b".into(), urgent, expire_ms: 1 };
+        let notice = |urgent| ToDevice::Notify { id: 1, kind: Kind::Agent, title: "t".into(), body: "b".into(), urgent, expire_ms: 1, from: String::new(), ago: None };
         service.quiet = true;
         assert_eq!(service.broadcast(&notice(false)), 0);
         assert_eq!(service.broadcast(&notice(true)), 1);

@@ -51,6 +51,11 @@ impl PomodoroService {
         }
     }
 
+    /// The timer as it is now.
+    pub fn view(&self) -> PomodoroView {
+        self.timer.view(now_ms())
+    }
+
     /// Saves and publishes the new state, and reschedules the phase-end
     /// wake-up. Only called when the state changes, never on a mere tick.
     async fn changed(&self, emitter: &SignalEmitter<'_>) -> zbus::Result<()> {

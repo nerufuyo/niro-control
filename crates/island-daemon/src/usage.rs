@@ -147,6 +147,11 @@ impl UsageService {
             refresh,
         )
     }
+
+    /// The last numbers read.
+    pub fn plans(&self) -> &[Provider] {
+        &self.usage.providers
+    }
 }
 
 #[interface(name = "org.niro.island.Usage1")]
@@ -507,7 +512,7 @@ fn codex_signed_in() -> bool {
 
 /// Where Codex keeps its sign-in and logs: the user's own home, and the one Orca gives each account. A Codex started
 /// in Orca's terminals renews its sign-in only there, and the one in the user's home runs out.
-fn codex_homes() -> Vec<PathBuf> {
+pub fn codex_homes() -> Vec<PathBuf> {
     let accounts = dirs::config_dir().unwrap_or_default().join("orca/codex-accounts");
     let orca = std::fs::read_dir(accounts).into_iter().flatten().flatten();
     std::iter::once(crate::assistant::codex_home())
