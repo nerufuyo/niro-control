@@ -1,8 +1,7 @@
 #include "gfx.h"
 
-#include <string.h>
-
 #include "board.h"
+#include "driver/gpio.h"
 #include "driver/ledc.h"
 #include "driver/spi_master.h"
 #include "esp_heap_caps.h"
@@ -10,7 +9,6 @@
 #include "esp_lcd_panel_ops.h"
 #include "esp_lcd_panel_vendor.h"
 #include "esp_log.h"
-#include "font5x7.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "sdkconfig.h"
@@ -42,9 +40,6 @@ static esp_lcd_panel_handle_t panel;
 static uint16_t *fb;
 static SemaphoreHandle_t sent;
 
-/** The panel takes its colours big endian; the buffer holds them in the CPU's order and is swapped on the way out. */
-static inline uint16_t swap(uint16_t c) { return (uint16_t)((c >> 8) | (c << 8)); }
-
 static bool on_sent(esp_lcd_panel_io_handle_t io, esp_lcd_panel_io_event_data_t *data, void *ctx) {
     BaseType_t woken = pdFALSE;
     xSemaphoreGiveFromISR(sent, &woken);
@@ -52,6 +47,8 @@ static bool on_sent(esp_lcd_panel_io_handle_t io, esp_lcd_panel_io_event_data_t 
 }
 
 void gfx_init(void) {
+    gpio_deep_sleep_hold_dis();  // after gfx_off
+    gpio_hold_dis(PIN_LCD_BL);
     ledc_timer_config_t timer = {
         .speed_mode = LEDC_LOW_SPEED_MODE, .duty_resolution = LEDC_TIMER_10_BIT, .timer_num = LEDC_TIMER_0,
         .freq_hz = 5000, .clk_cfg = LEDC_AUTO_CLK,
@@ -89,12 +86,11 @@ void gfx_init(void) {
     ESP_ERROR_CHECK(esp_lcd_panel_mirror(panel, LCD_MIRROR_X, LCD_MIRROR_Y));
     ESP_ERROR_CHECK(esp_lcd_panel_set_gap(panel, CONFIG_NIRO_LCD_GAP_X, CONFIG_NIRO_LCD_GAP_Y));
 
-    fb = heap_caps_malloc(LCD_W * LCD_H * 2, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+    fb = heap_caps_calloc(LCD_W * LCD_H, 2, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
     if (!fb) {
         ESP_LOGE(TAG, "no memory for the frame buffer");
         abort();
     }
-    gfx_clear(COL_BLACK);
     gfx_flush();
     ESP_ERROR_CHECK(esp_lcd_panel_disp_on_off(panel, true));
     gfx_backlight(100);
@@ -108,41 +104,20 @@ void gfx_backlight(int percent) {
     ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
 }
 
-void gfx_clear(uint16_t colour) {
-    for (int i = 0; i < LCD_W * LCD_H; i++) fb[i] = colour;
-}
-
-void gfx_rect(int x, int y, int w, int h, uint16_t colour) {
-    uint16_t c = colour;
-    for (int j = y; j < y + h; j++) {
-        if (j < 0 || j >= LCD_H) continue;
-        for (int i = x; i < x + w; i++)
-            if (i >= 0 && i < LCD_W) fb[j * LCD_W + i] = c;
-    }
-}
-
-static void glyph(int x, int y, int scale, uint16_t fg, uint16_t bg, char ch) {
-    const uint8_t *cols = (ch >= 32 && ch <= 126) ? FONT5X7[ch - 32] : FONT5X7[0];
-    for (int cx = 0; cx < 6; cx++) {
-        uint8_t bits = cx < 5 ? cols[cx] : 0;
-        for (int cy = 0; cy < 8; cy++) gfx_rect(x + cx * scale, y + cy * scale, scale, scale, (bits >> cy) & 1 ? fg : bg);
-    }
-}
-
-void gfx_text(int x, int y, int scale, uint16_t fg, uint16_t bg, const char *text) {
-    for (; *text; text++, x += 6 * scale) glyph(x, y, scale, fg, bg, *text);
-}
-
-void gfx_text_center(int y, int scale, uint16_t fg, uint16_t bg, const char *text) {
-    int width = (int)strlen(text) * 6 * scale;
-    gfx_text((LCD_W - width) / 2, y, scale, fg, bg, text);
+void gfx_off(void) {
+    esp_lcd_panel_disp_on_off(panel, false);
+    ledc_stop(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, 0);
+    // Held low while the chip sleeps, or the pin would float and the light come on.
+    gpio_hold_en(PIN_LCD_BL);
+    gpio_deep_sleep_hold_en();
 }
 
 uint16_t *gfx_canvas(void) { return fb; }
 
 void gfx_flush(void) {
-    for (int i = 0; i < LCD_W * LCD_H; i++) fb[i] = swap(fb[i]);
+    // The panel takes its colours big endian; swapped two pixels at a time. The next frame is drawn from the backdrop up, so nothing is swapped back.
+    uint32_t *two = (uint32_t *)fb;
+    for (int i = 0; i < LCD_W * LCD_H / 2; i++) two[i] = (two[i] & 0x00FF00FF) << 8 | (two[i] >> 8 & 0x00FF00FF);
     ESP_ERROR_CHECK(esp_lcd_panel_draw_bitmap(panel, 0, 0, LCD_W, LCD_H, fb));
     xSemaphoreTake(sent, pdMS_TO_TICKS(1000));
-    for (int i = 0; i < LCD_W * LCD_H; i++) fb[i] = swap(fb[i]);  // back, so the next frame draws over what this one was
 }

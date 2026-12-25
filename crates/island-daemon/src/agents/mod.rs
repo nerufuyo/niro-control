@@ -11,6 +11,7 @@ mod file;
 pub mod hook;
 mod json_hooks;
 mod opencode;
+pub mod session;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -497,9 +498,7 @@ impl AgentsService {
             return Ok(());
         }
         let json = serde_json::to_string(&event).unwrap_or_default();
-        if let Some(message) = crate::device::from_agent(&event) {
-            crate::device::push(message);
-        }
+        crate::device::push_agent(event);
         Ok(Self::event(&emitter, &json).await?)
     }
 

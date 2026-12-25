@@ -77,6 +77,15 @@ pub enum FromDevice {
     },
     #[serde(rename = "ack")]
     Ack { id: u64 },
+    /// How an update goes: `ready` (send the image), `writing` with its `percent`, `done` (it restarts now) or `failed`.
+    #[serde(rename = "update")]
+    Update {
+        state: String,
+        #[serde(default)]
+        percent: u8,
+        #[serde(default)]
+        error: String,
+    },
     #[serde(rename = "ping")]
     Ping,
 }
@@ -102,6 +111,12 @@ pub enum ToDevice {
         body: String,
         urgent: bool,
         expire_ms: u64,
+        /// Who it is from, when the title does not say: an AI and its project ("Claude · niro").
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        from: String,
+        /// Told before, this many seconds ago (or while the user is not to be disturbed): only for the device's AI page.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ago: Option<u64>,
     },
     #[serde(rename = "face")]
     Face { name: Face },
@@ -118,6 +133,15 @@ pub enum ToDevice {
     /// One frame of speech for the speaker (16 kHz ADPCM): sent as an audio frame, never as JSON.
     #[serde(skip)]
     Audio(Vec<u8>),
+    /// What the device's own pages show (see `info.rs`).
+    #[serde(rename = "info")]
+    Info(super::info::Info),
+    /// New firmware waits, this many bytes: the device answers `ready` when it can take it.
+    #[serde(rename = "update")]
+    Update { size: usize },
+    /// A piece of the firmware: sent as a frame of its own type, never as JSON.
+    #[serde(skip)]
+    Firmware(Vec<u8>),
     /// The speech is over.
     #[serde(rename = "audio.end")]
     AudioEnd,
@@ -164,6 +188,8 @@ mod tests {
             body: "Needs you".into(),
             urgent: true,
             expire_ms: 30_000,
+            from: String::new(),
+            ago: None,
         };
         let back: ToDevice =
             serde_json::from_str(&serde_json::to_string(&message).unwrap()).unwrap();

@@ -22,6 +22,7 @@ use super::enroll::{Offer, enroll};
 use super::link::{Error, Incoming, Link, Opening, accept_hello, open};
 use super::proto::{FromDevice, ToDevice};
 use super::service::{DeviceService, text};
+use super::{info, update};
 use super::voice::{self, Busy, Heard};
 
 /// How long a connection has to open and prove itself.
@@ -245,6 +246,9 @@ async fn session(iface: &InterfaceRef<DeviceService>, link: Link<TcpStream>) {
     if let Some(config) = iface.get().await.config_for(&device_id) {
         let _ = reply_to.send(config);
     }
+    for report in iface.get().await.told_to(&device_id) {
+        let _ = reply_to.send(report);
+    }
     if iface.get().await.quiet() {
         let _ = reply_to.send(ToDevice::Face { name: super::proto::Face::Sleepy });
     }
@@ -253,6 +257,9 @@ async fn session(iface: &InterfaceRef<DeviceService>, link: Link<TcpStream>) {
     let mut waiting: Option<(super::wake::Cutter, bool)> = None;
     let awake = super::wake::Awake::default();
     let busy = Busy::default();
+    // Firmware offered to this device, until it has taken or refused it.
+    let firmware = iface.get().await.firmware.clone();
+    let mut image: Option<Vec<u8>> = None;
     changed(iface).await;
     info!("{device_id} connected");
 
@@ -266,6 +273,8 @@ async fn session(iface: &InterfaceRef<DeviceService>, link: Link<TcpStream>) {
     });
     let idle = sleep(IDLE);
     tokio::pin!(idle);
+    let mut pages = tokio::time::interval(info::EVERY);
+    pages.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
         tokio::select! {
             message = incoming.recv() => {
@@ -281,7 +290,32 @@ async fn session(iface: &InterfaceRef<DeviceService>, link: Link<TcpStream>) {
                         iface.get_mut().await.record_status(&device_id, &status);
                         let service = iface.get().await;
                         let _ = service.devices_changed(iface.signal_emitter()).await;
+                        drop(service);
+                        if image.is_none() {
+                            image = update::waiting(&firmware).await;
+                            if let Some(image) = &image {
+                                info!("offering {device_id} new firmware, {} bytes", image.len());
+                                let _ = reply_to.send(ToDevice::Update { size: image.len() });
+                            }
+                        }
                     }
+                    Incoming::Control(FromDevice::Update { state, percent, error }) => match state.as_str() {
+                        "ready" => {
+                            for piece in image.iter().flat_map(|image| image.chunks(update::PIECE)) {
+                                let _ = reply_to.send(ToDevice::Firmware(piece.to_vec()));
+                            }
+                        }
+                        "writing" => info!("{device_id} firmware: {percent}%"),
+                        "done" => {
+                            info!("{device_id} has its new firmware and restarts");
+                            let _ = tokio::fs::remove_file(&firmware).await;
+                        }
+                        _ => {
+                            warn!("{device_id} did not take the firmware: {error}");
+                            update::set_aside(&firmware).await;
+                            image = None;
+                        }
+                    },
                     Incoming::Control(FromDevice::ListenStart { lang, codec, rate, mode }) => {
                         if mode == "wake" {
                             heard = None;
@@ -329,9 +363,15 @@ async fn session(iface: &InterfaceRef<DeviceService>, link: Link<TcpStream>) {
                 let last = matches!(message, ToDevice::Bye { .. });
                 let sent = match &message {
                     ToDevice::Audio(frame) => writer.send_audio(frame).await,
+                    ToDevice::Firmware(piece) => writer.send_firmware(piece).await,
                     other => writer.send(other).await,
                 };
                 if sent.is_err() || last {
+                    break;
+                }
+            }
+            _ = pages.tick() => {
+                if writer.send(&ToDevice::Info(info::gather(iface.signal_emitter().connection()).await)).await.is_err() {
                     break;
                 }
             }
@@ -358,6 +398,16 @@ mod tests {
 
     const PATH: &str = "/org/niro/island/DevicesTest";
     const MAC: &str = "10:b4:1d:e9:9d:34";
+
+    /// The next message that is not for the pages: those come every few seconds between the rest.
+    async fn told(device: &mut super::super::link::DeviceLink<TcpStream>) -> ToDevice {
+        loop {
+            match device.receive().await.unwrap() {
+                ToDevice::Info(_) => {}
+                other => return other,
+            }
+        }
+    }
 
     #[tokio::test]
     #[ignore = "needs a session bus"]
@@ -438,9 +488,15 @@ mod tests {
             .await
             .unwrap();
         device.send(&FromDevice::Ping).await.unwrap();
-        // The settings the user chose come first, as it connects; then the answer to the ping.
+        // What its pages show comes as soon as it is connected, and again every few seconds between the rest.
         assert_eq!(device.receive().await.unwrap(), ToDevice::Config { volume: 70, brightness: 100, language: String::new(), wake: true });
-        assert_eq!(device.receive().await.unwrap(), ToDevice::Pong);
+        let (mut info, mut pong) = (false, false);
+        while !(info && pong) {
+            match device.receive().await.unwrap() {
+                ToDevice::Info(_) => info = true,
+                other => pong = other == ToDevice::Pong,
+            }
+        }
         let listed = iface.get().await.devices_json();
         assert!(listed.contains("\"online\":true"), "{listed}");
 
@@ -454,10 +510,12 @@ mod tests {
             body: "Needs you".into(),
             urgent: true,
             expire_ms: 30_000,
+            from: String::new(),
+            ago: None,
         });
         assert_eq!(sent, 1);
         assert!(matches!(
-            device.receive().await.unwrap(),
+            told(&mut device).await,
             ToDevice::Notify { urgent: true, .. }
         ));
 
@@ -471,7 +529,7 @@ mod tests {
             service.forget_for_test(MAC);
         }
         assert!(matches!(
-            device.receive().await.unwrap(),
+            told(&mut device).await,
             ToDevice::Bye { .. }
         ));
         let _ = std::fs::remove_dir_all(dir);
@@ -584,8 +642,14 @@ mod tests {
         // Back with the key: let in, answered, its status kept, sent a notification, told to go when forgotten.
         let mut connected = device(["hello", &host, &port, &key, "10:b4:1d:e9:9d:34"].map(String::from).to_vec());
         let mut lines = BufReader::new(connected.stdout.take().unwrap()).lines();
+        // What the pages show comes every few seconds between the rest.
         async fn next_line(lines: &mut tokio::io::Lines<BufReader<tokio::process::ChildStdout>>) -> String {
-            tokio::time::timeout(Duration::from_secs(20), lines.next_line()).await.expect("a line in time").unwrap().unwrap_or_default()
+            loop {
+                let line = tokio::time::timeout(Duration::from_secs(20), lines.next_line()).await.expect("a line in time").unwrap().unwrap_or_default();
+                if !line.starts_with("MSG {\"t\":\"info\",\"now\":") {
+                    return line;
+                }
+            }
         }
         assert_eq!(next_line(&mut lines).await, "CONNECTED");
         assert_eq!(next_line(&mut lines).await, "MSG {\"t\":\"config\",\"volume\":70,\"brightness\":100,\"language\":\"\",\"wake\":true}");
@@ -626,6 +690,8 @@ mod tests {
             body: "Needs you".into(),
             urgent: true,
             expire_ms: 30_000,
+            from: String::new(),
+            ago: None,
         });
         assert_eq!(sent, 1);
         let notification = next_line(&mut lines).await;
@@ -637,6 +703,37 @@ mod tests {
         // A face is shown by name.
         assert_eq!(iface.get().await.broadcast(&ToDevice::Face { name: super::super::proto::Face::Sleepy }), 1);
         assert_eq!(next_line(&mut lines).await, "MSG {\"t\":\"face\",\"name\":\"sleepy\"}");
+        // New firmware put beside the devices is taken by the firmware's own update.c, byte for byte, and used up; one that
+        // turns out damaged is refused, moved aside, and does not start.
+        let waiting = dir.join(update::FILE);
+        let whole = update::sample(200_000);
+        let mut damaged = whole.clone();
+        *damaged.last_mut().unwrap() = 0xEE;
+        for (image, result, end) in [(damaged, 0, "stays"), (whole, 1, "starts")] {
+            let sum = image.iter().fold(0u32, |sum, byte| sum.wrapping_mul(31).wrapping_add(u32::from(*byte)));
+            std::fs::write(&waiting, &image).unwrap();
+            let mut updating = device(["hello", &host, &port, &key, "10:b4:1d:e9:9d:34"].map(String::from).to_vec());
+            let mut out = BufReader::new(updating.stdout.take().unwrap()).lines();
+            let line = loop {
+                let line = next_line(&mut out).await;
+                if line.starts_with("UPDATE") || line == "END" || line == "IDLE" {
+                    break line;
+                }
+            };
+            assert_eq!(line, format!("UPDATE {result} 200000 {sum} {end}"));
+            for _ in 0..100 {
+                if !waiting.exists() {
+                    break;
+                }
+                sleep(Duration::from_millis(50)).await;
+            }
+            assert!(!waiting.exists());
+            // Only the refused one is kept.
+            assert_eq!(std::fs::remove_file(waiting.with_extension("failed")).is_ok(), result == 0);
+        }
+        while iface.get().await.open_connections() > 1 {
+            sleep(Duration::from_millis(50)).await;
+        }
         iface.get_mut().await.forget_for_test("10:b4:1d:e9:9d:34");
         assert!(next_line(&mut lines).await.contains("\"t\":\"bye\""));
         assert_eq!(next_line(&mut lines).await, "END");
@@ -714,6 +811,8 @@ mod tests {
                 body: body.into(),
                 urgent,
                 expire_ms: 30_000,
+                from: String::new(),
+                ago: None,
             });
             say(format!("SENT {title} to {sent}"));
         }

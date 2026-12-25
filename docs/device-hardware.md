@@ -39,8 +39,7 @@ seen in the firmware.
 The display:
 
 - ST7789 on **SPI2**, SPI mode 3, 80 MHz, 16 bit per pixel, **240 × 240** (a 115 200 byte frame buffer).
-- Not known yet, and set by looking at the screen: whether the colours are inverted, whether it is mirrored or
-  swapped, and any offset.
+- The colours are inverted; the orientation and the offset are in `sdkconfig.defaults`.
 
 ## What is not settled
 
@@ -53,14 +52,32 @@ The display:
 
 ## Battery, charger and microphone in the firmware (guesses to check)
 
-- **Battery**: ADC1 channel 7 (GPIO 8), read through a divider whose ratio is not known; `CONFIG_NIRO_BATTERY_DIVIDER_X10` (20, a divider of 2) is a guess. The device logs "battery N mV": compare it with a meter on the battery and set the ratio. A reading outside 2.8 to 4.5 V is reported as 255 (unknown). The percentage is a lithium cell's usual curve.
+- **Battery**: off unless the firmware is built with `CONFIG_NIRO_BATTERY`. The board on hand has none and runs from USB, and yet the pin read 3.90 to 4.16 V, up and down within minutes (2026-12-25): that is not a cell, and the board cannot tell by itself, so only the build says whether one is there. ADC1 channel 7 (GPIO 8), read through a divider whose ratio is not known; `CONFIG_NIRO_BATTERY_DIVIDER_X10` (20, a divider of 2) is a guess. The console's `hw` prints the voltage: compare it with a meter on the battery and set the ratio. A reading outside 2.8 to 4.5 V is reported as 255 (unknown). The percentage is a lithium cell's usual curve.
 - **Charging**: GPIO 2, taken as active low (a TP4056's CHRG pulls low while charging): `CONFIG_NIRO_CHARGING_ACTIVE_LOW`. If the device says it is charging when it is not, turn it off.
-- **Microphone**: I2S 4 / 5 / 6 at 16 kHz, 32-bit slot, left channel, `>> CONFIG_NIRO_MIC_SHIFT` (14) to 16 bits; `CONFIG_NIRO_MIC_RIGHT` if nothing is heard. All of it compiled, none heard.
+- **Microphone**: I2S 4 / 5 / 6 at 16 kHz, 32-bit slot, left channel, `>> CONFIG_NIRO_MIC_SHIFT` (14) to 16 bits; `CONFIG_NIRO_MIC_RIGHT` if nothing is heard. It works: `hw` on the console heard the room (2026-12-25).
+- **Speaker**: I2S 7 / 15 / 16, as the factory firmware's log has it, at 16 kHz. `hw` plays a tone for a second and listens for it; the speaker was unplugged when this was tried (2026-12-25), so the sound itself is not tested yet.
+
+## Heat
+
+The chip read 58 to 65 °C by its own thermometer (it is inside the chip; the case is cooler) with the clock at 240 MHz all the time and the screen drawn 28 times a second (firmware 0.3.0, 2026-12-25). With 0.4.0, left alone, it read 48 to 53 °C (the same evening, for eight minutes, the speaker unplugged). Since then:
+
+- The clock drops to 80 MHz whenever nothing runs (`CONFIG_PM_ENABLE`), a calm mascot is drawn 20 times a second, and after two minutes without news or a button 10 times, with the backlight at 40 %.
+- `main/heat.h` has the limits, and the device goes back a step once it is 6 degrees cooler:
+
+| From | What it does |
+|---|---|
+| 72 °C, warm | 160 MHz at most, 8 frames a second, the backlight at 50 % |
+| 82 °C, hot | 80 MHz, one frame a second, the backlight at 15 %, no listening for the keyword |
+| 92 °C for 10 seconds | everything off (deep sleep) for five minutes, then it starts anew |
+
+- A device that hangs for 20 seconds starts again by itself.
+
+The limits are chosen with room to spare, not measured: the thermometer does not see the parts around the chip. `heat 85` on the console makes the device believe a temperature, to test this; `heat` alone ends it.
 
 ## Firmware
 
-The firmware for this board is in [`firmware/niro-device`](../firmware/niro-device/README.md). It has been built, and tested against the
-daemon on a PC, but has not been run on the board.
+The firmware for this board is in [`firmware/niro-device`](../firmware/niro-device/README.md). It runs on the board: the display (turned
+left), the buttons, Wi-Fi, pairing and the connection work. `hw` on the serial console checks the parts one by one.
 
 ## Flashing
 

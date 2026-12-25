@@ -142,6 +142,11 @@ impl MediaService {
         (service, receiver)
     }
 
+    /// What plays, and where it is now, in microseconds.
+    pub fn playing(&self) -> (&NowPlaying, i64) {
+        (&self.now_playing, believed_position_us(&self.now_playing))
+    }
+
     /// Sends a command to the active player in a task of its own, bounded by a timeout.
     /// zbus holds this interface while a method runs, so awaiting a hung player freezes media.
     fn send<F, Fut>(&self, command: &'static str, call: F) -> fdo::Result<()>

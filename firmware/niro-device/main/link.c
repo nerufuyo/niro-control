@@ -16,6 +16,7 @@ static const char *TAG = "link";
 #define TAG_LEN 16
 #define TYPE_CONTROL 0
 #define TYPE_AUDIO 1
+#define TYPE_FIRMWARE 2
 
 void niro_hex_encode(const uint8_t *bytes, size_t len, char *out) {
     static const char digits[] = "0123456789abcdef";
@@ -209,11 +210,11 @@ int link_recv(link_t *link, char *buf, size_t cap, size_t *len, int timeout_ms) 
     if (!rc) rc = mbedtls_chachapoly_auth_decrypt(&ctx, body, nonce, NULL, 0, frame + body, frame, plain);
     mbedtls_chachapoly_free(&ctx);
     if (rc) return -1;
-    if (plain[0] == TYPE_AUDIO) {
+    if (plain[0] == TYPE_AUDIO || plain[0] == TYPE_FIRMWARE) {
         if (body - 1 > cap) return -1;
         memcpy(buf, plain + 1, body - 1);
         *len = body - 1;
-        return 2;
+        return plain[0] == TYPE_AUDIO ? 2 : 3;
     }
     if (plain[0] != TYPE_CONTROL) {
         // Anything else is not used: a frame that says nothing.
