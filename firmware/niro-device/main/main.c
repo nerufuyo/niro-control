@@ -32,7 +32,7 @@
 #include "update.h"
 
 static const char *TAG = "niro";
-#define FIRMWARE "0.5.0"
+#define FIRMWARE "0.6.0"
 
 static QueueHandle_t buttons;
 static bool wake_on;          // the daemon wants the microphone sent, to wait for "Momo Niro" (its `config` says so)
@@ -184,7 +184,7 @@ static int kind_of(const char *json) {
     cJSON *msg = cJSON_Parse(json);
     const cJSON *t = msg ? cJSON_GetObjectItem(msg, "t") : NULL;
     int kind = 0;
-    if (cJSON_IsString(t)) kind = !strcmp(t->valuestring, "notify") ? 1 : !strcmp(t->valuestring, "bye") ? 2 : !strcmp(t->valuestring, "face") ? 3 : !strcmp(t->valuestring, "answer") ? 4 : !strcmp(t->valuestring, "audio.end") ? 5 : !strcmp(t->valuestring, "config") ? 6 : !strcmp(t->valuestring, "update") ? 7 : !strcmp(t->valuestring, "info") ? 8 : 0;
+    if (cJSON_IsString(t)) kind = !strcmp(t->valuestring, "notify") ? 1 : !strcmp(t->valuestring, "bye") ? 2 : !strcmp(t->valuestring, "face") ? 3 : !strcmp(t->valuestring, "answer") ? 4 : !strcmp(t->valuestring, "audio.end") ? 5 : !strcmp(t->valuestring, "config") ? 6 : !strcmp(t->valuestring, "update") ? 7 : !strcmp(t->valuestring, "info") ? 8 : !strcmp(t->valuestring, "computer") ? 9 : 0;
     cJSON_Delete(msg);
     return kind;
 }
@@ -397,6 +397,7 @@ static void serve(const uint8_t daemon_id[16], const uint8_t key[32]) {
                 connected_at = now_ms();  // calm again in a few seconds
             }
             if (kind == 8) ui_info(text);
+            if (kind == 9) ui_computer(text);
             if (kind == 3 || kind == 4) ui_poke();
             if (kind == 3 && !notifying) {
                 int m = face_in(text);

@@ -27,6 +27,8 @@ the next page, like a move between virtual desktops (about 60 frames a second on
 | Page | What it shows |
 |---|---|
 | Home | the date, the device's own temperature (orange when it runs warm), a large clock, and the one thing that matters most now: the focus timer, else what comes next, else the music |
+| Computer | the paired computer's processor, GPU, memory and disk: how busy or full, the temperature or the room left, orange from 90 % or 90 °C. The GPU is the AMD or NVIDIA one that draws the screen |
+| Your own line | what your own program at `~/.config/niro-control/corner` says, the same as in the corners of the screen: `text` large, the parts of `detail` (split at ` · `) under each other, and `title` above, orange when its `tone` is `warn` or `bad`; no program, no page |
 | AI sessions | what Claude, ChatGPT, OpenCode or DeepSeek did last: the session's name, the result or what it asks, and how long ago; **VOL−** shows an older one, of three |
 | Next up | the next three of Island's own events and reminders |
 | AI limits | the three fullest limits, when each starts over, orange from 80 % |
@@ -44,7 +46,7 @@ hot: see "Heat" in [the board](../../docs/device-hardware.md).
 ```sh
 J=~/esp/esp-idf/components/json/cJSON
 gcc -O2 -o /tmp/screens test/host/screen_preview.c main/screen.c main/face.c main/draw.c $J/cJSON.c -Imain -I$J -lm
-mkdir -p /tmp/frames && /tmp/screens sheet /tmp/frames && test/host/screen_sheet.py /tmp/frames /tmp/screens.png 6   # needs Pillow
+mkdir -p /tmp/frames && /tmp/screens sheet /tmp/frames && test/host/screen_sheet.py /tmp/frames /tmp/screens.png 8   # needs Pillow
 /tmp/screens test       # every screen and mood, with the longest and the oddest texts: nothing cut off, nothing outside
 ```
 

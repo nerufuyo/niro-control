@@ -79,10 +79,7 @@ static void draw(int64_t now) {
         picture(canvas, &screen, now);
     }
     if (screen.view != VIEW_PAGES) return;
-    float step = screen.page - (float)before.page;
-    if (!going_back && step < 0.f) step += PAGE_COUNT;  // from the last on to the first
-    float at = part < 1.f ? before.page + step * part : screen.page;
-    screen_dots(canvas, at >= PAGE_COUNT ? at - PAGE_COUNT : at);
+    screen_dots(canvas, &screen, before.page, part, going_back);
 }
 
 /** The clock slows down by itself when nothing runs, and its top speed comes down with the heat. */
@@ -279,10 +276,19 @@ void ui_info(const char *json) {
     give();
 }
 
+void ui_computer(const char *json) {
+    take();
+    if (screen_computer(&screen.computer, json) && screen.page == PAGE_OWN && !screen.computer.own.text[0]) {
+        screen.page = PAGE_HOME;
+        slide_at = 0;
+    }
+    give();
+}
+
 void ui_next_page(void) {
     take();
     if (screen.view == VIEW_PAGES) {
-        go((page_t)((screen.page + 1) % PAGE_COUNT), 0, false);
+        go(screen_next(&screen), 0, false);
         page_at = active_at = now_ms();
         face_poke();
     }

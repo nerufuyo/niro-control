@@ -78,6 +78,30 @@ bool screen_info(info_t *out, const char *json, int64_t now_ms) {
     return true;
 }
 
+bool screen_computer(computer_t *out, const char *json) {
+    cJSON *msg = cJSON_Parse(json);
+    const cJSON *rows = msg ? cJSON_GetObjectItem(msg, "rows") : NULL, *own = msg ? cJSON_GetObjectItem(msg, "own") : NULL, *item;
+    if (!cJSON_IsArray(rows)) {
+        cJSON_Delete(msg);
+        return false;
+    }
+    computer_t c = {0};
+    cJSON_ArrayForEach(item, rows) {
+        if (c.count == 4) break;
+        copy(c.rows[c.count].name, sizeof c.rows[0].name, item, "name");
+        copy(c.rows[c.count].note, sizeof c.rows[0].note, item, "note");
+        c.rows[c.count].percent = (int)clampf(number(item, "percent"), 0, 100);
+        c.rows[c.count++].high = cJSON_IsTrue(cJSON_GetObjectItem(item, "high"));
+    }
+    copy(c.own.title, sizeof c.own.title, own, "title");
+    copy(c.own.text, sizeof c.own.text, own, "text");
+    copy(c.own.detail, sizeof c.own.detail, own, "detail");
+    c.own.high = cJSON_IsTrue(cJSON_GetObjectItem(own, "high"));
+    cJSON_Delete(msg);
+    *out = c;
+    return true;
+}
+
 // ---- Pieces --------------------------------------------------------------------------------------------------------------------
 static void card(uint16_t *px, int y, int h) {
     draw_round_rect(px, CANVAS_W / 2.f, y + h / 2.f, WIDE / 2.f, h / 2.f, 16.f, WHITE, .62f);
@@ -140,6 +164,27 @@ static void home(uint16_t *px, const screen_t *s, int passed_s) {
     }
     draw_text(px, MARGIN, 100, WIDE, TEXT_CENTER, &FONT_SMALL, INK, 1.f, text);
     small_face(px, 214.f, .56f);
+}
+
+static void computer(uint16_t *px, const computer_t *c) {
+    title(px, "Computer");
+    if (!c->count) {
+        empty(px, "No readings yet");
+        return;
+    }
+    const int h = 3 * ROW + 2 * GAP, inner = WIDE - 2 * PAD, step = (h - 2 * 9) / c->count;
+    card(px, TOP, h);
+    for (int n = 0; n < c->count; n++) {
+        int y = TOP + 9 + n * step + (step - 29) / 2;
+        int name = text_width(&FONT_BODY, c->rows[n].name) + 8;
+        rgb_t colour = c->rows[n].high ? EMBER : INK;
+        char text[8];
+        snprintf(text, sizeof text, "%d%%", c->rows[n].percent);
+        draw_text(px, MARGIN + PAD, y, inner - 48, TEXT_LEFT, &FONT_BODY, INK, 1.f, c->rows[n].name);
+        if (name < inner - 48) draw_text(px, MARGIN + PAD + name, y + 3, inner - name - 48, TEXT_RIGHT, &FONT_SMALL, colour, c->rows[n].high ? 1.f : MUTED, c->rows[n].note);
+        draw_text(px, MARGIN + PAD, y, inner, TEXT_RIGHT, &FONT_BODY, colour, 1.f, text);
+        bar(px, MARGIN + PAD, y + 26, inner, c->rows[n].percent / 100.f, colour);
+    }
 }
 
 static void today(uint16_t *px, const info_t *i) {
@@ -218,11 +263,26 @@ static void device(uint16_t *px, const screen_t *s) {
     }
 }
 
-void screen_dots(uint16_t *px, float at) {
-    for (int i = 0; i < PAGE_COUNT; i++) {
+/** Where a page stands among those there are. */
+static int place(const screen_t *s, page_t page) { return page - (page > PAGE_OWN && !s->computer.own.text[0]); }
+
+page_t screen_next(const screen_t *s) {
+    page_t next = (page_t)((s->page + 1) % PAGE_COUNT);
+    return next == PAGE_OWN && !s->computer.own.text[0] ? (page_t)(next + 1) : next;
+}
+
+void screen_dots(uint16_t *px, const screen_t *s, page_t from, float part, bool back) {
+    int count = place(s, PAGE_COUNT);
+    float at = place(s, s->page);
+    if (part < 1.f) {
+        float step = at - place(s, from);
+        if (!back && step < 0.f) step += count;  // from the last on to the first
+        at = fmodf(place(s, from) + step * part, count);
+    }
+    for (int i = 0; i < count; i++) {
         float away = fabsf(at - i);
-        away = fminf(fminf(away, PAGE_COUNT - away), 1.f);  // the last and the first are neighbours
-        draw_circle(px, 120.f + (i - (PAGE_COUNT - 1) / 2.f) * 12.f, 228.f, 3.2f - .8f * away, WHITE, 1.f - .45f * away);
+        away = fminf(fminf(away, count - away), 1.f);  // the last and the first are neighbours
+        draw_circle(px, 120.f + (i - (count - 1) / 2.f) * 12.f, 228.f, 3.2f - .8f * away, WHITE, 1.f - .45f * away);
     }
 }
 
@@ -261,7 +321,8 @@ static void face(uint16_t *px, const screen_t *s, float t) {
 }
 
 /** A text in the first of two fonts in which all of it fits the height, else as much as goes in the second; returns the height it took. */
-static int fitted(uint16_t *px, int x, int y, int width, int height, const font_t *big, int big_line, const font_t *small, int small_line, const char *text) {
+static int fitted(uint16_t *px, int x, int y, int width, int height, const font_t *big, int big_line, const font_t *small, int small_line, rgb_t colour,
+                  const char *text) {
     int lines = draw_paragraph(NULL, 0, 0, width, big_line, 0, 0, TEXT_LEFT, big, INK, text), line = big_line;
     if (lines * line > height) {
         big = small;
@@ -269,7 +330,7 @@ static int fitted(uint16_t *px, int x, int y, int width, int height, const font_
         lines = draw_paragraph(NULL, 0, 0, width, line, 0, 0, TEXT_LEFT, big, INK, text);
     }
     if (lines > height / line) lines = height / line;
-    draw_paragraph(px, x, y, width, line, 0, lines, TEXT_LEFT, big, INK, text);
+    draw_paragraph(px, x, y, width, line, 0, lines, TEXT_LEFT, big, colour, text);
     return lines * line;
 }
 
@@ -282,8 +343,8 @@ static void told_card(uint16_t *px, const told_t *t, int bottom, const char *fro
     draw_text(px, x + 16, MARGIN + PAD, inner - 16 - (aside ? aside + 8 : 0), TEXT_LEFT, &FONT_SMALL, t->urgent ? EMBER : INK, 1.f, from);
     draw_text(px, x, MARGIN + PAD, inner, TEXT_RIGHT, &FONT_SMALL, INK, MUTED, right);
     int y = MARGIN + PAD + 22, end = bottom - PAD - (foot[0] ? 22 : 0);
-    y += fitted(px, x, y, inner, 54, &FONT_TITLE, 27, &FONT_BODY, 22, t->title) + 4;
-    fitted(px, x, y, inner, end - y, &FONT_BODY, 22, &FONT_SMALL, 18, t->body);
+    y += fitted(px, x, y, inner, 54, &FONT_TITLE, 27, &FONT_BODY, 22, INK, t->title) + 4;
+    fitted(px, x, y, inner, end - y, &FONT_BODY, 22, &FONT_SMALL, 18, INK, t->body);
     draw_text(px, x, bottom - PAD - 17, inner, TEXT_LEFT, &FONT_SMALL, INK, MUTED, foot);
 }
 
@@ -310,6 +371,21 @@ static void sessions(uint16_t *px, const screen_t *s, int64_t now_ms) {
     else snprintf(when, sizeof when, "%d d", ago / 1440);
     if (s->told_count > 1) snprintf(foot, sizeof foot, "VOL− older  %d/%d", s->told_at + 1, s->told_count);
     told_card(px, t, TOP + 3 * ROW + 2 * GAP, t->from[0] ? t->from : "AI", when, foot);
+}
+
+/** What the user's own program says: its line large, then its details. */
+static void own(uint16_t *px, const computer_t *c) {
+    if (!c->own.text[0]) {
+        title(px, "Your own line");
+        empty(px, "Nothing to show");
+        return;
+    }
+    const int h = 3 * ROW + 2 * GAP, inner = WIDE - 2 * PAD, x = MARGIN + PAD;
+    title(px, c->own.title);
+    card(px, TOP, h);
+    int y = TOP + PAD;
+    y += fitted(px, x, y, inner, 54, &FONT_TITLE, 27, &FONT_BODY, 22, c->own.high ? EMBER : INK, c->own.text) + 6;
+    fitted(px, x, y, inner, TOP + h - PAD - y, &FONT_BODY, 22, &FONT_SMALL, 18, INK, c->own.detail);
 }
 
 #define ANSWER_LINES 6
@@ -352,7 +428,7 @@ static void code(uint16_t *px, const screen_t *s) {
 // ---- The screen --------------------------------------------------------------------------------------------------------------------
 /** A page that has nothing to list shows the mascot. */
 static bool page_with_face(const screen_t *s) {
-    return s->page == PAGE_HOME || (s->page == PAGE_SESSIONS && !s->told_count) || (s->page == PAGE_TODAY && !s->info.next_count) || (s->page == PAGE_AI && !s->info.ai_count) ||
+    return s->page == PAGE_HOME || (s->page == PAGE_COMPUTER && !s->computer.count) || (s->page == PAGE_OWN && !s->computer.own.text[0]) || (s->page == PAGE_SESSIONS && !s->told_count) || (s->page == PAGE_TODAY && !s->info.next_count) || (s->page == PAGE_AI && !s->info.ai_count) ||
            (s->page == PAGE_MUSIC && !s->info.music.there);
 }
 bool screen_soft(const screen_t *s) { return !(s->view == VIEW_FACE || (s->view == VIEW_PAGES && s->page == PAGE_HOME)); }
@@ -367,6 +443,8 @@ void screen_draw(uint16_t *px, const screen_t *s, int64_t now_ms, float t) {
     case VIEW_CODE: code(px, s); break;
     case VIEW_PAGES:
         switch (s->page) {
+        case PAGE_COMPUTER: computer(px, &s->computer); break;
+        case PAGE_OWN: own(px, &s->computer); break;
         case PAGE_SESSIONS: sessions(px, s, now_ms); break;
         case PAGE_TODAY: today(px, &s->info); break;
         case PAGE_AI: ai(px, &s->info, passed_s); break;

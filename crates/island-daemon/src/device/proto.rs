@@ -138,6 +138,9 @@ pub enum ToDevice {
     /// What the device's own pages show (see `info.rs`).
     #[serde(rename = "info")]
     Info(super::info::Info),
+    /// How this computer is doing, and the user's own line (see `pc.rs`): apart from `info`, which is full as it is.
+    #[serde(rename = "computer")]
+    Computer(super::pc::Computer),
     /// New firmware waits, this many bytes: the device answers `ready` when it can take it.
     #[serde(rename = "update")]
     Update { size: usize },

@@ -275,6 +275,9 @@ async fn session(iface: &InterfaceRef<DeviceService>, link: Link<TcpStream>) {
     tokio::pin!(idle);
     let mut pages = tokio::time::interval(info::EVERY);
     pages.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    let mut ticks = None;
+    let (tell, own) = tokio::sync::watch::channel(None);
+    let asking = tokio::spawn(super::pc::ask(tell));
     loop {
         tokio::select! {
             message = incoming.recv() => {
@@ -374,11 +377,16 @@ async fn session(iface: &InterfaceRef<DeviceService>, link: Link<TcpStream>) {
                 if writer.send(&ToDevice::Info(info::gather(iface.signal_emitter().connection()).await)).await.is_err() {
                     break;
                 }
+                let computer = super::pc::Computer { rows: super::pc::rows(&mut ticks).await, own: own.borrow().clone() };
+                if writer.send(&ToDevice::Computer(computer)).await.is_err() {
+                    break;
+                }
             }
             () = &mut idle => break,
         }
     }
     reading.abort();
+    asking.abort();
     iface.get_mut().await.disconnected(connection);
     changed(iface).await;
     info!("{device_id} disconnected");
@@ -403,7 +411,7 @@ mod tests {
     async fn told(device: &mut super::super::link::DeviceLink<TcpStream>) -> ToDevice {
         loop {
             match device.receive().await.unwrap() {
-                ToDevice::Info(_) => {}
+                ToDevice::Info(_) | ToDevice::Computer(_) => {}
                 other => return other,
             }
         }
@@ -494,6 +502,7 @@ mod tests {
         while !(info && pong) {
             match device.receive().await.unwrap() {
                 ToDevice::Info(_) => info = true,
+                ToDevice::Computer(_) => {}
                 other => pong = other == ToDevice::Pong,
             }
         }
@@ -646,7 +655,7 @@ mod tests {
         async fn next_line(lines: &mut tokio::io::Lines<BufReader<tokio::process::ChildStdout>>) -> String {
             loop {
                 let line = tokio::time::timeout(Duration::from_secs(20), lines.next_line()).await.expect("a line in time").unwrap().unwrap_or_default();
-                if !line.starts_with("MSG {\"t\":\"info\",\"now\":") {
+                if !["MSG {\"t\":\"info\",\"now\":", "MSG {\"t\":\"computer\",\"rows\":"].iter().any(|page| line.starts_with(page)) {
                     return line;
                 }
             }

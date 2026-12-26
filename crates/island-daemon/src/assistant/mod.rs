@@ -36,7 +36,7 @@ pub async fn niro_execute(call: &serde_json::Value, seen: &mut niro::Seen) -> St
 mod opencode;
 mod scribe;
 mod sign_in;
-mod system;
+pub(crate) mod system;
 mod tasks;
 mod whisper;
 

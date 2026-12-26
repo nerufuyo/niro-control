@@ -26,6 +26,8 @@ int ui_answer(const char *text);
 void ui_answer_page(int page);
 /** What the computer sends for the pages (an `info` message). */
 void ui_info(const char *json);
+/** How the computer is doing, and the user's own line (a `computer` message). */
+void ui_computer(const char *json);
 /** The next page, when the pages are shown; home comes back by itself after a while. */
 void ui_next_page(void);
 /** How the device is doing. `battery` is 255 with none fitted. */
