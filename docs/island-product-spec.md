@@ -914,7 +914,8 @@ hovering opens the Notifications page.
   the music (player or lyrics): at once, then once a second while it plays (after 0.35 or 0.5 s to
   confirm a read that fell behind or to measure a new speed, 10 s after a read failed). Closed, it
   sets no timer at all, and it stops if GNOME Shell leaves the bus with the page open. Each read runs
-  on its own, so a player that hangs holds up no other.
+  on its own, so a player that hangs holds up no other. The one exception is a paired Niro board that is
+  connected: while it shows the words of a song, the player is read about once a second for it.
 - Calls are found from the shell's own audio events, never polled. The
   call's length ticks once a second only while it is on screen; the call
   preview reuses the window's picture and exists only while the Call page

@@ -22,8 +22,7 @@ static const rgb_t INK = {21, 22, 27}, WHITE = {255, 255, 255}, EMBER = {232, 71
 static float clampf(float v, float lo, float hi) { return v < lo ? lo : v > hi ? hi : v; }
 
 // ---- What the computer says -------------------------------------------------------------------------------------------------
-static void copy(char *out, size_t cap, const cJSON *from, const char *key) {
-    const cJSON *v = cJSON_GetObjectItem(from, key);
+static void copy_text(char *out, size_t cap, const cJSON *v) {
     snprintf(out, cap, "%s", cJSON_IsString(v) ? v->valuestring : "");
     // A text cut inside a character ends before it.
     size_t n = strlen(out);
@@ -33,6 +32,7 @@ static void copy(char *out, size_t cap, const cJSON *from, const char *key) {
         if (i && (uint8_t)out[i - 1] >= 0xC0) out[i - 1] = 0;
     }
 }
+static void copy(char *out, size_t cap, const cJSON *from, const char *key) { copy_text(out, cap, cJSON_GetObjectItem(from, key)); }
 static int number(const cJSON *from, const char *key) {
     const cJSON *v = cJSON_GetObjectItem(from, key);
     return cJSON_IsNumber(v) ? v->valueint : 0;
@@ -99,6 +99,41 @@ bool screen_computer(computer_t *out, const char *json) {
     c.own.high = cJSON_IsTrue(cJSON_GetObjectItem(own, "high"));
     cJSON_Delete(msg);
     *out = c;
+    return true;
+}
+
+/** The song's lines: the one sung is large, unless that leaves no room for the next, and those around it smaller. How many rows it takes, and
+ * how high they are. */
+static int verse_rows(const char *text, bool sung, const font_t **font, int *high) {
+    *font = sung ? &FONT_TITLE : &FONT_BODY;
+    *high = sung ? 27 : 22;
+    int rows = draw_paragraph(NULL, 0, 0, WIDE - 2 * PAD, *high, 0, 0, TEXT_LEFT, *font, INK, 1.f, text);
+    return sung && rows > 3 ? verse_rows(text, false, font, high) : rows;
+}
+#define VERSE_GAP 8
+
+bool screen_lyric(lyric_t *out, const char *json, int64_t now_ms) {
+    cJSON *msg = cJSON_Parse(json);
+    const cJSON *lines = msg ? cJSON_GetObjectItem(msg, "lines") : NULL, *item;
+    if (!cJSON_IsArray(lines)) {
+        cJSON_Delete(msg);
+        return false;
+    }
+    lyric_t l = {.at_ms = now_ms};
+    cJSON_ArrayForEach(item, lines) {
+        if (l.count == LYRIC_MAX) break;
+        copy_text(l.lines[l.count++], sizeof l.lines[0], item);
+    }
+    l.at = (int)clampf(number(msg, "at"), 0, l.count ? l.count - 1 : 0);
+    cJSON_Delete(msg);
+    // The line after the one before it glides up into its place; after a jump in the song it is simply there.
+    const char *was = out->lines[out->at], *is = l.lines[l.at];
+    if (out->count && l.count && ((l.at && !strcmp(l.lines[l.at - 1], was)) || (out->at + 1 < out->count && !strcmp(is, out->lines[out->at + 1])))) {
+        const font_t *font;
+        int high, rows = verse_rows(was, true, &font, &high);
+        l.rise = rows * high + VERSE_GAP;
+    }
+    *out = l;
     return true;
 }
 
@@ -226,9 +261,9 @@ static void music(uint16_t *px, const info_t *i, int passed_s) {
     }
     const int h = 3 * ROW + 2 * GAP, inner = WIDE - 2 * PAD;
     card(px, TOP, h);
-    int lines = draw_paragraph(NULL, 0, 0, inner, 27, 0, 2, TEXT_CENTER, &FONT_TITLE, INK, i->music.title);
+    int lines = draw_paragraph(NULL, 0, 0, inner, 27, 0, 2, TEXT_CENTER, &FONT_TITLE, INK, 1.f, i->music.title);
     int y = TOP + (lines > 1 ? 10 : 22);
-    draw_paragraph(px, MARGIN + PAD, y, inner, 27, 0, 2, TEXT_CENTER, &FONT_TITLE, INK, i->music.title);
+    draw_paragraph(px, MARGIN + PAD, y, inner, 27, 0, 2, TEXT_CENTER, &FONT_TITLE, INK, 1.f, i->music.title);
     y += (lines > 1 ? 2 : 1) * 27 + 4;
     draw_text(px, MARGIN + PAD, y, inner, TEXT_CENTER, &FONT_BODY, INK, MUTED, i->music.artist);
     int at = i->music.position_s + (i->music.playing ? passed_s : 0);
@@ -243,6 +278,32 @@ static void music(uint16_t *px, const info_t *i, int passed_s) {
     }
     draw_text(px, MARGIN + PAD, TOP + h - 28, inner, TEXT_LEFT, &FONT_SMALL, INK, 1.f, i->music.playing ? "BOOT pause" : "BOOT play");
     draw_text(px, MARGIN + PAD, TOP + h - 28, inner, TEXT_RIGHT, &FONT_SMALL, INK, 1.f, "VOL− next");
+}
+
+/** One line of the song from `y` down, whole rows only: near the card's edge they fade, past it they are left out. Returns its height. */
+static int verse(uint16_t *px, int y, int bottom, bool sung, float alpha, const char *text) {
+    const font_t *font;
+    int high, rows = verse_rows(text, sung, &font, &high);
+    for (int n = 0; n < rows; n++) {
+        int at = y + n * high, room = at - (MARGIN + PAD) < bottom - PAD - at - high ? at - (MARGIN + PAD) : bottom - PAD - at - high;
+        if (room > -8) draw_paragraph(px, MARGIN + PAD, at, WIDE - 2 * PAD, high, n, 1, TEXT_LEFT, font, INK, alpha * fminf((room + 8) / 16.f, 1.f), text);
+    }
+    return rows * high;
+}
+/** The words of the song: the line sung now always in the same place, the ones before and after it around it, as many as fit. */
+static void lyric(uint16_t *px, const lyric_t *l, int64_t now_ms) {
+    const int bottom = TOP + 3 * ROW + 2 * GAP;
+    float part = l->rise ? screen_slide_part((int)(now_ms - l->at_ms)) : 1.f;
+    int sung = MARGIN + PAD + 2 * (22 + VERSE_GAP) + (int)(l->rise * (1.f - part) + .5f), y = sung;
+    card(px, MARGIN, bottom - MARGIN);
+    for (int n = l->at; n < l->count; n++) y += verse(px, y, bottom, n == l->at, n == l->at ? MUTED + (1.f - MUTED) * part : MUTED, l->lines[n]) + VERSE_GAP;
+    y = sung;
+    for (int n = l->at - 1; n >= 0; n--) {
+        const font_t *font;
+        int high, rows = verse_rows(l->lines[n], false, &font, &high);
+        y -= VERSE_GAP + rows * high;
+        verse(px, y, bottom, false, MUTED, l->lines[n]);
+    }
 }
 
 static void device(uint16_t *px, const screen_t *s) {
@@ -323,14 +384,14 @@ static void face(uint16_t *px, const screen_t *s, float t) {
 /** A text in the first of two fonts in which all of it fits the height, else as much as goes in the second; returns the height it took. */
 static int fitted(uint16_t *px, int x, int y, int width, int height, const font_t *big, int big_line, const font_t *small, int small_line, rgb_t colour,
                   const char *text) {
-    int lines = draw_paragraph(NULL, 0, 0, width, big_line, 0, 0, TEXT_LEFT, big, INK, text), line = big_line;
+    int lines = draw_paragraph(NULL, 0, 0, width, big_line, 0, 0, TEXT_LEFT, big, INK, 1.f, text), line = big_line;
     if (lines * line > height) {
         big = small;
         line = small_line;
-        lines = draw_paragraph(NULL, 0, 0, width, line, 0, 0, TEXT_LEFT, big, INK, text);
+        lines = draw_paragraph(NULL, 0, 0, width, line, 0, 0, TEXT_LEFT, big, INK, 1.f, text);
     }
     if (lines > height / line) lines = height / line;
-    draw_paragraph(px, x, y, width, line, 0, lines, TEXT_LEFT, big, colour, text);
+    draw_paragraph(px, x, y, width, line, 0, lines, TEXT_LEFT, big, colour, 1.f, text);
     return lines * line;
 }
 
@@ -390,7 +451,7 @@ static void own(uint16_t *px, const computer_t *c) {
 
 #define ANSWER_LINES 6
 int screen_answer_pages(const char *text) {
-    int lines = draw_paragraph(NULL, 0, 0, WIDE - 2 * PAD, 22, 0, 0, TEXT_LEFT, &FONT_BODY, INK, text);
+    int lines = draw_paragraph(NULL, 0, 0, WIDE - 2 * PAD, 22, 0, 0, TEXT_LEFT, &FONT_BODY, INK, 1.f, text);
     return lines ? (lines + ANSWER_LINES - 1) / ANSWER_LINES : 1;
 }
 static void answer(uint16_t *px, const screen_t *s) {
@@ -400,7 +461,7 @@ static void answer(uint16_t *px, const screen_t *s) {
     draw_text(px, x, MARGIN + PAD, inner, TEXT_LEFT, &FONT_SMALL, INK, 1.f, "Niro");
     // Line by line: a page does not end in an ellipsis, the rest is on the next one.
     for (int n = 0; n < ANSWER_LINES; n++)
-        draw_paragraph(px, x, MARGIN + 38 + n * 22, inner, 22, s->answer_page * ANSWER_LINES + n, 1, TEXT_LEFT, &FONT_BODY, INK, s->answer);
+        draw_paragraph(px, x, MARGIN + 38 + n * 22, inner, 22, s->answer_page * ANSWER_LINES + n, 1, TEXT_LEFT, &FONT_BODY, INK, 1.f, s->answer);
     draw_text(px, x, foot, inner, TEXT_LEFT, &FONT_SMALL, INK, MUTED, "BOOT close");
     if (pages > 1) {
         char text[32];
@@ -429,10 +490,13 @@ static void code(uint16_t *px, const screen_t *s) {
 /** A page that has nothing to list shows the mascot. */
 static bool page_with_face(const screen_t *s) {
     return s->page == PAGE_HOME || (s->page == PAGE_COMPUTER && !s->computer.count) || (s->page == PAGE_OWN && !s->computer.own.text[0]) || (s->page == PAGE_SESSIONS && !s->told_count) || (s->page == PAGE_TODAY && !s->info.next_count) || (s->page == PAGE_AI && !s->info.ai_count) ||
-           (s->page == PAGE_MUSIC && !s->info.music.there);
+           (s->page == PAGE_MUSIC && !s->info.music.there && !s->lyric.count);
 }
 bool screen_soft(const screen_t *s) { return !(s->view == VIEW_FACE || (s->view == VIEW_PAGES && s->page == PAGE_HOME)); }
 bool screen_moves(const screen_t *s) { return s->view == VIEW_FACE || (s->view == VIEW_PAGES && page_with_face(s)); }
+bool screen_glides(const screen_t *s, int64_t now_ms) {
+    return s->view == VIEW_PAGES && s->page == PAGE_MUSIC && s->lyric.rise && now_ms - s->lyric.at_ms < SLIDE_MS + 100;  // with one frame at its end
+}
 
 void screen_draw(uint16_t *px, const screen_t *s, int64_t now_ms, float t) {
     int passed_s = (int)((now_ms - s->info.at_ms) / 1000);
@@ -448,7 +512,10 @@ void screen_draw(uint16_t *px, const screen_t *s, int64_t now_ms, float t) {
         case PAGE_SESSIONS: sessions(px, s, now_ms); break;
         case PAGE_TODAY: today(px, &s->info); break;
         case PAGE_AI: ai(px, &s->info, passed_s); break;
-        case PAGE_MUSIC: music(px, &s->info, passed_s); break;
+        case PAGE_MUSIC:
+            if (s->lyric.count) lyric(px, &s->lyric, now_ms);
+            else music(px, &s->info, passed_s);
+            break;
         case PAGE_DEVICE: device(px, s); break;
         default: home(px, s, passed_s); break;
         }

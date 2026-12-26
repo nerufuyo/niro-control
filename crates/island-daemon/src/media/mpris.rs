@@ -712,6 +712,9 @@ impl Watcher {
             }
             Wish::Lyrics(_) => {}
             Wish::Watching(watching, by) => self.set_watching(watching, by),
+            // Watched, or being read, it is on its way.
+            Wish::Reread if self.watching || self.polling.is_some() => {}
+            Wish::Reread => self.poll(),
             Wish::Dismiss => {
                 if let Some(name) = self.active_name().cloned() {
                     if self.chosen.as_ref() == Some(&name) {
@@ -2522,5 +2525,10 @@ mod bus_tests {
         let before = player.reads();
         sleep(Duration::from_millis(2500)).await;
         assert_eq!(player.reads() - before, 0);
+        // A device that shows the words has it read once each time it asks.
+        iface.get().await.reread();
+        assert!(until(Duration::from_secs(3), async || player.reads() > before).await);
+        sleep(Duration::from_millis(1500)).await;
+        assert_eq!(player.reads() - before, 1);
     }
 }

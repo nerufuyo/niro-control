@@ -32,10 +32,10 @@ the next page, like a move between virtual desktops (about 60 frames a second on
 | AI sessions | what Claude, ChatGPT, OpenCode or DeepSeek did last: the session's name, the result or what it asks, and how long ago; **VOL−** shows an older one, of three |
 | Next up | the next three of Island's own events and reminders |
 | AI limits | the three fullest limits, when each starts over, orange from 80 % |
-| Now playing | title, artist and place in the song; **BOOT** pauses, **VOL−** goes to the next |
+| Now playing | title, artist and place in the song; **BOOT** pauses, **VOL−** goes to the next. While a song with timed lyrics plays, its words instead: the line sung now large, those before and after it around it, gliding up with the song |
 | Device | Wi-Fi, power, temperature, version |
 
-Home comes back after 30 seconds, or as the user set it. All of it comes from the paired computer (`info` in the protocol). A notification, an answer or the code
+Home comes back after 30 seconds, or as the user set it; while there are words to sing along to, they come by themselves and stay in its place. All of it comes from the paired computer (`info` in the protocol). A notification, an answer or the code
 takes the whole screen until it is dealt with. Holding **VOL+** asks a question.
 
 The screen dims after two minutes without news or a button (that, and which way up it is, is set in Island: Controls, Phones, **Settings** on the board's card), and the device slows down, dims and at last switches itself off when it runs

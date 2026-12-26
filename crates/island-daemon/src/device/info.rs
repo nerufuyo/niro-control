@@ -21,7 +21,7 @@ use crate::usage::UsageService;
 /// How often a connected device is told.
 pub const EVERY: Duration = Duration::from_secs(5);
 /// The most a message may be: `LINK_PAYLOAD_MAX` in the firmware's `link.h`.
-const MOST: usize = 1024;
+pub(super) const MOST: usize = 1024;
 /// A line of three fits on a page.
 const ROWS: usize = 3;
 /// The longest text, in bytes (the buffers of `info_t` in the firmware's `screen.h`).
@@ -72,7 +72,7 @@ struct Timer {
 }
 
 /// Reads one of the daemon's services; `None` where it is not served (a test's bus).
-async fn read<S: Interface, T>(bus: &zbus::Connection, read: impl FnOnce(&S) -> T) -> Option<T> {
+pub(super) async fn read<S: Interface, T>(bus: &zbus::Connection, read: impl FnOnce(&S) -> T) -> Option<T> {
     let service = bus.object_server().interface::<_, S>(crate::OBJECT_PATH).await.ok()?;
     let service = service.get().await;
     Some(read(&service))

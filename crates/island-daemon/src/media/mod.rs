@@ -9,6 +9,7 @@ mod gap;
 mod lyrics;
 mod mpris;
 
+use island_core::lrc::LyricLine;
 use log::warn;
 use serde::Serialize;
 use tokio::sync::mpsc;
@@ -17,6 +18,7 @@ use zbus::zvariant::OwnedObjectPath;
 use zbus::{fdo, interface};
 
 pub use self::lyrics::Lyrics;
+use self::lyrics::LyricsStatus;
 pub use self::mpris::watch;
 use self::mpris::{PlayerProxy, bounded};
 
@@ -111,6 +113,8 @@ pub enum Wish {
     /// The island shows the position: read the player again while it plays, or stop. With who asked:
     /// gone from the bus (GNOME Shell stopped or crashed), it stops too.
     Watching(bool, Option<OwnedUniqueName>),
+    /// Read the shown player once more: what a paired device shows of it follows its position too.
+    Reread,
     /// Put the shown player away until it plays again (the Music page's ×).
     Dismiss,
 }
@@ -142,9 +146,29 @@ impl MediaService {
         (service, receiver)
     }
 
+    /// A song that starts right now, with these lines.
+    #[cfg(test)]
+    pub fn singing(lines: Vec<LyricLine>) -> Self {
+        let mut service = Self::new().0;
+        service.now_playing = NowPlaying { status: "Playing".into(), sampled_at_ms: crate::clock::now_ms(), rate: 1.0, ..NowPlaying::default() };
+        service.lyrics = Lyrics { track: String::new(), status: LyricsStatus::Synced, lines };
+        service
+    }
+
     /// What plays, and where it is now, in microseconds.
     pub fn playing(&self) -> (&NowPlaying, i64) {
         (&self.now_playing, believed_position_us(&self.now_playing))
+    }
+
+    /// The lines of the song that plays, each with its time; none while it is paused or has no such lyrics.
+    pub fn synced_lines(&self) -> &[LyricLine] {
+        let sung = self.lyrics.status == LyricsStatus::Synced && self.now_playing.status == "Playing";
+        if sung { &self.lyrics.lines } else { &[] }
+    }
+
+    /// Has the player read once more, as `set_watching` does every second.
+    pub fn reread(&self) {
+        let _ = self.wish(Wish::Reread);
     }
 
     /// Sends a command to the active player in a task of its own, bounded by a timeout.
