@@ -144,6 +144,8 @@ fn meet(
         return;
     };
     let iface = iface.clone();
+    // A line of a song must not wait until the one before it is acknowledged.
+    stream.set_nodelay(true).ok();
     tokio::spawn(async move {
         let _slot = slot;
         if let Err(err) = serve(&iface, stream).await {

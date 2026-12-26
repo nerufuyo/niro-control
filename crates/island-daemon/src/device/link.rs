@@ -193,8 +193,8 @@ pub(super) fn unhex<const N: usize>(text: &str) -> Option<[u8; N]> {
 
 pub(super) async fn write_frame<W: AsyncWrite + Unpin>(stream: &mut W, bytes: &[u8]) -> Result<(), Error> {
     let len = u16::try_from(bytes.len()).map_err(|_| Error::Protocol("frame too long"))?;
-    stream.write_all(&len.to_be_bytes()).await?;
-    stream.write_all(bytes).await?;
+    // In one piece: sent apart, the frame would wait for the device's word that the length is there (0.1 s and more).
+    stream.write_all(&[&len.to_be_bytes()[..], bytes].concat()).await?;
     stream.flush().await?;
     Ok(())
 }
