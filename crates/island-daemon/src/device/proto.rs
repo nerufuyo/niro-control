@@ -141,6 +141,9 @@ pub enum ToDevice {
     /// How this computer is doing, and the user's own line (see `pc.rs`): apart from `info`, which is full as it is.
     #[serde(rename = "computer")]
     Computer(super::pc::Computer),
+    /// The words being sung (see `lyric.rs`), as each line comes; without lines there are none, or the song is paused.
+    #[serde(rename = "lyric")]
+    Lyric(super::lyric::Lyric),
     /// New firmware waits, this many bytes: the device answers `ready` when it can take it.
     #[serde(rename = "update")]
     Update { size: usize },

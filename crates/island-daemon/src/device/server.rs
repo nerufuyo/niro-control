@@ -278,6 +278,9 @@ async fn session(iface: &InterfaceRef<DeviceService>, link: Link<TcpStream>) {
     let mut ticks = None;
     let (tell, own) = tokio::sync::watch::channel(None);
     let asking = tokio::spawn(super::pc::ask(tell));
+    let mut sung = None;
+    let look = sleep(Duration::ZERO);
+    tokio::pin!(look);
     loop {
         tokio::select! {
             message = incoming.recv() => {
@@ -382,6 +385,23 @@ async fn session(iface: &InterfaceRef<DeviceService>, link: Link<TcpStream>) {
                     break;
                 }
             }
+            () = &mut look => {
+                let bus = iface.signal_emitter().connection();
+                let (lyric, wait) = super::lyric::look(bus).await;
+                look.as_mut().reset(tokio::time::Instant::now() + wait);
+                if sung.as_ref() == Some(&lyric) {
+                    continue;
+                }
+                // The words begin or stop: the player that takes their place, or gives way, is told of the pause at once.
+                let turned = sung.as_ref().is_some_and(|was: &super::lyric::Lyric| was.lines.is_empty() != lyric.lines.is_empty());
+                if turned && writer.send(&ToDevice::Info(info::gather(bus).await)).await.is_err() {
+                    break;
+                }
+                if writer.send(&ToDevice::Lyric(lyric.clone())).await.is_err() {
+                    break;
+                }
+                sung = Some(lyric);
+            }
             () = &mut idle => break,
         }
     }
@@ -411,7 +431,7 @@ mod tests {
     async fn told(device: &mut super::super::link::DeviceLink<TcpStream>) -> ToDevice {
         loop {
             match device.receive().await.unwrap() {
-                ToDevice::Info(_) | ToDevice::Computer(_) => {}
+                ToDevice::Info(_) | ToDevice::Computer(_) | ToDevice::Lyric(_) => {}
                 other => return other,
             }
         }
@@ -502,7 +522,7 @@ mod tests {
         while !(info && pong) {
             match device.receive().await.unwrap() {
                 ToDevice::Info(_) => info = true,
-                ToDevice::Computer(_) => {}
+                ToDevice::Computer(_) | ToDevice::Lyric(_) => {}
                 other => pong = other == ToDevice::Pong,
             }
         }
@@ -655,7 +675,7 @@ mod tests {
         async fn next_line(lines: &mut tokio::io::Lines<BufReader<tokio::process::ChildStdout>>) -> String {
             loop {
                 let line = tokio::time::timeout(Duration::from_secs(20), lines.next_line()).await.expect("a line in time").unwrap().unwrap_or_default();
-                if !["MSG {\"t\":\"info\",\"now\":", "MSG {\"t\":\"computer\",\"rows\":"].iter().any(|page| line.starts_with(page)) {
+                if !["MSG {\"t\":\"info\",\"now\":", "MSG {\"t\":\"computer\",\"rows\":", "MSG {\"t\":\"lyric\",\"lines\":"].iter().any(|page| line.starts_with(page)) {
                     return line;
                 }
             }

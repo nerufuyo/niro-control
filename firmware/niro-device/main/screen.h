@@ -31,6 +31,15 @@ typedef struct {
     struct { char title[28], text[84], detail[124]; bool high; } own;  // what the user's own program says; no text, no page
 } computer_t;
 
+/** The words being sung (a `lyric` message): the line sung now among those around it. No lines: nothing to sing along to. */
+#define LYRIC_MAX 6
+typedef struct {
+    char lines[LYRIC_MAX][124];
+    int count, at;
+    int64_t at_ms;              // when this line came
+    int rise;                   // how many pixels it glides up from, right after the line before it; else 0
+} lyric_t;
+
 /** A notification; also what an AI's session said last, for the page of them. */
 typedef struct {
     uint32_t id;                // the same for one session, whatever it reports
@@ -48,6 +57,7 @@ typedef struct {
     float level;                // how loud the microphone hears the room, 0..1
     info_t info;
     computer_t computer;
+    lyric_t lyric;
     told_t note;
     told_t told[TOLD_MAX];      // the AIs' sessions, newest first
     int told_count, told_at;    // told_at: the one the page shows
@@ -66,12 +76,15 @@ typedef struct {
 /** Reads an `info` message into `out`; false when it is not one, and `out` is then as it was. */
 bool screen_info(info_t *out, const char *json, int64_t now_ms);
 bool screen_computer(computer_t *out, const char *json);
+bool screen_lyric(lyric_t *out, const char *json, int64_t now_ms);
 /** The page after this one: the user's own has its place only while it says something. */
 page_t screen_next(const screen_t *s);
 /** Whether the backdrop behind this screen is the soft one (see draw_backdrop). */
 bool screen_soft(const screen_t *s);
 /** Whether something moves on it, so that it wants every frame. */
 bool screen_moves(const screen_t *s);
+/** Whether the song's lines are on their way to their new places. */
+bool screen_glides(const screen_t *s, int64_t now_ms);
 /** Draws over the backdrop. `t` is a time in seconds that only grows. */
 void screen_draw(uint16_t *px, const screen_t *s, int64_t now_ms, float t);
 int screen_answer_pages(const char *text);

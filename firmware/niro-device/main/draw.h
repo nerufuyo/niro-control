@@ -44,4 +44,4 @@ void draw_text(uint16_t *px, int x, int y, int width, text_align_t align, const 
 /** Text broken at spaces into lines of `width`: draws `max` of them after the first `skip`; returns how many there are in all. When more
  * follow, the last ends in an ellipsis (not when a single line is asked for). With `px` NULL it only counts. */
 int draw_paragraph(uint16_t *px, int x, int y, int width, int line_height, int skip, int max, text_align_t align, const font_t *font, rgb_t colour,
-                   const char *text);
+                   float alpha, const char *text);

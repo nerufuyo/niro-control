@@ -209,7 +209,7 @@ void draw_text(uint16_t *px, int x, int y, int width, text_align_t align, const 
 }
 
 int draw_paragraph(uint16_t *px, int x, int y, int width, int line_height, int skip, int max, text_align_t align, const font_t *font, rgb_t colour,
-                   const char *text) {
+                   float alpha, const char *text) {
     int line = 0;
     while (*text) {
         while (*text == ' ' || *text == '\n') text++;
@@ -232,10 +232,10 @@ int draw_paragraph(uint16_t *px, int x, int y, int width, int line_height, int s
         const char *rest = end;
         while (*rest == ' ' || *rest == '\n') rest++;
         if (shown && last && *rest && max > 1) {
-            draw_text(px, x, y + (line - skip) * line_height, width, align, font, colour, 1.f, text);  // more follows: it ends in an ellipsis
+            draw_text(px, x, y + (line - skip) * line_height, width, align, font, colour, alpha, text);  // more follows: it ends in an ellipsis
         } else if (shown) {
             int w = width_of(font, text, end);
-            run(px, align == TEXT_LEFT ? x : x + (width - w) / 2.f, y + (line - skip) * line_height, font, colour, 1.f, text, end);
+            run(px, align == TEXT_LEFT ? x : x + (width - w) / 2.f, y + (line - skip) * line_height, font, colour, alpha, text, end);
         }
         line++;
         text = end;

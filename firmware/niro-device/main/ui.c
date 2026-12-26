@@ -50,6 +50,9 @@ static void picture(uint16_t *canvas, const screen_t *what, int64_t now) {
     screen_draw(canvas, what, now, now / 1000.f);
 }
 
+/** Where the screen rests: on the words while a song is sung, else at home. */
+static page_t rest(void) { return screen.lyric.count ? PAGE_MUSIC : PAGE_HOME; }
+
 /** Slides from what is shown to `page`, or to session `told_at` of that page. The lock is held. */
 static void go(page_t page, int told_at, bool back) {
     before = screen;
@@ -144,10 +147,10 @@ static void task(void *arg) {
         screen.level += (heard - screen.level) * .3f;
         face_step((int)(now - stepped));
         stepped = now;
-        if (screen.view == VIEW_PAGES && screen.page != PAGE_HOME && !slide_at && page_s && (now - page_at) / 1000 >= page_s) go(PAGE_HOME, 0, true);
+        if (screen.view == VIEW_PAGES && screen.page != rest() && !slide_at && page_s && (now - page_at) / 1000 >= page_s) go(rest(), 0, rest() < screen.page);
         dim(idle);
         // A screen of words is drawn when it changes, and twice a second for its clocks.
-        if (changed || slide_at || now - drawn >= (screen_moves(&screen) ? frame_gap(idle) : 500)) {
+        if (changed || slide_at || screen_glides(&screen, now) || now - drawn >= (screen_moves(&screen) ? frame_gap(idle) : 500)) {
             changed = false;
             drawn = now;
             int64_t from = esp_timer_get_time();
@@ -193,7 +196,7 @@ void ui_mood(face_mood_t mood, const char *caption) {
     strlcpy(screen.caption, caption ? caption : "", sizeof screen.caption);
     screen.progress = -1;
     bool calm = (mood == FACE_IDLE || mood == FACE_SLEEPY) && !screen.caption[0];
-    if (calm && screen.info.known && screen.view != VIEW_PAGES) screen.page = PAGE_HOME;
+    if (calm && screen.info.known && screen.view != VIEW_PAGES) screen.page = rest();
     screen.view = calm && screen.info.known ? VIEW_PAGES : VIEW_FACE;
     give();
 }
@@ -270,7 +273,7 @@ void ui_info(const char *json) {
     take();
     bool first = !screen.info.known;
     if (screen_info(&screen.info, json, now_ms()) && first && screen.view == VIEW_FACE && face_get() == FACE_IDLE && !screen.caption[0]) {
-        screen.page = PAGE_HOME;
+        screen.page = rest();
         screen.view = VIEW_PAGES;
     }
     give();
@@ -281,6 +284,18 @@ void ui_computer(const char *json) {
     if (screen_computer(&screen.computer, json) && screen.page == PAGE_OWN && !screen.computer.own.text[0]) {
         screen.page = PAGE_HOME;
         slide_at = 0;
+    }
+    give();
+}
+
+void ui_lyric(const char *json) {
+    take();
+    int64_t now = now_ms();
+    bool had = screen.lyric.count;
+    if (screen_lyric(&screen.lyric, json, now)) {
+        if (screen.lyric.count) poked = true;  // somebody may be reading: no dimming
+        else if (had) page_at = now;           // paused, or between two songs: the player has the page for a while
+        if (screen.lyric.count && !had && screen.view == VIEW_PAGES && screen.page == PAGE_HOME) go(PAGE_MUSIC, 0, false);
     }
     give();
 }

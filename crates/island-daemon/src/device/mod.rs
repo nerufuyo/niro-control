@@ -15,6 +15,7 @@ mod enroll;
 mod feed;
 mod info;
 mod link;
+mod lyric;
 mod pair;
 mod paired;
 mod pc;

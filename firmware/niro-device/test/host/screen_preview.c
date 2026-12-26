@@ -1,6 +1,7 @@
 // Draws the device's screens on the PC with the firmware's own code, to look at them and to test them.
 //   screen_preview sheet OUT_DIR    a frame of every screen and mood, as OUT_DIR/<n>_<name>.ppm (screen_sheet.py makes one picture of them)
 //   screen_preview slide OUT_DIR    the frames of a slide from one page to the next
+//   screen_preview glide OUT_DIR    the frames of one line of a song giving way to the next
 //   screen_preview test             every screen and mood over time, with the longest and the oddest texts, in a buffer with guard words around it
 //   screen_preview bench            how long a frame takes here (relative, not the board's speed)
 #include <stdio.h>
@@ -20,6 +21,10 @@ static const char *INFO =
     "09:00\"},{\"title\":\"Year-end backup\",\"when\":\"Mon 28 Dec\"}],\"ai\":[{\"name\":\"Claude 5 h\",\"percent\":42,\"resets\":7980},{\"name\":\"Claude "
     "week\",\"percent\":86,\"resets\":190800},{\"name\":\"Codex 5 h\",\"percent\":12,\"resets\":15000}],\"music\":{\"title\":\"Glass Hours\",\"artist\":\"Nightfall "
     "Collective\",\"playing\":true,\"position\":79,\"length\":213}}";
+
+// Five lines of a made-up song, the third one sung.
+static const char *LYRIC = "{\"t\":\"lyric\",\"lines\":[\"The city hums below the glass\",\"We count the hours as they pass\",\"And every light turns into gold\",\"Stay "
+                           "until the night is old\",\"Stay with me\",\"Oh, stay\"],\"at\":2}";
 
 static const char *COMPUTER =
     "{\"t\":\"computer\",\"rows\":[{\"name\":\"CPU\",\"note\":\"71 °C\",\"percent\":12,\"high\":false},{\"name\":\"GPU\",\"note\":\"91 °C\",\"percent\":97,"
@@ -69,6 +74,7 @@ static int sheet(const char *dir) {
     s.view = VIEW_PAGES;
     static const char *PAGES[] = {"Home", "Computer", "Your own line", "AI sessions", "Next up", "AI limits", "Music", "Device"};
     for (int p = 0; p < PAGE_COUNT; p++) { s.page = (page_t)p; dump(dir, PAGES[p], &s); }
+    s.page = PAGE_MUSIC; screen_lyric(&s.lyric, LYRIC, 0); dump(dir, "Lyrics", &s);
     s.info = (info_t){.known = true, .local_s = 1798238460};
     s.page = PAGE_TODAY; dump(dir, "Nothing planned", &s);
     s = fresh(); s.view = VIEW_PAGES; s.page = PAGE_SESSIONS; s.told_at = 1; dump(dir, "AI needs you", &s);
@@ -140,6 +146,9 @@ static int test(void) {
         for (int i = 0; i < 6 && strlen(s.answer) + strlen(TEXTS[n]) + 2 < sizeof s.answer; i++) strcat(strcat(s.answer, TEXTS[n]), " ");
         settle(FACE_IDLE);
         for (int p = 0; p < PAGE_COUNT; p++) { s.view = VIEW_PAGES; s.page = (page_t)p; check(&s, 5000, "page"); }
+        s.page = PAGE_MUSIC; s.lyric.count = LYRIC_MAX; s.lyric.at = n % LYRIC_MAX; s.lyric.rise = n % 2 * 60;
+        for (int i = 0; i < LYRIC_MAX; i++) snprintf(s.lyric.lines[i], sizeof s.lyric.lines[i], "%s", i == s.lyric.at && !TEXTS[n][0] ? "x" : TEXTS[n]);
+        for (int ms = 0; ms < 500; ms += 50) check(&s, ms, "lyrics");
         s.view = VIEW_NOTE; check(&s, 5000, "notification");
         s.view = VIEW_ANSWER;
         for (s.answer_page = 0; s.answer_page < screen_answer_pages(s.answer); s.answer_page++) check(&s, 5000, "answer");
@@ -192,6 +201,15 @@ static int test(void) {
     EXPECT(!screen_computer(&c, "") && !screen_computer(&c, "{\"rows\":3}") && !c.count);
     EXPECT(screen_computer(&c, COMPUTER) && c.count == 4 && c.rows[1].high && !c.rows[2].high && !strcmp(c.own.detail, "158 sent\n80 waiting\n12 need you"));
     EXPECT(screen_computer(&c, "{\"rows\":[1,2,3,4,{\"percent\":-5}],\"own\":7}") && c.count == 4 && !c.rows[0].percent && !c.own.text[0]);
+    // The words of a song: read whole; the next line glides into its place, a jump does not, and none at the end.
+    lyric_t l = {0};
+    EXPECT(!screen_lyric(&l, "", 0) && !screen_lyric(&l, "{\"lines\":3}", 0) && !l.count);
+    EXPECT(screen_lyric(&l, LYRIC, 5) && l.count == 6 && l.at == 2 && !strcmp(l.lines[l.at], "And every light turns into gold") && !l.rise);
+    EXPECT(screen_lyric(&l, "{\"lines\":[\"And every light turns into gold\",\"…\",\"Stay until the night is old\"],\"at\":1}", 9) && l.rise > 0 && l.at_ms == 9);
+    EXPECT(screen_lyric(&l, "{\"lines\":[\"Before\",\"Stay until the night is old\"],\"at\":1}", 0) && l.rise > 0);  // out of a pause
+    EXPECT(screen_lyric(&l, "{\"lines\":[\"Elsewhere\",\"In the song\"],\"at\":1}", 0) && !l.rise);
+    EXPECT(screen_lyric(&l, "{\"lines\":[1,2,3,4,5,6,7,8],\"at\":90}", 0) && l.count == LYRIC_MAX && l.at == LYRIC_MAX - 1);
+    EXPECT(screen_lyric(&l, "{\"lines\":[],\"at\":-4}", 0) && !l.count && !l.at && !l.rise);
     // Its warning is seen.
     screen_t calm = fresh();
     calm.view = VIEW_PAGES; calm.page = PAGE_OWN;
@@ -243,7 +261,24 @@ static int slide(const char *dir) {
     return 0;
 }
 
+/** The frames of one line of a song giving way to the next, 30 a second: to look at as a film. */
+static int glide(const char *dir) {
+    screen_t s = fresh();
+    s.view = VIEW_PAGES; s.page = PAGE_MUSIC;
+    screen_lyric(&s.lyric, LYRIC, 0);
+    screen_lyric(&s.lyric, "{\"lines\":[\"We count the hours as they pass\",\"And every light turns into gold\",\"Stay until the night is old\",\"Stay with me\",\"Oh, "
+                           "stay\"],\"at\":2}", 0);
+    for (int ms = 0; ms <= 400; ms += 33) {
+        char name[16];
+        draw(&s, ms, 0.f);
+        snprintf(name, sizeof name, "%d ms", ms);
+        save(dir, name);
+    }
+    return 0;
+}
+
 int main(int argc, char **argv) {
+    if (argc == 3 && !strcmp(argv[1], "glide")) return glide(argv[2]);
     if (argc == 3 && !strcmp(argv[1], "slide")) return slide(argv[2]);
     if (argc == 3 && !strcmp(argv[1], "sheet")) return sheet(argv[2]);
     if (argc == 2 && !strcmp(argv[1], "test")) return test();
