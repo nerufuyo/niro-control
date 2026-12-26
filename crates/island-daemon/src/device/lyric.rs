@@ -19,8 +19,8 @@ const AFTER: usize = 3;
 const TEXT: usize = 120;
 /// Stands for a line without words: the singing pauses.
 const PAUSE: &str = "…";
-/// Sent this much ahead: the way over Wi-Fi and onto the screen.
-const EARLY_US: i64 = 200_000;
+/// Sent this much ahead: the way over Wi-Fi (about 0.1 s), and the glide into its place.
+const EARLY_US: i64 = 350_000;
 /// Looked at again at least this often: a pause or a seek comes unannounced.
 const LOOK: Duration = Duration::from_secs(1);
 /// And no sooner than this.
@@ -132,7 +132,7 @@ mod tests {
             tokio::time::sleep(wait).await;
         }
         for (at, came) in sung_at.iter().zip(&came) {
-            assert!((at - 210..*at).contains(came), "sung at {at} ms, came at {came} ms");
+            assert!((at - EARLY_US / 1000 - 10..*at).contains(came), "sung at {at} ms, came at {came} ms");
         }
     }
 

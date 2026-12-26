@@ -28,6 +28,8 @@ const USER_AGENT: &str = concat!(
 );
 /// How far a search result's length may differ from the track's, in seconds.
 const DURATION_TOLERANCE: f64 = 3.0;
+/// Two records whose first and last words are this close, in milliseconds, have the same times: one copied from the other.
+const SAME_TIMES_MS: u64 = 500;
 /// LRCLIB often answers "busy" (HTTP 503) or "slow down" (429) for a moment;
 /// ask again this many times before giving up on the lookup.
 const BUSY_RETRIES: u32 = 2;
@@ -114,6 +116,8 @@ impl TrackQuery {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Record {
+    #[serde(default)]
+    id: u64,
     #[serde(default)]
     artist_name: Option<String>,
     #[serde(default, deserialize_with = "not_too_long")]
@@ -210,14 +214,16 @@ fn cached(path: &Path) -> Option<Lyrics> {
     Some(lyrics)
 }
 
-/// Asks LRCLIB in three steps, from the most exact to the loosest.
+/// Asks LRCLIB in up to three steps, from the most exact to the loosest.
 fn lookup(query: &TrackQuery, title: String, artist: String) -> Result<Option<Record>, Failure> {
     let duration = format!("{:.0}", query.length_s);
 
-    // An exact match on title, artist, album and duration is the most precise.
+    // A match on title, artist, album and duration is exact. Without the album (a video) it is any one
+    // of the records of about that length, whoever timed it: then it is weighed with the others below.
     // LRCLIB takes a length of 1 s to an hour; under a second rounds to 0, which it refuses.
+    let mut exact = None;
     if !artist.is_empty() && query.length_s >= 0.5 {
-        let exact = get_json::<Record>(
+        exact = get_json::<Record>(
             "get",
             &[
                 ("track_name", &title),
@@ -225,9 +231,10 @@ fn lookup(query: &TrackQuery, title: String, artist: String) -> Result<Option<Re
                 ("album_name", &query.album),
                 ("duration", &duration),
             ],
-        )?;
-        if let Some(record) = exact.filter(has_lyrics) {
-            return Ok(Some(record));
+        )?
+        .filter(has_lyrics);
+        if exact.is_some() && !query.album.is_empty() {
+            return Ok(exact);
         }
     }
 
@@ -237,7 +244,9 @@ fn lookup(query: &TrackQuery, title: String, artist: String) -> Result<Option<Re
     if !artist.is_empty() {
         params.push(("artist_name", artist.as_str()));
     }
-    let results = get_json::<Vec<Record>>("search", &params)?.unwrap_or_default();
+    let mut results = get_json::<Vec<Record>>("search", &params)?.unwrap_or_default();
+    // A search gives 20 at most, of any length.
+    results.extend(exact.filter(|exact| results.iter().all(|record| record.id != exact.id)));
     if let Some(record) = best_match(results, query.length_s, &artist, artist.is_empty()) {
         return Ok(Some(record));
     }
@@ -316,15 +325,21 @@ fn has_lyrics(record: &Record) -> bool {
         || record.instrumental()
 }
 
-/// Picks the best result: right artist and length first, then synced over plain lyrics.
+/// When the first and the last words of a record are sung, in milliseconds.
+fn span(record: &Record) -> Option<(i64, i64)> {
+    let mut lines = lrc::parse(record.synced_lyrics.as_deref()?);
+    lines.retain(|line| !line.text.is_empty());
+    Some((lines.first()?.time_ms, lines.last()?.time_ms))
+}
+
+/// Picks the best result: the right artist first, then times made for this length, those most records agree on.
+/// People file the times of the album's version under a video's length too, so a record's own length says little:
+/// the middle one of all with the same times does. If none were made for this length, the words come without times.
 /// With `strict`, a result whose known length does not fit is never picked.
 fn best_match(results: Vec<Record>, length_s: f64, artist: &str, strict: bool) -> Option<Record> {
-    let fits = |record: &Record| {
-        length_s <= 0.0
-            || record
-                .duration
-                .is_none_or(|duration| (duration - length_s).abs() <= DURATION_TOLERANCE)
-    };
+    let close =
+        |duration: f64| length_s <= 0.0 || (duration - length_s).abs() <= DURATION_TOLERANCE;
+    let fits = |record: &Record| record.duration.is_none_or(close);
     let artist = artist.to_lowercase();
     let same_artist = |record: &Record| {
         !artist.is_empty()
@@ -333,19 +348,53 @@ fn best_match(results: Vec<Record>, length_s: f64, artist: &str, strict: bool) -
                 .as_deref()
                 .is_some_and(|name| name.to_lowercase().contains(&artist))
     };
+    let timed: Vec<_> = results
+        .iter()
+        .filter_map(|record| Some((span(record)?, record.duration?)))
+        .collect();
+    // How many agree on its times, and how near (in negative ms) the length they were made for is; 0 if not near enough.
+    let agreed = |record: &Record| {
+        let Some((first, last)) = span(record) else {
+            return (0, 0);
+        };
+        let mut lengths: Vec<f64> = timed
+            .iter()
+            .filter(|((start, end), _)| {
+                start.abs_diff(first) <= SAME_TIMES_MS && end.abs_diff(last) <= SAME_TIMES_MS
+            })
+            .map(|(_, length)| *length)
+            // No song ends before its last words.
+            .filter(|length| length * 1000.0 >= last as f64)
+            .collect();
+        lengths.sort_by(f64::total_cmp);
+        match lengths.get(lengths.len() / 2) {
+            Some(own) if close(*own) => {
+                (lengths.len(), -((own - length_s).abs() * 1000.0) as i64)
+            }
+            _ => (0, 0),
+        }
+    };
     let score = |record: &Record| {
         (
             same_artist(record),
+            agreed(record),
             fits(record),
-            record.synced_lyrics.is_some(),
             record.plain_lyrics.is_some(),
         )
     };
-    results
+    let mut best = results
         .into_iter()
         .filter(has_lyrics)
         .filter(|record| !strict || fits(record))
-        .max_by_key(score)
+        .max_by_key(score)?;
+    if agreed(&best).0 == 0
+        && let Some(synced) = best.synced_lyrics.take()
+        && best.plain_lyrics.as_deref().is_none_or(|plain| plain.trim().is_empty())
+    {
+        let lines: Vec<_> = lrc::parse(&synced).into_iter().map(|line| line.text).collect();
+        best.plain_lyrics = Some(lines.join("\n"));
+    }
+    Some(best)
 }
 
 /// Synced lines if any, else plain ones, else instrumental or not found.
@@ -377,9 +426,10 @@ fn from_record(query: &TrackQuery, record: Record) -> Lyrics {
 
 /// Where the track's lyrics are cached, named by a hash of its key.
 fn cache_path(query: &TrackQuery) -> PathBuf {
+    // The 2: those kept before times were weighed (see `best_match`) are looked up again.
     cache_dir()
         .join("lyrics")
-        .join(format!("{:016x}.json", fnv1a(&query.key())))
+        .join(format!("{:016x}.json", fnv1a(&format!("2{}", query.key()))))
 }
 
 #[cfg(test)]
@@ -388,6 +438,7 @@ mod tests {
 
     fn record(artist: &str, duration: Option<f64>, synced: bool) -> Record {
         Record {
+            id: 0,
             artist_name: Some(artist.into()),
             synced_lyrics: synced.then(|| "[00:01.00] la".into()),
             plain_lyrics: Some("la".into()),
@@ -433,6 +484,31 @@ mod tests {
         // An unknown track length cannot rule anything out.
         let results = vec![record("Lumen Coast", Some(198.0), true)];
         assert!(best_match(results, 0.0, "", true).is_some());
+    }
+
+    #[test]
+    fn times_made_for_another_length_are_not_used() {
+        let timed = |duration: f64, times: &str| {
+            let mut record = record("Lumen Coast", Some(duration), true);
+            record.synced_lyrics = Some(times.into());
+            record
+        };
+        let album = "[00:20.00] one\n[03:55.00] two";
+        let video = "[00:51.00] one\n[04:27.00] two";
+        let pick = |results| best_match(results, 301.0, "Lumen Coast", false).unwrap();
+        // The album's times, filed under the video's length as well (and under an impossible one).
+        let copies = || [247.0, 247.0, 248.0, 301.0, 4.0].map(|duration| timed(duration, album));
+        let best = pick(copies().into_iter().chain([timed(300.0, video)]).collect());
+        assert_eq!(best.synced_lyrics.as_deref(), Some(video));
+        // None made for this length: the words, without times.
+        let mut results = Vec::from(copies());
+        assert!(pick(copies().into()).synced_lyrics.is_none());
+        results.iter_mut().for_each(|record| record.plain_lyrics = None);
+        assert_eq!(pick(results).plain_lyrics.as_deref(), Some("one\ntwo"));
+        // Two that fit: the one more records agree on, even a little further off.
+        let other = "[00:52.50] one\n[04:28.00] two";
+        let best = pick(vec![timed(301.0, other), timed(300.0, video), timed(300.0, video), timed(301.0, other), timed(299.0, video)]);
+        assert_eq!(best.synced_lyrics.as_deref(), Some(video));
     }
 
     #[test]

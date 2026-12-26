@@ -402,6 +402,10 @@ of them, not the grey between). States, centred with an icon: "Looking for
 lyrics" (breathing dots), "No lyrics for this song", "Instrumental", "Can't
 reach the lyrics", "Lyrics are busy right now".
 
+A song often has several timings on LRCLIB: the album's, a video's with its own intro. Taken is the one made for
+this length (within 3 s), and of several the one most records agree on; when there is none, the words show without
+times, so nothing is highlighted at the wrong moment, and a Niro Device shows the player.
+
 Between songs the island stays steady: when a song that was playing gives
 way to nothing (browsers report no title and "Paused" for a moment between
 videos), the song is shown playing for up to 1.5 s, so the cover, bars and
