@@ -17,6 +17,7 @@ mod info;
 mod link;
 mod pair;
 mod paired;
+mod pc;
 mod proto;
 mod server;
 mod service;

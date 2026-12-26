@@ -21,10 +21,15 @@ static const char *INFO =
     "week\",\"percent\":86,\"resets\":190800},{\"name\":\"Codex 5 h\",\"percent\":12,\"resets\":15000}],\"music\":{\"title\":\"Glass Hours\",\"artist\":\"Nightfall "
     "Collective\",\"playing\":true,\"position\":79,\"length\":213}}";
 
+static const char *COMPUTER =
+    "{\"t\":\"computer\",\"rows\":[{\"name\":\"CPU\",\"note\":\"71 °C\",\"percent\":12,\"high\":false},{\"name\":\"GPU\",\"note\":\"91 °C\",\"percent\":97,"
+    "\"high\":true},{\"name\":\"RAM\",\"note\":\"17 GB free\",\"percent\":46},{\"name\":\"Disk\",\"note\":\"1284 GB free\",\"percent\":64}],\"own\":{\"title\":\"My "
+    "shop\",\"text\":\"Packing the orders (+3)\",\"detail\":\"158 sent\\n80 waiting\\n12 need you\",\"high\":false}}";
+
 static void draw(const screen_t *s, int64_t now_ms, float t) {
     draw_backdrop(px, screen_soft(s));
     screen_draw(px, s, now_ms, t);
-    if (s->view == VIEW_PAGES) screen_dots(px, s->page);
+    if (s->view == VIEW_PAGES) screen_dots(px, s, s->page, 1.f, false);
 }
 static void save(const char *dir, const char *name) {
     char path[512];
@@ -50,7 +55,7 @@ static void settle(face_mood_t mood) {
 }
 static screen_t fresh(void) {
     screen_t s = {.progress = -1, .rssi = -39, .chip_c = 46, .battery = 255, .name = "Niro Device 9D34", .firmware = "0.4.0 a5923ae5"};
-    if (!screen_info(&s.info, INFO, 0)) exit(1);
+    if (!screen_info(&s.info, INFO, 0) || !screen_computer(&s.computer, COMPUTER)) exit(1);
     s.told[0] = (told_t){1, -4 * 60000, false, "agent", "Claude · niro-control", "Update over Wi-Fi", "The new firmware runs on the board, sent without a cable. The slide between the pages is in too."};
     s.told[1] = (told_t){2, -31 * 60000, true, "agent", "ChatGPT · website", "Fix the checkout page", "May I run npm install?"};
     s.told[2] = (told_t){3, -200 * 60000, false, "agent", "DeepSeek · docs", "Tidy the docs", "All 14 links work now."};
@@ -62,7 +67,7 @@ static int sheet(const char *dir) {
     screen_t s = fresh();
     settle(FACE_IDLE);
     s.view = VIEW_PAGES;
-    static const char *PAGES[] = {"Home", "AI sessions", "Next up", "AI limits", "Music", "Device"};
+    static const char *PAGES[] = {"Home", "Computer", "Your own line", "AI sessions", "Next up", "AI limits", "Music", "Device"};
     for (int p = 0; p < PAGE_COUNT; p++) { s.page = (page_t)p; dump(dir, PAGES[p], &s); }
     s.info = (info_t){.known = true, .local_s = 1798238460};
     s.page = PAGE_TODAY; dump(dir, "Nothing planned", &s);
@@ -117,6 +122,8 @@ static int test(void) {
             snprintf(s.info.next[i].title, sizeof s.info.next[i].title, "%s", TEXTS[n]);
             snprintf(s.info.next[i].when, sizeof s.info.next[i].when, "%s", TEXTS[n]);
             snprintf(s.info.ai[i].name, sizeof s.info.ai[i].name, "%s", TEXTS[n]);
+            snprintf(s.computer.rows[i].name, sizeof s.computer.rows[i].name, "%s", TEXTS[n]);
+            snprintf(s.computer.rows[i].note, sizeof s.computer.rows[i].note, "%s", TEXTS[n]);
         }
         snprintf(s.info.music.title, sizeof s.info.music.title, "%s", TEXTS[n]);
         snprintf(s.info.music.artist, sizeof s.info.music.artist, "%s", TEXTS[n]);
@@ -126,6 +133,10 @@ static int test(void) {
         s.told[n % 3] = s.note;
         s.told_at = n % 3;
         s.heat = (heat_t)(n % 3);
+        s.computer.count = n % 5;
+        snprintf(s.computer.own.title, sizeof s.computer.own.title, "%s", TEXTS[n]);
+        snprintf(s.computer.own.text, sizeof s.computer.own.text, "%s", TEXTS[n]);
+        snprintf(s.computer.own.detail, sizeof s.computer.own.detail, "%s", TEXTS[n]);
         for (int i = 0; i < 6 && strlen(s.answer) + strlen(TEXTS[n]) + 2 < sizeof s.answer; i++) strcat(strcat(s.answer, TEXTS[n]), " ");
         settle(FACE_IDLE);
         for (int p = 0; p < PAGE_COUNT; p++) { s.view = VIEW_PAGES; s.page = (page_t)p; check(&s, 5000, "page"); }
@@ -177,6 +188,24 @@ static int test(void) {
     EXPECT(screen_info(&i, INFO, 7) && i.at_ms == 7 && i.next_count == 3 && i.ai[1].percent == 86 && i.music.playing && !i.timer.there);
     EXPECT(screen_info(&i, "{\"now\":1,\"next\":[1,2,3,4,5],\"ai\":[{\"percent\":900}],\"music\":3,\"timer\":{\"label\":7}}", 0) && i.next_count == 3 && i.ai[0].percent == 100 && !i.music.there && i.timer.there);
     EXPECT(screen_info(&i, "{\"now\":1,\"next\":[{\"when\":\"aaaaaaaaaaaaaaaaaaaaaa\xC3\xA9\"}]}", 0) && strlen(i.next[0].when) == 22);
+    computer_t c = {0};
+    EXPECT(!screen_computer(&c, "") && !screen_computer(&c, "{\"rows\":3}") && !c.count);
+    EXPECT(screen_computer(&c, COMPUTER) && c.count == 4 && c.rows[1].high && !c.rows[2].high && !strcmp(c.own.detail, "158 sent\n80 waiting\n12 need you"));
+    EXPECT(screen_computer(&c, "{\"rows\":[1,2,3,4,{\"percent\":-5}],\"own\":7}") && c.count == 4 && !c.rows[0].percent && !c.own.text[0]);
+    // Its warning is seen.
+    screen_t calm = fresh();
+    calm.view = VIEW_PAGES; calm.page = PAGE_OWN;
+    draw(&calm, 0, 0.f); memcpy(a, px, sizeof a);
+    calm.computer.own.high = true;
+    draw(&calm, 0, 0.f); EXPECT(memcmp(a, px, sizeof a));
+    // Every page comes once round; the user's own only while it says something.
+    for (int own = 0; own < 2; own++) {
+        screen_t s = {.page = PAGE_HOME};
+        if (own) strcpy(s.computer.own.text, "x");
+        int seen = 0, turns = 0;
+        do { seen |= 1 << s.page; s.page = screen_next(&s); turns++; } while (s.page != PAGE_HOME && turns < 20);
+        EXPECT(turns == PAGE_COUNT - !own && !!(seen & 1 << PAGE_OWN) == own);
+    }
     printf("%d frames: %s\n", frames, failures ? "FAILED" : "ok");
     return failures ? 1 : 0;
 }
@@ -201,13 +230,13 @@ static int slide(const char *dir) {
     settle(FACE_IDLE);
     s.view = VIEW_PAGES;
     draw_backdrop(from, false); screen_draw(from, &s, 1000, 1.f);
-    s.page = PAGE_TODAY;
+    s.page = PAGE_COMPUTER;
     draw_backdrop(to, true); screen_draw(to, &s, 1000, 1.f);
     for (int ms = 0; ms <= 400; ms += 33) {
         char name[16];
         float part = screen_slide_part(ms);
         screen_slide(px, from, to, part, false);
-        screen_dots(px, part);
+        screen_dots(px, &s, PAGE_HOME, part, false);
         snprintf(name, sizeof name, "%d ms", ms);
         save(dir, name);
     }

@@ -9,7 +9,7 @@
 
 typedef enum { VIEW_FACE, VIEW_PAGES, VIEW_NOTE, VIEW_ANSWER, VIEW_CODE } view_t;
 /** The pages the volume-up button turns through while nothing else is on. */
-typedef enum { PAGE_HOME, PAGE_SESSIONS, PAGE_TODAY, PAGE_AI, PAGE_MUSIC, PAGE_DEVICE, PAGE_COUNT } page_t;
+typedef enum { PAGE_HOME, PAGE_COMPUTER, PAGE_OWN, PAGE_SESSIONS, PAGE_TODAY, PAGE_AI, PAGE_MUSIC, PAGE_DEVICE, PAGE_COUNT } page_t;
 
 /** What the computer last said (an `info` message), read `at_ms`; every time in it counts from then. */
 typedef struct {
@@ -23,6 +23,13 @@ typedef struct {
     struct { bool there, playing; char title[52], artist[52]; int position_s, length_s; } music;
     struct { bool there, running; char label[16]; int left_s; } timer;
 } info_t;
+
+/** What the computer last said of itself (a `computer` message), in its own words. */
+typedef struct {
+    struct { char name[16], note[24]; int percent; bool high; } rows[4];
+    int count;
+    struct { char title[28], text[84], detail[124]; bool high; } own;  // what the user's own program says; no text, no page
+} computer_t;
 
 /** A notification; also what an AI's session said last, for the page of them. */
 typedef struct {
@@ -40,6 +47,7 @@ typedef struct {
     int progress;               // 0..100 above the face; -1 for none
     float level;                // how loud the microphone hears the room, 0..1
     info_t info;
+    computer_t computer;
     told_t note;
     told_t told[TOLD_MAX];      // the AIs' sessions, newest first
     int told_count, told_at;    // told_at: the one the page shows
@@ -57,6 +65,9 @@ typedef struct {
 
 /** Reads an `info` message into `out`; false when it is not one, and `out` is then as it was. */
 bool screen_info(info_t *out, const char *json, int64_t now_ms);
+bool screen_computer(computer_t *out, const char *json);
+/** The page after this one: the user's own has its place only while it says something. */
+page_t screen_next(const screen_t *s);
 /** Whether the backdrop behind this screen is the soft one (see draw_backdrop). */
 bool screen_soft(const screen_t *s);
 /** Whether something moves on it, so that it wants every frame. */
@@ -64,9 +75,9 @@ bool screen_moves(const screen_t *s);
 /** Draws over the backdrop. `t` is a time in seconds that only grows. */
 void screen_draw(uint16_t *px, const screen_t *s, int64_t now_ms, float t);
 int screen_answer_pages(const char *text);
-/** The dots under the pages, `at` being the page they mark: between two while one slides to the next. They stay where they are, so they are
- * not part of screen_draw. */
-void screen_dots(uint16_t *px, float at);
+/** The dots under the pages, marking `s`'s page, or a place between `from` and it while one slides to the next (`part` below 1). They stay
+ * where they are, so they are not part of screen_draw. */
+void screen_dots(uint16_t *px, const screen_t *s, page_t from, float part, bool back);
 /** One frame of a slide between two whole pictures, side by side like two virtual desktops: `part` 0 is all `from`, 1 all `to`, which comes in
  * from the right, or from the left when going `back`. */
 void screen_slide(uint16_t *px, const uint16_t *from, const uint16_t *to, float part, bool back);

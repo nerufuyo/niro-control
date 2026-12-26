@@ -75,7 +75,7 @@ fn folders() -> Option<String> {
 }
 
 /// A small file's trimmed text; `None` if missing or empty.
-fn read(path: impl AsRef<Path>) -> Option<String> {
+pub(crate) fn read(path: impl AsRef<Path>) -> Option<String> {
     let value = fs::read_to_string(path).ok()?.trim().to_owned();
     (!value.is_empty()).then_some(value)
 }
@@ -144,7 +144,7 @@ fn battery() -> Vec<String> {
 }
 
 /// Free and total bytes on /, from `df`.
-fn disk() -> Option<(f64, f64)> {
+pub(crate) fn disk() -> Option<(f64, f64)> {
     let output = Command::new("df").args(["-Pk", "/"]).output().ok()?;
     df(&String::from_utf8_lossy(&output.stdout))
 }
@@ -157,7 +157,7 @@ fn df(output: &str) -> Option<(f64, f64)> {
 }
 
 /// Available and total bytes, from /proc/meminfo.
-fn memory(meminfo: &str) -> Option<(f64, f64)> {
+pub(crate) fn memory(meminfo: &str) -> Option<(f64, f64)> {
     let field = |name: &str| {
         meminfo.lines().find_map(|line| {
             let kib = line.strip_prefix(name)?.trim().strip_suffix("kB")?;
