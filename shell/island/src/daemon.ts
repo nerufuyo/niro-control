@@ -122,6 +122,15 @@ const INTERFACES = {
             <property name="State" type="s" access="read"/>`),
         properties: {State: 'meeting'},
     },
+    dictation: {
+        xml: node('Dictation1', `
+            <method name="Start"><arg name="context" type="s" direction="in"/></method>
+            <method name="Stop"/>
+            <method name="Cancel"/>
+            <signal name="Heard"><arg name="text" type="s"/></signal>
+            <property name="State" type="s" access="read"/>`),
+        properties: {State: 'dictation'},
+    },
     clipboard: {
         xml: node('Clipboard1', `
             <method name="AddText"><arg name="text" type="s" direction="in"/><arg name="app_id" type="s" direction="in"/><arg type="t" direction="out"/></method>
@@ -397,6 +406,9 @@ export class Daemon extends Signals.EventEmitter {
         case 'Clip':
             // Phone1's: text copied on a phone (sent to GNOME Shell alone).
             this.emit('phone-clip', args[0]);
+            break;
+        case 'Heard':
+            this.emit('dictated', args[0]);
             break;
         case 'Event':
             try {

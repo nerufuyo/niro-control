@@ -9,7 +9,7 @@ milliseconds unless the name says `_us` (microseconds).
 What reads what the user copied (`Clipboard1.Items`, `GetText` and `Search`), steers the
 assistant (every `Assistant1` method but `ClearChat`), answer an AI agent
 (`Agents1.Resolve` and `SetPresent`), change an AI's settings (`Agents1.SetHooked`) or share
-with a phone (`Share1.Start`, `Stop` and `Answer`), pair a device (every `Devices1` method) or message the phone (`Phone1.Send`) or record a meeting (every `Meeting1` method and its `State`) answer GNOME Shell only, where the extension runs; any other caller gets
+with a phone (`Share1.Start`, `Stop` and `Answer`), pair a device (every `Devices1` method) or message the phone (`Phone1.Send`) or record a meeting (every `Meeting1` method and its `State`) or dictate (every `Dictation1` method and its `State`) answer GNOME Shell only, where the extension runs; any other caller gets
 `org.freedesktop.DBus.Error.AccessDenied`.
 
 `island-daemon --version`, `island-daemon --doctor` (what works: the service, speech
@@ -257,6 +257,22 @@ they end.
 
 A meeting is kept in `~/.local/share/island/meetings/<started_ms>.json` as it is heard (`{started_ms, ended_ms, lines, notes}`, private to the
 user; the newest 30; `notes` is null until they are written), and sent to the owner's phone as it changes (`Phone1`'s `{"t":"meeting", ...State}`).
+
+## org.niro.island.Dictation1
+
+Dictation into the app in front. `Start` records the microphone until `Stop`, five minutes at most, and the same speech
+recognition as the voice assistant makes the words out on this computer; no AI is asked. The sound is only ever in
+memory and, for the moment it takes to hear, in a file of the user's own in `$XDG_RUNTIME_DIR`, removed right after
+(one that a killed island-daemon left is removed as the next starts). The extension writes the words: only GNOME Shell
+can type into another app on Wayland. Every method and `State` answer GNOME Shell only.
+
+| Member | Signature | |
+|---|---|---|
+| `Start(s context)` | | `{whisper_model, language}`, as in `Assistant1.Listen` (`InvalidArgs` if it is not JSON). Started while one is under way, it does nothing. |
+| `Stop()` | | Ends the recording; what was said comes as `Heard`. |
+| `Cancel()` | | Forgets what was said, at any point; an `error` goes back to `idle`. |
+| `Heard(s text)` | signal | What was said, once, just before `State` is `idle` again. Sent to GNOME Shell alone, and kept nowhere. |
+| `State` | `s` | `{phase, error, hint, set_up, model}`. `phase` is `idle`, `listening`, `writing` (making the words out) or `error`: no microphone, a muted one (told after seven seconds of digital silence), nothing said, or speech recognition missing, which `set_up` says `island-setup-voice <model>` would put right. PropertiesChanged is sent to GNOME Shell alone. |
 
 ## org.niro.island.Clipboard1
 

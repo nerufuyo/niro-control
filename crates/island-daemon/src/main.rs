@@ -42,7 +42,7 @@ use zbus::fdo::{DBusProxy, RequestNameFlags, RequestNameReply};
 
 use crate::agents::AgentsService;
 use crate::app_usage::AppUsageService;
-use crate::assistant::{AssistantService, MeetingService};
+use crate::assistant::{AssistantService, DictationService, MeetingService};
 use crate::calendar::CalendarService;
 use crate::clipboard::ClipboardService;
 use crate::media::MediaService;
@@ -173,6 +173,7 @@ async fn run() -> anyhow::Result<()> {
     });
     let (assistant, assistant_commands) = AssistantService::new();
     let (meeting, meeting_commands) = MeetingService::new();
+    let (dictation, dictation_commands) = DictationService::new();
     let (usage, usage_refresh) = UsageService::new();
     let (updates, updates_wake) = UpdatesService::new();
     let (media, media_wishes) = MediaService::new();
@@ -190,6 +191,7 @@ async fn run() -> anyhow::Result<()> {
     device::set_assistant(assistant.sender());
     server.at(OBJECT_PATH, assistant).await?;
     server.at(OBJECT_PATH, meeting).await?;
+    server.at(OBJECT_PATH, dictation).await?;
     server.at(OBJECT_PATH, usage).await?;
     server.at(OBJECT_PATH, updates).await?;
     server.at(OBJECT_PATH, AgentsService::default()).await?;
@@ -207,6 +209,8 @@ async fn run() -> anyhow::Result<()> {
     let assistant = server.interface::<_, AssistantService>(OBJECT_PATH).await?;
     let meeting = server.interface::<_, MeetingService>(OBJECT_PATH).await?;
     tokio::spawn(assistant::run_meeting(meeting, meeting_commands));
+    let dictation = server.interface::<_, DictationService>(OBJECT_PATH).await?;
+    tokio::spawn(assistant::run_dictation(dictation, dictation_commands));
     let usage = server.interface::<_, UsageService>(OBJECT_PATH).await?;
     tokio::spawn(usage::run(usage, usage_refresh));
     let updates = server.interface::<_, UpdatesService>(OBJECT_PATH).await?;

@@ -203,6 +203,7 @@ place, dimmed, so the layout never jumps.
 | Two-finger swipe up / down on an alert | Put it away / open it | – |
 | Super+V (GNOME's calendar shortcut) | Open the Calendar page, held open (Settings → Island → Shortcuts may give it to the clipboard history instead, search ready, pressed on the Shelf's row; with the page it opens left out of the island, it opens the other one) | Close; on another page, turn to this one |
 | Super+I (Settings: any shortcut) | Ask the assistant; typing while it listens types the request instead | Speak again |
+| Super+Shift+I (Settings: any shortcut) | Dictate into the app in front: an alert, "Dictating" then "Writing", with Cancel, for as long as it takes; pressed again, it writes | Close, then the same |
 | Click a circle | Open that thing's page | Turn to that thing's page |
 | Click a group in the bottom row | – | Open it, on the page it was left on or the one with news |
 | Click a name in the heading | – | Turn to that page of the group |

@@ -175,6 +175,8 @@ export default class IslandPreferences extends ExtensionPreferences {
         const shortcut = shortcutRow(settings, 'voice-shortcut', 'Shortcut', 'Opens the assistant and listens');
         settings.bind('voice-assistant', shortcut, 'sensitive', Gio.SettingsBindFlags.GET);
         group.add(shortcut);
+        group.add(shortcutRow(settings, 'dictation-shortcut', 'Dictation',
+            'Press, speak, press again: what you said is written in the app in front. No AI is asked'));
 
         // Automatic is the first signed in, else the first installed: as island-daemon picks (brain.rs `pick`).
         const automatic = installed.find(p => signedIn(p.id)) ?? installed[0];
@@ -1626,7 +1628,7 @@ function shortcutTakenBy(accelerator, settings, ownKey) {
                 return `your shortcut “${own.get_string('name')}”`;
         }
     }
-    const island = [['voice-shortcut', 'Assistant'], ...SHORTCUT_PAGES.map(([name, title]) => [`shortcut-${name}`, title])];
+    const island = [['voice-shortcut', 'Assistant'], ['dictation-shortcut', 'Dictation'], ...SHORTCUT_PAGES.map(([name, title]) => [`shortcut-${name}`, title])];
     for (const [other, title] of island) {
         if (other !== ownKey && same(settings.get_strv(other)))
             return `Island’s ${title} shortcut`;
