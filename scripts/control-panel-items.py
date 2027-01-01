@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the control panel's catalog from the schemas: docs/control-panel-items.{md,csv} and control/src/catalog.ts.
 
-Every setting the panel shows is one item here (259 in all). The schemas are the source of truth for keys, types, ranges and
+Every setting the panel shows is one item here (260 in all). The schemas are the source of truth for keys, types, ranges and
 defaults; this script adds what a person sees (title, help, group), the control to use, and a few UI-only hints
 (advanced, managed by Look, depends on). Run it again after a schema changes (`make catalog`)."""
 import csv, json, re, xml.etree.ElementTree as ET
@@ -35,7 +35,7 @@ ADVANCED = {'app-rules', 'legacy-global-fade', 'custom-css', 'dock-background-co
             'voice-claude-model', 'voice-codex-model', 'voice-grok-model', 'voice-opencode-model', 'voice-agy-model',
             'voice-speech-model', 'voice-language', 'bot-glow', 'border-width', 'skip-libhandy-app', 'whitelist', 'blacklist',
             'notch-depth', 'hover-delay', 'auto-hide-delay'}
-SHORTCUT_KEYS = re.compile(r'^(shortcut-|voice-shortcut|toggle-dock|focus-app-|search-shortcut|snip-shortcut|switcher-shortcut|emoji-keybind)')
+SHORTCUT_KEYS = re.compile(r'^(shortcut-|voice-shortcut|dictation-shortcut|toggle-dock|focus-app-|search-shortcut|snip-shortcut|switcher-shortcut|emoji-keybind)')
 # Look owns these: the island, the dock and the windows copy them from org.niro.control (niroSync.ts).
 MANAGED = {('island', 'glass-tint'): 'niro.opacity', ('dock', 'dock-opacity'): 'niro.opacity',
            ('dock', 'dock-blur-enabled'): 'niro.blur', ('dock', 'dock-background-color'): 'niro.tint',
@@ -120,7 +120,7 @@ LAYOUT = {
          'island.agent-alerts-opencode'),
         ('Top bar', 'island.hide-top-bar island.top-bar-style island.top-bar-opacity island.top-bar-black-with-windows island.compact-top-bar '
          'island.island-in-top-bar island.notch-depth island.notch-gap'),
-        ('Shortcuts', 'island.super-v island.shortcut-music island.shortcut-notifications island.shortcut-focus island.shortcut-reminders '
+        ('Shortcuts', 'island.dictation-shortcut island.super-v island.shortcut-music island.shortcut-notifications island.shortcut-focus island.shortcut-reminders '
          'island.shortcut-shelf island.shortcut-calendar island.shortcut-apps island.shortcut-devices island.shortcut-power '
          'island.shortcut-controls island.shortcut-system island.shortcut-usage island.shortcut-meeting island.shortcut-agents'),
     ]),
@@ -473,7 +473,7 @@ for id_, menu, group in places:
     items.append(it)
 
 # ---- checks
-assert len(items) == 259, f'expected 259 items, got {len(items)}'
+assert len(items) == 260, f'expected 260 items, got {len(items)}'
 for i in items:
     assert '&' not in re.sub(r'&\s', '', i['title'] + i['help']) or '&apos;' not in i['title'], i
 

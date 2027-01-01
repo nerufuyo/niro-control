@@ -29,6 +29,7 @@ const INTERFACES = {
             <method name="Choose"><arg name="name" type="s" direction="in"/></method>
             <method name="Dismiss"/>
             <method name="SetLyrics"><arg name="enabled" type="b" direction="in"/></method>
+            <method name="ShiftLyrics"><arg name="track" type="s" direction="in"/><arg name="shift_ms" type="x" direction="in"/></method>
             <method name="SetWatching"><arg name="watching" type="b" direction="in"/></method>
             <property name="NowPlaying" type="s" access="read"/>
             <property name="Lyrics" type="s" access="read"/>
@@ -126,6 +127,15 @@ const INTERFACES = {
             <method name="Dismiss"/>
             <property name="State" type="s" access="read"/>`),
         properties: {State: 'meeting'},
+    },
+    dictation: {
+        xml: node('Dictation1', `
+            <method name="Start"><arg name="context" type="s" direction="in"/></method>
+            <method name="Stop"/>
+            <method name="Cancel"/>
+            <signal name="Heard"><arg name="text" type="s"/></signal>
+            <property name="State" type="s" access="read"/>`),
+        properties: {State: 'dictation'},
     },
     clipboard: {
         xml: node('Clipboard1', `
@@ -402,6 +412,9 @@ export class Daemon extends Signals.EventEmitter {
         case 'Clip':
             // Phone1's: text copied on a phone (sent to GNOME Shell alone).
             this.emit('phone-clip', args[0]);
+            break;
+        case 'Heard':
+            this.emit('dictated', args[0]);
             break;
         case 'Event':
             try {

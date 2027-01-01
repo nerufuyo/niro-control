@@ -3,16 +3,18 @@
 // Copyright (C) 2026 zickrian
 
 // Synced lyrics: the sung line large and bright, the rest dimmer,
-// pauses as breathing dots. Click a line to jump there.
+// pauses as breathing dots. Click a line to jump there; a right click sets their timing for this song.
 
 import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
+import Pango from 'gi://Pango';
 import St from 'gi://St';
 import {motionOn} from '../motion.js';
 
 import {VERTICAL} from '../compat.js';
 import * as Playback from '../playback.js';
-import {icon, label, wrapFixedLines} from '../widgets.js';
+import {icon, iconButton, label, pillButton, setEnabled, wrapFixedLines} from '../widgets.js';
+import {shiftText} from '../format.js';
 import {dur} from '../motion.js';
 
 /** Where the current line sits in the view, from the top. */
@@ -31,6 +33,10 @@ const SCROLL_EASE_MS = 520;
 const BLOCK_LINES = 8;
 /** A song whose first line comes this late opens with the pause dots. */
 const INTRO_MS = 3000;
+/** Earlier and Later move the lines this much. */
+const SHIFT_STEP_MS = 500;
+/** A line is heard this long before the click on it. */
+const REACTION_MS = 250;
 
 /** What the view says when there are no lines to show. */
 const STATES = {
@@ -97,7 +103,7 @@ class LyricsPane extends St.Widget {
     _init(page) {
         super._init({
             style_class: 'island-lyrics',
-            layout_manager: new Clutter.BinLayout(),
+            layout_manager: new Clutter.BoxLayout({orientation: Clutter.Orientation.VERTICAL}),
             x_expand: true,
             y_expand: true,
         });
@@ -130,11 +136,13 @@ class LyricsPane extends St.Widget {
         });
         this._scroll.set_child(this._column);
         const adjustment = this._scroll.vadjustment;
-        // The lines laid out anew (say, a new width): back to the one sung.
-        adjustment.connect('notify::upper', () => {
-            if (this._synced && Date.now() > this._manualUntil)
-                this._page.later('lyric-relayout', 0, () => this._scrollTo(this._current));
-        });
+        // The lines laid out anew (say, a new width), or the timing row under them: back to the one sung.
+        for (const change of ['notify::upper', 'notify::page-size']) {
+            adjustment.connect(change, () => {
+                if (this._synced && Date.now() > this._manualUntil)
+                    this._page.later('lyric-relayout', 0, () => this._scrollTo(this._current));
+            });
+        }
         // Scrolled: the blocks in view are drawn (laid out anew, see `vfunc_allocate`).
         adjustment.connect('notify::value', () => this._syncBlocks());
         adjustment.connect('notify::page-size', () => this._syncBlocks());
@@ -144,7 +152,16 @@ class LyricsPane extends St.Widget {
             this._scroll.vadjustment.remove_transition('value');
             return Clutter.EVENT_PROPAGATE;
         });
-        this.add_child(this._scroll);
+        // On a line too: those leave a right click to this.
+        this._scroll.connect('button-release-event', (_scroll, event) => {
+            if (!this._synced || event.get_button() !== Clutter.BUTTON_SECONDARY)
+                return Clutter.EVENT_PROPAGATE;
+            this._timing.visible = !this._timing.visible;
+            return Clutter.EVENT_STOP;
+        });
+        const words = new St.Widget({layout_manager: new Clutter.BinLayout(), x_expand: true, y_expand: true});
+        words.add_child(this._scroll);
+        this.add_child(words);
 
         this._state = new St.BoxLayout({
             ...VERTICAL,
@@ -159,7 +176,31 @@ class LyricsPane extends St.Widget {
         this._stateHint = label('', 'island-lyrics-state-hint', {x_align: Clutter.ActorAlign.CENTER});
         for (const part of [this._stateIcon, this._stateDots, this._stateTitle, this._stateHint])
             this._state.add_child(part);
-        this.add_child(this._state);
+        words.add_child(this._state);
+
+        this._timing = this._buildTiming();
+        this.add_child(this._timing);
+    }
+
+    /** The row under the lines that moves them for this song; while it shows, a click on a line says it is sung now. */
+    _buildTiming() {
+        const row = new St.BoxLayout({style_class: 'island-lyrics-timing', visible: false});
+        const hint = label('Click the line you hear', 'island-lyrics-timing-hint', {x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+        hint.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+        this._shiftLabel = label('', 'island-lyrics-shift', {y_align: Clutter.ActorAlign.CENTER});
+        row.add_child(hint);
+        row.add_child(pillButton('Earlier', 'island-pill-small', () => this._shiftTo(this._shift - SHIFT_STEP_MS)));
+        row.add_child(this._shiftLabel);
+        row.add_child(pillButton('Later', 'island-pill-small', () => this._shiftTo(this._shift + SHIFT_STEP_MS)));
+        this._shiftReset = iconButton('island-reset', 'island-button-flat', () => this._shiftTo(0), {size: 14, accessibleName: 'Back to the timing it came with'});
+        row.add_child(this._shiftReset);
+        row.add_child(iconButton('island-close-symbolic', 'island-button-flat', () => this._timing.hide(), {size: 14, accessibleName: 'Close the timing'}));
+        return row;
+    }
+
+    /** Has island-daemon move this song's lines, now and whenever it plays. */
+    _shiftTo(ms) {
+        this._page.daemon.call('media', 'ShiftLyrics', this._track, Math.round(ms));
     }
 
     vfunc_allocate(box) {
@@ -180,7 +221,14 @@ class LyricsPane extends St.Widget {
         if (key !== this._key) {
             this._key = key;
             this._rebuild(showLines ? lyrics : null);
+        } else if (this._synced) {
+            // Moved (see `_shiftTo`): the same lines at other times, after the long intro's pause if there is one.
+            this._lines.splice(-lyrics.lines.length, lyrics.lines.length, ...lyrics.lines);
         }
+        this._track = lyrics?.track;
+        this._shift = lyrics?.shift_ms ?? 0;
+        this._shiftLabel.text = shiftText(this._shift);
+        setEnabled(this._shiftReset, this._shift !== 0);
         this.follow();
         this.syncPlaying();
     }
@@ -205,14 +253,15 @@ class LyricsPane extends St.Widget {
         this._column.destroy_all_children();
         // Dropped before the scroll resets: its notify syncs the blocks, which are gone now.
         this._blocks = [];
+        this._timing.hide();
         this._synced = lyrics?.status === 'synced';
         this._lines = [...lyrics?.lines ?? []];
         // A long intro opens with the pause dots.
         if (this._synced && this._lines.length && this._lines[0].time_ms > INTRO_MS)
-            this._lines.unshift({time_ms: 0, text: ''});
+            this._lines.unshift({time_ms: -Infinity, text: ''});
         this._current = -2;
         this._scroll.vadjustment.value = 0;
-        this._rows = this._lines.map(line => this._row(line));
+        this._rows = this._lines.map((line, i) => this._row(line, i));
         this._opacities = this._rows.map(() => COMING_OPACITY.at(-1));
         this._scales = this._rows.map(() => RESTING_SCALE);
         for (let i = 0; i < this._rows.length; i += BLOCK_LINES) {
@@ -230,8 +279,8 @@ class LyricsPane extends St.Widget {
             this._page.markCold({force: true});
     }
 
-    /** A line's words, or pause dots for an empty synced line; synced rows seek on click. */
-    _row(line) {
+    /** A line's words, or pause dots for an empty synced line; synced rows seek on click, or with the timing row are sung now. */
+    _row(line, i) {
         const words = line.text.trim();
         let row;
         if (this._synced && !words) {
@@ -248,9 +297,18 @@ class LyricsPane extends St.Widget {
             row.set_pivot_point(0, 0.5);
             row.set_scale(RESTING_SCALE, RESTING_SCALE);
             row.opacity = COMING_OPACITY.at(-1);
-            row.connect('button-release-event', () => {
+            row.connect('button-release-event', (_row, event) => {
+                if (event.get_button() === Clutter.BUTTON_SECONDARY)
+                    return Clutter.EVENT_PROPAGATE;
                 this._manualUntil = 0;
-                this._page.daemon.call('media', 'SetPosition', line.time_ms * 1000);
+                const {time_ms: at} = this._lines[i];
+                if (!this._timing.visible) {
+                    this._page.daemon.call('media', 'SetPosition', Math.max(0, at) * 1000);
+                } else if (words) {
+                    const {nowPlaying} = this._page.daemon.state;
+                    const heard = Playback.positionMs(nowPlaying) - (Playback.isPlaying(nowPlaying) ? REACTION_MS : 0);
+                    this._shiftTo(this._shift + heard - at);
+                }
                 return Clutter.EVENT_STOP;
             });
         }

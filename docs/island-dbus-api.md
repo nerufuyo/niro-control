@@ -9,7 +9,7 @@ milliseconds unless the name says `_us` (microseconds).
 What reads what the user copied (`Clipboard1.Items`, `GetText` and `Search`), steers the
 assistant (every `Assistant1` method but `ClearChat`), answer an AI agent
 (`Agents1.Resolve` and `SetPresent`), change an AI's settings (`Agents1.SetHooked`) or share
-with a phone (`Share1.Start`, `Stop` and `Answer`), pair a device (every `Devices1` method) or message the phone (`Phone1.Send`) or record a meeting (every `Meeting1` method and its `State`) or show Orca's agents (`Orca1`) answer GNOME Shell only, where the extension runs; any other caller gets
+with a phone (`Share1.Start`, `Stop` and `Answer`), pair a device (every `Devices1` method) or message the phone (`Phone1.Send`) or record a meeting (every `Meeting1` method and its `State`) or show Orca's agents (`Orca1`) or dictate (every `Dictation1` method and its `State`) answer GNOME Shell only, where the extension runs; any other caller gets
 `org.freedesktop.DBus.Error.AccessDenied`.
 
 `island-daemon --version`, `island-daemon --doctor` (what works: the service, speech
@@ -34,9 +34,10 @@ the pick. A player put away with `Dismiss` is left out until it plays again.
 | `Choose(s name)` | | Show and control the player `name` (from `Players`). |
 | `Dismiss()` | | Put the active player away until it plays again (the Music page's ×); another shows, or none. |
 | `SetLyrics(b enabled)` | | Look lyrics up online (LRCLIB), or not; off, `Lyrics` says `off`. The extension sends its setting whenever island-daemon appears. |
+| `ShiftLyrics(s track, x shift_ms)` | | Have the lines of `track` (the one in `Lyrics`) come `shift_ms` later than LRCLIB says, sooner when negative, now and whenever it plays; 0 forgets it. At most an hour. Refused when another song is shown, or its lyrics have no times. Kept in `~/.local/share/island/lyric-shifts.json`. |
 | `SetWatching(b watching)` | | While on, read the active player at once and then every second it plays (every 0.35 s to confirm a read that fell behind or while it buffers, every 0.5 s after a read that was off or while a new speed is measured, every 10 s after a read failed). The extension turns it on only while the open island shows the position (the player or lyrics), and sends it again whenever island-daemon appears; off, island-daemon sets no timer at all. |
 | `NowPlaying` | `s` | `{available, identity, desktop_entry, status, title, artist, album, art_path, length_us, position_us, sampled_at_ms, rate, can_go_next, can_go_previous, can_play_pause, can_seek, resting}`; `resting`: a browser's media that is over (paused at its end, or paused for a minute), which the closed island leaves out |
-| `Lyrics` | `s` | `{track, status, lines: [{time_ms, text}]}`; `status` is `none`, `loading`, `synced`, `plain` (lines have `time_ms` -1), `instrumental`, `not_found`, `error` (LRCLIB could not be reached), `unavailable` (LRCLIB answered but is busy or failing) or `off` (turned off with `SetLyrics`); island-daemon retries `error` and `unavailable` on its own. |
+| `Lyrics` | `s` | `{track, status, lines: [{time_ms, text}], shift_ms}`; the times have `shift_ms` (see `ShiftLyrics`) in them already, so one may be below 0; `status` is `none`, `loading`, `synced`, `plain` (lines have `time_ms` -1), `instrumental`, `not_found`, `error` (LRCLIB could not be reached), `unavailable` (LRCLIB answered but is busy or failing) or `off` (turned off with `SetLyrics`); island-daemon retries `error` and `unavailable` on its own. |
 | `Players` | `s` | `[{name, identity, desktop_entry, playing, active}]`, sorted by name; empty unless two or more players run. |
 
 The position is sampled when something changes, and while watched (see
@@ -267,6 +268,22 @@ closed it is asked again once it starts; without Orca, never. Both members answe
 |---|---|---|
 | `SetWatching(b watching, b page)` | | Whether the island shows the agents at work, and whether its Agents page is open. |
 | `Agents` | `s` | `[{id, name, project, agent, waiting, tool, since_ms}]`, those waiting for the user first, then the working ones; the others are left out. `agent` is `claude`, `codex`, `opencode`…; `tool` the name of the tool it is using, or null; `since_ms` when it started working or waiting. What it was asked, what it answered and what the tool was given are never in it. PropertiesChanged is sent to GNOME Shell alone. |
+
+## org.niro.island.Dictation1
+
+Dictation into the app in front. `Start` records the microphone until `Stop`, five minutes at most, and the same speech
+recognition as the voice assistant makes the words out on this computer; no AI is asked. The sound is only ever in
+memory and, for the moment it takes to hear, in a file of the user's own in `$XDG_RUNTIME_DIR`, removed right after
+(one that a killed island-daemon left is removed as the next starts). The extension writes the words: only GNOME Shell
+can type into another app on Wayland. Every method and `State` answer GNOME Shell only.
+
+| Member | Signature | |
+|---|---|---|
+| `Start(s context)` | | `{whisper_model, language}`, as in `Assistant1.Listen` (`InvalidArgs` if it is not JSON). Started while one is under way, it does nothing. |
+| `Stop()` | | Ends the recording; what was said comes as `Heard`. |
+| `Cancel()` | | Forgets what was said, at any point; an `error` goes back to `idle`. |
+| `Heard(s text)` | signal | What was said, once, just before `State` is `idle` again. Sent to GNOME Shell alone, and kept nowhere. |
+| `State` | `s` | `{phase, error, hint, set_up, model}`. `phase` is `idle`, `listening`, `writing` (making the words out) or `error`: no microphone, a muted one (told after seven seconds of digital silence), nothing said, or speech recognition missing, which `set_up` says `island-setup-voice <model>` would put right. PropertiesChanged is sent to GNOME Shell alone. |
 
 ## org.niro.island.Clipboard1
 

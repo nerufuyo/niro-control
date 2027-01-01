@@ -1966,6 +1966,20 @@ export const CATALOG: Item[] = [
   "kind": "switch"
  },
  {
+  "id": "island.dictation-shortcut",
+  "menu": "Island",
+  "group": "Shortcuts",
+  "title": "Dictation shortcut",
+  "help": "Listens, and pressed again writes what was said in the app in front.",
+  "detail": "Listens, and pressed again writes what was said in the app in front. Speech is recognised on this computer and the recording is not kept. In a terminal it writes one line and never presses Enter. Empty for none.",
+  "source": "island",
+  "key": "dictation-shortcut",
+  "type": "as",
+  "default": "['<Super><Shift>i']",
+  "unit": "",
+  "kind": "shortcut"
+ },
+ {
   "id": "island.super-v",
   "menu": "Island",
   "group": "Shortcuts",

@@ -41,6 +41,8 @@ const BUSY_WAIT_MAX: Duration = Duration::from_secs(5);
 const NOT_FOUND_RETRY: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 /// LRCLIB knows nothing longer (it refuses the length with HTTP 400): a mix, a podcast or a stream.
 const LONGEST_SONG_S: f64 = 3600.0;
+/// The most a song's lines are moved: no song is longer.
+const LONGEST_SHIFT_MS: i64 = LONGEST_SONG_S as i64 * 1000;
 /// Longer lyrics are ignored: parsing copies a line's text once per time tag, which could take gigabytes.
 const LONGEST_LYRICS: usize = 32 * 1024;
 
@@ -82,6 +84,25 @@ pub struct Lyrics {
     pub track: String,
     pub status: LyricsStatus,
     pub lines: Vec<LyricLine>,
+    /// How much later than LRCLIB says the lines come, as the user set for this song; `lines` have it already.
+    /// The cache keeps them without.
+    #[serde(default)]
+    pub shift_ms: i64,
+}
+
+impl Lyrics {
+    /// Moves the lines so they come `shift_ms` later than LRCLIB says (sooner when negative). Lines without times stay.
+    /// A time may fall before the start: were it held at 0, moving back would not find its place.
+    pub fn shift(&mut self, shift_ms: i64) {
+        if self.status != LyricsStatus::Synced {
+            return;
+        }
+        let shift_ms = shift_ms.clamp(-LONGEST_SHIFT_MS, LONGEST_SHIFT_MS);
+        for line in &mut self.lines {
+            line.time_ms = line.time_ms.saturating_add(shift_ms - self.shift_ms);
+        }
+        self.shift_ms = shift_ms;
+    }
 }
 
 /// What we know about a track for looking up its lyrics.
@@ -108,6 +129,7 @@ impl TrackQuery {
             track: self.key(),
             status,
             lines: Vec::new(),
+            shift_ms: 0,
         }
     }
 }
@@ -421,6 +443,7 @@ fn from_record(query: &TrackQuery, record: Record) -> Lyrics {
         track: query.key(),
         status,
         lines,
+        shift_ms: 0,
     }
 }
 
@@ -509,6 +532,31 @@ mod tests {
         let other = "[00:52.50] one\n[04:28.00] two";
         let best = pick(vec![timed(301.0, other), timed(300.0, video), timed(300.0, video), timed(301.0, other), timed(299.0, video)]);
         assert_eq!(best.synced_lyrics.as_deref(), Some(video));
+    }
+
+    #[test]
+    fn lines_move_and_find_their_way_back() {
+        let mut lyrics = Lyrics {
+            status: LyricsStatus::Synced,
+            lines: lrc::parse("[00:01.00] one\n[00:04.00] two"),
+            ..Lyrics::default()
+        };
+        let times = |lyrics: &Lyrics| lyrics.lines.iter().map(|line| line.time_ms).collect::<Vec<_>>();
+        lyrics.shift(-2_500);
+        assert_eq!((times(&lyrics), lyrics.shift_ms), (vec![-1_500, 1_500], -2_500));
+        lyrics.shift(500);
+        assert_eq!(times(&lyrics), [1_500, 4_500]);
+        lyrics.shift(0);
+        assert_eq!((times(&lyrics), lyrics.shift_ms), (vec![1_000, 4_000], 0));
+        lyrics.shift(i64::MIN);
+        assert_eq!(lyrics.shift_ms, -LONGEST_SHIFT_MS);
+        // Words without times have nothing to move.
+        let mut plain = Lyrics { status: LyricsStatus::Plain, lines: lrc::plain("la"), ..Lyrics::default() };
+        plain.shift(500);
+        assert_eq!((times(&plain), plain.shift_ms), (vec![-1], 0));
+        // Kept in the cache by an older version.
+        let kept: Lyrics = serde_json::from_str(r#"{"track":"a","status":"synced","lines":[]}"#).unwrap();
+        assert_eq!(kept.shift_ms, 0);
     }
 
     #[test]

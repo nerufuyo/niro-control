@@ -111,6 +111,7 @@ Island,Top bar,Compact top bar,switch,,true,"Smaller text and spacing in the top
 Island,Top bar,Closed island inside the top bar,switch,,true,"The bar is as tall as the island, so the island never covers a window.",island-in-top-bar,island.island-in-top-bar
 Island,Top bar,Island height,stepper,24–40,30,"How far the closed island hangs below the top bar, in pixels, when it is not inside the top bar.",notch-depth,island.notch-depth
 Island,Top bar,Space below the island,switch,,true,The bar is a little taller than the island.,notch-gap,island.notch-gap
+Island,Shortcuts,Dictation shortcut,shortcut,,['<Super><Shift>i'],"Listens, and pressed again writes what was said in the app in front.",dictation-shortcut,island.dictation-shortcut
 Island,Shortcuts,Super V opens,select,Island / Calendar / None / Gnome,calendar,"The clipboard history, the calendar, or nothing.",super-v,island.super-v
 Island,Shortcuts,Shortcut to the Music page,shortcut,,['<Super><Alt>m'],"Opens the island on the Music page from anywhere, holding the keyboard; pressed again, it closes.",shortcut-music,island.shortcut-music
 Island,Shortcuts,Shortcut to the Notifications page,shortcut,,['<Super><Alt>n'],"Opens the island on the Notifications page from anywhere, holding the keyboard; pressed again, it closes.",shortcut-notifications,island.shortcut-notifications

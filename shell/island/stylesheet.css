@@ -19,7 +19,7 @@
  * ones ("11:10" and "island-0.9.1" would space out). */
 .island-compact-clock, .island-compact-date, .island-compact-second-time, .island-header-time, .island-recording-time,
 .island-timer-time, .island-stepper-value, .island-time, .island-volume-text, .island-peek-value,
-.island-call-duration, .island-reminders-count, .island-cal-event-time, .island-cal-day, .island-usage-percent {
+.island-lyrics-shift, .island-call-duration, .island-reminders-count, .island-cal-event-time, .island-cal-day, .island-usage-percent {
   font-feature-settings: "tnum";
 }
 
@@ -545,6 +545,12 @@
   letter-spacing: 0;
   color: #ffffff;
 }
+
+/* Under the lines: their timing for this song. */
+.island-lyrics-timing { spacing: 6px; padding-top: 6px; }
+.island-lyrics-timing .island-button { padding: 5px; color: rgba(255, 255, 255, 0.7); }
+.island-lyrics-timing-hint { font-size: 12px; color: rgba(255, 255, 255, 0.55); }
+.island-lyrics-shift { font-size: 12px; font-weight: 600; min-width: 44px; text-align: center; }
 
 /* A pause in the singing. */
 .island-lyric-dots { spacing: 6px; padding: 9px 2px; }
@@ -1243,6 +1249,7 @@
 #islandIsland.island-translucent .island-lyrics-controls .island-mode-toggle { color: rgba(255, 255, 255, 0.8); }
 #islandIsland.island-translucent .island-side-artist { color: rgba(255, 255, 255, 0.7); }
 #islandIsland.island-translucent .island-lyrics-state-icon { color: rgba(255, 255, 255, 0.64); }
+#islandIsland.island-translucent .island-lyrics-timing-hint { color: rgba(255, 255, 255, 0.7); }
 #islandIsland.island-translucent .island-lyrics-state-hint { color: rgba(255, 255, 255, 0.7); }
 #islandIsland.island-translucent .island-call-hint { color: rgba(255, 255, 255, 0.7); }
 #islandIsland.island-translucent .island-call-kind { color: rgba(255, 255, 255, 0.7); }

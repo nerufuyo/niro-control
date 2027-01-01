@@ -9,11 +9,14 @@ mod gap;
 mod lyrics;
 mod mpris;
 
+use std::collections::BTreeMap;
+
 use island_core::lrc::LyricLine;
 use log::warn;
 use serde::Serialize;
 use tokio::sync::mpsc;
 use zbus::names::OwnedUniqueName;
+use zbus::object_server::SignalEmitter;
 use zbus::zvariant::OwnedObjectPath;
 use zbus::{fdo, interface};
 
@@ -21,6 +24,7 @@ pub use self::lyrics::Lyrics;
 use self::lyrics::LyricsStatus;
 pub use self::mpris::watch;
 use self::mpris::{PlayerProxy, bounded};
+use crate::store::Store;
 
 /// What the active player is playing, as the extension reads it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
@@ -123,6 +127,9 @@ pub enum Wish {
 pub struct MediaService {
     now_playing: NowPlaying,
     lyrics: Lyrics,
+    /// How much later the lines come (ms), for each song the user set it for, by `Lyrics::track`.
+    shifts: BTreeMap<String, i64>,
+    shifts_store: Store<BTreeMap<String, i64>>,
     players: Vec<PlayerChoice>,
     /// The active player and the id of its current track.
     active: Option<(PlayerProxy<'static>, Option<OwnedObjectPath>)>,
@@ -135,10 +142,16 @@ pub type Wishes = mpsc::UnboundedReceiver<Wish>;
 impl MediaService {
     /// The service, and the receiving end its wishes arrive on.
     pub fn new() -> (Self, Wishes) {
+        Self::with_store(Store::new("lyric-shifts"))
+    }
+
+    fn with_store(mut shifts_store: Store<BTreeMap<String, i64>>) -> (Self, Wishes) {
         let (wishes, receiver) = mpsc::unbounded_channel();
         let service = Self {
             now_playing: NowPlaying::default(),
             lyrics: Lyrics::default(),
+            shifts: shifts_store.load(),
+            shifts_store,
             players: Vec::new(),
             active: None,
             wishes,
@@ -151,7 +164,7 @@ impl MediaService {
     pub fn singing(lines: Vec<LyricLine>) -> Self {
         let mut service = Self::new().0;
         service.now_playing = NowPlaying { status: "Playing".into(), sampled_at_ms: crate::clock::now_ms(), rate: 1.0, ..NowPlaying::default() };
-        service.lyrics = Lyrics { track: String::new(), status: LyricsStatus::Synced, lines };
+        service.lyrics = Lyrics { track: String::new(), status: LyricsStatus::Synced, lines, shift_ms: 0 };
         service
     }
 
@@ -164,6 +177,12 @@ impl MediaService {
     pub fn synced_lines(&self) -> &[LyricLine] {
         let sung = self.lyrics.status == LyricsStatus::Synced && self.now_playing.status == "Playing";
         if sung { &self.lyrics.lines } else { &[] }
+    }
+
+    /// These lyrics with the lines where the user put them for that song (see `shift_lyrics`).
+    fn shifted(&self, mut lyrics: Lyrics) -> Lyrics {
+        lyrics.shift(self.shifts.get(&lyrics.track).copied().unwrap_or(0));
+        lyrics
     }
 
     /// Has the player read once more, as `set_watching` does every second.
@@ -247,6 +266,28 @@ impl MediaService {
     /// Whether lyrics are looked up online (LRCLIB); off, the lyrics say so instead.
     fn set_lyrics(&self, enabled: bool) -> fdo::Result<()> {
         self.wish(Wish::Lyrics(enabled))
+    }
+
+    /// Has the lines of `track` (from `Lyrics`, the song shown) come `shift_ms` later than LRCLIB says, sooner when
+    /// negative, now and whenever it plays. 0 forgets it.
+    async fn shift_lyrics(
+        &mut self,
+        track: &str,
+        shift_ms: i64,
+        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
+    ) -> fdo::Result<()> {
+        // The song may have changed since the click.
+        if track != self.lyrics.track || self.lyrics.status != LyricsStatus::Synced {
+            return Err(fdo::Error::Failed("this song is not shown with timed lyrics".into()));
+        }
+        self.lyrics.shift(shift_ms);
+        match self.lyrics.shift_ms {
+            0 => self.shifts.remove(track),
+            shift => self.shifts.insert(track.to_owned(), shift),
+        };
+        self.shifts_store.save(&self.shifts);
+        self.lyrics_changed(&emitter).await?;
+        Ok(())
     }
 
     /// While on, the active player is read at once and every second it plays: players signal seeks and
@@ -344,5 +385,46 @@ mod tests {
             sampled_at_ms: 9_000,
             ..paused.clone()
         }));
+    }
+
+    #[tokio::test]
+    async fn a_songs_lines_stay_where_the_user_put_them() {
+        let Some(bus) = crate::caller::test_bus::Bus::start() else {
+            eprintln!("no dbus-daemon: skipped");
+            return;
+        };
+        let dir = std::env::temp_dir().join(format!("island-lyric-shifts-{}", std::process::id()));
+        let store = || Store::at(dir.join("lyric-shifts.json"));
+        let song = |track: &str| Lyrics {
+            track: track.into(),
+            status: LyricsStatus::Synced,
+            lines: vec![LyricLine { time_ms: 9_000, text: "La".into() }],
+            shift_ms: 0,
+        };
+        let mut service = MediaService::with_store(store()).0;
+        service.lyrics = song("a");
+        let conn = bus.connect().await;
+        conn.object_server().at(crate::OBJECT_PATH, service).await.unwrap();
+        let client = bus.connect().await;
+        let shift = async |track: &str, ms: i64| {
+            let daemon = conn.unique_name().unwrap().to_owned();
+            client.call_method(Some(daemon), crate::OBJECT_PATH, Some("org.niro.island.Media1"), "ShiftLyrics", &(track, ms)).await
+        };
+        shift("a", -1_500).await.unwrap();
+        // Another song by now: nothing moves.
+        assert!(shift("b", 500).await.is_err());
+        let iface = conn.object_server().interface::<_, MediaService>(crate::OBJECT_PATH).await.unwrap();
+        assert_eq!(iface.get().await.lyrics.lines[0].time_ms, 7_500);
+
+        // The next time it plays, after a restart; another song's are left alone.
+        iface.get().await.shifts_store.save_now(&iface.get().await.shifts);
+        let later = MediaService::with_store(store()).0;
+        assert_eq!(later.shifted(song("a")).lines[0].time_ms, 7_500);
+        assert_eq!(later.shifted(song("b")), song("b"));
+
+        shift("a", 0).await.unwrap();
+        assert!(iface.get().await.shifts.is_empty());
+        assert_eq!(iface.get().await.lyrics, song("a"));
+        std::fs::remove_dir_all(&dir).ok();
     }
 }
