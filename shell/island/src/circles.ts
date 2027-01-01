@@ -22,6 +22,9 @@ const SIZE = 32;
 const SHOW_MS = 320;
 const HIDE_MS = 180;
 const TICK_MS = 1000;
+/** How far past its way (CSS px, and a share of it) a circle's glass reaches: the island springs past its size. */
+const SLACK = 8;
+const OVERSHOOT = 0.1;
 /** Things with no page of their own open the nearest one. */
 const OTHERS = {
     recording: {label: 'Recording the screen', icon: 'island-record-symbolic', tint: '#ff453a', page: 'controls'},
@@ -54,11 +57,10 @@ export class Circles {
         const button = new St.Button({style_class: 'island-circle', can_focus: true, child: ring, visible: false, opacity: 0});
         button.set_pivot_point(0.5, 0.5);
         const glass = new GlassBackdrop();
-        const slot = {side, glyph, count, ring, button, glass, name: null, shown: false};
+        const slot = {side, glyph, count, ring, button, glass, span: null, name: null, shown: false};
         button.connect('clicked', () => slot.name && this._onPress(metaOf(slot.name).page));
         for (const property of ['opacity', 'scale-x', 'scale-y', 'visible'])
             button.connect(`notify::${property}`, () => this._followGlass(slot));
-        glass.set_pivot_point(0.5, 0.5);
         this._island.addCompanion(glass);
         this._island.addCompanion(button);
         return slot;
@@ -155,16 +157,28 @@ export class Circles {
         }
     }
 
-    _followGlass({button, glass, shown}) {
+    /** While the island moves, a circle's glass stays put on the screen, over all of the circle's way, and only the round shape cut from
+     * it moves, as the island's own does (see its `_placeBackdrop`): going along, it was copied and blurred again every frame. */
+    _followGlass(slot) {
+        const {button, glass, side} = slot;
         if (!Theme.blur() || !button.visible)
             return;
+        const [islandX, islandY] = this._island.get_position(), size = this._size;
+        const x = islandX + button.x, way = side * this._island.widthToGo / 2;
+        if (way === 0) {
+            slot.span = {from: x, to: x + size};
+        } else if (!slot.span || x < slot.span.from || x + size > slot.span.to) {
+            const slack = px(SLACK) + OVERSHOOT * Math.abs(way);
+            slot.span = {from: Math.floor(x + Math.min(0, way) - slack), to: Math.ceil(x + size + Math.max(0, way) + slack)};
+        }
+        const {from, to} = slot.span, left = x - from;
         glass.opacity = button.opacity;
+        glass.set_pivot_point((left + size / 2) / (to - from), 0.5);
         glass.set_scale(button.scale_x, button.scale_y);
         glass.translation_x = button.translation_x;
-        glass.set_position(button.x, button.y);
-        const [x, y] = this._island.get_position(), size = this._size;
-        glass.place({stageX: x + button.x, stageY: y + button.y, width: size, height: size, left: 0, right: size, radius: size / 2, crown: size / 2,
-            reach: px(12), open: 0});
+        glass.set_position(from - islandX, button.y);
+        glass.place({stageX: from, stageY: islandY + button.y, width: to - from, height: size, left, right: left + size, radius: size / 2,
+            crown: size / 2, reach: px(12), open: 0});
     }
 
     _stop() {

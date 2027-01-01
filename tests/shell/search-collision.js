@@ -65,11 +65,19 @@ global.__searchCollision = 'running';
     check('entry stays in place relative to the panel while it moves', Math.abs(ext(s._entry).y - ext(s._box).y - entryY0) < EPS, 'entry offset ' + (ext(s._entry).y - ext(s._box).y).toFixed(2) + ' vs ' + entryY0.toFixed(2));
     check('keyboard focus is still in the entry and the typed letters landed', global.stage.key_focus === s._entry.clutter_text && s._entry.get_text() === 'ab', 'text "' + s._entry.get_text() + '"');
     const tops = samples.map(r => r.top);
-    let back = 0, maxStep = 0;
-    for (let i = 1; i < tops.length; i++) { back += Math.max(0, tops[i - 1] - tops[i]); maxStep = Math.max(maxStep, Math.abs(tops[i] - tops[i - 1])); }
-    check('Search moved with the island, not in one jump (no frame moves it more than 60 px; it ends lower than it began)', maxStep < 60 && tops[tops.length - 1] > tops[0] + 10, 'frames ' + tops.length + ' max step ' + maxStep.toFixed(1) + ' total ' + (tops[tops.length - 1] - tops[0]).toFixed(1));
+    // However late a frame comes, and it moves far then: no further than the island did in that same frame (under 1 px: it keeps to whole ones).
+    let maxStep = 0, ownStep = 0;
+    for (let i = 1; i < tops.length; i++) {
+        const step = Math.abs(tops[i] - tops[i - 1]);
+        maxStep = Math.max(maxStep, step);
+        ownStep = Math.max(ownStep, step - Math.abs(samples[i].ib - samples[i - 1].ib));
+    }
+    // Back up after going down: the island springs past its size by a share of its growth, so how far depends on the page; Search may only go along.
+    const backward = list => list.reduce((sum, v, i) => sum + (i ? Math.max(0, list[i - 1] - v) : 0), 0);
+    const back = backward(tops), islandBack = backward(samples.map(r => r.ib));
+    check('Search moved with the island, not in one jump (no frame moves it further than the island; it ends lower than it began)', ownStep < 1 && tops[tops.length - 1] > tops[0] + 10, 'frames ' + tops.length + ' max step ' + maxStep.toFixed(1) + ' beyond the island ' + ownStep.toFixed(1) + ' total ' + (tops[tops.length - 1] - tops[0]).toFixed(1));
     const maxIb = Math.max(...samples.map(r => r.ib));
-    check('Search follows the island without overshoot of its own (never lower than the lowest island bottom + gap, backward travel <= 6 px: the island springs past its size a little)', Math.max(...tops) <= maxIb + GAP + 0.5 && back <= 6, 'max top ' + Math.max(...tops).toFixed(2) + ' island max bottom ' + maxIb.toFixed(2) + ' backward ' + back.toFixed(2));
+    check('Search follows the island without overshoot of its own (never lower than the lowest island bottom + gap, and no further back up than the island itself springs back)', Math.max(...tops) <= maxIb + GAP + 0.5 && back <= islandBack + 0.5, 'max top ' + Math.max(...tops).toFixed(2) + ' island max bottom ' + maxIb.toFixed(2) + ' backward ' + back.toFixed(2) + ' island ' + islandBack.toFixed(2));
     check('one placement evaluation per frame at most while the island morphs', evals <= samples.length + 2, evals + ' evaluations in ' + samples.length + ' painted frames');
     const holeFrames = samples.filter(r => r.top < r.ib - 0.5).length;
     check('while the island grows Search never overlaps its bottom edge on a painted frame (<= 2 of the frames)', holeFrames <= 2, holeFrames + ' of ' + samples.length + ' frames overlapping, worst ' + Math.min(...samples.map(r => r.top - r.ib)).toFixed(1) + ' px');

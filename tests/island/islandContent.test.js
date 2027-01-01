@@ -156,6 +156,7 @@ test('wiring: the island tells its views, every frame and at each move, where it
     // the open view in a new size (the lyrics opened or closed) glides by itself: its tabs ride with it and its header is there all along
     assert.match(src('expanded.ts'), /_heading\.translation_x = state\.resizing \? 0 : state\.left/);
     assert.match(src('expanded.ts'), /across = state\.resizing \? 1 : roomGate\(/);
+    assert.match(src('expanded.ts'), /down = roomGate\(state\.height, state\.finalHeight - BOTTOM_PADDING \* scale, \{ramp/, 'one padding, not two: it is no centred width');
     assert.match(island, /resizing\}\);/);
 });
 

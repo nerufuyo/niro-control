@@ -538,7 +538,8 @@ export const ExpandedView = GObject.registerClass({
         // so its tabs ride with it and its header is there all along; only a view coming in is pinned to the edge and waits for room.
         this._heading.translation_x = state.resizing ? 0 : state.left;
         const across = state.resizing ? 1 : roomGate(state.width, state.finalWidth, {edge: GATE_EDGE * scale, ramp: GATE_RAMP * scale});
-        const down = roomGate(state.height, state.finalHeight, {edge: BOTTOM_PADDING * scale, ramp: GATE_RAMP * scale});
+        // It hangs from the top: only the padding at the bottom is room it can do without.
+        const down = roomGate(state.height, state.finalHeight - BOTTOM_PADDING * scale, {ramp: GATE_RAMP * scale});
         this._gates = {header: across, page: across * down};
         // Room for the content: it fades in over its own short time from then (a gate alone would be a pop). Room gone: ready to again.
         if (this._gates.header === 0) {

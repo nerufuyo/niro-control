@@ -133,8 +133,8 @@ How it works (no D-Bus, no service, no import of the island's code):
   its own frame step, after the `BEFORE_REDRAW` evaluation, which alone left 4 of 75 frames overlapping by up to 7 px); the full evaluation stays one per frame.
   Reduced motion or animations off jump (`reset`). On open with the island already expanded the offset is applied at once (no slide from the old anchor)
   unless the panel was still fading out, which then moves smoothly.
-- Because the island's own morph springs slightly past its final size, Search follows that target: it can be about 3 px lower than its final position for a
-  moment. It never travels more than a few px backwards.
+- Because the island's own morph springs slightly past its final size, Search goes along with it: about 3.3 % of the island's growth, 8 px for a full page
+  (240 px), then back. It never goes further back than the island does (the check compares the two, as the distance depends on the page).
 
 Runtime evidence: `tests/shell/search-collision.sh` (`WITH_SEARCH=1` island session, both extensions; `MONITOR=` and `SHOTS=1` optional), 43 checks, all
 passing at 1920x1080 and 1280x600 (a 1280x720 run passed before the last two fixes): expanded island gives Search top = island bottom + 12.00 exactly; compact

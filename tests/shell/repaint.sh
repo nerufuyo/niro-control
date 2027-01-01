@@ -1,7 +1,8 @@
 #!/bin/bash
 # How much of the screen GNOME Shell draws again for a small change, in a headless one with the blur of whole windows, the glass island and
 # the rounded corners on: a spinner in a window redraws the spinner, not the blur behind the window nor the island's glass; what does change
-# behind a blur or under the glass still reaches all of it at once; and no window preview is filtered while the overview moves.
+# behind a blur or under the glass still reaches all of it at once; no window preview is filtered while the overview moves; and the glass of
+# the island and of the circles beside it stays put while the island opens, so it is blurred once and not on every frame.
 # The island has a circle on each side all along, whose glass overlaps its own: the two must not take turns at redrawing each other.
 # It counts redrawn areas, not milliseconds, so a busy computer does not change the result. Run: tests/shell/run-staged.sh repaint
 set -u
@@ -64,6 +65,12 @@ cat > "$WORK/probe.js" <<'J'
             if (still && Main.overview.visible) { P.still++; P.filteredStill += on ? 1 : 0; } else if (!still) { P.moving++; P.filteredMoving += on ? 1 : 0; }
         });
     };
+    // Where the island's glass and that of a circle beside it lay, each new place blurred anew.
+    P.places = {island: new Set(), circle: new Set()};
+    P.watchOpening = () => {
+        const glasses = {island: C._island._backdrop, circle: C._circles._slots.left.glass};
+        global.stage.connect('after-paint', () => Object.entries(glasses).forEach(([name, {_rect}]) => _rect && P.places[name].add(Object.values(_rect).join())));
+    };
     return 1;
 })()
 J
@@ -90,6 +97,9 @@ record under_circle "circle()"
 ev "__repaint.place(\"low\", 400, 40, 800, 700); 1" > /dev/null
 ev "$C.expand(\"calendar\"); 1" > /dev/null; sleep 1.5
 record under_glass "glass()"
+ev "$C.collapse(); __repaint.watchOpening(); 1" > /dev/null; sleep 1.5
+ev "Object.values(__repaint.places).forEach(each => each.clear()); $C.expand(\"calendar\"); 1" > /dev/null; sleep 1.5
+echo "opening=$(ev "Object.values(__repaint.places).map(each => each.size > 1 && each.size <= 3).join()")"; echo "places=$(ev "Object.values(__repaint.places).map(each => each.size).join()")"
 ev "$C.collapse(); 1" > /dev/null; sleep 1
 window top 400 400
 ev "__repaint.place(\"top\", 500, 60, 600, 600); 1" > /dev/null
@@ -110,6 +120,7 @@ check "... and on the circle" turns_circle -lt 25
 check "what changes under the glass of a circle shows in all of it within two frames" under_circle -gt 40
 check "what changes under the glass shows in all of it within two frames" under_glass -gt 40
 check "what changes behind a blurred window that draws too shows in all of its blur within two frames" behind_blur -gt 40
+check "the glass of the island and of its circles lies in three places at most while the island opens" opening = "true,true"
 check "window previews are filtered only while the overview stands still" overview = "true,0,true,true"
 check "no errors in the shell's log" errors -eq 0
 exit $rc

@@ -477,9 +477,7 @@ export const Island = GObject.registerClass({
      * spring for this move (an alert's, see surfaceMotion.ts `alertMotion`); the next morph names its own. */
     morph(size, view, {spring = null} = {}) {
         // The same shape again while one axis waits its turn (an alert measured once more): the wait runs on, not from the start.
-        const lag = this._lagHeld;
-        const aim = axis => lag?.spring === axis ? lag.wanted : axis.target;
-        if (lag && view === this._view && aim(this._width) === size.width && aim(this._height) === size.height
+        if (this._lagHeld && view === this._view && this._aim(this._width) === size.width && this._aim(this._height) === size.height
             && this._radius.target === size.radius && this._shoulder.target === size.shoulder)
             return;
         // Content travels with the shape: out with it as it grows, in from it as it shrinks.
@@ -534,6 +532,16 @@ export const Island = GObject.registerClass({
         this._showView(view, growing, rise);
         // Before the first frame: the content is laid out for the new size at once and must not show there.
         this._followViews();
+    }
+
+    /** Where the width or the height is going, also while it still waits its turn (see `morph`). */
+    _aim(axis) {
+        return this._lagHeld?.spring === axis ? this._lagHeld.wanted : axis.target;
+    }
+
+    /** How much wider the body still gets (less than 0: narrower); exactly 0 at rest. */
+    get widthToGo() {
+        return this._aim(this._width) - this._width.value;
     }
 
     /** Drops a pending second-axis retarget (a new morph, or destroy, takes over). */
@@ -935,10 +943,11 @@ export const Island = GObject.registerClass({
         }
         const reach = (value, target) => Math.ceil(Math.max(value, target + ROOM_OVERSHOOT * Math.abs(target - value)) +
             px(ROOM_SLACK));
-        const outerTarget = Math.max(0, this._width.target) + 2 * Math.max(0, this._shoulder.target);
+        // The axis that waits its turn too: grown only then, every layer's texture was made anew in mid-flight, a frame lost.
+        const outerTarget = Math.max(0, this._aim(this._width)) + 2 * Math.max(0, this._shoulder.target);
         this._room = {
             width: Math.max(this._room.width, reach(outerWidth, outerTarget)),
-            height: Math.max(this._room.height, reach(height, this._height.target)),
+            height: Math.max(this._room.height, reach(height, this._aim(this._height))),
         };
         return this._room;
     }
