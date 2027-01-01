@@ -15,6 +15,7 @@ mod check;
 mod child;
 mod claude;
 mod codex;
+mod dictation;
 #[cfg(test)]
 mod eval;
 mod files;
@@ -55,6 +56,7 @@ use zbus::object_server::{InterfaceRef, SignalEmitter};
 use zbus::{Connection, fdo, interface};
 
 pub use self::agenda::Sources;
+pub use self::dictation::{DictationService, run as run_dictation};
 pub use self::scribe::{MeetingService, run as run_meeting};
 use self::brain::{Brain, Failure};
 pub use self::brain::{Provider, install_dirs};

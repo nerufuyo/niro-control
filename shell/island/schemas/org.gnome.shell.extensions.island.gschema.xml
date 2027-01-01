@@ -328,7 +328,7 @@
     <key name="hidden-pages" type="as">
       <default>[]</default>
       <summary>Pages left out of the island</summary>
-      <description>Names of the open island’s pages that have no tab: music, notifications, focus, reminders, shelf, calendar, meeting, commands. The Apps and Usage pages have their own switches (app-usage, usage-enabled).</description>
+      <description>Names of the open island’s pages that have no tab: music, notifications, focus, reminders, shelf, calendar, meeting, agents, commands. The Apps and Usage pages have their own switches (app-usage, usage-enabled).</description>
     </key>
     <key name="app-usage" type="b">
       <default>false</default>
@@ -508,6 +508,16 @@
       <summary>Shortcut to the AI Usage page</summary>
       <description>Opens the island on the AI Usage page from anywhere, holding the keyboard; pressed again, it closes.</description>
     </key>
+    <key name="shortcut-meeting" type="as">
+      <default>[]</default>
+      <summary>Shortcut to the Meeting page</summary>
+      <description>Opens the island on the Meeting page from anywhere, holding the keyboard; pressed again, it closes.</description>
+    </key>
+    <key name="shortcut-agents" type="as">
+      <default>[]</default>
+      <summary>Shortcut to the Agents page</summary>
+      <description>Opens the island on the Agents page (the AI agents at work in Orca) from anywhere, holding the keyboard; pressed again, it closes.</description>
+    </key>
     <key name="shortcut-commands" type="as">
       <default>[]</default>
       <summary>Shortcut to the Commands page</summary>
@@ -517,6 +527,11 @@
       <default><![CDATA[['<Super>i']]]></default>
       <summary>Voice assistant shortcut</summary>
       <description>Opens the voice assistant and listens. Pressed while listening, it finishes; after an answer, it listens again.</description>
+    </key>
+    <key name="dictation-shortcut" type="as">
+      <default><![CDATA[['<Super><Shift>i']]]></default>
+      <summary>Dictation shortcut</summary>
+      <description>Listens, and pressed again writes what was said in the app in front. Speech is recognised on this computer and the recording is not kept. In a terminal it writes one line and never presses Enter. Empty for none.</description>
     </key>
     <key name="voice-provider" type="s">
       <default>'auto'</default>

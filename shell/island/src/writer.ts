@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 zickrian
 
-// Writes what the voice assistant was asked to write into the window in front: short text typed key by
+// Writes what the voice assistant was asked to write, or what was dictated, into the window in front: short text typed key by
 // key through a virtual keyboard, longer text pasted through the clipboard, which is then put back.
 
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 
+import {oneLine} from './actionRules.js';
 import {isTerminal, onLatinLayout} from './clipboard.js';
 import {clutterBackend} from './compat.js';
 
@@ -45,12 +46,15 @@ export class TextWriter {
         this._timeouts = new Set();
     }
 
-    /** Writes `text` into `target`, a window, if it is still the one in front; returns whether it did. */
-    write(text, target) {
+    /** Writes `text` into `target`, a window, if it is still the one in front; returns whether it did. As a `line` it
+     * goes into a terminal too, and Enter is never pressed; a space after it keeps what comes next apart. */
+    write(text, target, {line = false} = {}) {
         try {
             if (!text || this._destroyed || !this._isFront(target))
                 return false;
-            if (isTerminal(target)) {
+            if (line) {
+                text = `${oneLine(text)} `;
+            } else if (isTerminal(target)) {
                 console.warn('Island: not writing into a terminal, where a newline could run a command');
                 return false;
             }
@@ -82,7 +86,7 @@ export class TextWriter {
         }
     }
 
-    // Puts `text` on the clipboard, presses Ctrl+V, and soon after puts back what was there before.
+    // Puts `text` on the clipboard, presses Ctrl+V (Ctrl+Shift+V in a terminal), and soon after puts back what was there before.
     _paste(text, target) {
         const mimetypes = this._clipboard.get_mimetypes(CLIPBOARD);
         const paste = previous => {
@@ -90,7 +94,7 @@ export class TextWriter {
                 return;
             this._history.ignoreNextCopy();
             this._clipboard.set_text(CLIPBOARD, text);
-            this._history.pressPaste(false);
+            this._history.pressPaste(isTerminal(target));
             if (previous)
                 this._later(RESTORE_MS, () => this._restore(text, previous));
         };

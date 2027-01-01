@@ -836,6 +836,54 @@ export function assistant(state, open) {
     };
 }
 
+/** Dictation at work: it listens, or makes out what was said. `cancel` forgets it, and so does putting the alert away. */
+export function dictating(phase, shortcut, cancel) {
+    const listening = phase === 'listening';
+    return {
+        key: 'dictation',
+        icon: listening ? 'island-mic-symbolic' : 'island-keyboard-symbolic',
+        motion: listening ? 'pulse' : undefined,
+        title: listening ? 'Dictating' : 'Writing',
+        subtitle: listening ? `${shortcut} writes it in the app in front` : 'In the app in front, in a moment',
+        tone: listening ? 'bad' : 'neutral',
+        action: {label: 'Cancel', callback: cancel},
+        onDismissed: cancel,
+        // As long as it takes: island-daemon ends it.
+        sticky: true,
+        duration: 30 * 60 * 1000,
+        priority: 'instant',
+    };
+}
+
+/** What was dictated went nowhere: no app in front to take it, or another one than when it ended. */
+export function dictationCopied() {
+    return {
+        key: 'dictation',
+        icon: 'island-clipboard',
+        motion: 'bounce',
+        title: 'What you said is copied',
+        subtitle: 'Paste it where you want it',
+        tone: 'neutral',
+        duration: 2 * STATUS_DURATION,
+        priority: 'instant',
+    };
+}
+
+/** Dictation did not work ({error, hint, set_up}); `setUp` downloads what it needs. */
+export function dictationFailed({error, hint, set_up: needsSetUp}, setUp) {
+    return {
+        key: 'dictation',
+        icon: 'dialog-warning-symbolic',
+        motion: 'shake',
+        title: error,
+        subtitle: hint,
+        tone: 'bad',
+        action: needsSetUp ? {label: 'Set up', callback: setUp} : undefined,
+        duration: 3 * STATUS_DURATION,
+        priority: 'instant',
+    };
+}
+
 /** GNOME's screen recorder started. */
 export function recordingStarted(stop) {
     return {

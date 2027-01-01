@@ -41,7 +41,7 @@ function rowmates(index, count) {
 /** Whether `count` cards make three rows or more: each a touch denser (`island-devices-dense`). */
 export const isDense = count => Math.ceil(count / columnsFor(count)) >= ROWS_SHOWN;
 
-// The cards from the page's top, rows as tall as CARD_HEIGHT (three to the page take less; the rest scroll), each
+// The cards from the page's top (the Agents page's too), rows as tall as CARD_HEIGHT (three to the page take less; the rest scroll), each
 // row's cards sharing its width. On whole pixels, so their edges stay sharp.
 export const CardGrid = GObject.registerClass(
 class CardGrid extends Clutter.LayoutManager {

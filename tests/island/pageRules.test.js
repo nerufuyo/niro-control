@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
-import {GROUPS, TILES, circlesFor, commandEnd, commandsProgress, groupOf, pageToOpen} from '../../shell/island/build/src/pageRules.js';
+import {GROUPS, TILES, agentsCount, circlesFor, commandEnd, commandsProgress, groupOf, pageToOpen} from '../../shell/island/build/src/pageRules.js';
 
 test('the circles hold what runs besides the one on show, one a side', () => {
     assert.deepEqual(circlesFor(['music'], 'music', 2), {left: null, right: null, more: 0});
@@ -10,6 +10,13 @@ test('the circles hold what runs besides the one on show, one a side', () => {
     assert.deepEqual(circlesFor(['usage', 'focus', 'music', 'call'], 'call', 2), {left: 'focus', right: 'music', more: 1});
     assert.deepEqual(circlesFor(['usage', 'focus', 'music'], 'music', 1), {left: null, right: 'focus', more: 0});
     assert.deepEqual(circlesFor(['usage', 'focus', 'music'], 'music', 0), {left: null, right: null, more: 0});
+});
+
+test("the agents' circle counts them, in amber once one waits", () => {
+    const working = {waiting: false}, waiting = {waiting: true};
+    assert.deepEqual(agentsCount([working]), {text: '1', label: '1 agent working', tint: TILES.agents.tint});
+    assert.deepEqual(agentsCount([waiting, working, working]), {text: '3', label: '2 agents working, 1 agent needs you', tint: '#ff9f0a'});
+    assert.equal(agentsCount(Array(12).fill(working)).text, '9+');
 });
 
 test('a command ends well, by hand or badly, and its ring fills as it says', () => {

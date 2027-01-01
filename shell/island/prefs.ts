@@ -175,6 +175,8 @@ export default class IslandPreferences extends ExtensionPreferences {
         const shortcut = shortcutRow(settings, 'voice-shortcut', 'Shortcut', 'Opens the assistant and listens');
         settings.bind('voice-assistant', shortcut, 'sensitive', Gio.SettingsBindFlags.GET);
         group.add(shortcut);
+        group.add(shortcutRow(settings, 'dictation-shortcut', 'Dictation',
+            'Press, speak, press again: what you said is written in the app in front. No AI is asked'));
 
         // Automatic is the first signed in, else the first installed: as island-daemon picks (brain.rs `pick`).
         const automatic = installed.find(p => signedIn(p.id)) ?? installed[0];
@@ -957,6 +959,7 @@ const PAGES = [
     ['shelf', 'Shelf', 'edit-paste-symbolic', 'Clipboard history (Super+V), the files tray and sharing with a phone'],
     ['calendar', 'Calendar', 'x-office-calendar-symbolic', 'The month, its events and world clocks'],
     ['meeting', 'Meeting', 'audio-input-microphone-symbolic', 'A live transcript of a call, answers to its questions and the notes after'],
+    ['agents', 'Agents', 'utilities-terminal-symbolic', 'The AI agents at work in Orca, with a count beside the closed island; its tab shows while there are any'],
     ['commands', 'Commands', 'utilities-terminal-symbolic', 'Terminal commands started with niro-run, and an alert as each ends; its tab shows while there are any'],
 ];
 
@@ -1627,7 +1630,7 @@ function shortcutTakenBy(accelerator, settings, ownKey) {
                 return `your shortcut “${own.get_string('name')}”`;
         }
     }
-    const island = [['voice-shortcut', 'Assistant'], ...SHORTCUT_PAGES.map(([name, title]) => [`shortcut-${name}`, title])];
+    const island = [['voice-shortcut', 'Assistant'], ['dictation-shortcut', 'Dictation'], ...SHORTCUT_PAGES.map(([name, title]) => [`shortcut-${name}`, title])];
     for (const [other, title] of island) {
         if (other !== ownKey && same(settings.get_strv(other)))
             return `Island’s ${title} shortcut`;

@@ -53,6 +53,12 @@ export function shortcutLabel(accelerator) {
     return [...modifiers, key.length === 1 ? key.toUpperCase() : key[0].toUpperCase() + key.slice(1)].join('+');
 }
 
+/** How much later the lyrics come, as their timing row says it: "+1.5 s", "−0.5 s", "0 s". */
+export function shiftText(ms) {
+    const tenths = Math.round(Math.abs(ms) / 100);
+    return `${!tenths ? '' : ms < 0 ? '\u2212' : '+'}${tenths / 10} s`;
+}
+
 /** "Tue 20 Oct", short and calm in the top bar. */
 export function longDate(dateTime = GLib.DateTime.new_now_local()) {
     return dateTime.format('%a %-d %b');

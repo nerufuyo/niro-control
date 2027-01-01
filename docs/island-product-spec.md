@@ -203,6 +203,7 @@ place, dimmed, so the layout never jumps.
 | Two-finger swipe up / down on an alert | Put it away / open it | – |
 | Super+V (GNOME's calendar shortcut) | Open the Calendar page, held open (Settings → Island → Shortcuts may give it to the clipboard history instead, search ready, pressed on the Shelf's row; with the page it opens left out of the island, it opens the other one) | Close; on another page, turn to this one |
 | Super+I (Settings: any shortcut) | Ask the assistant; typing while it listens types the request instead | Speak again |
+| Super+Shift+I (Settings: any shortcut) | Dictate into the app in front: an alert, "Dictating" then "Writing", with Cancel, for as long as it takes; pressed again, it writes | Close, then the same |
 | Click a circle | Open that thing's page | Turn to that thing's page |
 | Click a group in the bottom row | – | Open it, on the page it was left on or the one with news |
 | Click a name in the heading | – | Turn to that page of the group |
@@ -317,12 +318,12 @@ Every page shares the header row inside the top bar. On the left the names of th
 click turns to another. On the right a red "● 0:42" pill while the screen records (click to stop), the privacy
 dots, the music bars, "Ask" for the assistant, `[timer ring] Tue 20 Oct 12:26` and the gear. The heading, the gear's
 icon and the pages' contents share the same 16 px edges. The Call page only shows during a call, the
-Devices page only while a Bluetooth device is connected, and the Commands page only with a command started by `niro-run`, or one that ended in the last hour. Scrolling or swiping over the header or the row of pages changes
+Devices page only while a Bluetooth device is connected, the Agents page only while an AI agent is at work in Orca, and the Commands page only with a command started by `niro-run`, or one that ended in the last hour. Scrolling or swiping over the header or the row of pages changes
 the page (see §3).
 
 **Circles** (Settings → Appearance → Circles beside it: none, one or two; two by default): closed, what runs besides
-what the island itself shows, in this order: call, recording, meeting, a terminal command, music, timer, a plan nearly used up,
-each with its progress as a ring. The pointer on one opens its page.
+what the island itself shows, in this order: call, recording, meeting, Orca's agents at work, a terminal command, music, timer, a plan nearly used up,
+each with its progress as a ring; the agents with how many they are in place of an icon, the ring amber once one waits for you. The pointer on one opens its page.
 
 **The corners of the screen** (`corners.ts`, `cornerRules.ts`; Settings → Corners of the screen, a switch each, all on): where
 GNOME's bar had its things. Left: how full each AI plan is, a line of your own, the next event or reminder. Right: the
@@ -405,6 +406,11 @@ reach the lyrics", "Lyrics are busy right now".
 A song often has several timings on LRCLIB: the album's, a video's with its own intro. Taken is the one made for
 this length (within 3 s), and of several the one most records agree on; when there is none, the words show without
 times, so nothing is highlighted at the wrong moment, and a Niro Device shows the player.
+
+Still too soon or too late, they are set by ear: a right click on the lines opens a row under them, "Click the line you
+hear", with Earlier and Later (half a second each), how far they are moved, a way back to the timing they came with and ×.
+While it is open, a click on a line says that it is sung now instead of jumping there. The song keeps it, and
+`island-daemon` applies it, so the player's two lines and a Niro Device follow.
 
 Between songs the island stays steady: when a song that was playing gives
 way to nothing (browsers report no title and "Paused" for a moment between
@@ -896,7 +902,8 @@ hovering opens the Notifications page.
   live in `~/.local/share/island/*.json`,
   written atomically and flushed to disk (file and folder), so they survive
   reboots and power cuts. A corrupt file is set aside, never lost silently.
-- Lyrics and cover art are cached in `~/.cache/island`.
+- Lyrics and cover art are cached in `~/.cache/island`; the songs whose lyrics you moved, and by how much, are in
+  `~/.local/share/island/lyric-shifts.json`.
 - `island-daemon` restarts on failure (systemd); the extension reconnects on its own.
 
 ## 8. Performance budget
