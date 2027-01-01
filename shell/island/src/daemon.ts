@@ -112,6 +112,12 @@ const INTERFACES = {
             <property name="State" type="s" access="read"/>`),
         properties: {State: 'phones'},
     },
+    orca: {
+        xml: node('Orca1', `
+            <method name="SetWatching"><arg name="watching" type="b" direction="in"/><arg name="page" type="b" direction="in"/></method>
+            <property name="Agents" type="s" access="read"/>`),
+        properties: {Agents: 'orcaAgents'},
+    },
     meeting: {
         xml: node('Meeting1', `
             <method name="Start"><arg name="context" type="s" direction="in"/><arg name="auto" type="b" direction="in"/></method>

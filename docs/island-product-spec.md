@@ -317,13 +317,13 @@ the one with news.
 Every page shares the header row inside the top bar. On the left the names of the group's pages, the open one white; a
 click turns to another. On the right a red "● 0:42" pill while the screen records (click to stop), the privacy
 dots, the music bars, "Ask" for the assistant, `[timer ring] Tue 20 Oct 12:26` and the gear. The heading, the gear's
-icon and the pages' contents share the same 16 px edges. The Call page only shows during a call, and the
-Devices page only while a Bluetooth device is connected. Scrolling or swiping over the header or the row of pages changes
+icon and the pages' contents share the same 16 px edges. The Call page only shows during a call, the
+Devices page only while a Bluetooth device is connected, and the Agents page only while an AI agent is at work in Orca. Scrolling or swiping over the header or the row of pages changes
 the page (see §3).
 
 **Circles** (Settings → Appearance → Circles beside it: none, one or two; two by default): closed, what runs besides
-what the island itself shows, in this order: call, recording, meeting, music, timer, a plan nearly used up,
-each with its progress as a ring. The pointer on one opens its page.
+what the island itself shows, in this order: call, recording, meeting, Orca's agents at work, music, timer, a plan nearly used up,
+each with its progress as a ring; the agents with how many they are in place of an icon, the ring amber once one waits for you. The pointer on one opens its page.
 
 **The corners of the screen** (`corners.ts`, `cornerRules.ts`; Settings → Corners of the screen, a switch each, all on): where
 GNOME's bar had its things. Left: how full each AI plan is, a line of your own, the next event or reminder. Right: the

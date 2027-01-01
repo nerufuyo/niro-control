@@ -1,15 +1,33 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Orca's agents for the owner's phones: the phone's Agents screen asks every couple of seconds while it
-//! is open, and types a prompt or a key into one. All of it goes through Orca's own command line, so none
-//! of Orca's private protocol is copied. Only a terminal an agent runs in is ever typed into.
+//! Orca's agents, for the owner's phones and for the island. The phone's Agents screen asks every couple of
+//! seconds while it is open, and types a prompt or a key into one. The island (`Orca1`) shows those at work,
+//! and says while it does. All of it goes through Orca's own command line, so none of Orca's private protocol
+//! is copied. Only a terminal an agent runs in is ever typed into.
 
 use std::path::PathBuf;
 use std::process::Stdio;
-use std::time::Duration;
+use std::time::{Duration, Instant, SystemTime};
 
+use log::warn;
 use serde_json::{Value, json};
 use tokio::process::Command;
+use tokio::sync::watch;
+use zbus::message::Header;
+use zbus::object_server::InterfaceRef;
+use zbus::{Connection, fdo, interface};
+
+use crate::caller::{shell_only, shell_owner, tell_shell};
+
+/// Orca's command line tells nobody of a change, so the island's list is read again this often: with its page open,
+/// with agents at work, and with none (a reading costs about 0.03 s of processor time).
+const PAGE_OPEN: Duration = Duration::from_secs(2);
+const AT_WORK: Duration = Duration::from_secs(5);
+const NONE: Duration = Duration::from_secs(15);
+/// Orca closed, its command line takes half a second of processor time to say so: it is asked again once Orca has
+/// started (`started`), which is looked up this often, and now and then in case that file ever moves.
+const CLOSED: Duration = Duration::from_secs(20);
+const ASK_ANYWAY: Duration = Duration::from_secs(15 * 60);
 
 /// `orca-ide`, never bare `orca`: outside Orca's terminals that is GNOME's screen reader.
 fn program() -> PathBuf {
@@ -90,6 +108,8 @@ fn agents(ps: &Value, terminals: &Value) -> Vec<Agent> {
                     "tool": a["toolName"],
                     "input": text(&a["toolInput"], 300),
                     "snippet": text(&a["lastAssistantMessage"], 160),
+                    "since": a["stateStartedAt"],
+                    "listed": a["activity"]["listed"],
                 }),
                 prompt: text(&a["prompt"], 2000),
                 last: text(&a["lastAssistantMessage"], 8000),
@@ -103,6 +123,138 @@ fn agents(ps: &Value, terminals: &Value) -> Vec<Agent> {
         _ => 2,
     });
     all
+}
+
+/// The agents working or waiting for the user, as the island shows them. What was typed, what was answered and what the
+/// tool was given stay out: they can hold anything, and none of it is shown.
+fn at_work(ps: &Value) -> Vec<Value> {
+    agents(ps, &Value::Null)
+        .iter()
+        .map(|a| &a.row)
+        .filter(|r| r["listed"] != false && matches!(r["state"].as_str(), Some("working" | "waiting" | "blocked")))
+        .map(|r| {
+            json!({
+                "id": r["pane"],
+                "name": r["name"],
+                "project": r["project"],
+                "agent": r["agent"],
+                "waiting": r["state"] != "working",
+                "tool": r["tool"],
+                "since_ms": r["since"],
+            })
+        })
+        .collect()
+}
+
+/// When Orca last started: it writes this file as it does.
+fn started() -> Option<SystemTime> {
+    dirs::config_dir()?.join("orca/orca-runtime.json").metadata().ok()?.modified().ok()
+}
+
+/// Who looks at the island's list, and whether on its open page.
+#[derive(Clone)]
+pub struct Looking {
+    by: String,
+    page: bool,
+}
+
+/// The agents at work, for the island: read only while it says it shows them.
+pub struct OrcaService {
+    /// JSON of `at_work`.
+    agents: String,
+    looking: watch::Sender<Option<Looking>>,
+}
+
+impl OrcaService {
+    pub fn new() -> (Self, watch::Receiver<Option<Looking>>) {
+        let (looking, looks) = watch::channel(None);
+        (Self { agents: "[]".into(), looking }, looks)
+    }
+}
+
+#[interface(name = "org.niro.island.Orca1")]
+impl OrcaService {
+    /// `watching`: the island shows the agents at work, so they are read; `page`: on their open page, so more often.
+    /// GNOME Shell only.
+    async fn set_watching(
+        &self,
+        watching: bool,
+        page: bool,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Header<'_>,
+    ) -> fdo::Result<()> {
+        shell_only(connection, &header).await?;
+        let by = header.sender().map(ToString::to_string).unwrap_or_default();
+        self.looking.send_replace(watching.then_some(Looking { by, page }));
+        Ok(())
+    }
+
+    /// JSON array of `{id, name, project, agent, waiting, tool, since_ms}`, those waiting for the user first.
+    /// GNOME Shell only; its changes are sent by `show`, never by zbus.
+    #[zbus(property(emits_changed_signal = "false"))]
+    async fn agents(
+        &self,
+        #[zbus(connection)] connection: &Connection,
+        #[zbus(header)] header: Option<Header<'_>>,
+    ) -> fdo::Result<String> {
+        let header = header.ok_or_else(|| fdo::Error::AccessDenied("no caller".into()))?;
+        shell_only(connection, &header).await?;
+        Ok(self.agents.clone())
+    }
+}
+
+/// Keeps `list` and tells GNOME Shell, if it changed.
+async fn show(service: &InterfaceRef<OrcaService>, list: &[Value]) {
+    let json = json!(list).to_string();
+    let mut iface = service.get_mut().await;
+    if iface.agents == json {
+        return;
+    }
+    iface.agents.clone_from(&json);
+    drop(iface);
+    if let Err(err) = tell_shell(service.signal_emitter(), "org.niro.island.Orca1", "Agents", json).await {
+        warn!("could not tell the island of Orca's agents: {err}");
+    }
+}
+
+/// Reads the agents at work for as long as the island shows them, and nothing otherwise.
+pub async fn run(service: InterfaceRef<OrcaService>, mut looks: watch::Receiver<Option<Looking>>) {
+    // Orca's last start and when it was asked, if it didn't answer.
+    let mut silent: Option<(Option<SystemTime>, Instant)> = None;
+    loop {
+        let looking = looks.borrow_and_update().clone();
+        // A GNOME Shell that crashed never says it stopped looking.
+        let there = match &looking {
+            Some(l) => shell_owner(service.signal_emitter().connection()).await.as_ref() == Some(&l.by),
+            None => false,
+        };
+        let Some(looking) = looking.filter(|_| there && installed()) else {
+            show(&service, &[]).await;
+            if looks.changed().await.is_err() {
+                return;
+            }
+            continue;
+        };
+        let wait = if silent.is_some_and(|(at, asked)| at == started() && asked.elapsed() < ASK_ANYWAY) {
+            CLOSED
+        } else {
+            let at = started();
+            let read = cli(&["worktree", "ps", "--limit", "500"]).await;
+            silent = read.is_err().then(|| (at, Instant::now()));
+            let list = read.as_ref().map(at_work).unwrap_or_default();
+            show(&service, &list).await;
+            match (silent.is_some(), looking.page, list.is_empty()) {
+                (true, ..) => CLOSED,
+                (_, true, _) => PAGE_OPEN,
+                (.., true) => NONE,
+                _ => AT_WORK,
+            }
+        };
+        tokio::select! {
+            () = tokio::time::sleep(wait) => {}
+            changed = looks.changed() => if changed.is_err() { return },
+        }
+    }
 }
 
 /// The list, and with a `pane` that one's last prompt, reply and terminal as it looks now.
@@ -193,6 +345,25 @@ mod tests {
         let got: Vec<_> = all.iter().map(|a| (a.row["name"].as_str().unwrap(), a.handle.as_deref())).collect();
         assert_eq!(got, [("main", Some("term_2")), ("Tests", None), ("Fix login", None)]);
         assert_eq!(all[0].row["branch"], "main");
+    }
+
+    #[test]
+    fn the_island_gets_those_at_work_and_nothing_they_were_given() {
+        let ps = json!({"worktrees": [{"repo": "shop", "displayName": "main", "agents": [
+            {"paneKey": "t1:a", "agentType": "claude", "state": "done", "conversationName": "Fix login"},
+            {"paneKey": "t2:b", "agentType": "codex", "state": "working", "conversationName": "Tests", "stateStartedAt": 5,
+             "toolName": "Bash", "toolInput": "deploy --with=private", "prompt": "private", "lastAssistantMessage": "private",
+             "activity": {"listed": true}},
+            {"paneKey": "t3:c", "agentType": "claude", "state": "waiting", "taskTitle": "Docs", "stateStartedAt": 9},
+            {"paneKey": "t4:d", "agentType": "claude", "state": "working", "activity": {"listed": false}},
+        ]}]});
+        let list = at_work(&ps);
+        assert_eq!(list, [
+            json!({"id": "t3:c", "name": "Docs", "project": "shop", "agent": "claude", "waiting": true, "tool": null, "since_ms": 9}),
+            json!({"id": "t2:b", "name": "Tests", "project": "shop", "agent": "codex", "waiting": false, "tool": "Bash", "since_ms": 5}),
+        ]);
+        assert!(!json!(list).to_string().contains("private"));
+        assert!(at_work(&Value::Null).is_empty());
     }
 
     #[test]

@@ -15,6 +15,7 @@ export const TILES = {
     niro: {label: 'Phones', icon: 'island-smartphone', tint: '#5fe0d0'},
     devices: {label: 'Devices', icon: 'island-headphones', tint: '#5ab0ff'},
     meeting: {label: 'Meeting', icon: 'island-meeting', tint: '#5ab0ff'},
+    agents: {label: 'Agents', icon: 'island-agents', tint: '#c79bff'},
     call: {label: 'Call', icon: 'island-phone', tint: '#3ddc84'},
     usage: {label: 'AI usage', icon: 'island-gauge', tint: '#d97757'},
     apps: {label: 'Screen time', icon: 'island-apps', tint: '#c79bff'},
@@ -25,7 +26,7 @@ export const TILES = {
 
 /** The row below every page: six buttons, each for the pages that answer the same question. The pages stand in this order. */
 export const GROUPS = [
-    {label: 'Now', icon: 'island-music', pages: ['music', 'focus', 'meeting', 'call']},
+    {label: 'Now', icon: 'island-music', pages: ['music', 'focus', 'meeting', 'agents', 'call']},
     {label: 'Alerts', icon: 'island-bell', pages: ['notifications']},
     {label: 'Today', icon: 'island-calendar', pages: ['calendar', 'reminders']},
     {label: 'Shelf', icon: 'island-shelf', pages: ['shelf']},
@@ -44,7 +45,18 @@ export function pageToOpen(pages, last) {
 }
 
 /** What runs now, the most pressing first. */
-export const LIVE_ORDER = ['call', 'recording', 'meeting', 'music', 'focus', 'usage'];
+export const LIVE_ORDER = ['call', 'recording', 'meeting', 'agents', 'music', 'focus', 'usage'];
+
+/** What the circle of Orca's `agents` at work says: how many, and in amber once one waits for the user. */
+export function agentsCount(agents) {
+    const waiting = agents.filter(agent => agent.waiting).length, working = agents.length - waiting;
+    const say = (count, one, more) => count ? [`${count} ${count === 1 ? one : more}`] : [];
+    return {
+        text: agents.length > 9 ? '9+' : String(agents.length),
+        label: [...say(working, 'agent working', 'agents working'), ...say(waiting, 'agent needs you', 'agents need you')].join(', '),
+        tint: waiting ? '#ff9f0a' : TILES.agents.tint,
+    };
+}
 
 /**
  * The circles beside the island: of the `live` things all but `shown` (the one the island itself is about), at most `most` of them.

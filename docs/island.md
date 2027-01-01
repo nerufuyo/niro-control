@@ -205,7 +205,7 @@ Click the gear right of the clock in the open island (or Island's gear in the
   is behind it (windows and wallpaper) blurred, with a slider from clear to dark smoked glass; the top bar on a slider from glass (default) to black, and black anyway while a window reaches it (off by default);
   the island's shape, a notch joined to the top or a pill floating free;
   a little space below the island inside the bar (on by default); auto-hide (always, with a top bar that hides, or beside maximized windows; off by default); a 24- or 12-hour clock (or as GNOME's), and the date beside it; a standard or large open island; privacy dots; which pages the open island has (Music,
-  Notifications, Timer, Reminders, Shelf, Calendar, Apps, Devices, AI Usage) and whether it
+  Notifications, Timer, Reminders, Shelf, Calendar, Meeting, Agents, Apps, Devices, AI Usage) and whether it
   has the AI assistant at all; a shortcut of your own for each page (none at first); world clocks, and their cities;
   the closed island inside the bar or hanging below it; with more than one
   display, on the main one, the one you are using, or all of them; opening when the
@@ -222,6 +222,9 @@ Click the gear right of the clock in the open island (or Island's gear in the
   decisions, action items and a follow-up email, kept in `~/.local/share/island/meetings` (the newest 30).
   The AI you picked in Settings gets the words, never the sound. It does not hide itself from a screen
   share, and everyone on the call should know it is on. The owner's phone shows it too.
+- **Agents:** the AI agents at work in Orca, on a card each: name, project, the tool in use and how long it has been at it, or
+  "Needs you" in amber. Beside the closed island a circle says how many; pointing at it opens the page. The page is there only
+  while an agent is at work. Only agents that run in Orca are known.
 - **Clipboard:** turn the history on or off, clear it, and choose apps whose copies
   are never kept (password managers are on the list from the start). What Super+V
   opens (the calendar or the clipboard history) is set with the other shortcuts, in

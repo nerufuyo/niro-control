@@ -1066,7 +1066,7 @@ export const INDEX = [
   "menu": "Island",
   "group": "Pages",
   "title": "Pages left out of the island",
-  "help": "Names of the open island’s pages that have no tab: music, notifications, focus, reminders, shelf, calendar.",
+  "help": "Names of the open island’s pages that have no tab: music, notifications, focus, reminders, shelf, calendar, meeting, agents.",
   "key": "hidden-pages",
   "kind": "list",
   "managed": false
@@ -1819,6 +1819,26 @@ export const INDEX = [
   "title": "Shortcut to the AI Usage page",
   "help": "Opens the island on the AI Usage page from anywhere, holding the keyboard; pressed again, it closes.",
   "key": "shortcut-usage",
+  "kind": "shortcut",
+  "managed": false
+ },
+ {
+  "id": "island.shortcut-meeting",
+  "menu": "Island",
+  "group": "Shortcuts",
+  "title": "Shortcut to the Meeting page",
+  "help": "Opens the island on the Meeting page from anywhere, holding the keyboard; pressed again, it closes.",
+  "key": "shortcut-meeting",
+  "kind": "shortcut",
+  "managed": false
+ },
+ {
+  "id": "island.shortcut-agents",
+  "menu": "Island",
+  "group": "Shortcuts",
+  "title": "Shortcut to the Agents page",
+  "help": "Opens the island on the Agents page (the AI agents at work in Orca) from anywhere, holding the keyboard; pressed again, it closes.",
+  "key": "shortcut-agents",
   "kind": "shortcut",
   "managed": false
  },

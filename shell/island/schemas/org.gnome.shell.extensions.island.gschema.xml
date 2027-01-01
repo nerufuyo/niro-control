@@ -328,7 +328,7 @@
     <key name="hidden-pages" type="as">
       <default>[]</default>
       <summary>Pages left out of the island</summary>
-      <description>Names of the open island’s pages that have no tab: music, notifications, focus, reminders, shelf, calendar. The Apps and Usage pages have their own switches (app-usage, usage-enabled).</description>
+      <description>Names of the open island’s pages that have no tab: music, notifications, focus, reminders, shelf, calendar, meeting, agents. The Apps and Usage pages have their own switches (app-usage, usage-enabled).</description>
     </key>
     <key name="app-usage" type="b">
       <default>false</default>
@@ -507,6 +507,16 @@
       <default>['&lt;Super&gt;&lt;Alt&gt;u']</default>
       <summary>Shortcut to the AI Usage page</summary>
       <description>Opens the island on the AI Usage page from anywhere, holding the keyboard; pressed again, it closes.</description>
+    </key>
+    <key name="shortcut-meeting" type="as">
+      <default>[]</default>
+      <summary>Shortcut to the Meeting page</summary>
+      <description>Opens the island on the Meeting page from anywhere, holding the keyboard; pressed again, it closes.</description>
+    </key>
+    <key name="shortcut-agents" type="as">
+      <default>[]</default>
+      <summary>Shortcut to the Agents page</summary>
+      <description>Opens the island on the Agents page (the AI agents at work in Orca) from anywhere, holding the keyboard; pressed again, it closes.</description>
     </key>
     <key name="voice-shortcut" type="as">
       <default><![CDATA[['<Super>i']]]></default>
