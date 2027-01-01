@@ -5,7 +5,8 @@ pairing page on Niro's site. Licensed under the GNU Affero General Public Licens
 or (at your option) any later version (see LICENSE). Niro Control is not affiliated with
 Nearside. On 2026-12-22 Nearside's shell helper (helper/, with the files adapted from scrcpy and
 the Shizuku technique), its texts, photos, contacts, file transfers and home screen were
-removed from this app. The upstream notice follows, unchanged.
+removed from this app. On 2027-01-01 file transfers came back, changed: between the owner's phone and the
+computer's Shelf only, asked for by an id and never by a path. The upstream notice follows, unchanged.
 
 ===============================================================================
 Nearside

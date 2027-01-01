@@ -13,6 +13,8 @@ mod session;
 
 /// The kernel's random bytes and their hex form, for what else needs a secret (Niro Devices).
 pub(crate) use self::session::{hex, random};
+/// How a phone's file lands, for those that come over its own link (phone_files.rs).
+pub(crate) use self::{files::{publish, sanitize}, server::free_space, session::Limits};
 /// The local network a device must be on.
 pub(crate) use self::net::lan;
 
@@ -31,7 +33,7 @@ use zbus::{Connection, fdo, interface};
 
 use self::net::Trust;
 use self::server::Host;
-use self::session::{Config, Ended, Limits, Session, Status};
+use self::session::{Config, Ended, Session, Status};
 use crate::shelf::{ShelfService, owned_dir};
 use crate::system::sleep;
 

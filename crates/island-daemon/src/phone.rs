@@ -6,7 +6,7 @@
 //! lines. A phone's notifications become the desktop's, with their buttons; closing one here closes it on
 //! the phone. Text copied here goes to the phones (from Clipboard1.AddText, so secrets the history refuses
 //! never leave); a phone's clips go to GNOME Shell alone (`Clip`), which puts them on the clipboard. `State`
-//! has each phone's battery, memory, network and what it plays. Their screens are mirror.rs's.
+//! has each phone's battery, memory, network and what it plays. Their screens are mirror.rs's, files phone_files.rs's.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -33,6 +33,7 @@ use zbus::{Connection, fdo, interface};
 use crate::caller::{shell_only, shell_owner};
 use crate::clock::now_ms;
 use crate::mirror;
+use crate::phone_files;
 
 /// What `State` says.
 #[derive(Serialize)]
@@ -58,6 +59,10 @@ struct Phone {
     notifications: usize,
     news: u64,
     mirroring: bool,
+    /// Its app takes files; one from before they came doesn't say so.
+    files: bool,
+    /// The file on its way to it, `{name, percent}`.
+    sending: Value,
     /// The notifications themselves are only `Notifications`' to give.
     #[serde(skip)]
     notes: Vec<Value>,
@@ -104,13 +109,17 @@ pub fn meeting(mut state: Value) {
 
 /// To a phone; false if none with that id is connected. Nothing is kept for one out of reach: niro-phone would read
 /// it only once it links, a copy from hours ago then, and an unread pipe fills up.
-fn tell(id: &str, msg: Value) -> bool {
+pub fn tell(id: &str, msg: Value) -> bool {
     let connected = STATE.lock().unwrap().phones.iter().any(|p| p.id == id && p.connected);
     connected && LINKS.lock().unwrap().iter().any(|(i, link)| i == id && link.send(msg.clone()).is_ok())
 }
 
 fn owners() -> Vec<String> {
     STATE.lock().unwrap().phones.iter().filter(|p| p.owner).map(|p| p.id.clone()).collect()
+}
+
+pub fn is_owner(id: &str) -> bool {
+    owners().iter().any(|o| o == id)
 }
 
 /// A new reading of the servers: in `State`, and to each of the owner's phones whose app is open.
@@ -144,6 +153,32 @@ async fn change_phone(id: &str, f: impl FnOnce(&mut Phone)) {
     .await;
 }
 
+pub async fn set_sending(id: &str, sending: Value) {
+    change_phone(id, |p| p.sending = sending).await;
+}
+
+/// For GNOME Shell alone: what a phone sends, and how a file to it went, is no other program's to hear.
+async fn to_shell() -> Option<SignalEmitter<'static>> {
+    let interface = INTERFACE.get()?;
+    let shell = shell_owner(interface.signal_emitter().connection()).await?;
+    Some(interface.signal_emitter().clone().set_destination(BusName::try_from(shell).ok()?))
+}
+
+/// A file from a phone is on the Shelf.
+pub async fn received(name: &str) {
+    if let Some(shell) = to_shell().await {
+        let _ = PhoneService::received(&shell, name).await;
+    }
+}
+
+/// A file to a phone arrived (no `error`) or didn't.
+pub async fn sent(id: &str, file: &str, error: &str) {
+    let name = STATE.lock().unwrap().phones.iter().find(|p| p.id == id).map(|p| p.name.clone()).unwrap_or_default();
+    if let Some(shell) = to_shell().await {
+        let _ = PhoneService::sent(&shell, &name, file, error).await;
+    }
+}
+
 pub struct PhoneService;
 
 #[interface(name = "org.niro.island.Phone1")]
@@ -165,7 +200,8 @@ impl PhoneService {
     ) -> fdo::Result<()> {
         shell_only(connection, &header).await?;
         let msg: Value = serde_json::from_str(message).map_err(|e| fdo::Error::InvalidArgs(e.to_string()))?;
-        if !msg.is_object() || !msg["t"].is_string() {
+        // "niro-" messages are for niro-phone, not the phone: island-daemon's own.
+        if !msg.is_object() || !msg["t"].as_str().is_some_and(|t| !t.starts_with("niro-")) {
             return Err(fdo::Error::InvalidArgs("a JSON object with \"t\"".into()));
         }
         if tell(phone, msg) { Ok(()) } else { Err(fdo::Error::InvalidArgs("no such phone is connected".into())) }
@@ -297,9 +333,44 @@ impl PhoneService {
         started.await.unwrap_or(Ok(()))
     }
 
+    /// Starts sending a file on the Shelf to one of the owner's phones; `Sent` says how it went. `Failed` says why it
+    /// can't be sent, in words for the user. GNOME Shell only.
+    async fn send_file(
+        &self,
+        phone: &str,
+        uri: &str,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &Connection,
+    ) -> fdo::Result<()> {
+        shell_only(connection, &header).await?;
+        let name = {
+            let state = STATE.lock().unwrap();
+            let phone = state.phones.iter().find(|p| p.id == phone).ok_or_else(no_phone)?;
+            let why = match phone {
+                Phone { owner: false, .. } => "Only your own phones get files".into(),
+                Phone { connected: false, name, .. } => format!("{name} isn’t connected"),
+                Phone { files: false, name, .. } => format!("Update Niro Control on {name} to send it files"),
+                _ => String::new(),
+            };
+            if !why.is_empty() {
+                return Err(fdo::Error::Failed(why));
+            }
+            phone.name.clone()
+        };
+        phone_files::send(phone, &name, uri).await.map_err(fdo::Error::Failed)
+    }
+
     /// Text from a phone, for the clipboard. Sent to GNOME Shell alone.
     #[zbus(signal)]
     async fn clip(emitter: &SignalEmitter<'_>, text: &str) -> zbus::Result<()>;
+
+    /// A file from a phone is on the Shelf, under this name. Sent to GNOME Shell alone.
+    #[zbus(signal)]
+    async fn received(emitter: &SignalEmitter<'_>, name: &str) -> zbus::Result<()>;
+
+    /// A file is on the phone named so, or isn't, and why, in words for the user. Sent to GNOME Shell alone.
+    #[zbus(signal)]
+    async fn sent(emitter: &SignalEmitter<'_>, phone: &str, name: &str, error: &str) -> zbus::Result<()>;
 }
 
 fn no_phone() -> fdo::Error {
@@ -459,8 +530,11 @@ async fn link(id: String, session: Connection, mut to_phone: UnboundedReceiver<V
 async fn gone(id: &str, notes: &mut Notes) {
     notes.clear().await;
     publish(id, notes).await;
+    phone_files::gone(id).await;
     change_phone(id, |p| {
         p.connected = false;
+        p.files = false;
+        p.sending = Value::Null;
         p.watching = false;
         p.status = Value::Null;
         p.media = Value::Null;
@@ -488,6 +562,7 @@ async fn handle(id: &str, notes: &mut Notes, msg: Value) {
             change_phone(id, |p| {
                 p.connected = true;
                 p.android = msg["android"].clone();
+                p.files = msg["files"] == true;
                 if let Some(name) = msg["name"].as_str().filter(|n| !n.is_empty()) {
                     p.name = name.into();
                 }
@@ -498,7 +573,7 @@ async fn handle(id: &str, notes: &mut Notes, msg: Value) {
                 tell(id, m);
             }
             let meeting = MEETING.lock().unwrap().clone();
-            if meeting["phase"].as_str().is_some_and(|p| p != "idle") && owners().iter().any(|o| o == id) {
+            if meeting["phase"].as_str().is_some_and(|p| p != "idle") && is_owner(id) {
                 tell(id, meeting);
             }
         }
@@ -506,16 +581,21 @@ async fn handle(id: &str, notes: &mut Notes, msg: Value) {
         "servers-watch" => {
             let on = msg["on"].as_bool().unwrap_or(false);
             change_phone(id, |p| p.watching = on).await;
-            if on && owners().iter().any(|o| o == id) {
+            if on && is_owner(id) {
                 let list = STATE.lock().unwrap().servers.clone();
                 tell(id, json!({"t": "servers", "list": list, "orca": crate::orca::installed()}));
             }
         }
         // Its Agents screen (orca.rs), the owner's phone only. Off the link's loop, which must not wait for Orca.
-        "agents-get" | "agent-send" if owners().iter().any(|o| o == id) => {
+        "agents-get" | "agent-send" if is_owner(id) => {
             let (id, msg) = (id.to_owned(), msg.clone());
             tokio::spawn(async move { tell(&id, crate::orca::answer(&msg).await) });
         }
+        // Files (phone_files.rs), which ask whose phone it is themselves.
+        "file-ready" => phone_files::offered(id, &msg).await,
+        "niro-file-got" => phone_files::got(id, &msg).await,
+        "niro-file-progress" => phone_files::progress(id, &msg).await,
+        "niro-file-sent" => phone_files::sent(id, &msg).await,
         // The phone unpaired this computer, and niro-phone forgot it: the list is read again now.
         "unpaired" => {
             info!("phone: unpaired on the phone");
@@ -541,12 +621,9 @@ async fn handle(id: &str, notes: &mut Notes, msg: Value) {
         }
         "clip" | "shared-text" => {
             let Some(text) = msg["text"].as_str().filter(|t| !t.is_empty()) else { return };
-            let Some(interface) = INTERFACE.get() else { return };
             *FROM_PHONE.lock().unwrap() = (id.to_owned(), text.to_owned());
-            if let Some(shell) = shell_owner(interface.signal_emitter().connection()).await
-                && let Ok(dest) = BusName::try_from(shell)
-            {
-                let _ = PhoneService::clip(&interface.signal_emitter().clone().set_destination(dest), text).await;
+            if let Some(shell) = to_shell().await {
+                let _ = PhoneService::clip(&shell, text).await;
             }
         }
         "notif" => {
@@ -726,6 +803,9 @@ mod tests {
         handle("c", &mut guest, json!({"t": "agent-send", "pane": "t:a", "text": "hi"})).await;
         tokio::time::sleep(Duration::from_secs(1)).await;
         assert!(to_a.try_recv().is_err() && to_b.try_recv().is_err() && to_c.try_recv().is_err());
+        // Nor may it put a file on the Shelf.
+        handle("c", &mut guest, json!({"t": "file-ready", "id": "x", "name": "a.jpg", "size": 1})).await;
+        assert_eq!(to_c.try_recv().unwrap(), json!({"t": "file-refused", "id": "x", "why": "guest"}));
 
         let (_tx, events) = unbounded_channel();
         let mut notes = Notes { proxy: None, shown: HashMap::new(), icons: HashMap::new(), events };
@@ -733,13 +813,15 @@ mod tests {
         handle("b", &mut notes, json!({"t": "niro-disconnected"})).await;
         copied("while b is away");
         assert_eq!(to_a.try_recv().unwrap()["text"], "while b is away");
-        handle("b", &mut notes, json!({"t": "hello", "name": "POCO", "android": "16"})).await;
+        handle("b", &mut notes, json!({"t": "hello", "name": "POCO", "android": "16", "files": true})).await;
         handle("b", &mut notes, json!({"t": "phone-status", "battery": 80, "ram": [2, 8], "watch": {"name": "Band", "connected": true}})).await;
         assert_eq!(to_b.try_recv().unwrap()["t"], "notif-filter");
         assert!(to_a.try_recv().is_err());
         let state = json!(*STATE.lock().unwrap());
         assert_eq!(state["phones"][0]["name"], "");
         assert_eq!((&state["phones"][1]["name"], &state["phones"][1]["connected"]), (&json!("POCO"), &json!(true)));
+        // An app from before files says nothing of them.
+        assert_eq!((&state["phones"][0]["files"], &state["phones"][1]["files"]), (&json!(false), &json!(true)));
         assert_eq!(state["phones"][1]["status"]["ram"], json!([2, 8]));
         assert_eq!(state["phones"][1]["status"]["watch"]["name"], "Band");
 

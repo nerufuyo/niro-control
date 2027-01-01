@@ -587,6 +587,7 @@ export class Controller {
         // ↓ on a file the Shelf keeps itself, from the island's own tile or the helper's.
         this._shelf.connect('save-requested', (_page, uri) => this._saveToDownloads(uri));
         this._shelfHelper.connect('save', (_helper, uri) => this._saveToDownloads(uri));
+        this._shelfHelper.connect('menu', (_helper, uri) => this._shelf.askSend(uri));
         this._shelfHelper.connect('drag-end', (_helper, onShelf = false) => {
             // A full shelf turns the file away: the island shakes its head.
             if (this._shelf.endDrop(onShelf))
@@ -756,6 +757,7 @@ export class Controller {
             }
         });
         daemon.connect('phone-received', (_daemon, name) => this._onPhoneReceived(name));
+        daemon.connect('phone-sent', (_daemon, phone, name, error) => this._post(Alerts.phoneSent(phone, name, error)));
         daemon.connect('agent-event', (_daemon, event) => this._onAgentEvent(event));
         daemon.connect('agent-asking', (_daemon, request) => this._onAgentAsking(request));
         daemon.connect('agent-withdrawn', (_daemon, id) => this._withdrawAlert(`agent-ask:${id}`));

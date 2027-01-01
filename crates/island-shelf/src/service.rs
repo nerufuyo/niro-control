@@ -77,6 +77,10 @@ const INTERFACE: &str = r#"
     <signal name="Save">
       <arg name="uri" type="s"/>
     </signal>
+    <!-- 1.28: a file was right-clicked; the extension offers what can be done with it. -->
+    <signal name="Menu">
+      <arg name="uri" type="s"/>
+    </signal>
   </interface>
 </node>"#;
 
@@ -178,6 +182,11 @@ pub fn announce_drawn() {
 /// Asks the extension to save the file at `uri` into Downloads.
 pub fn announce_save(uri: &str) {
     announce("Save", &(uri,).to_variant());
+}
+
+/// Asks the extension what to do with the file at `uri`.
+pub fn announce_menu(uri: &str) {
+    announce("Menu", &(uri,).to_variant());
 }
 
 /// Emits one of the interface's signals; a failure is only logged.

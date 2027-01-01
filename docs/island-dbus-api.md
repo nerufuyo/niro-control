@@ -9,7 +9,7 @@ milliseconds unless the name says `_us` (microseconds).
 What reads what the user copied (`Clipboard1.Items`, `GetText` and `Search`), steers the
 assistant (every `Assistant1` method but `ClearChat`), answer an AI agent
 (`Agents1.Resolve` and `SetPresent`), change an AI's settings (`Agents1.SetHooked`) or share
-with a phone (`Share1.Start`, `Stop` and `Answer`), pair a device (every `Devices1` method) or message the phone (`Phone1.Send`) or record a meeting (every `Meeting1` method and its `State`) answer GNOME Shell only, where the extension runs; any other caller gets
+with a phone (`Share1.Start`, `Stop` and `Answer`), pair a device (every `Devices1` method) or message the phone or send it a file (`Phone1.Send`, `SendFile`) or record a meeting (every `Meeting1` method and its `State`) answer GNOME Shell only, where the extension runs; any other caller gets
 `org.freedesktop.DBus.Error.AccessDenied`.
 
 `island-daemon --version`, `island-daemon --doctor` (what works: the service, speech
@@ -223,6 +223,15 @@ here too. Text kept by `Clipboard1.AddText` goes to the owner's connected phones
 never do) but the one it came from; the phones' clips come back as `Clip`. Every method answers GNOME Shell
 only, and a phone that is not paired is `InvalidArgs`.
 
+Files go both ways with the owner's phones, never with a guest's; island-daemon, `niro-phone` and the app each refuse
+one. What is shared with Niro on the phone lands on the Shelf: the phone offers a name and a size, island-daemon says
+whether there is room (4 GB a file, six files on the Shelf, 1 GB left free on the disk), and only then are the bytes
+asked for. They are written to a hidden part in `~/.local/share/island/shelf`, readable by the user alone, which becomes
+the file once it is whole and is deleted otherwise (a lost link, more or fewer bytes than announced, 60 seconds without
+any); the name loses its folders, and one already there gets a number. `SendFile` sends a file on the Shelf to the
+phone's Download/Niro. An app or a computer from before this does everything else as it did.
+`scripts/check-phone-files.py` checks all of it with simulated phones.
+
 | Member | Signature | |
 |---|---|---|
 | `StartPairing(b owner)` | `s` | Opens a pairing code for ten minutes and returns `{"rows", "code"}` as JSON: its rows of 0s and 1s (strings), and the six digits the phone shows before Pair, from this computer's key, for the user to compare ("OW" before them for the owner's phone). Another code opened before is closed. The code is only ever returned here; no property holds it, because any program on the bus can read a property. Only a phone that scans it can pair, and it asks first. `owner`: the phone gets this computer's own data (its clipboard, servers, relay and screen); a guest's phone gets none of it. |
@@ -231,8 +240,11 @@ only, and a phone that is not paired is `InvalidArgs`.
 | `Mirror(s phone, b on)` | | Opens the phone's screen in a window (scrcpy over adb: a cable with USB debugging on, or Wireless debugging) or closes it. Each phone can have one open. `Failed` says why it did not open, in words for the user. |
 | `Notifications(s phone)` | `s` | What the phone shows now, newest first: `[{app, title, text, when}]`. |
 | `Send(s phone, s message)` | | A message to a connected phone's app, as a JSON object with `t` (`{"t":"media-cmd","do":"pause"}`). `InvalidArgs` otherwise: nothing is kept for a phone out of reach. |
+| `SendFile(s phone, s uri)` | | Sends a file on the Shelf to one of the owner's phones, after those already on their way. `Failed` says why not, in words for the user; `Sent` tells how it went. |
+| `Received(s name)` | signal | A file from a phone is on the Shelf. Sent to GNOME Shell alone. |
+| `Sent(s phone, s name, s error)` | signal | A file is on the phone, or `error` says in words why it isn't. Sent to GNOME Shell alone. |
 | `Clip(s text)` | signal | Text copied or shared on a phone, for the clipboard. Sent to GNOME Shell alone. |
-| `State` | `s` | `{phones, pairing, servers}`: whether a code is open; the servers listed in `~/.config/niro-control/servers.json`, read over SSH every minute, each `{name, ok, warn, line}` (`ok` false when unreachable, `warn` when its memory or disk is 90% full or its processor busy, `line` the reading in words); and for each phone `{id, name, connected, owner, android, status, media, notifications, news, mirroring}`, `owner` for the owner's phone, which alone gets this computer's clipboard and servers. `android` is its version; `status` is `{battery, charging, network, signal, wifi, temp, ram, storage, watch}` (`watch` is `{name, connected, battery?}`, the one picked in the phone app; `temp` in °C; `ram` and `storage` are `[free, total]` in MB) or null while it is away, each null where the phone did not say; `media` is `{app, title, artist, playing, pos, dur}` or null; `notifications` is how many it shows, and `news` moves whenever they change. |
+| `State` | `s` | `{phones, pairing, servers}`: whether a code is open; the servers listed in `~/.config/niro-control/servers.json`, read over SSH every minute, each `{name, ok, warn, line}` (`ok` false when unreachable, `warn` when its memory or disk is 90% full or its processor busy, `line` the reading in words); and for each phone `{id, name, connected, owner, android, status, media, notifications, news, mirroring, files, sending}`, `owner` for the owner's phone, which alone gets this computer's clipboard and servers. `android` is its version; `status` is `{battery, charging, network, signal, wifi, temp, ram, storage, watch}` (`watch` is `{name, connected, battery?}`, the one picked in the phone app; `temp` in °C; `ram` and `storage` are `[free, total]` in MB) or null while it is away, each null where the phone did not say; `media` is `{app, title, artist, playing, pos, dur}` or null; `notifications` is how many it shows, and `news` moves whenever they change; `files` is whether its app takes files, and `sending` the one on its way there, `{name, percent}`, or null. |
 
 ## org.niro.island.Meeting1
 

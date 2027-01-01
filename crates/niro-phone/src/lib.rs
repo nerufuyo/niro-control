@@ -6,6 +6,7 @@
 //! JSON messages, found over mDNS.
 
 pub mod discovery;
+pub mod files;
 pub mod frame;
 pub mod link;
 pub mod pair;

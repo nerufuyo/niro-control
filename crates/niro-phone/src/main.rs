@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
 use niro_phone::discovery::{self, SERVICE};
+use niro_phone::files::Files;
 use niro_phone::frame::{self, Frame};
 use niro_phone::link::{self, Identity, Paired};
 use niro_phone::pair;
@@ -34,6 +35,9 @@ const NEARBY: Beat = Beat { ask: Duration::from_secs(60), gone: Duration::from_s
 /// Through the relay, on mobile data: rarer, for the phone's battery, yet under the five minutes after
 /// which mobile networks drop a quiet connection (niro-relay parts a pair quiet for 15).
 const RELAYED: Beat = Beat { ask: Duration::from_secs(240), gone: Duration::from_secs(600) };
+
+/// The longest the phone may take for one frame: a piece of a file at a kilobyte a second.
+const TAKES_WITHIN: Duration = Duration::from_secs(60);
 
 const USAGE: &str = "usage: niro-phone pair [--json] [--owner] | list | run [PHONE] | forget [PHONE] | owner [PHONE] on|off
        niro-phone host list [PHONE] | host add IP[:PORT] [PHONE] | host remove IP[:PORT] [PHONE]
@@ -299,6 +303,8 @@ async fn run(dir: &std::path::Path, phone: &str) -> Result<()> {
                 Some(r) => json!({"t": "relay", "owner": paired.owner, "address": r.address, "token": r.token}),
                 None => json!({"t": "relay", "owner": paired.owner}),
             };
+            // This computer takes files (files.rs): a phone app asks an older one, which would say nothing, for none.
+            given["files"] = json!(true);
             // This computer's screen, if it's shared: the phone opens it through the same relay.
             if relay.is_some()
                 && let Some(screen) = Screen::load(dir)
@@ -309,7 +315,7 @@ async fn run(dir: &std::path::Path, phone: &str) -> Result<()> {
             let hello = |name: &str| {
                 let _ = Paired::update(dir, phone, |p| p.name = name.into());
             };
-            let why = session(tls, &mut stdin, &mut stdout, hello, &beat).await;
+            let why = session(tls, &mut stdin, &mut stdout, hello, &beat, paired.owner).await;
             line(&mut stdout, &json!({"t": "niro-disconnected", "why": format!("{why:#}")})).await?;
             if why.to_string() == "stdin closed" {
                 return Ok(());
@@ -326,21 +332,31 @@ async fn run(dir: &std::path::Path, phone: &str) -> Result<()> {
     Ok(())
 }
 
-/// One connection: phone → stdout, stdin → phone, until either ends or the phone is gone. `named` hears
-/// what the phone calls itself. Always returns why it ended.
+/// One connection: phone → stdout, stdin → phone, until either ends or the phone is gone; files (files.rs) only
+/// with an `owner`'s phone. `named` hears what the phone calls itself. Always returns why it ended.
 async fn session<S: tokio::io::AsyncRead + AsyncWrite>(
     tls: S,
     stdin: &mut tokio::io::Lines<impl AsyncBufRead + Unpin>,
     stdout: &mut (impl AsyncWrite + Unpin),
     mut named: impl FnMut(&str),
     beat: &Beat,
+    owner: bool,
 ) -> anyhow::Error {
     let (mut rd, mut wr) = tokio::io::split(tls);
     let mut reader = frame::Reader::default();
     let mut buf = vec![0u8; 64 * 1024];
     let mut heard = tokio::time::Instant::now();
     let mut asked = false;
+    let mut files = Files::new(owner);
     loop {
+        for m in files.to_phone.drain(..) {
+            let Some(f) = frame::message(&m) else { continue };
+            if let Err(e) = put(&mut wr, &f).await { return e }
+        }
+        for m in files.to_daemon.drain(..) {
+            if let Err(e) = line(stdout, &m).await { return e }
+        }
+        let stalls = files.stalls_at();
         let wake = heard + if asked { beat.gone } else { beat.ask };
         tokio::select! {
             n = rd.read(&mut buf) => {
@@ -349,8 +365,11 @@ async fn session<S: tokio::io::AsyncRead + AsyncWrite>(
                 asked = false;
                 let frames = match reader.push(&buf[..n]) { Ok(f) => f, Err(e) => return e };
                 for f in frames {
-                    // shortcut: file pieces (kind 1) are dropped; transfers come with the daemon integration.
-                    let Frame::Message(m) = f else { continue };
+                    let m = match f {
+                        Frame::Message(m) => m,
+                        Frame::Data(stream, bytes) => { files.piece(stream, &bytes).await; continue }
+                    };
+                    let Some(m) = files.from_phone(m).await else { continue };
                     if m["t"] == "pong" { continue }
                     if m["t"] == "unpaired" { return anyhow::anyhow!(UNPAIRED) }
                     if m["t"] == "hello" && let Some(name) = m["name"].as_str().filter(|n| !n.is_empty()) { named(name) }
@@ -361,20 +380,39 @@ async fn session<S: tokio::io::AsyncRead + AsyncWrite>(
                 if asked { return anyhow::anyhow!("the phone stopped answering") }
                 asked = true;
                 let ping = frame::message(&json!({"t": "ping", "id": 0})).expect("small");
-                if let Err(e) = wr.write_all(&ping).await { return e.into() }
+                if let Err(e) = put(&mut wr, &ping).await { return e }
+            }
+            () = tokio::time::sleep_until(stalls.unwrap_or(wake)), if stalls.is_some() => files.stalled(),
+            piece = files.next(), if files.sending() => {
+                if let Some(piece) = piece
+                    && let Err(e) = put(&mut wr, &piece).await { return e }
             }
             l = stdin.next_line() => {
                 let Ok(Some(l)) = l else { return anyhow::anyhow!("stdin closed") };
                 match serde_json::from_str::<Value>(&l) {
-                    Ok(m @ Value::Object(_)) => match frame::message(&m) {
-                        Some(f) => if let Err(e) = wr.write_all(&f).await { return e.into() },
-                        None => eprintln!("niro-phone: message too big"),
-                    },
+                    Ok(m @ Value::Object(_)) => {
+                        let Some(m) = files.from_daemon(m).await else { continue };
+                        match frame::message(&m) {
+                            Some(f) => if let Err(e) = put(&mut wr, &f).await { return e },
+                            None => eprintln!("niro-phone: message too big"),
+                        }
+                    }
                     _ => eprintln!("niro-phone: not a JSON object: {l}"),
                 }
             }
         }
     }
+}
+
+/// Bytes to the phone. One that left in the middle of a file takes no more, and no heartbeat is due while this waits.
+/// Flushed: TLS keeps what a busy link can't take yet, and the end of a file would wait there for the next message.
+async fn put(wr: &mut (impl AsyncWrite + Unpin), bytes: &[u8]) -> Result<()> {
+    let all = async {
+        wr.write_all(bytes).await?;
+        wr.flush().await
+    };
+    tokio::time::timeout(TAKES_WITHIN, all).await.context("the phone stopped taking anything")??;
+    Ok(())
 }
 
 async fn line(out: &mut (impl AsyncWrite + Unpin), v: &Value) -> Result<()> {
@@ -420,6 +458,8 @@ fn print_qr(url: &str) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::{HashMap, VecDeque};
+
     use super::*;
 
     async fn next(phone: &mut tokio::io::DuplexStream, reader: &mut frame::Reader) -> Value {
@@ -440,7 +480,7 @@ mod tests {
         let computer = tokio::spawn(async move {
             let (mut out, mut stdin) = (Vec::new(), BufReader::new(stdin).lines());
             let mut name = String::new();
-            let why = session(link, &mut stdin, &mut out, |n| name = n.into(), &NEARBY).await;
+            let why = session(link, &mut stdin, &mut out, |n| name = n.into(), &NEARBY, true).await;
             (why.to_string(), String::from_utf8(out).unwrap(), name)
         });
         let mut reader = frame::Reader::default();
@@ -456,6 +496,208 @@ mod tests {
         assert_eq!(start.elapsed().as_secs(), (NEARBY.ask + NEARBY.gone).as_secs());
         assert_eq!(name, "Redmi 12");
         assert!(out.contains("hello") && !out.contains("pong"));
+    }
+
+    /// A session with a phone at the other end of `phone` and the daemon at `say` and `hear`.
+    struct Rig {
+        phone: tokio::io::DuplexStream,
+        from: frame::Reader,
+        frames: VecDeque<Frame>,
+        say: tokio::io::DuplexStream,
+        hear: tokio::io::Lines<BufReader<tokio::io::DuplexStream>>,
+        dir: std::path::PathBuf,
+        end: tokio::task::JoinHandle<String>,
+    }
+
+    impl Rig {
+        fn new(name: &str, owner: bool) -> Rig {
+            let dir = std::env::temp_dir().join(format!("niro-phone-files-{name}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let (link, phone) = tokio::io::duplex(1 << 20);
+            let (say, stdin) = tokio::io::duplex(4096);
+            let (mut stdout, hear) = tokio::io::duplex(4096);
+            // As TLS does while the phone takes its time: what isn't flushed stays here.
+            let link = tokio::io::BufStream::with_capacity(1 << 16, 1 << 20, link);
+            let end = tokio::spawn(async move {
+                session(link, &mut BufReader::new(stdin).lines(), &mut stdout, |_| (), &NEARBY, owner).await.to_string()
+            });
+            let hear = BufReader::new(hear).lines();
+            Rig { phone, from: frame::Reader::default(), frames: VecDeque::new(), say, hear, dir, end }
+        }
+
+        async fn phone_says(&mut self, m: Value) {
+            self.phone.write_all(&frame::message(&m).unwrap()).await.unwrap();
+        }
+
+        async fn piece(&mut self, stream: u64, bytes: &[u8]) {
+            self.phone.write_all(&frame::data(stream as u32, bytes)).await.unwrap();
+        }
+
+        async fn daemon_says(&mut self, m: Value) {
+            line(&mut self.say, &m).await.unwrap();
+        }
+
+        async fn phone_hears(&mut self) -> Frame {
+            let mut buf = [0; 1 << 16];
+            while self.frames.is_empty() {
+                let n = self.phone.read(&mut buf).await.unwrap();
+                assert!(n > 0, "the link ended");
+                self.frames.extend(self.from.push(&buf[..n]).unwrap());
+            }
+            self.frames.pop_front().unwrap()
+        }
+
+        async fn phone_hears_message(&mut self) -> Value {
+            match self.phone_hears().await {
+                Frame::Message(m) => m,
+                Frame::Data(..) => panic!("a message"),
+            }
+        }
+
+        async fn daemon_hears(&mut self) -> Value {
+            serde_json::from_str(&self.hear.next_line().await.unwrap().unwrap()).unwrap()
+        }
+
+        /// The phone offers a file and is asked for it: its stream, and where it is written.
+        async fn taken(&mut self, id: &str, size: Value, most: u64) -> (u64, std::path::PathBuf) {
+            self.phone_says(json!({"t": "file-ready", "id": id, "name": "a.jpg", "size": size})).await;
+            assert_eq!(self.daemon_hears().await, json!({"t": "file-ready", "id": id, "name": "a.jpg", "size": size}));
+            let part = self.dir.join(format!(".phone-{id}.part"));
+            self.daemon_says(json!({"t": "niro-file-take", "id": id, "part": part, "size": size, "most": most})).await;
+            let get = self.phone_hears_message().await;
+            assert_eq!((&get["t"], &get["id"]), (&json!("file-get"), &json!(id)));
+            (get["stream"].as_u64().unwrap(), part)
+        }
+
+        async fn got(&mut self) -> (Value, Value) {
+            let m = self.daemon_hears().await;
+            assert_eq!(m["t"], "niro-file-got");
+            (m["id"].clone(), m["error"].clone())
+        }
+    }
+
+    impl Drop for Rig {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.dir);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_file_from_the_phone_is_kept_only_whole() {
+        let mut rig = Rig::new("in", true);
+        let (stream, part) = rig.taken("whole", json!(5), 5).await;
+        rig.piece(stream, b"he").await;
+        // Messages get through between its pieces, and another file's pieces don't end up in it.
+        rig.phone_says(json!({"t": "clip", "text": "hi"})).await;
+        rig.piece(stream + 7, b"stray").await;
+        rig.piece(stream, b"llo").await;
+        rig.phone_says(json!({"t": "file-end", "stream": stream, "ok": true})).await;
+        assert_eq!(rig.daemon_hears().await["t"], "clip");
+        assert_eq!(rig.got().await, (json!("whole"), Value::Null));
+        assert_eq!(std::fs::read(&part).unwrap(), b"hello");
+
+        // Shorter than announced, given up by the phone, or longer than let in: nothing stays.
+        for (id, size, most, bytes, ok, why) in [
+            ("short", json!(5), 5, &b"hell"[..], true, "incomplete"),
+            ("given-up", Value::Null, 9, b"hell", false, "incomplete"),
+            ("long", json!(5), 5, b"hello!", true, "too-big"),
+            ("unknown-long", Value::Null, 3, b"hell", true, "too-big"),
+        ] {
+            let (stream, part) = rig.taken(id, size, most).await;
+            rig.piece(stream, bytes).await;
+            rig.phone_says(json!({"t": "file-end", "stream": stream, "ok": ok})).await;
+            assert_eq!(rig.got().await, (json!(id), json!(why)));
+            assert!(!part.exists(), "{id}");
+        }
+        // Of a size the phone didn't know, its word for the end is taken.
+        let (stream, part) = rig.taken("unknown", Value::Null, 9).await;
+        rig.piece(stream, b"hell").await;
+        rig.phone_says(json!({"t": "file-end", "stream": stream, "ok": true})).await;
+        assert_eq!(rig.got().await, (json!("unknown"), Value::Null));
+        assert_eq!(std::fs::read(part).unwrap(), b"hell");
+    }
+
+    #[tokio::test]
+    async fn a_dropped_link_leaves_no_half_file() {
+        let mut rig = Rig::new("drop", true);
+        let (stream, part) = rig.taken("half", json!(5), 5).await;
+        rig.piece(stream, b"he").await;
+        // Passed on, so the piece before it was written.
+        rig.phone_says(json!({"t": "clip", "text": "hi"})).await;
+        rig.daemon_hears().await;
+        assert!(part.exists());
+        rig.phone = tokio::io::duplex(1).0;
+        assert_eq!((&mut rig.end).await.unwrap(), "the phone closed the link");
+        assert!(!part.exists());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_file_that_stops_coming_is_given_up() {
+        let mut rig = Rig::new("stall", true);
+        let (stream, part) = rig.taken("slow", json!(5), 5).await;
+        rig.piece(stream, b"he").await;
+        assert_eq!(rig.got().await, (json!("slow"), json!("incomplete")));
+        assert!(!part.exists());
+    }
+
+    /// A guest's phone neither sends nor gets files, whatever the daemon says; and no phone speaks for this program.
+    #[tokio::test]
+    async fn only_the_owners_phone_shares_files() {
+        let mut rig = Rig::new("guest", false);
+        rig.phone_says(json!({"t": "file-ready", "id": "x", "name": "a.jpg", "size": 1})).await;
+        assert_eq!(rig.phone_hears_message().await, json!({"t": "file-refused", "id": "x", "why": "guest"}));
+        let part = rig.dir.join(".phone-x.part");
+        rig.daemon_says(json!({"t": "niro-file-take", "id": "x", "part": part, "size": 1, "most": 1})).await;
+        // The first line the daemon hears: the offer never got to it.
+        assert_eq!(rig.got().await, (json!("x"), json!("guest")));
+        rig.daemon_says(json!({"t": "niro-file-send", "id": "y", "path": "/etc/hostname", "name": "hostname"})).await;
+        assert_eq!(rig.daemon_hears().await, json!({"t": "niro-file-sent", "id": "y", "error": "guest"}));
+        assert!(!part.exists());
+
+        let mut rig = Rig::new("spoof", true);
+        rig.phone_says(json!({"t": "niro-file-got", "id": "x"})).await;
+        rig.phone_says(json!({"t": "clip", "text": "hi"})).await;
+        assert_eq!(rig.daemon_hears().await["t"], "clip");
+    }
+
+    #[tokio::test]
+    async fn files_go_to_the_phone_one_at_a_time() {
+        let mut rig = Rig::new("out", true);
+        let big: Vec<u8> = (0..200_000u32).map(|i| i as u8).collect();
+        for (name, bytes) in [("a.bin", &big[..]), ("empty", b"")] {
+            std::fs::write(rig.dir.join(name), bytes).unwrap();
+            let path = rig.dir.join(name);
+            rig.daemon_says(json!({"t": "niro-file-send", "id": name, "path": path, "name": name})).await;
+        }
+        rig.daemon_says(json!({"t": "niro-file-send", "id": "gone", "path": rig.dir.join("gone"), "name": "gone"})).await;
+        for (name, bytes) in [("a.bin", &big[..]), ("empty", b"")] {
+            let put = rig.phone_hears_message().await;
+            assert_eq!(put, json!({"t": "file-put", "stream": put["stream"], "name": name, "size": bytes.len()}));
+            let (mut got, mut end) = (Vec::new(), Value::Null);
+            while end.is_null() {
+                match rig.phone_hears().await {
+                    Frame::Data(s, piece) => {
+                        assert_eq!(s as u64, put["stream"]);
+                        got.extend(piece);
+                    }
+                    Frame::Message(m) => end = m,
+                }
+            }
+            assert_eq!(end, json!({"t": "file-end", "stream": put["stream"], "ok": true}));
+            assert!(got == bytes, "{name}");
+            // The phone saves the first and not the second.
+            let saved = if name == "a.bin" { json!("a (1).bin") } else { Value::Null };
+            rig.phone_says(json!({"t": "file-put-done", "stream": put["stream"], "name": saved})).await;
+        }
+        let mut ends = HashMap::new();
+        while ends.len() < 3 {
+            let m = rig.daemon_hears().await;
+            if m["t"] == "niro-file-sent" {
+                ends.insert(m["id"].as_str().unwrap().to_owned(), m["error"].clone());
+            }
+        }
+        assert_eq!((&ends["a.bin"], &ends["empty"], &ends["gone"]), (&Value::Null, &json!("not-saved"), &json!("unreadable")));
     }
 
     #[test]

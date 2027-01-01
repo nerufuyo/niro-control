@@ -29,6 +29,16 @@ pub fn message(msg: &Value) -> Option<Vec<u8>> {
     Some(out)
 }
 
+/// A piece of file `stream` as a frame.
+pub fn data(stream: u32, bytes: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(bytes.len() + 9);
+    out.extend_from_slice(&(bytes.len() as u32 + 4).to_be_bytes());
+    out.push(1);
+    out.extend_from_slice(&stream.to_be_bytes());
+    out.extend_from_slice(bytes);
+    out
+}
+
 /// Frames out of bytes as they arrive.
 #[derive(Default)]
 pub struct Reader {
@@ -79,7 +89,8 @@ mod tests {
     #[test]
     fn round_trip_split_anywhere() {
         let a = message(&json!({"t": "clip", "text": "héllo"})).unwrap();
-        let mut b = vec![0, 0, 0, 7, 1, 0, 0, 0, 9, 1, 2, 3];
+        let mut b = data(9, &[1, 2, 3]);
+        assert_eq!(b, [0, 0, 0, 7, 1, 0, 0, 0, 9, 1, 2, 3]);
         let mut all = a.clone();
         all.append(&mut b);
         for cut in 0..all.len() {

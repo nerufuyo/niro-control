@@ -45,6 +45,7 @@ const ShelfWindowProxy = Gio.DBusProxy.makeProxyWrapper(`
   <signal name="Hovering"><arg name="uris" type="as"/></signal>
   <signal name="Drawn"/>
   <signal name="Save"><arg name="uri" type="s"/></signal>
+  <signal name="Menu"><arg name="uri" type="s"/></signal>
 </interface></node>`);
 
 /** Errors meaning the helper cannot be started at all. */
@@ -106,7 +107,8 @@ function logical({x, y, width, height}, scale) {
 }
 
 // Signals: `drag-near`, `drag-over` (over the shelf or not), `drag-files` (the URIs over it), `drag-away` (went elsewhere),
-// `drag-end` (a drag in or out ended; whether it ended over the shelf), `available-changed`, `save` (a URI, ↓ pressed).
+// `drag-end` (a drag in or out ended; whether it ended over the shelf), `available-changed`, `save` (a URI, ↓ pressed),
+// `menu` (a URI, right-clicked).
 export class ShelfHelper extends Signals.EventEmitter {
     /** Looks for the helper, watches drags, and catches its window as it maps. */
     constructor(island, page) {
@@ -527,6 +529,8 @@ export class ShelfHelper extends Signals.EventEmitter {
                     // 1.5.4: ↓ on a file the Shelf keeps itself, saved by the extension as from its own tile; the
                     // helper shows ↓ only once told this extension does (an older helper has no SetSaves).
                     this._saveId = proxy.connectSignal('Save', (_proxy, _sender, [uri]) => this.emit('save', uri));
+                    // 1.28: a right click on a file, answered by the page's own bar above the window.
+                    this._menuId = proxy.connectSignal('Menu', (_proxy, _sender, [uri]) => this.emit('menu', uri));
                     this._signalProxy = proxy;
                     this._ownerId = proxy.connect('notify::g-name-owner', () => this._onOwnerChanged(proxy));
                     this._saySaves(proxy);
@@ -669,6 +673,7 @@ export class ShelfHelper extends Signals.EventEmitter {
             this._signalProxy.disconnectSignal(this._hoveringId);
             this._signalProxy.disconnectSignal(this._drawnId);
             this._signalProxy.disconnectSignal(this._saveId);
+            this._signalProxy.disconnectSignal(this._menuId);
             this._signalProxy.disconnect(this._ownerId);
         }
         this._proxy = null;

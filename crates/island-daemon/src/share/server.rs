@@ -750,7 +750,7 @@ impl Drop for Part {
 }
 
 /// Bytes free for the user on the disk holding `dir`.
-fn free_space(dir: &Path) -> Option<u64> {
+pub fn free_space(dir: &Path) -> Option<u64> {
     use std::os::unix::ffi::OsStrExt;
     let path = std::ffi::CString::new(dir.as_os_str().as_bytes()).ok()?;
     // SAFETY: statvfs is plain data, all zeros a valid value; filled by the call below.

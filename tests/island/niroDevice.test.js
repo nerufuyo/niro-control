@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
-import {buttonCommand, noteLine, phoneMedia, phoneStatus, phoneSystem, phoneWatch} from '../../shell/island/build/src/niroDeviceRules.js';
+import {buttonCommand, fileProgress, fileTargets, noteLine, phoneMedia, phoneStatus, phoneSystem, phoneWatch} from '../../shell/island/build/src/niroDeviceRules.js';
 
 const phone = {connected: true, android: '15', media: null,
     status: {battery: 96, charging: true, wifi: true, network: '5G', signal: 3, temp: 34, ram: [2100, 7500], storage: [41200, 128000]}};
@@ -56,4 +56,28 @@ test('the buttons of a Niro board play, skip and time', () => {
     assert.equal(buttonCommand(0, 'press', false), null);
     assert.equal(buttonCommand(1, 'release', false), null);
     assert.equal(buttonCommand(9, 'long', false), null);
+});
+
+const mine = more => ({id: 'p1', name: 'POCO', owner: true, connected: true, files: true, sending: null, status: {battery: 80}, ...more});
+
+test('a file can go to each of your phones that is here, never to a guest', () => {
+    const {targets} = fileTargets([mine({}), mine({id: 'p2', name: 'Redmi'}), mine({id: 'g', name: 'Guest', owner: false}), mine({id: 'p3', connected: false})]);
+    assert.deepEqual(targets, [{id: 'p1', name: 'POCO'}, {id: 'p2', name: 'Redmi'}]);
+});
+
+test('two phones named alike are told apart by their battery', () => {
+    const {targets} = fileTargets([mine({}), mine({id: 'p2', status: {battery: 41}})]);
+    assert.deepEqual(targets.map(t => t.name), ['POCO · 80%', 'POCO · 41%']);
+});
+
+test('with no phone to send to it says why', () => {
+    for (const phones of [undefined, [], [mine({owner: false})]])
+        assert.match(fileTargets(phones).why, /^Add your phone/);
+    assert.equal(fileTargets([mine({connected: false})]).why, 'POCO isn’t connected');
+    assert.equal(fileTargets([mine({files: false})]).why, 'Update Niro Control on POCO to send it files');
+});
+
+test('how far a file is, while one is on its way', () => {
+    assert.ok(!fileProgress([mine({})]) && !fileProgress(undefined));
+    assert.equal(fileProgress([mine({}), mine({sending: {name: 'a.pdf', percent: 45}})]), 'Sending a.pdf to POCO · 45%');
 });

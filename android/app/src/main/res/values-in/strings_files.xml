@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "To computer", under Niro in the share sheet, and files from the computer. -->
+<resources>
+    <string name="share_label">Ke komputer</string>
+    <string name="share_nothing">Tidak ada yang bisa dikirim</string>
+    <string name="share_no_computer">Komputer Anda tidak tersambung</string>
+    <string name="share_to">Kirim ke</string>
+    <string name="share_all">Semuanya</string>
+    <string name="share_computers">komputer Anda</string>
+    <string name="share_sent">Terkirim ke %1$s</string>
+    <string name="share_failed">Gagal mengirim ke %1$s</string>
+    <string name="share_old_computer">Perbarui Niro Control di %1$s agar bisa menerima file</string>
+    <string name="files_channel">File ke dan dari komputer</string>
+    <string name="files_sending">Mengirim ke %1$s</string>
+    <string name="files_count">%1$d dari %2$d file</string>
+    <string name="files_sent">Ada di Shelf %1$s</string>
+    <string name="files_all">%1$d file</string>
+    <string name="files_some">%1$d dari %2$d file terkirim ke %3$s</string>
+    <string name="files_failed">Gagal mengirim ke %1$s</string>
+    <string name="files_received">Diterima dari %1$s</string>
+    <string name="files_where">%1$s, di Download/Niro</string>
+    <string name="files_why_guest">Hanya HP pemilik yang bisa mengirim file ke komputer ini</string>
+    <string name="files_why_shelf">Shelf penuh. Keluarkan satu file di komputer, lalu bagikan lagi</string>
+    <string name="files_why_big">File di atas 4 GB tidak bisa dikirim</string>
+    <string name="files_why_disk">Ruang di komputer tidak cukup</string>
+    <string name="files_why_unreadable">Aplikasi asalnya tidak memberikan filenya</string>
+    <string name="files_why_lost">Sambungan terputus</string>
+    <string name="files_why_failed">Komputer gagal menyimpannya</string>
+</resources>
