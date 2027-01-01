@@ -32,7 +32,7 @@
 #include "update.h"
 
 static const char *TAG = "niro";
-#define FIRMWARE "0.7.0"
+#define FIRMWARE "0.7.1"
 
 static QueueHandle_t buttons;
 static bool wake_on;          // the daemon wants the microphone sent, to wait for "Momo Niro" (its `config` says so)

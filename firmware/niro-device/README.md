@@ -101,6 +101,12 @@ NIRO_DEVICE_SIM=/tmp/niro-host/device_sim \
     dbus-run-session -- cargo test -p island-daemon -- --ignored firmware_e2e      # the whole pairing and a connection
 ```
 
+The microphone's setup, on ESP-IDF's own header for the ESP32-S3 (a second, no daemon):
+
+```sh
+firmware/niro-device/test/host/mic_test.sh
+```
+
 ## Using it
 
 Pair it (BOOT, then type the six digits). Then **hold VOL+** (GPIO 10) and speak; let go to send. The

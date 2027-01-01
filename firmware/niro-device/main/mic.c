@@ -23,8 +23,11 @@ int mic_init(void) {
         .slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_32BIT, I2S_SLOT_MODE_MONO),
         .gpio_cfg = {.mclk = I2S_GPIO_UNUSED, .bclk = PIN_MIC_SCK, .ws = PIN_MIC_WS, .dout = I2S_GPIO_UNUSED, .din = PIN_MIC_DIN},
     };
+    // On the S3 the default is both slots, in mono too: an empty sample after every real one, in which no speech is found.
 #if CONFIG_NIRO_MIC_RIGHT
     config.slot_cfg.slot_mask = I2S_STD_SLOT_RIGHT;
+#else
+    config.slot_cfg.slot_mask = I2S_STD_SLOT_LEFT;
 #endif
     if (i2s_channel_init_std_mode(rx, &config) != ESP_OK) {
         ESP_LOGW(TAG, "I2S would not start");
