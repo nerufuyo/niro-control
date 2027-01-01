@@ -69,9 +69,9 @@ function splitAtExtension(label, name, width) {
 const SAVE_FADE_MS = 120;
 
 // The tiles and drop zone St draws itself, seen whenever the helper window isn't over them. Signals:
-// `save` (uri) for ↓ on a file the Shelf keeps itself.
+// `save` (uri) for ↓ on a file the Shelf keeps itself, `menu` (uri) for a right click on any.
 export const FilesView = GObject.registerClass({
-    Signals: {'save': {param_types: [GObject.TYPE_STRING]}},
+    Signals: {'save': {param_types: [GObject.TYPE_STRING]}, 'menu': {param_types: [GObject.TYPE_STRING]}},
 }, class FilesView extends St.Widget {
     /** `thumbnails` loads the previews and keeps them while the files stay. */
     _init(daemon, thumbnails) {
@@ -354,6 +354,14 @@ export const FilesView = GObject.registerClass({
         }
         tile.accessible_name = item.name;
         tile.connect('clicked', () => this._onClicked(item, copied));
+        tile.connect('button-press-event', (_tile, event) => {
+            if (event.get_button() !== Clutter.BUTTON_SECONDARY)
+                return Clutter.EVENT_PROPAGATE;
+            this.emit('menu', item.uri);
+            return Clutter.EVENT_STOP;
+        });
+        // The Menu key and Shift+F10.
+        tile.connect('popup-menu', () => this.emit('menu', item.uri));
 
         let destroyed = false;
         tile.connect('destroy', () => (destroyed = true));

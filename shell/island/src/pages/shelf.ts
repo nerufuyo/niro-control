@@ -7,12 +7,14 @@
 
 import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
+import Pango from 'gi://Pango';
 import St from 'gi://St';
 
 import {VERTICAL, onUiScale} from '../compat.js';
 import {isShelfCopy} from '../downloads.js';
 import {DropLight} from '../dropLight.js';
 import {dur} from '../motion.js';
+import {fileProgress, fileTargets} from '../niroDeviceRules.js';
 import {Thumbnails} from '../thumbnails.js';
 import {icon, iconButton, label, pillButton, setEnabled} from '../widgets.js';
 import {ClipsView} from './clips.js';
@@ -98,6 +100,7 @@ export const ShelfPage = GObject.registerClass({
         this._thumbnails = new Thumbnails();
         this._files = new FilesView(daemon, this._thumbnails);
         this._files.connect('save', (_view, uri) => this.emit('save-requested', uri));
+        this._files.connect('menu', (_view, uri) => this.askSend(uri));
         // The helper window must match the tab exactly, so it follows every
         // change of size or place (sync only reads them; nothing relayouts).
         this._files.connect('notify::allocation', () => {
@@ -133,6 +136,12 @@ export const ShelfPage = GObject.registerClass({
                 this._syncRefusal();
         });
         this.watch(['share'], () => this._syncShare());
+        this.watch(['phones'], () => {
+            // Asking where to: the phones that are here now.
+            if (this._sendUri && JSON.stringify(fileTargets(this.daemon.state.phones?.phones).targets) !== this._sendTo)
+                this.askSend(this._sendUri);
+            this._updateFilesHint();
+        });
         this._settingsChanged = settings.connect('changed::clipboard-history', () => this._refresh('clips'));
         this.connect('destroy', () => {
             this._destroyed = true;
@@ -232,6 +241,9 @@ export const ShelfPage = GObject.registerClass({
         });
         this._phoneStart.connect('clicked', () => this._startSharing());
         bar.add_child(this._phoneStart);
+        // In their place after a right click on a file: which of your phones it goes to (see `askSend`).
+        this._sendBar = new St.BoxLayout({style_class: 'island-shelf-controls', x_expand: true, x_align: Clutter.ActorAlign.END});
+        bar.add_child(this._sendBar);
 
         // Phone: Stop, at the end.
         this._phoneControls = new St.BoxLayout({style_class: 'island-shelf-controls', x_expand: true, x_align: Clutter.ActorAlign.END});
@@ -300,6 +312,7 @@ export const ShelfPage = GObject.registerClass({
         }
         this._syncControls();
         if (name !== 'files') {
+            this._endSend();
             this._light.off();
             this._setAdded(false);
         }
@@ -319,10 +332,65 @@ export const ShelfPage = GObject.registerClass({
     _syncControls() {
         const name = this._tab;
         this._clipboardControls.visible = name === 'clipboard';
-        this._filesHint.visible = name === 'files';
-        this._phoneStart.visible = name === 'files' && !this._phoneSharing;
+        const asking = Boolean(this._sendUri);
+        this._filesHint.visible = name === 'files' && !asking;
+        this._phoneStart.visible = name === 'files' && !this._phoneSharing && !asking;
+        this._sendBar.visible = name === 'files' && asking;
         this._phoneControls.visible = name === 'phone';
         this._code.visible = name === 'phone';
+    }
+
+    // Sending a file to a phone
+
+    /** A right click on the file at `uri`: a button for each of your phones that is here, or why there is none. */
+    askSend(uri) {
+        const item = this._files.items.find(each => each.uri === uri);
+        const {targets, why} = fileTargets(this.daemon.state.phones?.phones);
+        this._sendBar.destroy_all_children();
+        this._sendUri = item && targets.length ? uri : null;
+        // Drawn again only when these change: a phone says something all the time, and a click takes a moment.
+        this._sendTo = JSON.stringify(targets);
+        if (this._sendUri) {
+            this._sendBar.add_child(label(`Send ${item.name} to`, 'island-shelf-hint'));
+            for (const {id, name} of targets) {
+                const button = pillButton(name, 'island-pill-small', () => this._send(id, uri));
+                button.accessible_name = `Send ${item.name} to ${name}`;
+                // Two named alike differ at the end.
+                button.get_child().ellipsize = Pango.EllipsizeMode.MIDDLE;
+                this._sendBar.add_child(button);
+            }
+            this._sendBar.add_child(iconButton('island-close-symbolic', 'island-button-round island-button-small', () => this._endSend(),
+                {size: 10, accessibleName: 'Don’t send it'}));
+        } else if (item) {
+            this._sayWhy(why);
+        }
+        this._syncControls();
+    }
+
+    /** Puts the buttons away. */
+    _endSend() {
+        if (!this._sendUri)
+            return;
+        this._sendUri = null;
+        this._syncControls();
+    }
+
+    /** Starts sending; the hint then says how far it is, and an alert how it went (`Phone1.Sent`). */
+    async _send(phone, uri) {
+        this._endSend();
+        const {error, result, unknownMethod} = await this.daemon.attempt('phone', 'SendFile', phone, uri);
+        if (!this._destroyed && (error || result === null))
+            this._sayWhy(error ?? (unknownMethod ? 'Log out and back in to send files to a phone' : 'Couldn’t send it · is Island’s service running?'));
+    }
+
+    /** Says `why` something could not be done, where the hint is, for a moment. */
+    _sayWhy(why) {
+        this._shareError = why;
+        this._updateFilesHint();
+        this.later('share-error', SHARE_ERROR_MS, () => {
+            this._shareError = null;
+            this._updateFilesHint();
+        });
     }
 
     // Phone
@@ -338,13 +406,8 @@ export const ShelfPage = GObject.registerClass({
         if (error || result === null) {
             this._startingShare = false;
             // An island-daemon from before sharing: updated, not yet restarted.
-            this._shareError = error ?? (unknownMethod ? 'Log out and back in to share with a phone'
-                : 'Couldn’t start sharing · is Island’s service running?');
-            this._updateFilesHint();
-            this.later('share-error', SHARE_ERROR_MS, () => {
-                this._shareError = null;
-                this._updateFilesHint();
-            });
+            this._sayWhy(error ?? (unknownMethod ? 'Log out and back in to share with a phone'
+                : 'Couldn’t start sharing · is Island’s service running?'));
             return;
         }
         // Its state may have come before the answer.
@@ -442,6 +505,8 @@ export const ShelfPage = GObject.registerClass({
         } else {
             this._files.update();
             this._updateFilesHint();
+            if (!this._files.items.some(item => item.uri === this._sendUri))
+                this._endSend();
         }
     }
 
@@ -449,6 +514,7 @@ export const ShelfPage = GObject.registerClass({
     set dropping(dropping) {
         this._dropping = dropping;
         this._files.dropping = dropping;
+        this._endSend();
         if (!dropping) {
             this._dropOver = this._files.dropOver = false;
             // The next drag brings its own colours; a drop under way keeps its light.
@@ -526,9 +592,13 @@ export const ShelfPage = GObject.registerClass({
         const count = this._files.items.length;
         const full = count >= SHELF_CAPACITY;
         const refusal = this._dropping ? this._refusal : null;
+        const phones = this.daemon.state.phones?.phones;
+        const sending = fileProgress(phones);
         let text;
         if (this._shareError && !this._dropping)
             text = this._shareError;
+        else if (sending && !this._dropping)
+            text = sending;
         // An empty shelf's drop zone says it all itself.
         else if (count === 0 && !this._added)
             text = '';
@@ -544,6 +614,8 @@ export const ShelfPage = GObject.registerClass({
             text = 'Added · click to copy, or drag it into any app';
         else if (full)
             text = 'Full · remove a file to add another';
+        else if (fileTargets(phones).targets.length)
+            text = `${count} of ${SHELF_CAPACITY} · click to copy, right-click to send to your phone`;
         else
             text = this._files.items.some(item => isShelfCopy(item.uri))
                 ? `${count} of ${SHELF_CAPACITY} · click to copy, ↓ to save, or drag out`
@@ -709,6 +781,7 @@ export const ShelfPage = GObject.registerClass({
     /** Items copied while open move to the front now, and the search empties for next time. */
     onDeactivate() {
         this._light.off();
+        this._endSend();
         this._added = false;
         this._updateFilesHint();
         // Skipping any removed or cleared since.

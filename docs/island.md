@@ -77,7 +77,7 @@ appear in the same place instead of in the middle of the screen.
 </td>
 <td width="50%" valign="top">
 <img src="docs/images/clipboard.png" alt="Clipboard history" width="100%"><br>
-<b>Shelf.</b> A clipboard history of text, links, images and files (search, filter, pin; paste from the keyboard with Super+V given to it), and a files tray: drop files on the island, then drag them into any app or click one to copy it, ready to paste into a chat. Press <b>Phone</b> and scan the QR code to save the Shelf's files on your phone, or send photos and files from it to the Shelf, in the phone's browser: same Wi-Fi, no app, nothing through the internet. ↓ on a file the phone sent saves it into Downloads.
+<b>Shelf.</b> A clipboard history of text, links, images and files (search, filter, pin; paste from the keyboard with Super+V given to it), and a files tray: drop files on the island, then drag them into any app or click one to copy it, ready to paste into a chat. Press <b>Phone</b> and scan the QR code to save the Shelf's files on your phone, or send photos and files from it to the Shelf, in the phone's browser: same Wi-Fi, no app, nothing through the internet. ↓ on a file the phone sent saves it into Downloads. With your own phone paired (the Niro Devices page), no code is needed: share files with Niro on the phone and they land here, or right-click a file here and pick the phone it goes to.
 </td>
 </tr>
 <tr>

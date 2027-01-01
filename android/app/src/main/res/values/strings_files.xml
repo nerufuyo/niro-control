@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "To computer", under Niro in the share sheet, and files from the computer. -->
+<resources>
+    <string name="share_label">To computer</string>
+    <string name="share_nothing">Nothing to send</string>
+    <string name="share_no_computer">Your computer isn\'t connected</string>
+    <string name="share_to">Send to</string>
+    <string name="share_all">All of them</string>
+    <string name="share_computers">your computers</string>
+    <string name="share_sent">Sent to %1$s</string>
+    <string name="share_failed">Couldn\'t send to %1$s</string>
+    <string name="share_old_computer">Update Niro Control on %1$s to send it files</string>
+    <string name="files_channel">Files to and from your computer</string>
+    <string name="files_sending">Sending to %1$s</string>
+    <string name="files_count">%1$d of %2$d files</string>
+    <string name="files_sent">On the Shelf of %1$s</string>
+    <string name="files_all">%1$d files</string>
+    <string name="files_some">%1$d of %2$d files sent to %3$s</string>
+    <string name="files_failed">Couldn\'t send to %1$s</string>
+    <string name="files_received">Received from %1$s</string>
+    <string name="files_where">%1$s, in Download/Niro</string>
+    <string name="files_why_guest">Only the owner\'s phone can send files to this computer</string>
+    <string name="files_why_shelf">The Shelf is full. Take a file off it on the computer, then share again</string>
+    <string name="files_why_big">Files over 4 GB can\'t be sent</string>
+    <string name="files_why_disk">The computer has no room for it</string>
+    <string name="files_why_unreadable">The app it came from didn\'t hand it over</string>
+    <string name="files_why_lost">The connection dropped</string>
+    <string name="files_why_failed">The computer couldn\'t save it</string>
+</resources>

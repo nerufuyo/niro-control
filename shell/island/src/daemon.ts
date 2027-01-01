@@ -108,7 +108,10 @@ const INTERFACES = {
             <method name="CancelPairing"/>
             <method name="Forget"><arg name="phone" type="s" direction="in"/></method>
             <method name="Mirror"><arg name="phone" type="s" direction="in"/><arg name="on" type="b" direction="in"/></method>
+            <method name="SendFile"><arg name="phone" type="s" direction="in"/><arg name="uri" type="s" direction="in"/></method>
             <signal name="Clip"><arg name="text" type="s"/></signal>
+            <signal name="Received"><arg name="name" type="s"/></signal>
+            <signal name="Sent"><arg name="phone" type="s"/><arg name="name" type="s"/><arg name="error" type="s"/></signal>
             <property name="State" type="s" access="read"/>`),
         properties: {State: 'phones'},
     },
@@ -413,7 +416,11 @@ export class Daemon extends Signals.EventEmitter {
             this.emit('usage-alert', ...args);
             break;
         case 'Received':
+            // Share1's or Phone1's: a file from a phone, by QR code or over its own link.
             this.emit('phone-received', args[0]);
+            break;
+        case 'Sent':
+            this.emit('phone-sent', ...args);
             break;
         case 'Clip':
             // Phone1's: text copied on a phone (sent to GNOME Shell alone).

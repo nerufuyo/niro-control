@@ -2,7 +2,8 @@
 // Copyright (C) 2026 zickrian
 
 //! A file's tile, one size for all, as in pages/files.js: drag it out, click to copy,
-//! double-click to open, × to remove, ↓ (on a file the shelf keeps itself) to save into Downloads.
+//! double-click to open, × to remove, ↓ (on a file the shelf keeps itself) to save into Downloads,
+//! right-click for what the island can do with it (send it to a phone).
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -217,6 +218,11 @@ pub fn new(item: &Item, fresh: bool, on_remove: impl Fn(String) + 'static) -> gt
         }
     });
     tile.add_controller(click);
+
+    let menu = gtk::GestureClick::builder().button(gdk::BUTTON_SECONDARY).build();
+    let uri = item.uri.clone();
+    menu.connect_pressed(move |_, _, _, _| service::announce_menu(&uri));
+    tile.add_controller(menu);
 
     tile.upcast()
 }

@@ -42,7 +42,8 @@ import javax.net.ssl.X509TrustManager
  * - TLS 1.3 on the local network, advertised over NSD as `_niro._tcp`. Both sides show a
  *   certificate: the phone's key lives in the Android Keystore (DirectKeys), and a computer is
  *   only taken if its key is one paired here, or the one a pairing link named a moment ago.
- * - Frames: a 4-byte big-endian length, a kind byte (0: a JSON message), then that many bytes.
+ * - Frames: a 4-byte big-endian length, a kind byte (0: a JSON message, 1: a piece of a file, its
+ *   stream's 4-byte number and the bytes), then that many bytes.
  *   Anything over [MAX_FRAME] ends the connection.
  * - Runs as a foreground service ("connected device"), only while a computer is paired or pairing.
  * - From another network, through the relay a paired computer named (DirectRelay): the same TLS,
@@ -84,6 +85,10 @@ class DirectServer : Service() {
     /** One computer's connection; [relayed] when it came through the relay, from another network. */
     class Session(val socket: SSLSocket, val fingerprint: String, val name: String, val relayed: Boolean = false) {
         val id = fingerprint.take(16)
+        /** The computer takes files: one from before they came doesn't say so. */
+        @Volatile var files = false
+        /** Files it is sending, by stream (DirectFiles). */
+        val puts = java.util.concurrent.ConcurrentHashMap<Int, DirectFiles.Put>()
         private val out = DataOutputStream(socket.outputStream.buffered())
 
         val label = "direct:${id.take(8)}"
@@ -110,6 +115,17 @@ class DirectServer : Service() {
                 }
             }.isSuccess
         }
+
+        /** A piece of a file, written before this returns: a slow link holds the file up, not the phone's memory. */
+        fun sendData(stream: Int, bytes: ByteArray, length: Int): Boolean = open && runCatching {
+            writer.submit {
+                out.writeInt(length + 4)
+                out.writeByte(1)
+                out.writeInt(stream)
+                out.write(bytes, 0, length)
+                out.flush()
+            }.get()
+        }.onFailure { close() }.isSuccess
 
         /** [msg] goes first, then the connection closes. */
         fun bye(msg: JSONObject) {
@@ -320,7 +336,8 @@ class DirectServer : Service() {
                 start(context, session)
                 val current = session
                 while (true) {
-                    val msg = unread?.also { unread = null } ?: read(input, current.label) ?: break
+                    val msg = unread?.also { unread = null } ?: read(input, current.label) { stream, bytes -> DirectFiles.data(current, stream, bytes, 4) } ?: break
+                    if (msg.optString("t") in DirectFiles.types) { DirectFiles.handle(context, current, msg); continue }
                     if (msg.optString("t") == "servers") {
                         DirectServers.list = msg.optJSONArray("list") ?: org.json.JSONArray()
                         if (msg.has("orca")) DirectAgents.available = msg.optBoolean("orca")
@@ -332,6 +349,7 @@ class DirectServer : Service() {
                     if (msg.optString("t") == "relay") {
                         DirectRelay.set(context, msg.optString("address"), msg.optString("token"))
                         DirectKeys.setOwner(context, current.fingerprint, msg.optBoolean("owner"))
+                        current.files = msg.optBoolean("files")
                         DirectScreen.set(context, current.fingerprint, msg.optJSONObject("screen"))
                         continue
                     }
@@ -344,6 +362,7 @@ class DirectServer : Service() {
                 proven()
                 runCatching { socket.close() }
                 session?.close()
+                session?.let { DirectFiles.closed(context, it) }
                 if (session != null && sessions.remove(session)) {
                     refreshNotification(context)
                     if (sessions.isEmpty()) {
@@ -410,7 +429,7 @@ class DirectServer : Service() {
             // A computer is here: the relay connection is not needed while it stays.
             DirectRelay.reconnect()
             refreshNotification(context)
-            session.send(JSONObject().put("t", "hello").put("sdk", Build.VERSION.SDK_INT).put("shared", true).put("direct", true)
+            session.send(JSONObject().put("t", "hello").put("sdk", Build.VERSION.SDK_INT).put("shared", true).put("direct", true).put("files", true)
                 .put("model", Build.MODEL).put("name", phoneName(context)).put("android", Build.VERSION.RELEASE).put("proto", 1)
                 .put("version", runCatching { context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode }.getOrDefault(0L)))
             session.send(JSONObject().put("t", "app").put("linked", true))
@@ -425,14 +444,15 @@ class DirectServer : Service() {
         private fun phoneName(context: Context): String =
             Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)?.take(100)?.ifBlank { null } ?: Build.MODEL
 
-        /** The next message. */
-        private fun read(input: DataInputStream, label: String = "direct", max: Int = MAX_FRAME): JSONObject? {
+        /** The next message; pieces of files before it go to [piece], each with its stream's number in its first 4 bytes. */
+        private fun read(input: DataInputStream, label: String = "direct", max: Int = MAX_FRAME, piece: ((Int, ByteArray) -> Unit)? = null): JSONObject? {
             while (true) {
                 val length = input.readInt()
                 if (length < 0 || length > max) throw IOException("frame of $length bytes")
                 val kind = input.readByte().toInt()
                 val bytes = ByteArray(length)
                 input.readFully(bytes)
+                if (kind == 1 && length >= 4) piece?.invoke(java.nio.ByteBuffer.wrap(bytes).int, bytes)
                 if (kind != 0) continue // a kind this app doesn't take
                 return (runCatching { JSONObject(String(bytes)) }.getOrNull() ?: JSONObject())
                     .also { dev.niro.phone.Trace.received(label, it, length) }

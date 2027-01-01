@@ -129,17 +129,18 @@
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
 
-        <!-- "Send to computer" in the share sheet: a link or some text (the computer takes no files). -->
+        <!-- "To computer", under Niro in the share sheet: files to its Shelf, a link or some text to its clipboard. -->
         <activity
             android:name=".ShareActivity"
             android:exported="true"
             android:excludeFromRecents="true"
-            android:label="Send to computer"
+            android:label="@string/share_label"
             android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
                 <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="text/plain" />
+                <data android:mimeType="*/*" />
             </intent-filter>
         </activity>
 

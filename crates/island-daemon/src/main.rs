@@ -22,6 +22,7 @@ mod meeting;
 mod mirror;
 mod orca;
 mod phone;
+mod phone_files;
 mod servers;
 mod pomodoro;
 mod reminders;
@@ -267,6 +268,7 @@ async fn run() -> anyhow::Result<()> {
     // Started only now: a restored phase that ran out while island-daemon was down finishes at once,
     // and clients only see its PhaseFinished signal if it comes from the claimed name.
     tokio::spawn(pomodoro::run(pomodoro));
+    phone_files::start(server.interface::<_, ShelfService>(OBJECT_PATH).await?);
     let phone = server.interface::<_, phone::PhoneService>(OBJECT_PATH).await?;
     tokio::spawn(phone::run(phone, session.clone()));
     tokio::spawn(servers::run());

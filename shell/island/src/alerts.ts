@@ -615,6 +615,19 @@ export function phoneReceived(names, onShown) {
     };
 }
 
+/** A file from the Shelf is on `phone`, or isn't, for the reason in `error`. */
+export function phoneSent(phone, name, error) {
+    return {
+        key: 'phone-sent',
+        icon: error ? 'island-warning-symbolic' : 'island-smartphone-symbolic',
+        motion: error ? undefined : 'bounce',
+        title: error ? `Couldn’t send ${name}` : name,
+        subtitle: error ? `${phone} · ${error}` : `Sent to ${phone} · in Downloads`,
+        tone: error ? 'bad' : 'good',
+        duration: NOTIFICATION_DURATION,
+    };
+}
+
 /** An AI agent asks to run something ({provider, project, tool, input, always}), shown by the assistant;
  * `answer(choice)` sends allow, deny or always back. */
 export function agentAsks(request, look, answer) {

@@ -1,7 +1,7 @@
 // @ts-nocheck: written for the island, which is not typed yet
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// What the Niro Devices page says of a phone, and what a Niro board's buttons do, kept apart from GNOME so tests run it anywhere (tests/).
+// What the Niro Devices page says of a phone, where the Shelf's files can go, and what a Niro board's buttons do, kept apart from GNOME so tests run it anywhere (tests/).
 
 /** Megabytes as gigabytes: "2.1" under ten, "41" from there. */
 function gigabytes(mb) {
@@ -52,6 +52,33 @@ export function phoneWatch(phone) {
 /** What it plays, as "Song · Artist", or empty. */
 export function phoneMedia(phone) {
     return [phone.media?.title, phone.media?.artist].filter(Boolean).join(' · ');
+}
+
+/** Where a file on the Shelf can go: the owner's phones that are here and take files, `[{id, name}]`, two named alike told
+ * apart by their battery. With none, `why` says what to do about it. */
+export function fileTargets(phones) {
+    const own = (phones ?? []).filter(phone => phone.owner);
+    const here = own.filter(phone => phone.connected);
+    const able = here.filter(phone => phone.files);
+    const targets = able.map(phone => {
+        const battery = phone.status?.battery;
+        const twin = typeof battery === 'number' && able.some(other => other !== phone && other.name === phone.name);
+        return {id: phone.id, name: twin ? `${phone.name} · ${battery}%` : phone.name};
+    });
+    let why = null;
+    if (!own.length)
+        why = 'Add your phone on the Niro Devices page to send it files';
+    else if (!here.length)
+        why = own.length === 1 ? `${own[0].name} isn’t connected` : 'None of your phones is connected';
+    else if (!able.length)
+        why = `Update Niro Control on ${here[0].name} to send it files`;
+    return {targets, why};
+}
+
+/** "Sending photo.jpg to POCO · 45%" for the file on its way to a phone, or null. */
+export function fileProgress(phones) {
+    const phone = (phones ?? []).find(each => each.sending);
+    return phone ? `Sending ${phone.sending.name} to ${phone.name} · ${phone.sending.percent}%` : null;
 }
 
 /** A notification on one line: "Chat · Budi: See you there". */
