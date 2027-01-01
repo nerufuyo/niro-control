@@ -11,6 +11,7 @@ import Pango from 'gi://Pango';
 import St from 'gi://St';
 
 import {VERTICAL, px} from '../compat.js';
+import {withCopy} from '../codeRules.js';
 import * as Format from '../format.js';
 import {notificationIcon, plainBody} from '../notifications.js';
 import {Lines, WrapLayout, icon, iconButton, isSymbolic, label, ownIcon, pillButton, setButtonIcon, wrapLines} from '../widgets.js';
@@ -34,11 +35,11 @@ function notificationBadge(gicon) {
     });
 }
 
-/** The page over `center`, which keeps the notifications and Do Not Disturb. */
+/** The page over `center`, which keeps the notifications and Do Not Disturb; `copyCode` takes the one-time code to copy. */
 export const NotificationsPage = GObject.registerClass(
 class NotificationsPage extends Page {
     /** The list itself is built late, on the first warm-up or showing. */
-    _init(daemon, center, {height}) {
+    _init(daemon, center, copyCode, {height}) {
         super._init(daemon, {
             style_class: 'island-page island-notifications',
             layout_manager: new Clutter.BoxLayout({orientation: Clutter.Orientation.VERTICAL}),
@@ -46,6 +47,7 @@ class NotificationsPage extends Page {
         });
         this.name = 'notifications';
         this._center = center;
+        this._copyCode = copyCode;
 
         this.add_child(this._buildBar());
         this.add_child(this._buildList());
@@ -193,8 +195,8 @@ class NotificationsPage extends Page {
             texts.add_child(new Lines(body, BODY_LINES));
         }
         content.add_child(texts);
-        // Its buttons, as GNOME's banner had them, on a line of their own; not while the screen is shared.
-        const actions = this._sharing ? [] : (notification.actions ?? []).slice(0, MAX_ACTIONS);
+        // Its buttons, as GNOME's banner had them, on a line of their own, and one to copy a code from a phone; not while the screen is shared.
+        const actions = this._sharing ? [] : withCopy(notification.actions ?? [], this._center.codeIn(notification), this._copyCode, MAX_ACTIONS);
         if (actions.length) {
             // Whole, never cut: those that don't fit go on to a line below.
             const buttons = new St.Widget({style_class: 'island-notification-actions', x_expand: true,

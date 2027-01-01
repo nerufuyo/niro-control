@@ -179,5 +179,5 @@ GPL-3.0-or-later ([`LICENSE`](LICENSE)). The island and the dock started as fork
 `shell/blur`, `shell/corners` and `shell/emoji` are copies of [Blur my Shell](https://github.com/aunetx/blur-my-shell),
 [Rounded Window Corners Reborn](https://github.com/flexagoon/rounded-window-corners) and
 [Emoji Copy](https://github.com/felipeftn/emoji-copy), all GPL-3.0, with their licences. The application search and the
-control panel are new. Sending files between the Shelf and a phone is an idea from [Tepi](https://github.com/odlaver/tepi); none of its code, texts or pictures are used. The Inter font is under the SIL OFL ([`data/fonts/Inter-LICENSE.txt`](data/fonts/Inter-LICENSE.txt)).
+control panel are new. Sending files between the Shelf and a phone, and a button for the one-time code in a phone's notification, are ideas from [Tepi](https://github.com/odlaver/tepi); none of its code, texts or pictures are used. The Inter font is under the SIL OFL ([`data/fonts/Inter-LICENSE.txt`](data/fonts/Inter-LICENSE.txt)).
 Their copyright notices are kept in the files.

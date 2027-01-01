@@ -236,7 +236,8 @@ phone silent for a minute is asked whether it is there, and is offline after two
 
 A phone's notifications are shown as the desktop's (org.freedesktop.Notifications), under "App · Phone", with
 their buttons (not reply buttons); closing one here closes it on the phone, and one the phone takes down goes
-here too. Text kept by `Clipboard1.AddText` goes to the owner's connected phones (secrets the history refuses
+here too. Island finds a one-time code in them itself, by that name (`shell/island/src/codeRules.ts`), and never gives it to
+`Clipboard1`. Text kept by `Clipboard1.AddText` goes to the owner's connected phones (secrets the history refuses
 never do) but the one it came from; the phones' clips come back as `Clip`. Every method answers GNOME Shell
 only, and a phone that is not paired is `InvalidArgs`.
 

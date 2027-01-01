@@ -7,6 +7,7 @@
 import GLib from 'gi://GLib';
 
 import {RISKS} from './actionRules.js';
+import {withCopy} from './codeRules.js';
 import * as Format from './format.js';
 import * as Playback from './playback.js';
 import {commandEnd} from './pageRules.js';
@@ -282,8 +283,10 @@ function bannersOn(item) {
 }
 
 /** A GNOME notification, in place of GNOME's own banner; `onShown` once on screen, `onSeen` once someone is there to
- * see it, `onWithdrawn(key)` once its app takes it back. While the screen is `shared`, only who it is from shows. */
-export function notification(item, urgent, {onShown, onSeen, onWithdrawn}, shared = false) {
+ * see it, `onWithdrawn(key)` once its app takes it back. A one-time code in it (`codeIn(item)`) gets a button that
+ * hands it to `onCopy`. While the screen is `shared`, only who it is from shows. */
+export function notification(item, urgent, handlers, shared = false) {
+    const {onShown, onSeen, onWithdrawn, codeIn, onCopy} = handlers;
     if (!numbers.has(item))
         numbers.set(item, ++lastNumber);
     const key = `notification:${numbers.get(item)}`;
@@ -294,7 +297,10 @@ export function notification(item, urgent, {onShown, onSeen, onWithdrawn}, share
     // On one line, as the body.
     const title = (shared ? item.source?.title || 'New notification' : item.title || item.source?.title || '')
         .replace(/\s+/g, ' ').trim();
-    const buttons = shared ? [] : (item.actions ?? []).slice(0, MAX_NOTIFICATION_BUTTONS);
+    const buttons = shared ? [] : withCopy(item.actions ?? [], codeIn(item), code => {
+        alert.answered = true;   // it does not come back after "Code copied"
+        onCopy(code);
+    }, MAX_NOTIFICATION_BUTTONS);
     // The last, as GNOME's banner has it, unless it turns something down ("Decline"): then the last that doesn't.
     const turnsDown = button => DECLINING.test(button.label ?? '');
     const mainButton = buttons.findLastIndex(button => !turnsDown(button));
@@ -349,7 +355,7 @@ export function notification(item, urgent, {onShown, onSeen, onWithdrawn}, share
             // Do Not Disturb turned on while it waited: it stays unread in the list, never popping up.
             if (withdrawn.has(item) || (!alert.shown && (item.acknowledged || (!urgent && !bannersOn(item)))))
                 return null;
-            const redone = notification(item, urgent, {onShown, onSeen, onWithdrawn}, sharedNow);
+            const redone = notification(item, urgent, handlers, sharedNow);
             const labels = a => [a.action, ...a.actions ?? []].map(button => button?.label).join();
             if (redone.title === alert.title && redone.subtitle === alert.subtitle &&
                 labels(redone) === labels(alert) && redone.gicon === alert.gicon)
@@ -890,6 +896,20 @@ export function dictationCopied() {
         subtitle: 'Paste it where you want it',
         tone: 'neutral',
         duration: 2 * STATUS_DURATION,
+        priority: 'instant',
+    };
+}
+
+/** A one-time code was copied; it says so without the code. */
+export function codeCopied() {
+    return {
+        key: 'code-copied',
+        icon: 'island-clipboard',
+        motion: 'bounce',
+        title: 'Code copied',
+        subtitle: 'Paste it where it is asked for',
+        tone: 'neutral',
+        duration: STATUS_DURATION,
         priority: 'instant',
     };
 }

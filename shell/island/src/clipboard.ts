@@ -265,6 +265,14 @@ export class ClipboardHistory {
         return true;
     }
 
+    /** Puts a one-time code on the clipboard and nowhere else: not in the history, and so not on the phones either (island-daemon
+     * sends them what the history takes), even if a program puts the same text back later. */
+    copySecret(text) {
+        this.ignoreNextCopy();
+        this._lastText = {secret: Promise.resolve(this._hash(text)), at: GLib.get_monotonic_time()};
+        this._clipboard.set_text(CLIPBOARD, text);
+    }
+
     /** Leaves the next change of the clipboard out of the history; call right before making it. */
     ignoreNextCopy() {
         this._ownCopy = true;

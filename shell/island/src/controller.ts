@@ -335,6 +335,7 @@ export class Controller {
         }
         this._notifications = new NotificationCenter(this._settings);
         this._notifications.remindsOf = id => this._expanded?.pageNamed('calendar')?.remindsOf(id) ?? false;
+        this._notifications.phones = () => this._daemon.state.phones?.phones;
         this._privacy = new PrivacyMonitor(this._daemon);
         this._call = new CallMonitor(this._privacy, this._settings);
         this._audio = new AudioOutputs();
@@ -504,7 +505,7 @@ export class Controller {
             () => new AgentsPage(this._daemon, size),
             () => new CommandsPage(this._daemon, size),
             () => new CallPage(this._daemon, this._call, this._privacy, this._settings, size),
-            () => new NotificationsPage(this._daemon, this._notifications, size),
+            () => new NotificationsPage(this._daemon, this._notifications, code => this._copyCode(code), size),
             () => new CalendarPage(this._daemon, this._settings, size),
             () => new TasksPage(this._daemon, size),
             () => new ShelfPage(this._daemon, this._clipboard, this._settings, size),
@@ -878,6 +879,8 @@ export class Controller {
                 onSeen: () => notifications.acknowledge(notification),
                 // Taken back by its app: it goes from the island too.
                 onWithdrawn: key => !this._destroying && this._withdrawAlert(key),
+                codeIn: item => notifications.codeIn(item),
+                onCopy: code => this._copyCode(code),
             }, this._sharing));
         });
         notifications.connect('dnd-changed', () => {
@@ -2576,6 +2579,12 @@ export class Controller {
         // Shown again afterwards, unless it was a passing one (the volume) or answered; a critical notification stays.
         this._shelveAlert();
         this._showAlert(alert);
+    }
+
+    /** The button of a phone's one-time code was pressed, in its alert or on the Notifications page. */
+    _copyCode(code) {
+        this._clipboard.copySecret(code);
+        this._post(Alerts.codeCopied());
     }
 
     /** A system alert of `category` (power, network, bluetooth, caps-lock), if wanted; only a low battery gets

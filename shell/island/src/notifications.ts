@@ -11,6 +11,8 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import * as Signals from 'resource:///org/gnome/shell/misc/signals.js';
 
+import {findCode} from './codeRules.js';
+
 /** GNOME's calendar reminders, whose window Island's own event alerts stand in for: Evolution's, and since
  * GNOME 51 the shell's calendar server's own, with the same ids. */
 const CALENDAR_REMINDERS = ['org.gnome.Evolution-alarm-notify', 'org.gnome.Shell.CalendarServer'];
@@ -30,6 +32,8 @@ export class NotificationCenter extends Signals.EventEmitter {
         this._islandSettings = islandSettings;
         /** Whether Island's own event alert stands in for the calendar reminder with this id, as (id) => boolean. */
         this.remindsOf = null;
+        /** The paired phones as island-daemon tells of them, as () => [{name}]. */
+        this.phones = null;
         this._bannersChanged = islandSettings.connect('changed::gnome-banners', () => {
             this._syncBanners();
             this.showCut();
@@ -73,6 +77,14 @@ export class NotificationCenter extends Signals.EventEmitter {
     /** Writes GNOME's own setting, so the top bar's switch agrees. */
     set dnd(on) {
         this._settings.set_boolean('show-banners', !on);
+    }
+
+    /** The one-time code a paired phone's notification holds (see codeRules.ts), or null: island-daemon shows those as
+     * from "App · Phone". Only ever for its button: it is kept and told nowhere. */
+    codeIn(notification) {
+        const from = notification.source?.title ?? '';
+        return this.phones?.()?.some(({name}) => name && from.endsWith(` · ${name}`))
+            ? findCode(notification.title ?? '', plainBody(notification)) : null;
     }
 
     /** Marks every notification as seen, clearing the unread dot. */
