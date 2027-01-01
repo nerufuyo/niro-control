@@ -407,6 +407,11 @@ A song often has several timings on LRCLIB: the album's, a video's with its own 
 this length (within 3 s), and of several the one most records agree on; when there is none, the words show without
 times, so nothing is highlighted at the wrong moment, and a Niro Device shows the player.
 
+Still too soon or too late, they are set by ear: a right click on the lines opens a row under them, "Click the line you
+hear", with Earlier and Later (half a second each), how far they are moved, a way back to the timing they came with and ×.
+While it is open, a click on a line says that it is sung now instead of jumping there. The song keeps it, and
+`island-daemon` applies it, so the player's two lines and a Niro Device follow.
+
 Between songs the island stays steady: when a song that was playing gives
 way to nothing (browsers report no title and "Paused" for a moment between
 videos), the song is shown playing for up to 1.5 s, so the cover, bars and
@@ -896,7 +901,8 @@ hovering opens the Notifications page.
   live in `~/.local/share/island/*.json`,
   written atomically and flushed to disk (file and folder), so they survive
   reboots and power cuts. A corrupt file is set aside, never lost silently.
-- Lyrics and cover art are cached in `~/.cache/island`.
+- Lyrics and cover art are cached in `~/.cache/island`; the songs whose lyrics you moved, and by how much, are in
+  `~/.local/share/island/lyric-shifts.json`.
 - `island-daemon` restarts on failure (systemd); the extension reconnects on its own.
 
 ## 8. Performance budget

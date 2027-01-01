@@ -29,6 +29,7 @@ const INTERFACES = {
             <method name="Choose"><arg name="name" type="s" direction="in"/></method>
             <method name="Dismiss"/>
             <method name="SetLyrics"><arg name="enabled" type="b" direction="in"/></method>
+            <method name="ShiftLyrics"><arg name="track" type="s" direction="in"/><arg name="shift_ms" type="x" direction="in"/></method>
             <method name="SetWatching"><arg name="watching" type="b" direction="in"/></method>
             <property name="NowPlaying" type="s" access="read"/>
             <property name="Lyrics" type="s" access="read"/>
