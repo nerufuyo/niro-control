@@ -2,6 +2,7 @@
 # How much of the screen GNOME Shell draws again for a small change, in a headless one with the blur of whole windows, the glass island and
 # the rounded corners on: a spinner in a window redraws the spinner, not the blur behind the window nor the island's glass; what does change
 # behind a blur or under the glass still reaches all of it at once; and no window preview is filtered while the overview moves.
+# The island has a circle on each side all along, whose glass overlaps its own: the two must not take turns at redrawing each other.
 # It counts redrawn areas, not milliseconds, so a busy computer does not change the result. Run: tests/shell/run-staged.sh repaint
 set -u
 cd "$(dirname "$0")/../.."
@@ -12,7 +13,7 @@ cat > "$WORK/spinner.js" <<'J'
 imports.gi.versions.Gtk = '4.0'; const {GLib, Gtk} = imports.gi; Gtk.init();
 const [title, x, y] = ARGV, fixed = new Gtk.Fixed(), dot = new Gtk.DrawingArea({content_width: 24, content_height: 24});
 dot.set_draw_func((_dot, cr) => { cr.setSourceRGB(GLib.get_monotonic_time() / 1e6 % 1, 0.5, 0.5); cr.paint(); cr.$dispose(); });
-fixed.put(dot, Number(x), Number(y)); new Gtk.Window({title, default_width: 300, default_height: 300, child: fixed}).present();
+fixed.put(dot, Number(x), Number(y)); new Gtk.Window({title, default_width: 300, default_height: 300, child: fixed, decorated: false}).present();
 dot.add_tick_callback(() => { dot.queue_draw(); return true; }); new GLib.MainLoop(null, false).run();
 J
 cat > "$WORK/probe.js" <<'J'
@@ -40,7 +41,19 @@ cat > "$WORK/probe.js" <<'J'
             : Math.round(100 * P.clips.filter(clip => drawn(clip) > width * height / 2).length / P.clips.length);
     };
     P.frame = title => { const r = win(title).get_frame_rect(); return [r.x, r.y, r.width, r.height]; };
-    P.glass = () => { const r = ext('island')._controller._island._backdrop._rect; return [r.stageX, r.stageY, r.width, r.height]; };
+    const C = ext('island')._controller, place = ({stageX, stageY, width, height}) => [stageX, stageY, width, height];
+    P.glass = () => place(C._island._backdrop._rect);
+    P.circle = () => place(C._circles._slots.left.glass._rect);
+    C._liveThings = () => ['focus', 'recording'];
+    C._syncCircles();
+    // Something small beside the left circle, under its glass's frame but not under the island's, that changes now and then.
+    P.blink = () => {
+        const dot = new imports.gi.St.Widget({style: 'background: red', width: 6, height: 6}), {x} = C._circles._slots.left.glass._frameRect();
+        Main.uiGroup.add_child(dot);
+        dot.set_position(Math.ceil(x) + 2, 34);
+        P.beside = Math.floor(C._island._backdrop._frameRect().x - dot.x - dot.width);
+        P.blinks = GLib.timeout_add(0, 400, () => { dot.opacity = 255 - dot.opacity; return true; });
+    };
     // Every frame of the overview's way in and out: how many filtered previews, and how many stood still and were not.
     P.watchOverview = () => {
         P.moving = P.still = P.filteredMoving = P.filteredStill = 0;
@@ -67,9 +80,14 @@ ev "$(< "$WORK/probe.js")" > /dev/null
 window() { WAYLAND_DISPLAY=niro-repaint GDK_BACKEND=wayland gjs "$WORK/spinner.js" "$@" > /dev/null 2>&1 & PIDS="$PIDS $!"; until_true "global.get_window_actors().some(a => a.meta_window.title === \"$1\")"; sleep 1; }
 # record <name> <rectangle>: half a second to settle, two of frames
 record() { sleep 0.5; ev "__repaint.clips = []; __repaint.on = true; 1" > /dev/null; sleep 2; echo "$1=$(ev "__repaint.on = false; __repaint.share(__repaint.$2)")"; }
-window low 200 20
+window low 200 0
 ev "__repaint.place(\"low\", 400, 40, 800, 700); 1" > /dev/null
 record own_blur "frame(\"low\")"; record own_glass "glass()"
+ev "__repaint.blink(); 1" > /dev/null; echo "beside=$(ev "__repaint.beside")"
+record turns "glass()"; record turns_circle "circle()"; ev "imports.gi.GLib.source_remove(__repaint.blinks); 1" > /dev/null
+ev "__repaint.place(\"low\", __repaint.circle()[0] - 200, 40, 800, 700); 1" > /dev/null
+record under_circle "circle()"
+ev "__repaint.place(\"low\", 400, 40, 800, 700); 1" > /dev/null
 ev "$C.expand(\"calendar\"); 1" > /dev/null; sleep 1.5
 record under_glass "glass()"
 ev "$C.collapse(); 1" > /dev/null; sleep 1
@@ -86,6 +104,10 @@ rc=0
 check() { local got; got=$(grep "^$2=" "$WORK/out" | cut -d= -f2); if [ "$got" "$3" "$4" ] 2>/dev/null; then echo "ok   $1"; else echo "FAIL $1 (got: ${got:-nothing}, want $3 $4)"; rc=1; fi; }
 check "a spinner does not blur again what is behind its own window" own_blur -lt 25
 check "a spinner away from the island does not blur the island's glass again" own_glass -lt 25
+check "(what changes beside the circle is not under the island's glass)" beside -gt 0
+check "the glass of the island and of a circle do not take turns at redrawing each other, seen on the island" turns -lt 25
+check "... and on the circle" turns_circle -lt 25
+check "what changes under the glass of a circle shows in all of it within two frames" under_circle -gt 40
 check "what changes under the glass shows in all of it within two frames" under_glass -gt 40
 check "what changes behind a blurred window that draws too shows in all of its blur within two frames" behind_blur -gt 40
 check "window previews are filtered only while the overview stands still" overview = "true,0,true,true"

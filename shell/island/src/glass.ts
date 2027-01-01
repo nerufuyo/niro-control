@@ -164,7 +164,7 @@ function surfaceOf(actor) {
 
 /** A copy that tells Clutter it draws only within `paintArea` (its own pixels), so a change in its source redraws
  * just that part of the screen; with `mirror` (a window's actor), it fades, scales and moves as that does, and only a
- * change of its own redraws it: what the window draws does not (see `GlassBackdrop._followDamage`). */
+ * change of its own redraws it: what the window draws does not (see `followDamage`). */
 const AreaClone = GObject.registerClass(
 class AreaClone extends Clutter.Clone {
     _init(source, {mirror = null} = {}) {
@@ -200,6 +200,27 @@ class AreaClone extends Clutter.Clone {
     }
 });
 
+/** The glasses that follow what the windows under them draw. */
+const following = new Set();
+
+/** A window under a glass drew something: blurred again only when that lies under the glass. A copy redraws whole
+ * whatever part of its window changed, so a spinner far below the island had it blur the glass on every frame. */
+function followDamage(view, clip) {
+    // On this display, by the glass alone: the frame round it can reach over the next one.
+    const here = [...following].filter(({_rect: rect}) => rect && view.layout.overlap(new Mtk.Rectangle(
+        {x: rect.stageX, y: rect.stageY, width: rect.width, height: rect.height})));
+    // Part of one: the blur carries the change over the rest, which the next frame then draws, whole. All of them, as the island's and
+    // its circles' frames overlap: one drawn alone is a change in part of the next, and they took turns for as long as a window drew.
+    const whole = here.some(glass => glass._damaged && !glass._whole && glass.mapped &&
+        clip.contains_rectangle(new Mtk.Rectangle(glass._frameRect())) === Mtk.RegionOverlap.PART);
+    for (const glass of here) {
+        glass._damaged = false;
+        glass._whole = whole;
+        if (whole)
+            glass._frame.queue_redraw();
+    }
+}
+
 /** The blurred backdrop of a see-through theme, for the island or any rounded shape beside it. The blur is on a frame a
  * radius larger all round (its edges blur what is there); the cut on this actor, so its shader's pixels are the shape's. */
 export const GlassBackdrop = GObject.registerClass(
@@ -231,6 +252,7 @@ class GlassBackdrop extends St.Widget {
         // pending look is taken back, as the shell may already be gone.
         this.connect('destroy', () => {
             this._on = false;
+            this._unfollow();
             if (this._later)
                 global.compositor?.get_laters().remove(this._later);
             this._later = 0;
@@ -275,7 +297,9 @@ class GlassBackdrop extends St.Widget {
         Main.layoutManager.panelBox.connectObject('notify::allocation', later, 'notify::mapped', later,
             'notify::translation-y', later, this);
         Main.panel.connectObject('notify::allocation', later, this);
-        global.stage.connectObject('paint-view', (_stage, view, clip) => this._followDamage(view, clip), this);
+        following.add(this);
+        if (following.size === 1)
+            global.stage.connectObject('paint-view', (_stage, view, clip) => followDamage(view, clip), following);
         // The overview hides the windows; the island shows its colour alone there.
         Main.overview.connectObject('showing', () => this._syncVisible(), 'hidden', () => this._syncVisible(), this);
         this._queueSync();
@@ -289,7 +313,8 @@ class GlassBackdrop extends St.Widget {
         if (this._later)
             global.compositor.get_laters().remove(this._later);
         this._later = 0;
-        for (const object of [global.stage, global.window_group, global.display, Main.layoutManager.panelBox, Main.panel, Main.overview])
+        this._unfollow();
+        for (const object of [global.window_group, global.display, Main.layoutManager.panelBox, Main.panel, Main.overview])
             object.disconnectObject(this);
         this._watched.forEach(actor => actor.disconnectObject(this));
         this._watched.clear();
@@ -301,21 +326,10 @@ class GlassBackdrop extends St.Widget {
         this._wallpaper = this._bar = null;
     }
 
-    /** A window under the glass drew something: blurred again only when that lies under the glass. A copy redraws whole
-     * whatever part of its window changed, so a spinner far below the island had it blur the glass on every frame. */
-    _followDamage(view, clip) {
-        if (!this._rect || !this._damaged && !this._whole)
-            return;
-        // The display it is on, by the glass alone: the frame round it can reach over the next one.
-        const {stageX: x, stageY: y, width, height} = this._rect;
-        if (!view.layout.overlap(new Mtk.Rectangle({x, y, width, height})))
-            return;
-        // Part of it: the blur carries the change over the rest, which the next frame then draws, whole.
-        this._whole = this._damaged && !this._whole && this.mapped &&
-            clip.contains_rectangle(new Mtk.Rectangle(this._frameRect())) === Mtk.RegionOverlap.PART;
-        this._damaged = false;
-        if (this._whole)
-            this._frame.queue_redraw();
+    /** No longer follows the windows; the last one lets go of the stage. */
+    _unfollow() {
+        if (following.delete(this) && !following.size)
+            global.stage?.disconnectObject(following);
     }
 
     _syncVisible() {
