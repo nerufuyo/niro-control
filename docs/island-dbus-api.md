@@ -138,6 +138,22 @@ Files a phone sends (see `Share1`) are kept in the shelf's own folder,
 `~/.local/share/island/shelf`, as copied clipboard images are; taking one off
 the shelf deletes it.
 
+## org.niro.island.Convert1
+
+Other forms of a file on the Shelf. What is made is a new file there, kept in `~/.local/share/island/shelf` as a phone's
+are; the original is only read. Both methods answer GNOME Shell only.
+
+| Member | Signature | |
+|---|---|---|
+| `Offers(s uri)` | `s` | What can be made of it with what is installed, as a JSON list: `pdf` (a picture; an office document with LibreOffice), `jpg` (a PNG or WebP picture), `join-3` (the 3 PDFs on the Shelf as one, in the order they were put there; with `pdfunite`), and `500000`, `1000000`, `2000000`, a size in bytes to get under, below its own (a picture, as a JPG; a PDF, its pictures at fewer dots per inch, with Ghostscript). Empty for anything else. |
+| `Make(s uri, s what)` | `s` | Makes one of them and returns the new file's name, after the original's; it may take up to three minutes. One at a time. `Failed` says why it couldn't, in words for the user. |
+
+A file is what its first bytes say, whatever it is called. Pictures are decoded in island-daemon, in Rust, up to half a
+gigabyte once decoded; what a photo says of itself (where it was taken) is not kept. Ghostscript, pdfunite and LibreOffice
+run in a [bubblewrap](https://github.com/containers/bubblewrap) sandbox: no network, no home folder, nothing they can
+write to but a gigabyte of memory, the file as `/in/0` whatever its name. Where that sandbox can't start (some systems
+keep user namespaces from programs), only pictures are offered anything.
+
 ## org.niro.island.Share1
 
 Sharing the shelf with a phone. While it runs, island-daemon serves

@@ -610,6 +610,18 @@ export function phoneSent(phone, name, error) {
     };
 }
 
+/** A file made of another on the Shelf is there, or why it isn't. */
+export function fileMade(name, error) {
+    return {
+        key: 'file-made',
+        icon: error ? 'island-warning-symbolic' : 'island-check-symbolic',
+        title: error ? `Couldn’t convert ${name}` : name,
+        subtitle: error || 'On the Shelf',
+        tone: error ? 'bad' : 'good',
+        duration: NOTIFICATION_DURATION,
+    };
+}
+
 /** An AI agent asks to run something ({provider, project, tool, input, always}), shown by the assistant;
  * `answer(choice)` sends allow, deny or always back. */
 export function agentAsks(request, look, answer) {

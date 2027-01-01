@@ -42,7 +42,7 @@ gtk4 = { version = "0.11", features = ["v4_12"] }
 hkdf = "0.12"
 hmac = "0.12"
 httparse = "1"
-image = { version = "0.25", default-features = false, features = ["png"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 inotify = { version = "0.11", default-features = false, features = ["stream"] }
 libc = "0.2"
 log = "0.4"
