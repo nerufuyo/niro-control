@@ -3,7 +3,7 @@
 // Copyright (C) 2026 zickrian
 
 // The circles beside the island: what runs besides the thing it shows, one a side, each with how far along it is round its
-// edge. They come out of the island's edge and go back into it, and keep 8 px from it as it changes size.
+// edge, or how many there are of it. They come out of the island's edge and go back into it, and keep 8 px from it as it changes size.
 // shortcut: on the island itself only, not on its copies on other displays; add them to mirror.ts if someone misses them there.
 
 import Clutter from 'gi://Clutter';
@@ -30,10 +30,12 @@ const metaOf = name => OTHERS[name] ?? {...TILES[name], page: name};
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
 
 export class Circles {
-    /** `onPress(page)` is called with the page to show; `progressOf(name)` says how far along it is, 0..1. */
-    constructor(island, {onPress, progressOf}) {
+    /** `onPress(page)` is called with the page to show; `progressOf(name)` says how far along it is, 0..1; `countOf(name)`, for what
+     * is counted, `{text, label, tint}` to show in place of its icon, else null. */
+    constructor(island, {onPress, progressOf, countOf}) {
         this._island = island;
         this._progressOf = progressOf;
+        this._countOf = countOf;
         this._onPress = onPress;
         this._slots = {left: this._make(-1), right: this._make(1)};
         this._tick = 0;
@@ -44,11 +46,15 @@ export class Circles {
 
     _make(side) {
         const glyph = new St.Icon({icon_size: 14});
-        const ring = new Ring({size: SIZE, lineWidth: 2.5, trackOpacity: 0.16, child: glyph});
+        const count = new St.Label({style_class: 'island-circle-count', x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER});
+        const inside = new St.Widget({layout_manager: new Clutter.BinLayout()});
+        inside.add_child(glyph);
+        inside.add_child(count);
+        const ring = new Ring({size: SIZE, lineWidth: 2.5, trackOpacity: 0.16, child: inside});
         const button = new St.Button({style_class: 'island-circle', can_focus: true, child: ring, visible: false, opacity: 0});
         button.set_pivot_point(0.5, 0.5);
         const glass = new GlassBackdrop();
-        const slot = {side, glyph, ring, button, glass, name: null, shown: false};
+        const slot = {side, glyph, count, ring, button, glass, name: null, shown: false};
         button.connect('clicked', () => slot.name && this._onPress(metaOf(slot.name).page));
         for (const property of ['opacity', 'scale-x', 'scale-y', 'visible'])
             button.connect(`notify::${property}`, () => this._followGlass(slot));
@@ -76,11 +82,8 @@ export class Circles {
         for (const [key, slot] of Object.entries(this._slots)) {
             const name = names[key] ?? null;
             if (name && name !== slot.name) {
-                const {label, icon: glyph, tint} = metaOf(name);
                 slot.name = name;
-                slot.glyph.gicon = icon(glyph);
-                slot.ring.color = rgb(tint);
-                slot.button.accessible_name = label;
+                slot.glyph.gicon = icon(metaOf(name).icon);
             }
             slot.ring.resize(size / px(1));
             slot.glass.look = name || slot.button.visible ? Theme.blur() : null;
@@ -125,9 +128,16 @@ export class Circles {
     }
 
     _sync() {
-        for (const {name, shown, ring} of Object.values(this._slots)) {
-            if (shown)
-                ring.progress = this._progressOf(name);
+        for (const {name, shown, ring, glyph, count, button} of Object.values(this._slots)) {
+            if (!shown)
+                continue;
+            const counted = this._countOf(name), {label, tint} = {...metaOf(name), ...counted};
+            ring.progress = this._progressOf(name);
+            ring.color = rgb(tint);
+            button.accessible_name = label;
+            glyph.visible = !counted;
+            count.visible = Boolean(counted);
+            count.text = counted?.text ?? '';
         }
     }
 

@@ -41,6 +41,7 @@ import * as Playback from './playback.js';
 import {KeyboardWatcher, OsdHook, REACH_PX, TopBar, windowAtTop} from './shell.js';
 import {ShelfHelper} from './shelfHelper.js';
 import {isShelfCopy, saveToDownloads, showInFiles} from './downloads.js';
+import {AgentsPage} from './pages/agents.js';
 import {AppsPage} from './pages/apps.js';
 import {CallPage} from './pages/call.js';
 import {CalendarPage} from './pages/calendar.js';
@@ -58,7 +59,7 @@ import {PowerPage} from './pages/power.js';
 import {ControlsPage} from './pages/controls.js';
 import {ReminderWatcher} from './reminders.js';
 import {buttonCommand} from './niroDeviceRules.js';
-import {circlesFor} from './pageRules.js';
+import {agentsCount, circlesFor} from './pageRules.js';
 import {Circles} from './circles.js';
 import {Corners} from './corners.js';
 import {DesktopWidgets} from './desktopWidgets.js';
@@ -163,7 +164,7 @@ const PILL_HEADER_TOP = 8;
 
 /** The pages a shortcut of their own may open from anywhere (Settings → Shortcuts; `shortcut-<page>`, none set at
  * first: the usual ones are GNOME's). As prefs.js lists them. */
-const SHORTCUT_PAGES = ['music', 'notifications', 'focus', 'reminders', 'shelf', 'calendar', 'apps', 'devices',
+const SHORTCUT_PAGES = ['music', 'notifications', 'focus', 'reminders', 'shelf', 'calendar', 'meeting', 'agents', 'apps', 'devices',
     'usage', 'controls', 'system', 'power'];
 
 /** A question back is shown this long before the island listens for the reply. */
@@ -367,7 +368,8 @@ export class Controller {
         this._shelfHelper = new ShelfHelper(this._island, this._shelf);
         for (const view of [this._compact, ...this._peeks, this._expanded, this._voice])
             this._island.addView(view);
-        this._circles = new Circles(this._island, {onPress: page => this._showPage(page), progressOf: name => this._progressOf(name)});
+        this._circles = new Circles(this._island, {onPress: page => this._showPage(page), progressOf: name => this._progressOf(name),
+            countOf: name => name === 'agents' ? agentsCount(this._daemon.state.orcaAgents ?? []) : null});
         this._compact.beside = this._besideMost > 0;
         /** The island's size as it is now, or as it will be once it has moved. */
         this._takes = {width: 0, height: 0};
@@ -490,6 +492,7 @@ export class Controller {
             () => new MediaPage(this._daemon, this._audio, size),
             () => new TimerPage(this._daemon, size),
             () => new MeetingPage(this._daemon, this._settings, size),
+            () => new AgentsPage(this._daemon, size),
             () => new CallPage(this._daemon, this._call, this._privacy, this._settings, size),
             () => new NotificationsPage(this._daemon, this._notifications, size),
             () => new CalendarPage(this._daemon, this._settings, size),
@@ -723,7 +726,7 @@ export class Controller {
                 this._onAssistant();
             else if (key === 'chat')
                 this._onHistory();
-            if (['nowPlaying', 'pomodoro', 'meeting', 'usage'].includes(key))
+            if (['nowPlaying', 'pomodoro', 'meeting', 'usage', 'orcaAgents'].includes(key))
                 this._syncCircles();
         });
         daemon.connect('voice-level', (_daemon, level) => {
@@ -750,6 +753,8 @@ export class Controller {
                 this._syncLyrics();
             else if (name === 'appUsage')
                 this._syncAppUsage();
+            else if (name === 'orca')
+                this._expanded.pageNamed('agents').look();
             else if (name === 'agents') {
                 this._syncAgents(true);
                 this._sayPresent(true);
@@ -1395,6 +1400,7 @@ export class Controller {
             else if (page.name !== 'call' && page.name !== 'usage')
                 page.hidden = hidden.includes(page.name);
         }
+        this._expanded.pageNamed('agents').look();
         this._syncUnseen();
         this._syncLyrics();
         this._syncAppUsage();
@@ -2312,12 +2318,13 @@ export class Controller {
 
     /** What runs now, whether the island shows it or not (see `circlesFor`). */
     _liveThings() {
-        const {nowPlaying, pomodoro, meeting} = this._daemon.state;
+        const {nowPlaying, pomodoro, meeting, orcaAgents} = this._daemon.state;
         const usage = this._expanded.pageNamed('usage');
         return [
             this._call.active && 'call',
             this._privacy.recording && 'recording',
             ['recording', 'writing'].includes(meeting?.phase) && 'meeting',
+            orcaAgents?.length && 'agents',
             Playback.showsClosed(nowPlaying) && 'music',
             pomodoro && pomodoro.phase !== 'idle' && 'focus',
             usage && !usage.hidden && this._usageShare() * 100 >= (usage._marks?.warn ?? 80) && 'usage',
@@ -2692,6 +2699,9 @@ export class Controller {
         // Never starting island-daemon just to hear the island goes: one not running has no asks waiting.
         if (present || this._daemon.running)
             this._daemon.attemptQuietly('agents', 'SetPresent', present);
+        // Nobody to show Orca's agents to (the Agents page asks for them again once the island is back).
+        if (!present && this._daemon.running)
+            this._daemon.attemptQuietly('orca', 'SetWatching', false, false);
     }
 
     /** Shows the first alert in line that still has something to say, once nothing else is on screen. */

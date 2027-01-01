@@ -195,6 +195,8 @@ async fn run() -> anyhow::Result<()> {
     server.at(OBJECT_PATH, AgentsService::default()).await?;
     server.at(OBJECT_PATH, DeviceService::load()).await?;
     server.at(OBJECT_PATH, phone::PhoneService).await?;
+    let (orca, orca_looks) = orca::OrcaService::new();
+    server.at(OBJECT_PATH, orca).await?;
     // Opt-in: loads its files and registers the object, but arms nothing until the switch is on.
     let (flow_object, flow, flow_signals) = flow::serve(server).await?;
 
@@ -213,6 +215,7 @@ async fn run() -> anyhow::Result<()> {
     tokio::spawn(updates::run(updates, updates_wake));
     let agents = server.interface::<_, AgentsService>(OBJECT_PATH).await?;
     tokio::spawn(agents::watch(agents));
+    tokio::spawn(orca::run(server.interface::<_, orca::OrcaService>(OBJECT_PATH).await?, orca_looks));
     tokio::spawn(shelf::prune(
         server.interface::<_, ShelfService>(OBJECT_PATH).await?,
     ));

@@ -9,7 +9,7 @@ milliseconds unless the name says `_us` (microseconds).
 What reads what the user copied (`Clipboard1.Items`, `GetText` and `Search`), steers the
 assistant (every `Assistant1` method but `ClearChat`), answer an AI agent
 (`Agents1.Resolve` and `SetPresent`), change an AI's settings (`Agents1.SetHooked`) or share
-with a phone (`Share1.Start`, `Stop` and `Answer`), pair a device (every `Devices1` method) or message the phone (`Phone1.Send`) or record a meeting (every `Meeting1` method and its `State`) answer GNOME Shell only, where the extension runs; any other caller gets
+with a phone (`Share1.Start`, `Stop` and `Answer`), pair a device (every `Devices1` method) or message the phone (`Phone1.Send`) or record a meeting (every `Meeting1` method and its `State`) or show Orca's agents (`Orca1`) answer GNOME Shell only, where the extension runs; any other caller gets
 `org.freedesktop.DBus.Error.AccessDenied`.
 
 `island-daemon --version`, `island-daemon --doctor` (what works: the service, speech
@@ -256,6 +256,17 @@ they end.
 
 A meeting is kept in `~/.local/share/island/meetings/<started_ms>.json` as it is heard (`{started_ms, ended_ms, lines, notes}`, private to the
 user; the newest 30; `notes` is null until they are written), and sent to the owner's phone as it changes (`Phone1`'s `{"t":"meeting", ...State}`).
+
+## org.niro.island.Orca1
+
+The AI agents at work in Orca, read from its own command line (`orca-ide worktree ps`), and only while the extension says it
+shows them: every 2 seconds with the Agents page open, every 5 with agents at work, every 15 with none. With Orca
+closed it is asked again once it starts; without Orca, never. Both members answer GNOME Shell only.
+
+| Member | Signature | |
+|---|---|---|
+| `SetWatching(b watching, b page)` | | Whether the island shows the agents at work, and whether its Agents page is open. |
+| `Agents` | `s` | `[{id, name, project, agent, waiting, tool, since_ms}]`, those waiting for the user first, then the working ones; the others are left out. `agent` is `claude`, `codex`, `opencode`…; `tool` the name of the tool it is using, or null; `since_ms` when it started working or waiting. What it was asked, what it answered and what the tool was given are never in it. PropertiesChanged is sent to GNOME Shell alone. |
 
 ## org.niro.island.Clipboard1
 

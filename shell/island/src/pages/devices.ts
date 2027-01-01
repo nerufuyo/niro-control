@@ -20,7 +20,7 @@ import {Page} from './page.js';
 
 /** Sizes in CSS pixels (see `px`): the room between cards, and the page's own top padding (`.island-page`). */
 const GAP = 8;
-const PAGE_TOP = 6;
+export const PAGE_TOP = 6;
 /** Rows of cards the page shows at once; more scroll. */
 const ROWS_SHOWN = 3;
 
@@ -38,10 +38,13 @@ function rowmates(index, count) {
     return index < full ? columns : count - full;
 }
 
-// The cards from the page's top, rows as tall as CARD_HEIGHT (three to the page take less; the rest scroll), each
+/** Whether `count` cards make three rows or more: each a touch denser (`island-devices-dense`). */
+export const isDense = count => Math.ceil(count / columnsFor(count)) >= ROWS_SHOWN;
+
+// The cards from the page's top (the Agents page's too), rows as tall as CARD_HEIGHT (three to the page take less; the rest scroll), each
 // row's cards sharing its width. On whole pixels, so their edges stay sharp.
-const DeviceGrid = GObject.registerClass(
-class DeviceGrid extends Clutter.LayoutManager {
+export const CardGrid = GObject.registerClass(
+class CardGrid extends Clutter.LayoutManager {
     /** `height` is the page's content height, in CSS pixels. */
     _init(height) {
         super._init();
@@ -198,7 +201,7 @@ class DevicesPage extends Page {
         this._cards = new Map();
         this._dense = false;
 
-        this._layout = new DeviceGrid(height - PAGE_TOP);
+        this._layout = new CardGrid(height - PAGE_TOP);
         this._grid = new St.Viewport({style_class: 'island-devices', layout_manager: this._layout});
         const scroll = new St.ScrollView({
             style_class: 'island-devices-scroll',
@@ -249,7 +252,7 @@ class DevicesPage extends Page {
             card.update(device);
         });
         // Three rows to the page: the same cards, a touch denser.
-        const dense = Math.ceil(devices.length / columnsFor(devices.length)) >= ROWS_SHOWN;
+        const dense = isDense(devices.length);
         if (dense !== this._dense) {
             this._dense = dense;
             if (dense)
