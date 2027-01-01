@@ -10,6 +10,7 @@ mod assistant;
 mod calendar;
 mod caller;
 mod clipboard;
+mod commands;
 mod clock;
 mod device;
 mod eds;
@@ -199,6 +200,7 @@ async fn run() -> anyhow::Result<()> {
     server.at(OBJECT_PATH, phone::PhoneService).await?;
     let (orca, orca_looks) = orca::OrcaService::new();
     server.at(OBJECT_PATH, orca).await?;
+    server.at(OBJECT_PATH, commands::CommandsService::default()).await?;
     // Opt-in: loads its files and registers the object, but arms nothing until the switch is on.
     let (flow_object, flow, flow_signals) = flow::serve(server).await?;
 
@@ -268,6 +270,7 @@ async fn run() -> anyhow::Result<()> {
     let phone = server.interface::<_, phone::PhoneService>(OBJECT_PATH).await?;
     tokio::spawn(phone::run(phone, session.clone()));
     tokio::spawn(servers::run());
+    tokio::spawn(commands::run(server.interface::<_, commands::CommandsService>(OBJECT_PATH).await?));
 
     // Runs until the session bus goes (the session ended) or the name is lost; never outlives its
     // session, which would leave it polling with nobody to tell.

@@ -16,6 +16,7 @@ export const TILES = {
     devices: {label: 'Devices', icon: 'island-headphones', tint: '#5ab0ff'},
     meeting: {label: 'Meeting', icon: 'island-meeting', tint: '#5ab0ff'},
     agents: {label: 'Agents', icon: 'island-agents', tint: '#c79bff'},
+    commands: {label: 'Commands', icon: 'island-terminal-symbolic', tint: '#5fe0d0'},
     call: {label: 'Call', icon: 'island-phone', tint: '#3ddc84'},
     usage: {label: 'AI usage', icon: 'island-gauge', tint: '#d97757'},
     apps: {label: 'Screen time', icon: 'island-apps', tint: '#c79bff'},
@@ -26,7 +27,7 @@ export const TILES = {
 
 /** The row below every page: six buttons, each for the pages that answer the same question. The pages stand in this order. */
 export const GROUPS = [
-    {label: 'Now', icon: 'island-music', pages: ['music', 'focus', 'meeting', 'agents', 'call']},
+    {label: 'Now', icon: 'island-music', pages: ['music', 'focus', 'meeting', 'agents', 'commands', 'call']},
     {label: 'Alerts', icon: 'island-bell', pages: ['notifications']},
     {label: 'Today', icon: 'island-calendar', pages: ['calendar', 'reminders']},
     {label: 'Shelf', icon: 'island-shelf', pages: ['shelf']},
@@ -45,7 +46,7 @@ export function pageToOpen(pages, last) {
 }
 
 /** What runs now, the most pressing first. */
-export const LIVE_ORDER = ['call', 'recording', 'meeting', 'agents', 'music', 'focus', 'usage'];
+export const LIVE_ORDER = ['call', 'recording', 'meeting', 'agents', 'commands', 'music', 'focus', 'usage'];
 
 /** What the circle of Orca's `agents` at work says: how many, and in amber once one waits for the user. */
 export function agentsCount(agents) {
@@ -56,6 +57,20 @@ export function agentsCount(agents) {
         label: [...say(working, 'agent working', 'agents working'), ...say(waiting, 'agent needs you', 'agents need you')].join(', '),
         tint: waiting ? '#ff9f0a' : TILES.agents.tint,
     };
+}
+
+/** How a command ended, by its exit code as a shell has it (128 and the signal, for one ended by a signal). */
+export function commandEnd(code) {
+    if (code === 0)
+        return {failed: false, status: 'Finished'};
+    // Ctrl+C: whoever pressed it meant to.
+    return code === 130 ? {failed: false, status: 'Stopped'} : {failed: true, status: 'Failed'};
+}
+
+/** How far along the `commands` still running are, 0..1: the newest that says so, else 1, as for what has no end in sight. */
+export function commandsProgress(commands) {
+    const percent = commands.find(run => run.ended_ms === null && run.percent !== null)?.percent;
+    return percent === undefined ? 1 : percent / 100;
 }
 
 /**

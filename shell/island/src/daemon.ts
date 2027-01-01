@@ -118,6 +118,12 @@ const INTERFACES = {
             <property name="Agents" type="s" access="read"/>`),
         properties: {Agents: 'orcaAgents'},
     },
+    commands: {
+        xml: node('Commands1', `
+            <method name="Seen"><arg name="id" type="s" direction="in"/></method>
+            <property name="Commands" type="s" access="read"/>`),
+        properties: {Commands: 'commands'},
+    },
     meeting: {
         xml: node('Meeting1', `
             <method name="Start"><arg name="context" type="s" direction="in"/><arg name="auto" type="b" direction="in"/></method>

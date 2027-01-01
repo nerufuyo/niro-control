@@ -9,7 +9,7 @@ milliseconds unless the name says `_us` (microseconds).
 What reads what the user copied (`Clipboard1.Items`, `GetText` and `Search`), steers the
 assistant (every `Assistant1` method but `ClearChat`), answer an AI agent
 (`Agents1.Resolve` and `SetPresent`), change an AI's settings (`Agents1.SetHooked`) or share
-with a phone (`Share1.Start`, `Stop` and `Answer`), pair a device (every `Devices1` method) or message the phone (`Phone1.Send`) or record a meeting (every `Meeting1` method and its `State`) or show Orca's agents (`Orca1`) or dictate (every `Dictation1` method and its `State`) answer GNOME Shell only, where the extension runs; any other caller gets
+with a phone (`Share1.Start`, `Stop` and `Answer`), pair a device (every `Devices1` method) or message the phone (`Phone1.Send`) or record a meeting (every `Meeting1` method and its `State`) or show Orca's agents (`Orca1`) or the terminal's commands (`Commands1`) or dictate (every `Dictation1` method and its `State`) answer GNOME Shell only, where the extension runs; any other caller gets
 `org.freedesktop.DBus.Error.AccessDenied`.
 
 `island-daemon --version`, `island-daemon --doctor` (what works: the service, speech
@@ -284,6 +284,18 @@ can type into another app on Wayland. Every method and `State` answer GNOME Shel
 | `Cancel()` | | Forgets what was said, at any point; an `error` goes back to `idle`. |
 | `Heard(s text)` | signal | What was said, once, just before `State` is `idle` again. Sent to GNOME Shell alone, and kept nowhere. |
 | `State` | `s` | `{phase, error, hint, set_up, model}`. `phase` is `idle`, `listening`, `writing` (making the words out) or `error`: no microphone, a muted one (told after seven seconds of digital silence), nothing said, or speech recognition missing, which `set_up` says `island-setup-voice <model>` would put right. PropertiesChanged is sent to GNOME Shell alone. |
+
+## org.niro.island.Commands1
+
+Terminal commands started with `niro-run`. They are not started from here: `niro-run` (`crates/niro-run`) is the command's parent and tells
+island-daemon over a datagram socket, `$XDG_RUNTIME_DIR/niro-run.sock`, without ever waiting for it. Words are separated by a zero
+byte: `run`, its pid, when it started (ms) and its name; `percent`, the pid and 0 to 100; `end`, the pid, start and name again, and the exit
+code. Both members answer GNOME Shell only.
+
+| Member | Signature | |
+|---|---|---|
+| `Seen(s id)` | | The user was told how the command ended. |
+| `Commands` | `s` | `[{id, name, started_ms, ended_ms, percent, code, seen}]`, running ones first, each newest first. Only those that ran for two seconds; those that ended are kept for an hour, six at most. `ended_ms` and `code` are null while it runs, `percent` until the command says it. `code` is as a shell has it: 128 and the signal for one ended by a signal. PropertiesChanged is sent to GNOME Shell alone. |
 
 ## org.niro.island.Clipboard1
 

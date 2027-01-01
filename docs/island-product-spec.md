@@ -318,11 +318,11 @@ Every page shares the header row inside the top bar. On the left the names of th
 click turns to another. On the right a red "● 0:42" pill while the screen records (click to stop), the privacy
 dots, the music bars, "Ask" for the assistant, `[timer ring] Tue 20 Oct 12:26` and the gear. The heading, the gear's
 icon and the pages' contents share the same 16 px edges. The Call page only shows during a call, the
-Devices page only while a Bluetooth device is connected, and the Agents page only while an AI agent is at work in Orca. Scrolling or swiping over the header or the row of pages changes
+Devices page only while a Bluetooth device is connected, the Agents page only while an AI agent is at work in Orca, and the Commands page only with a command started by `niro-run`, or one that ended in the last hour. Scrolling or swiping over the header or the row of pages changes
 the page (see §3).
 
 **Circles** (Settings → Appearance → Circles beside it: none, one or two; two by default): closed, what runs besides
-what the island itself shows, in this order: call, recording, meeting, Orca's agents at work, music, timer, a plan nearly used up,
+what the island itself shows, in this order: call, recording, meeting, Orca's agents at work, a terminal command, music, timer, a plan nearly used up,
 each with its progress as a ring; the agents with how many they are in place of an icon, the ring amber once one waits for you. The pointer on one opens its page.
 
 **The corners of the screen** (`corners.ts`, `cornerRules.ts`; Settings → Corners of the screen, a switch each, all on): where
@@ -750,6 +750,7 @@ banner does. Right-clicking an alert puts it away without opening it.
 | Saving it failed | warning, red | Couldn't save to Downloads / why | – | 4 s |
 | Newer Island (once per version) | update | Island 0.x is out | How | 8 s |
 | AI plan nearly used up | the plan's logo in a ring of its colour (Claude coral, ChatGPT green; red when nearly gone) | Claude / Weekly limit · resets Sat 09:30 | 86% | 8 s |
+| A command run through `niro-run` ended (not one stopped with Ctrl+C) | terminal | make test finished / After 4:12; red, with the exit code, when it failed | – | sticky |
 | Event about to start (Settings: 1–60 min before, 5 by default) | video camera when it has a meeting link, else calendar | Weekly sync in 5 min / 17:30 – 18:00 · Google Meet | Join (blue), with a Meet, Zoom, Teams or Webex link | sticky |
 | Claude Code needs the user (off by default) | Claude's logo | Claude needs your OK / project · Allow Bash? (or "is waiting for you") | Show (its window) | sticky |
 | Claude Code or Codex is done (off by default) | its logo | Codex is done / project · the gist of its last message | Show | 8 s |

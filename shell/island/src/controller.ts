@@ -46,6 +46,7 @@ import {AgentsPage} from './pages/agents.js';
 import {AppsPage} from './pages/apps.js';
 import {CallPage} from './pages/call.js';
 import {CalendarPage} from './pages/calendar.js';
+import {CommandsPage} from './pages/commands.js';
 import {DevicesPage} from './pages/devices.js';
 import {MeetingPage} from './pages/meeting.js';
 import {NiroDevicePage} from './pages/niroDevice.js';
@@ -60,7 +61,7 @@ import {PowerPage} from './pages/power.js';
 import {ControlsPage} from './pages/controls.js';
 import {ReminderWatcher} from './reminders.js';
 import {buttonCommand} from './niroDeviceRules.js';
-import {agentsCount, circlesFor} from './pageRules.js';
+import {agentsCount, circlesFor, commandEnd, commandsProgress} from './pageRules.js';
 import {Circles} from './circles.js';
 import {Corners} from './corners.js';
 import {DesktopWidgets} from './desktopWidgets.js';
@@ -165,7 +166,7 @@ const PILL_HEADER_TOP = 8;
 
 /** The pages a shortcut of their own may open from anywhere (Settings → Shortcuts; `shortcut-<page>`, none set at
  * first: the usual ones are GNOME's). As prefs.js lists them. */
-const SHORTCUT_PAGES = ['music', 'notifications', 'focus', 'reminders', 'shelf', 'calendar', 'meeting', 'agents', 'apps', 'devices',
+const SHORTCUT_PAGES = ['music', 'notifications', 'focus', 'reminders', 'shelf', 'calendar', 'meeting', 'agents', 'commands', 'apps', 'devices',
     'usage', 'controls', 'system', 'power'];
 
 /** A question back is shown this long before the island listens for the reply. */
@@ -252,6 +253,8 @@ export class Controller {
         this._tint = null;
         this._tintStyle = null;
         this._voiceOpen = false;
+        /** Ids of ended commands already said. */
+        this._commandsTold = new Set();
         this._voiceBound = false;
         /** The touchpad swipe over an alert under way: {dy, at, done} (see `_onAlertScroll`). */
         this._swipe = null;
@@ -499,6 +502,7 @@ export class Controller {
             () => new TimerPage(this._daemon, size),
             () => new MeetingPage(this._daemon, this._settings, size),
             () => new AgentsPage(this._daemon, size),
+            () => new CommandsPage(this._daemon, size),
             () => new CallPage(this._daemon, this._call, this._privacy, this._settings, size),
             () => new NotificationsPage(this._daemon, this._notifications, size),
             () => new CalendarPage(this._daemon, this._settings, size),
@@ -732,7 +736,9 @@ export class Controller {
                 this._onAssistant();
             else if (key === 'chat')
                 this._onHistory();
-            if (['nowPlaying', 'pomodoro', 'meeting', 'usage', 'orcaAgents'].includes(key))
+            else if (key === 'commands')
+                this._onCommands();
+            if (['nowPlaying', 'pomodoro', 'meeting', 'usage', 'orcaAgents', 'commands'].includes(key))
                 this._syncCircles();
         });
         daemon.connect('voice-level', (_daemon, level) => {
@@ -2324,13 +2330,14 @@ export class Controller {
 
     /** What runs now, whether the island shows it or not (see `circlesFor`). */
     _liveThings() {
-        const {nowPlaying, pomodoro, meeting, orcaAgents} = this._daemon.state;
+        const {nowPlaying, pomodoro, meeting, orcaAgents, commands} = this._daemon.state;
         const usage = this._expanded.pageNamed('usage');
         return [
             this._call.active && 'call',
             this._privacy.recording && 'recording',
             ['recording', 'writing'].includes(meeting?.phase) && 'meeting',
             orcaAgents?.length && 'agents',
+            commands?.some(run => run.ended_ms === null) && 'commands',
             Playback.showsClosed(nowPlaying) && 'music',
             pomodoro && pomodoro.phase !== 'idle' && 'focus',
             usage && !usage.hidden && this._usageShare() * 100 >= (usage._marks?.warn ?? 80) && 'usage',
@@ -2354,6 +2361,8 @@ export class Controller {
         }
         if (name === 'usage')
             return this._usageShare();
+        if (name === 'commands')
+            return commandsProgress(this._daemon.state.commands ?? []);
         return this._liveThings().includes(name) ? 1 : 0;
     }
 
@@ -2708,6 +2717,22 @@ export class Controller {
         // Nobody to show Orca's agents to (the Agents page asks for them again once the island is back).
         if (!present && this._daemon.running)
             this._daemon.attemptQuietly('orca', 'SetWatching', false, false);
+    }
+
+    /** Says how each command run through niro-run ended, once: island-daemon keeps which were said, as the screen may lock meanwhile. */
+    _onCommands() {
+        const page = this._expanded.pageNamed('commands');
+        for (const run of this._daemon.state.commands ?? []) {
+            if (run.ended_ms === null || run.seen || this._commandsTold.has(run.id))
+                continue;
+            this._commandsTold.add(run.id);
+            const seen = () => this._daemon.call('commands', 'Seen', run.id);
+            // Not wanted, stopped by hand, or in view on its page: nothing to say, now or later.
+            if (page.hidden || commandEnd(run.code).status === 'Stopped' || page.active || this._notifications.dnd)
+                seen();
+            else
+                this._post(Alerts.commandEnded(run, seen));
+        }
     }
 
     /** Shows the first alert in line that still has something to say, once nothing else is on screen. */

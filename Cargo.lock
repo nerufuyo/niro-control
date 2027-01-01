@@ -1433,6 +1433,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "niro-run"
+version = "1.27.0"
+dependencies = [
+ "libc",
+]
+
+[[package]]
 name = "nom"
 version = "7.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
