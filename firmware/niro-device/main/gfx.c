@@ -74,7 +74,7 @@ void gfx_init(int turn) {
         ESP_LOGE(TAG, "no memory for the frame buffer");
         abort();
     }
-    gfx_flush();
+    gfx_flush(0, LCD_H);
     ESP_ERROR_CHECK(esp_lcd_panel_disp_on_off(panel, true));
     gfx_backlight(100);
     ESP_LOGI(TAG, "display ready: %dx%d", LCD_W, LCD_H);
@@ -108,10 +108,10 @@ void gfx_off(void) {
 
 uint16_t *gfx_canvas(void) { return fb; }
 
-void gfx_flush(void) {
-    // The panel takes its colours big endian; swapped two pixels at a time. The next frame is drawn from the backdrop up, so nothing is swapped back.
-    uint32_t *two = (uint32_t *)fb;
-    for (int i = 0; i < LCD_W * LCD_H / 2; i++) two[i] = (two[i] & 0x00FF00FF) << 8 | (two[i] >> 8 & 0x00FF00FF);
-    ESP_ERROR_CHECK(esp_lcd_panel_draw_bitmap(panel, 0, 0, LCD_W, LCD_H, fb));
+void gfx_flush(int from, int to) {
+    // The panel takes its colours big endian; swapped two pixels at a time. Every row is drawn anew before it is sent, so nothing is swapped back.
+    uint32_t *two = (uint32_t *)(fb + from * LCD_W);
+    for (int i = 0; i < LCD_W * (to - from) / 2; i++) two[i] = (two[i] & 0x00FF00FF) << 8 | (two[i] >> 8 & 0x00FF00FF);
+    ESP_ERROR_CHECK(esp_lcd_panel_draw_bitmap(panel, 0, from, LCD_W, to, fb + from * LCD_W));
     xSemaphoreTake(sent, pdMS_TO_TICKS(1000));
 }

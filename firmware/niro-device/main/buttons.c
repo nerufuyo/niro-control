@@ -4,6 +4,7 @@
 #include "driver/gpio.h"
 #include "esp_timer.h"
 #include "freertos/task.h"
+#include "ui.h"
 
 #define POLL_MS 10
 #define DEBOUNCE_MS 30
@@ -24,6 +25,7 @@ static void poll(void *arg) {
                 down[i] = true;
                 long_sent[i] = false;
                 since[i] = now;
+                ui_press();
             } else if (low && down[i] && !long_sent[i] && now - since[i] >= LONG_MS) {
                 long_sent[i] = true;
                 button_event_t event = {i, PRESS_LONG};

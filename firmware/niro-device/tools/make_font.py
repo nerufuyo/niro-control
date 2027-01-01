@@ -8,7 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FONT = os.path.join(HERE, '../../../data/fonts/InterVariable.ttf')
 TEXT = [*range(0x20, 0x7F), *range(0xA0, 0x100), *map(ord, '–—‘’“”•…€−')]
 # name, pixels, weight, characters
-FONTS = [('SMALL', 14, 520, TEXT), ('BODY', 17, 560, TEXT), ('TITLE', 23, 640, TEXT), ('CLOCK', 66, 600, [*map(ord, '0123456789:')])]
+FONTS = [('SMALL', 14, 520, TEXT), ('BODY', 17, 560, TEXT), ('TITLE', 23, 640, TEXT), ('NUMBER', 36, 620, [*map(ord, '0123456789:')]), ('CLOCK', 76, 600, [*map(ord, '0123456789:')])]
 
 out = ['// Made by tools/make_font.py from data/fonts/InterVariable.ttf (SIL Open Font License, data/fonts/Inter-LICENSE.txt). Not edited by hand.',
        '#pragma once', '#include "draw.h"', '']
@@ -22,7 +22,7 @@ for name, size, weight, chars in FONTS:
         ch = chr(code)
         left, top, right, bottom = font.getbbox(ch)
         w, h = max(0, right - left), max(0, bottom - top)
-        even = name == 'CLOCK' and ch.isdigit()  # the clock's digits are of one width, so it does not jump
+        even = name in ('NUMBER', 'CLOCK') and ch.isdigit()  # digits of one width, so what counts does not jump
         advance = digit if even else font.getlength(ch)
         shift = (digit - font.getlength(ch)) / 2 if even else 0
         glyphs.append(f'{{{code},{len(data)},{w},{h},{round(left + shift)},{top},{round(advance * 16)}}}')

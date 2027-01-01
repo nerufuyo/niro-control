@@ -32,7 +32,7 @@
 #include "update.h"
 
 static const char *TAG = "niro";
-#define FIRMWARE "0.7.1"
+#define FIRMWARE "0.8.0"
 
 static QueueHandle_t buttons;
 static bool wake_on;          // the daemon wants the microphone sent, to wait for "Momo Niro" (its `config` says so)
@@ -344,10 +344,10 @@ static void serve(const uint8_t daemon_id[16], const uint8_t key[32]) {
             if (link_send(&link, status) != 0) break;
             last_status = now;
         }
-        // UP held for a moment is a question.
+        // UP held for a moment is a question; a slow tap is not.
         if (gpio_get_level(PIN_BTN_UP) == 0) {
             if (!up_since) up_since = now;
-            else if (now - up_since >= 300) {
+            else if (now - up_since >= 450) {
                 ui_poke();
                 notifying = answering = false;
                 if (streaming) {
@@ -365,7 +365,7 @@ static void serve(const uint8_t daemon_id[16], const uint8_t key[32]) {
         }
         char text[LINK_PAYLOAD_MAX + 1];
         size_t len = 0;
-        int got = link_recv(&link, text, sizeof text, &len, streaming ? 5 : 200);
+        int got = link_recv(&link, text, sizeof text, &len, streaming ? 5 : 20);  // a button waits no longer than this
         if (got < 0) break;
         if (got == 2) {
             // A frame of speech: played as it comes, which also keeps the daemon from sending faster than it is heard.
@@ -415,10 +415,11 @@ static void serve(const uint8_t daemon_id[16], const uint8_t key[32]) {
                 bool show = notification_in(text, &note);
                 if (!strcmp(note.kind, "agent")) ui_told(&note);
                 if (!show) continue;
-                // The mascot reacts first, then the words.
+                // The mascot reacts first, then the words; at once when a button is pressed.
                 ui_poke();
                 greet(text);
-                sleep_ms(1400);
+                button_event_t skip;
+                next_button(&skip, 1400);
                 ui_notification(&note);
                 notifying = true;
                 answering = false;

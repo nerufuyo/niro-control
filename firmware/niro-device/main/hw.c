@@ -75,8 +75,8 @@ void hw_check(void) {
     esp_flash_get_size(NULL, &flash);
     printf("flash    %lu MB, running %s\n", (unsigned long)(flash >> 20), esp_ota_get_running_partition()->label);
     printf("psram    %u MB, %u KB free\n", (unsigned)(esp_psram_get_size() >> 20), (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) >> 10));
-    printf("memory   %u KB free, %u KB at the least\n", (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) >> 10),
-           (unsigned)(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) >> 10));
+    printf("memory   %u KB free, %u KB at the least, %u KB in one piece\n", (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) >> 10),
+           (unsigned)(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) >> 10), (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) >> 10));
     printf("chip     %.1f C\n", hw_chip_c());
     printf("wifi     %d dBm, %s\n", net_rssi(), net_connected() ? "connected" : "not connected");
     int ms, fps;

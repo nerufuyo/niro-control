@@ -1,9 +1,8 @@
-// Draws the device's screens on the PC with the firmware's own code, to look at them and to test them.
+// Draws the device's screens on the PC with the firmware's own code, to look at them and to test them. How they move is in ui_test.c.
 //   screen_preview sheet OUT_DIR    a frame of every screen and mood, as OUT_DIR/<n>_<name>.ppm (screen_sheet.py makes one picture of them)
-//   screen_preview slide OUT_DIR    the frames of a slide from one page to the next
-//   screen_preview glide OUT_DIR    the frames of one line of a song giving way to the next
 //   screen_preview test             every screen and mood over time, with the longest and the oddest texts, in a buffer with guard words around it
 //   screen_preview bench            how long a frame takes here (relative, not the board's speed)
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -31,10 +30,12 @@ static const char *COMPUTER =
     "\"high\":true},{\"name\":\"RAM\",\"note\":\"17 GB free\",\"percent\":46},{\"name\":\"Disk\",\"note\":\"1284 GB free\",\"percent\":64}],\"own\":{\"title\":\"My "
     "shop\",\"text\":\"Packing the orders (+3)\",\"detail\":\"158 sent\\n80 waiting\\n12 need you\",\"high\":false}}";
 
+/** A whole frame, with the mascot standing where it belongs. */
 static void draw(const screen_t *s, int64_t now_ms, float t) {
-    draw_backdrop(px, screen_soft(s));
+    spot_t at = screen_spot(s);
     screen_draw(px, s, now_ms, t);
-    if (s->view == VIEW_PAGES) screen_dots(px, s, s->page, 1.f, false);
+    screen_dots(px, s);
+    face_draw(px, at.x, at.ground, at.scale);
 }
 static void save(const char *dir, const char *name) {
     char path[512];
@@ -49,7 +50,10 @@ static void save(const char *dir, const char *name) {
     }
     fclose(f);
 }
-static void dump(const char *dir, const char *name, const screen_t *s) {
+static void dump(const char *dir, const char *name, screen_t *s) {
+    screen_fill(s);
+    face_ember(screen_colour(s), s->progress >= 0 ? s->progress / 100.f : -1.f);
+    for (int i = 0; i < 90; i++) face_step(33);
     draw(s, 1000, 1.f);
     save(dir, name);
 }
@@ -59,7 +63,7 @@ static void settle(face_mood_t mood) {
     for (int i = 0; i < 70; i++) face_step(33);
 }
 static screen_t fresh(void) {
-    screen_t s = {.progress = -1, .rssi = -39, .chip_c = 46, .battery = 255, .name = "Niro Device 9D34", .firmware = "0.4.0 a5923ae5"};
+    screen_t s = {.progress = -1, .dialled.digit = -1, .rssi = -39, .chip_c = 46, .battery = 255, .name = "Niro Device 9D34", .firmware = "0.8.0 preview"};
     if (!screen_info(&s.info, INFO, 0) || !screen_computer(&s.computer, COMPUTER)) exit(1);
     s.told[0] = (told_t){1, -4 * 60000, false, "agent", "Claude · niro-control", "Update over Wi-Fi", "The new firmware runs on the board, sent without a cable. The slide between the pages is in too."};
     s.told[1] = (told_t){2, -31 * 60000, true, "agent", "ChatGPT · website", "Fix the checkout page", "May I run npm install?"};
@@ -75,7 +79,7 @@ static int sheet(const char *dir) {
     static const char *PAGES[] = {"Home", "Computer", "Your own line", "AI sessions", "Next up", "AI limits", "Music", "Device"};
     for (int p = 0; p < PAGE_COUNT; p++) { s.page = (page_t)p; dump(dir, PAGES[p], &s); }
     s.page = PAGE_MUSIC; screen_lyric(&s.lyric, LYRIC, 0); dump(dir, "Lyrics", &s);
-    s.info = (info_t){.known = true, .local_s = 1798238460};
+    s.info = (info_t){.known = true, .local_ms = 1798238460000};
     s.page = PAGE_TODAY; dump(dir, "Nothing planned", &s);
     s = fresh(); s.view = VIEW_PAGES; s.page = PAGE_SESSIONS; s.told_at = 1; dump(dir, "AI needs you", &s);
     s.page = PAGE_HOME; s.chip_c = 84; s.heat = HEAT_HOT; dump(dir, "Too warm", &s);
@@ -94,28 +98,67 @@ static int sheet(const char *dir) {
         strcpy(s.caption, CAPTION[m]);
         dump(dir, face_name((face_mood_t)m), &s);
     }
+    settle(FACE_IDLE);
+    s = fresh();
+    s.view = VIEW_PAGES;
+    s.info.timer.there = true;
+    s.info.timer.left_s = 1498;
+    strcpy(s.info.timer.label, "Deep work");
+    dump(dir, "Paused focus timer", &s);
+    s.page = PAGE_MUSIC;
+    s.info.music.playing = false;
+    strcpy(s.info.music.title, "Lanterns at the end of the evening");
+    strcpy(s.info.music.artist, "The Small Hours Recording Ensemble");
+    dump(dir, "Paused track", &s);
+    s.page = PAGE_DEVICE;
+    s.rssi = 0; s.chip_c = 0; s.battery = 100; s.charging = true;
+    dump(dir, "Charging offline", &s);
+    s.page = PAGE_COMPUTER;
+    strcpy(s.computer.rows[3].name, "Archive storage");
+    strcpy(s.computer.rows[3].note, "1284.5 GB available");
+    s.computer.rows[3].percent = 100; s.computer.rows[3].high = true;
+    dump(dir, "Long readings", &s);
+    s = (screen_t){.view = VIEW_PAGES, .progress = -1};
+    s.page = PAGE_COMPUTER; dump(dir, "No readings", &s);
+    s.page = PAGE_SESSIONS; dump(dir, "No sessions", &s);
+    s.page = PAGE_AI; dump(dir, "No limits", &s);
+    s.page = PAGE_MUSIC; dump(dir, "No music", &s);
+    s = fresh(); s.view = VIEW_PAGES; s.page = PAGE_OWN;
+    s.computer.own.high = true;
+    strcpy(s.computer.own.text, "Dispatch queue needs attention");
+    dump(dir, "Custom warning", &s);
+    s.view = VIEW_NOTE; s.note = s.told[1]; dump(dir, "Urgent notification", &s);
+    s.view = VIEW_CODE; memcpy(s.digits, "\4\7\1\3\6\2", 6); s.cursor = 5;
+    dump(dir, "Confirm last digit", &s);
+    s.view = VIEW_FACE; settle(FACE_SAD); strcpy(s.caption, "Hold BOOT: forget PC"); dump(dir, "Pairing forgotten", &s);
     return 0;
 }
 
 static int failures, frames;
+/** Draws it as ui.c does, the words and then the mascot over them, and looks for what strays. */
 static void check(const screen_t *s, int64_t now_ms, const char *what) {
-    static uint16_t bare[2][PIXELS];
-    static bool ready;
-    if (!ready) { draw_backdrop(bare[0], false); draw_backdrop(bare[1], true); ready = true; }
+    static uint16_t words[PIXELS];
     memset(arena, 0xA5, sizeof arena);
-    memcpy(px, bare[screen_soft(s)], sizeof bare[0]);
     screen_draw(px, s, now_ms, now_ms / 1000.f);
-    frames++;
-    int drawn = 0, stray = 0;
-    for (int i = 0; i < PIXELS; i++) drawn += px[i] != bare[screen_soft(s)][i];
+    int drawn = 0, edge = 0, stray = 0, lost = 0;
+    // Nothing on the outermost pixels: a text that touches the edge is cut off there.
+    for (int i = 0; i < CANVAS_W; i++) edge += px[i] || px[PIXELS - 1 - i] || px[i * CANVAS_W] || px[i * CANVAS_W + CANVAS_W - 1];
+    screen_dots(px, s);
+    memcpy(words, px, sizeof words);
+    spot_t at = screen_spot(s);
+    face_draw(px, at.x, at.ground, at.scale);
+    // Only the rows that it says it is on are sent to the display.
+    rows_t stands = face_rows(at.ground, at.scale);
+    for (int i = 0; i < PIXELS; i++) {
+        drawn += !!px[i];
+        lost += px[i] != words[i] && (i / CANVAS_W < stands.from || i / CANVAS_W >= stands.to);
+    }
     for (int i = 0; i < 64; i++) stray += arena[i] != 0xA5A5 || arena[64 + PIXELS + i] != 0xA5A5;
-    if (stray || drawn < 2500) { printf("%s: %s (%d)\n", what, stray ? "a write strayed out of the canvas" : "almost nothing drawn", drawn); failures++; }
-    // Nothing but the backdrop on the outermost pixels: a text or a card that touches the edge is cut off there.
-    int edge = 0;
-    for (int i = 0; i < CANVAS_W; i++)
-        edge += px[i] != bare[screen_soft(s)][i] || px[PIXELS - 1 - i] != bare[screen_soft(s)][PIXELS - 1 - i] ||
-                px[i * CANVAS_W] != bare[screen_soft(s)][i * CANVAS_W] || px[i * CANVAS_W + CANVAS_W - 1] != bare[screen_soft(s)][i * CANVAS_W + CANVAS_W - 1];
-    if (edge && s->view != VIEW_FACE) { printf("%s: something is cut off at the edge\n", what); failures++; }
+    frames++;
+    if (drawn < 400) { printf("%s: almost nothing drawn (%d)\n", what, drawn); failures++; }
+    if (edge) { printf("%s: something is cut off at the edge\n", what); failures++; }
+    if (stray) { printf("%s: a write strayed out of the canvas\n", what); failures++; }
+    if (lost) { printf("%s at %lld ms: the mascot is drawn on rows that it is not on (%d pixels)\n", what, (long long)now_ms, lost); failures++; }
 }
 #define EXPECT(ok) do { if (!(ok)) { printf("line %d: %s\n", __LINE__, #ok); failures++; } } while (0)
 
@@ -172,31 +215,106 @@ static int test(void) {
             }
         }
     }
+    // Everything it does of its own, at every size that it has, while it is thrown about.
+    for (int act = ACT_YAWN; act < ACT_COUNT; act++) {
+        settle(FACE_IDLE);
+        int ms = (int)(face_act((face_act_t)act) * 1000.f) + 500;
+        EXPECT(ms > 1000);
+        for (int step = 0; step * 20 < ms; step++) {
+            if (step % 40 == 20) face_fly(step % 80 > 40 ? 1.f : -1.f, 1.f, 1.f), face_land(1.f, 1.f), face_hop(40.f);
+            if (step % 40 == 30) face_fly(0.f, 0.f, 0.f);
+            face_step(20);
+            s.view = step % 3 ? VIEW_PAGES : VIEW_FACE;
+            s.page = step % 3 == 1 ? PAGE_HOME : PAGE_DEVICE;
+            check(&s, step * 20, "act");
+        }
+    }
     face_set(FACE_COUNT);
     EXPECT(face_get() < FACE_COUNT && face_from_name("nope") == -1 && face_from_name("") == -1);
     // Its own warmth: each step up at its own degree, back only once clearly cooler.
     heat_t heat = HEAT_FINE;
     static const struct { float c; heat_t want; } HEAT[] = {{60, 0}, {71.9f, 0}, {72, 1}, {68, 1}, {66, 0}, {83, 2}, {77, 2}, {75, 1}, {95, 3}, {87, 3}, {85, 2}, {40, 0}, {99, 3}};
     for (size_t i = 0; i < sizeof HEAT / sizeof *HEAT; i++) EXPECT((heat = heat_next(heat, HEAT[i].c)) == HEAT[i].want);
-    // A slide begins on the one page and ends on the other, shows both side by side between, and never goes back on its way.
+    // A slide begins on the one page and ends on the other. Between, each of its rows has the two side by side, and no other row is touched.
     static uint16_t a[PIXELS], b[PIXELS];
     for (int i = 0; i < PIXELS; i++) { a[i] = (uint16_t)(1000 + i % CANVAS_W); b[i] = (uint16_t)(2000 + i % CANVAS_W); }
-    memset(arena, 0xA5, sizeof arena);
-    for (int back = 0; back < 2; back++) {
-        screen_slide(px, a, b, 0.f, back); EXPECT(!memcmp(px, a, sizeof a));
-        screen_slide(px, a, b, 1.f, back); EXPECT(!memcmp(px, b, sizeof b));
-        screen_slide(px, a, b, .25f, back);
-        EXPECT(px[0] == (back ? 2180 : 1060) && px[CANVAS_W - 1] == (back ? 1179 : 2059) && px[back ? 60 : 179] == (back ? 1000 : 1239));
+    const rows_t some = {34, 204};
+    const size_t from = some.from * CANVAS_W, size = (some.to - some.from) * CANVAS_W * sizeof *px;
+    for (int n = 0; n < 2 * SCREEN_WAVES; n++) {
+        for (int ms = 0; ms <= 700; ms += 7) {
+            memset(arena, 0xA5, sizeof arena);
+            screen_slide(px, a, b, some, ms, n / 2, n & 1);
+            int torn = 0;
+            for (int i = 0; i < PIXELS; i++) {
+                int p = px[i], q = i % CANVAS_W ? px[i - 1] : -1;
+                if (i / CANVAS_W < some.from || i / CANVAS_W >= some.to) torn += p != 0xA5A5;
+                else torn += !(q < 0 || p == q + 1 || (q == 1239 && p == 2000) || (q == 2239 && (p == 1000 || !p)) || (!q && (!p || p == 2000)));
+            }
+            EXPECT(!torn);
+            if (!ms) EXPECT(!memcmp(px + from, a + from, size));
+            if (ms == 700) EXPECT(!memcmp(px + from, b + from, size));
+        }
+        // When the turn is over the page is as good as there: what is left to go is not to be seen.
+        screen_slide(px, a, b, some, SCREEN_SLIDE_MS, n / 2, n & 1);
+        for (int y = some.from; y < some.to; y++) EXPECT(abs(px[y * CANVAS_W + 120] - 2120) <= 2);
+    }
+    EXPECT(screen_settle(-5.f) == 0.f && screen_settle(0.f) == 0.f && screen_settle(5000.f) == 1.f);
+    // A circle has the one picture in it and the other around it, wherever it is.
+    for (int n = 0; n < 60; n++) {
+        float x = n * 37 % 240, y = n * 71 % 240, radius = n % 20 * 20.f;
+        screen_iris(px, a, b, x, y, radius, (rgb_t){255, 138, 76});
+        int wrong = 0;
+        for (int i = 0; i < PIXELS; i++) {
+            float away = hypotf(i % CANVAS_W + .5f - x, i / CANVAS_W + .5f - y);
+            wrong += (away < radius - 1.f && px[i] != a[i]) || (away > (radius ? radius + 4.f : 0.f) && px[i] != b[i]);
+        }
+        EXPECT(!wrong);
     }
     for (int i = 0; i < 64; i++) EXPECT(arena[i] == 0xA5A5 && arena[64 + PIXELS + i] == 0xA5A5);
-    EXPECT(screen_slide_part(0) == 0.f && screen_slide_part(5000) == 1.f);
-    for (int ms = 0; ms < 400; ms++) EXPECT(screen_slide_part(ms) <= screen_slide_part(ms + 1));
+    // What gives way to what: pages slide, what comes over them opens out of the mascot and closes into it, and what stays the same stays.
+    screen_t was = fresh(), is;
+    was.view = VIEW_PAGES;
+#define TURN(change, want_kind, want_back) do { is = was; change; turn_t t = screen_turn(&was, &is); EXPECT(t.kind == want_kind && t.back == want_back); } while (0)
+    TURN(, TURN_NONE, false);
+    TURN(is.page = screen_next(&was), TURN_SLIDE, false);
+    TURN(is.view = VIEW_NOTE, TURN_OPEN, false);
+    TURN(is.view = VIEW_FACE, TURN_CLOSE, false);
+    TURN(is.info.timer.there = true, TURN_SLIDE, false);
+    TURN(strcpy(is.info.next[1].title, "Another"), TURN_NONE, false);  // it is not on this page
+    was.info.timer.there = was.info.timer.running = true; was.info.timer.left_s = 9;
+    TURN(is.info.timer.left_s = 8, TURN_NONE, false);
+    was.page = PAGE_MUSIC;
+    TURN(is.page = PAGE_HOME, TURN_SLIDE, true);
+    TURN(strcpy(is.info.music.title, "Low Tide"), TURN_SLIDE, false);
+    TURN(is.info.music.playing = false, TURN_NONE, false);
+    was.page = PAGE_DEVICE;
+    TURN(is.page = PAGE_HOME, TURN_SLIDE, false);
+    was.view = VIEW_ANSWER; was.answer_page = 1;
+    TURN(is.answer_page = 0, TURN_SLIDE, true);
+    TURN(is.view = VIEW_PAGES, TURN_CLOSE, false);
+#undef TURN
+    // What is in the bars comes to rest where it should, and never leaves them.
+    was.view = VIEW_PAGES; was.page = PAGE_AI;
+    screen_fill(&was);
+    EXPECT(!screen_flow(&was, 20) && was.flow[1].at == .86f);
+    was.info.ai[1].percent = 100; was.info.ai[2].percent = 0;
+    screen_swash(&was);
+    int flows = 0;
+    while (screen_flow(&was, 20) && ++flows < 500) for (int n = 0; n < 4; n++) EXPECT(was.flow[n].at >= 0.f && was.flow[n].at <= 1.f);
+    EXPECT(flows > 10 && flows < 150 && was.flow[1].at == 1.f && was.flow[2].at == 0.f);
     // What the computer sends: read whole, cut to size, and refused when it is not that.
     info_t i = {0};
     EXPECT(!screen_info(&i, "", 0) && !screen_info(&i, "{", 0) && !screen_info(&i, "{\"now\":\"x\"}", 0) && !i.known);
     EXPECT(screen_info(&i, INFO, 7) && i.at_ms == 7 && i.next_count == 3 && i.ai[1].percent == 86 && i.music.playing && !i.timer.there);
     EXPECT(screen_info(&i, "{\"now\":1,\"next\":[1,2,3,4,5],\"ai\":[{\"percent\":900}],\"music\":3,\"timer\":{\"label\":7}}", 0) && i.next_count == 3 && i.ai[0].percent == 100 && !i.music.there && i.timer.there);
     EXPECT(screen_info(&i, "{\"now\":1,\"next\":[{\"when\":\"aaaaaaaaaaaaaaaaaaaaaa\xC3\xA9\"}]}", 0) && strlen(i.next[0].when) == 22);
+    EXPECT(screen_info(&i, "{\"now\":1,\"next\":[{\"when\":\"aaaaaaaaaaaaaaaaaaaaa\xC3\xA9\"}]}", 0) && strlen(i.next[0].when) == 23);
+    EXPECT(text_width(&FONT_BODY, "😀") == text_width(&FONT_BODY, "?"));
+    // The clock runs on by itself: a message is late by up to a second, and does not turn it back by that. Another time is taken as it is.
+    EXPECT(screen_info(&i, "{\"now\":100}", 5000) && screen_clock_ms(&i, 5000) == 100000);
+    EXPECT(screen_info(&i, "{\"now\":101}", 6900) && screen_clock_ms(&i, 6900) == 101899);
+    EXPECT(screen_info(&i, "{\"now\":105}", 7000) && screen_clock_ms(&i, 7000) == 105000);
+    EXPECT(screen_info(&i, "{\"now\":50}", 8000) && screen_clock_ms(&i, 8000) == 50000);
     computer_t c = {0};
     EXPECT(!screen_computer(&c, "") && !screen_computer(&c, "{\"rows\":3}") && !c.count);
     EXPECT(screen_computer(&c, COMPUTER) && c.count == 4 && c.rows[1].high && !c.rows[2].high && !strcmp(c.own.detail, "158 sent\n80 waiting\n12 need you"));
@@ -229,57 +347,35 @@ static int test(void) {
 }
 
 static double seconds(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec / 1e9; }
+static void bench_screen(screen_t *s, const char *name) {
+    screen_fill(s);
+    double start = seconds();
+    for (int n = 0; n < 500; n++) {
+        face_step(33);
+        draw(s, n * 33, n * .033f);
+    }
+    printf("%s %.3f ms\n", name, (seconds() - start) * 2.);
+}
 static int bench(void) {
     screen_t s = fresh();
     settle(FACE_IDLE);
-    for (int v = 0; v < 3; v++) {
-        s.view = v == 1 ? VIEW_PAGES : v ? VIEW_ANSWER : VIEW_FACE;
-        double from = seconds();
-        for (int n = 0; n < 500; n++) { face_step(33); screen_draw(px, &s, n * 33, n * .033f); }
-        printf("%s %.3f ms\n", v == 1 ? "home" : v ? "answer" : "face", (seconds() - from) * 2.);
-    }
-    return 0;
-}
-
-/** The frames of a slide from Home to the next page, 30 a second: to look at as a film. */
-static int slide(const char *dir) {
-    static uint16_t from[PIXELS], to[PIXELS];
-    screen_t s = fresh();
-    settle(FACE_IDLE);
+    s.view = VIEW_FACE; bench_screen(&s, "face");
     s.view = VIEW_PAGES;
-    draw_backdrop(from, false); screen_draw(from, &s, 1000, 1.f);
-    s.page = PAGE_COMPUTER;
-    draw_backdrop(to, true); screen_draw(to, &s, 1000, 1.f);
-    for (int ms = 0; ms <= 400; ms += 33) {
-        char name[16];
-        float part = screen_slide_part(ms);
-        screen_slide(px, from, to, part, false);
-        screen_dots(px, &s, PAGE_HOME, part, false);
-        snprintf(name, sizeof name, "%d ms", ms);
-        save(dir, name);
+    static const char *names[] = {"home", "computer", "own", "sessions", "next", "limits", "music", "device"};
+    for (int p = 0; p < PAGE_COUNT; p++) {
+        s.page = (page_t)p;
+        bench_screen(&s, names[p]);
     }
-    return 0;
-}
-
-/** The frames of one line of a song giving way to the next, 30 a second: to look at as a film. */
-static int glide(const char *dir) {
-    screen_t s = fresh();
-    s.view = VIEW_PAGES; s.page = PAGE_MUSIC;
-    screen_lyric(&s.lyric, LYRIC, 0);
-    screen_lyric(&s.lyric, "{\"lines\":[\"We count the hours as they pass\",\"And every light turns into gold\",\"Stay until the night is old\",\"Stay with me\",\"Oh, "
-                           "stay\"],\"at\":2}", 0);
-    for (int ms = 0; ms <= 400; ms += 33) {
-        char name[16];
-        draw(&s, ms, 0.f);
-        snprintf(name, sizeof name, "%d ms", ms);
-        save(dir, name);
-    }
+    s.page = PAGE_MUSIC; screen_lyric(&s.lyric, LYRIC, 0); bench_screen(&s, "lyrics");
+    s.view = VIEW_NOTE; s.note = s.told[0]; bench_screen(&s, "notice");
+    s.view = VIEW_ANSWER;
+    while (strlen(s.answer) + strlen(s.note.body) + 2 < sizeof s.answer) strcat(strcat(s.answer, s.note.body), " ");
+    s.answer_page = screen_answer_pages(s.answer) / 2; bench_screen(&s, "long answer");
+    s.view = VIEW_CODE; bench_screen(&s, "pairing");
     return 0;
 }
 
 int main(int argc, char **argv) {
-    if (argc == 3 && !strcmp(argv[1], "glide")) return glide(argv[2]);
-    if (argc == 3 && !strcmp(argv[1], "slide")) return slide(argv[2]);
     if (argc == 3 && !strcmp(argv[1], "sheet")) return sheet(argv[2]);
     if (argc == 2 && !strcmp(argv[1], "test")) return test();
     if (argc == 2 && !strcmp(argv[1], "bench")) return bench();

@@ -14,6 +14,8 @@ void ui_mood(face_mood_t mood, const char *caption);
 void ui_update(int percent);
 /** Something happened: a sleepy mascot wakes, and the screen is bright again. */
 void ui_poke(void);
+/** A button goes down: the mascot feels it at once, before it is known what the press means. */
+void ui_press(void);
 /** Entering the code: six digits and which one the cursor is on. */
 void ui_code_entry(const uint8_t digits[6], int cursor);
 void ui_notification(const told_t *note);
@@ -44,5 +46,5 @@ void ui_turn(int turn);
 heat_t ui_heat(void);
 /** How loud the microphone hears the room, 0..1. */
 void ui_level(float level);
-/** How long the last frames took to draw, in milliseconds, and how many there were in the last second. */
+/** The longest that a frame of the last second took to draw, in milliseconds, and how many there were: none while nothing moves. */
 void ui_speed(int *draw_ms, int *fps);

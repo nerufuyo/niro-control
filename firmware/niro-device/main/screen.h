@@ -1,9 +1,11 @@
-// What the device shows: one screen at a time, each about one thing. Pure drawing from a plain description (screen_t), so it runs
-// on the PC too (test/host/screen_preview.c). ui.c keeps the description on the board and decides when a frame is due.
+// What the device shows: one screen at a time, each about one thing, on black with nothing behind it. Pure drawing from a plain
+// description (screen_t), so it runs on the PC too (test/host/screen_preview.c). ui.c keeps the description on the board, moves the
+// mascot about (screen_spot says where it belongs) and decides when a frame is due.
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "draw.h"
 #include "face.h"
 #include "heat.h"
 
@@ -15,7 +17,7 @@ typedef enum { PAGE_HOME, PAGE_COMPUTER, PAGE_OWN, PAGE_SESSIONS, PAGE_TODAY, PA
 typedef struct {
     bool known;
     int64_t at_ms;
-    int64_t local_s;  // the computer's local time, in seconds since 1970 as if it were UTC
+    int64_t local_ms;  // the computer's local time, in milliseconds since 1970 as if it were UTC
     struct { char title[52], when[24]; } next[3];
     int next_count;
     struct { char name[40]; int percent; int resets_s; } ai[3];
@@ -53,7 +55,7 @@ typedef struct {
     view_t view;
     page_t page;
     char caption[40];           // under the face
-    int progress;               // 0..100 above the face; -1 for none
+    int progress;               // 0..100, how full the face is with its ember; -1 for none
     float level;                // how loud the microphone hears the room, 0..1
     info_t info;
     computer_t computer;
@@ -65,13 +67,18 @@ typedef struct {
     int answer_page;
     uint8_t digits[6];
     int cursor;
+    struct { int64_t at_ms; int digit, was, cursor; bool up; } dialled;  // the last press there: `digit` was `was` before it, and where the cursor was
     char name[24], firmware[24];
     int rssi, chip_c;           // dBm (0: no Wi-Fi), degrees
     heat_t heat;
     bool wake;                  // it waits for "Momo Niro"
     uint8_t battery;            // 0..100, or 255 with none fitted
     bool charging;
+    struct { float at, v; } flow[4];  // how full the page's bars are drawn (0..1), and how fast that changes
 } screen_t;
+
+/** Where the mascot stands: its middle, the ground under it, and its size (face_draw). */
+typedef struct { float x, ground, scale; } spot_t;
 
 /** Reads an `info` message into `out`; false when it is not one, and `out` is then as it was. */
 bool screen_info(info_t *out, const char *json, int64_t now_ms);
@@ -79,20 +86,40 @@ bool screen_computer(computer_t *out, const char *json);
 bool screen_lyric(lyric_t *out, const char *json, int64_t now_ms);
 /** The page after this one: the user's own has its place only while it says something. */
 page_t screen_next(const screen_t *s);
-/** Whether the backdrop behind this screen is the soft one (see draw_backdrop). */
-bool screen_soft(const screen_t *s);
-/** Whether something moves on it, so that it wants every frame. */
-bool screen_moves(const screen_t *s);
-/** Whether the song's lines are on their way to their new places. */
-bool screen_glides(const screen_t *s, int64_t now_ms);
-/** Draws over the backdrop. `t` is a time in seconds that only grows. */
+/** The computer's local time now, in milliseconds. */
+int64_t screen_clock_ms(const info_t *i, int64_t now_ms);
+
+/** Draws the words and numbers on black. The mascot and the dots are not among them: they go their own way over it. */
 void screen_draw(uint16_t *px, const screen_t *s, int64_t now_ms, float t);
+/** The dots under the pages, the page's own in its colour. */
+void screen_dots(uint16_t *px, const screen_t *s);
+/** Where the mascot belongs on this screen, and the colour of its ember there. */
+spot_t screen_spot(const screen_t *s);
+rgb_t screen_colour(const screen_t *s);
+#define CLOCK_LAST_X 196.f  // under the clock's last digit, and so that it stays in the picture when it lands
+/** The bands of rows in which something moves by itself now, and how many there are. `flowing` is what screen_flow said. */
+int screen_live(const screen_t *s, int64_t now_ms, bool flowing, rows_t out[3]);
+/** A number that changes whenever time alone makes the screen say something else. */
+int64_t screen_tick(const screen_t *s, int64_t now_ms);
 int screen_answer_pages(const char *text);
-/** The dots under the pages, marking `s`'s page, or a place between `from` and it while one slides to the next (`part` below 1). They stay
- * where they are, so they are not part of screen_draw. */
-void screen_dots(uint16_t *px, const screen_t *s, page_t from, float part, bool back);
-/** One frame of a slide between two whole pictures, side by side like two virtual desktops: `part` 0 is all `from`, 1 all `to`, which comes in
- * from the right, or from the left when going `back`. */
-void screen_slide(uint16_t *px, const uint16_t *from, const uint16_t *to, float part, bool back);
-/** How far a slide of `ms` milliseconds has come, 0..1: quick at first, then gently to a stop. */
-float screen_slide_part(int ms);
+
+/** The bars hold a liquid: it flows to a new height, and swashes when the page comes to a stop. `screen_fill` has them as they should be at once. */
+void screen_fill(screen_t *s);
+void screen_swash(screen_t *s);
+/** Moves them on; false when all are still. */
+bool screen_flow(screen_t *s, int dt_ms);
+
+// From one picture to the next. Both are whole and drawn once; a frame only copies from them, row by row.
+typedef enum { TURN_NONE, TURN_SLIDE, TURN_OPEN, TURN_CLOSE } turn_kind_t;  // opens out of the mascot, closes into it
+typedef struct { turn_kind_t kind; rows_t rows; bool back; } turn_t;        // only what differs takes part: `rows`
+/** How what was shown gives way to what is to be shown. */
+turn_t screen_turn(const screen_t *was, const screen_t *is);
+/** The next picture comes in from the right (from the left when going `back`) and pushes the one before out. Every row goes at its own time, in
+ * one of SCREEN_WAVES ways, so it moves like cloth in water. After SCREEN_SLIDE_MS it is there. */
+#define SCREEN_WAVES 5
+#define SCREEN_SLIDE_MS 480
+void screen_slide(uint16_t *px, const uint16_t *from, const uint16_t *to, rows_t rows, int ms, int wave, bool back);
+/** `in` inside a circle around (x, y), `out` around it, with a rim between them. */
+void screen_iris(uint16_t *px, const uint16_t *in, const uint16_t *out, float x, float y, float radius, rgb_t rim);
+/** Where something is that set out from 0 to 1 `ms` milliseconds ago: quick, a little too far, and back. */
+float screen_settle(float ms);
