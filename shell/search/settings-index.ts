@@ -1662,6 +1662,16 @@ export const INDEX = [
   "type": "b"
  },
  {
+  "id": "island.dictation-shortcut",
+  "menu": "Island",
+  "group": "Shortcuts",
+  "title": "Dictation shortcut",
+  "help": "Listens, and pressed again writes what was said in the app in front.",
+  "key": "dictation-shortcut",
+  "kind": "shortcut",
+  "managed": false
+ },
+ {
   "id": "island.super-v",
   "menu": "Island",
   "group": "Shortcuts",

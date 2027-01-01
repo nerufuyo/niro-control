@@ -513,6 +513,11 @@
       <summary>Voice assistant shortcut</summary>
       <description>Opens the voice assistant and listens. Pressed while listening, it finishes; after an answer, it listens again.</description>
     </key>
+    <key name="dictation-shortcut" type="as">
+      <default><![CDATA[['<Super><Shift>i']]]></default>
+      <summary>Dictation shortcut</summary>
+      <description>Listens, and pressed again writes what was said in the app in front. Speech is recognised on this computer and the recording is not kept. In a terminal it writes one line and never presses Enter. Empty for none.</description>
+    </key>
     <key name="voice-provider" type="s">
       <default>'auto'</default>
       <summary>AI the voice assistant asks</summary>

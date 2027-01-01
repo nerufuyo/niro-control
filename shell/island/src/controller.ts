@@ -24,6 +24,7 @@ import {ClipboardHistory} from './clipboard.js';
 import {CompactView} from './compact.js';
 import {HAS_ACCENT, grabsKeyboard, inhibitScanout, isWayland, onUiScale, px, uiScale} from './compat.js';
 import {Daemon} from './daemon.js';
+import {Dictation} from './dictation.js';
 import {BELOW_PAGE, ExpandedView, PAGE_HEIGHT} from './expanded.js';
 import {Island} from './island.js';
 import {MirrorIsland} from './mirror.js';
@@ -470,6 +471,11 @@ export class Controller {
             }));
         });
         this._syncVoiceEnabled();
+        this._dictation = new Dictation(this._daemon, this._settings, this._writer, {
+            post: alert => this._post(alert),
+            withdraw: key => this._withdrawAlert(key),
+            makeRoom: () => this._makeRoomToDictate(),
+        });
         this._bindPageShortcuts();
         this._syncUsage();
         this._syncEventAlerts();
@@ -1159,7 +1165,7 @@ export class Controller {
      * notification, a call, a timer or reminder, a meeting, an AI's question), not what only informs (music, volume, devices). */
     _fullscreenImportant(alert) {
         const key = String(alert?.key ?? '');
-        return alert?.kind === 'notification' || /^(notification|pomodoro|reminder|meeting|agent-ask|task-ask|phone-ask|assistant|recording|power)/.test(key);
+        return alert?.kind === 'notification' || /^(notification|pomodoro|reminder|meeting|agent-ask|task-ask|phone-ask|assistant|dictation|recording|power)/.test(key);
     }
 
     /** Whether `alert` waits until the full-screen app is gone (see `fullscreen-alerts`). */
@@ -2676,7 +2682,7 @@ export class Controller {
         this._render();
     }
 
-    /** The agents' asks on screen or waiting, unanswered, go back to their terminals. */
+    /** The agents' asks on screen or waiting, unanswered, go back to their terminals (and dictation, unseen, stops). */
     _passAgentAsks() {
         const asks = [this._alert, ...this._queue].filter(alert => alert?.onDismissed && !alert.answered);
         this._queue = this._queue.filter(alert => !asks.includes(alert));
@@ -2924,10 +2930,7 @@ export class Controller {
     // The shortcut (or the face) opens the assistant listening; while listening it finishes,
     // and once answered it listens again for a follow-up.
     _onVoiceKey() {
-        // Over a full-screen app the island comes in for the shortcut; else it would listen unseen.
-        if (!this._island.visible && this._settings.get_boolean('fullscreen-reveal') && this._fullscreenHere())
-            this._revealOverFullscreen();
-        if (!this._island.visible)
+        if (!this._comeIntoView())
             return;
         if (!this._voiceOpen) {
             // A request still at work shows its progress; a new one waits until it is done.
@@ -2945,6 +2948,24 @@ export class Controller {
             this._autoListens = 0;
             this._listen();
         }
+    }
+
+    /** Over a full-screen app the island comes in for a shortcut that listens. False if it stays hidden: it would
+     * listen unseen. */
+    _comeIntoView() {
+        if (!this._island.visible && this._settings.get_boolean('fullscreen-reveal') && this._fullscreenHere())
+            this._revealOverFullscreen();
+        return this._island.visible;
+    }
+
+    /** Closes the open island for dictation: the keyboard goes back to the app in front, and the assistant stops
+     * listening. */
+    _makeRoomToDictate() {
+        if (!this._comeIntoView())
+            return false;
+        if (this._voiceOpen || this._expandWanted)
+            this.collapse();
+        return true;
     }
 
     // Opened by Super+I it listens; with `typing` (opened with the mouse) the field is ready instead, and an
@@ -3115,6 +3136,7 @@ export class Controller {
 
     /** Shows "Listening…" and sends island-daemon a Listen with the request's context; `greet` for a conversation's first. */
     async _listen({greet = false} = {}) {
+        this._dictation.cancel();
         this._voiceByHover = false;
         this._askedTyped = false;
         // Read before the keyboard is taken, while the selection is surely the app's.
@@ -3626,6 +3648,7 @@ export class Controller {
             this._daemon.call('share', 'Stop');
         // What waits goes with Island, never shown (a notification marked read, its sound played) as it goes.
         this._queue = [];
+        this._dictation.destroy();
         Alerts.stopWatching();
         global.display.get_selection().disconnect(this._primaryChanged);
         Main.layoutManager.uiGroup.disconnect(this._panelAdded);
@@ -3735,6 +3758,7 @@ export class Controller {
             global.display.disconnect(id);
         if (this._voiceBound)
             Main.wm.removeKeybinding('voice-shortcut');
+        this._dictation?.destroy();
         this._unbindPageShortcuts();
         this._setKeyboard(false);
         const monitor = global.backend.get_core_idle_monitor();

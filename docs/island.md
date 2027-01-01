@@ -179,6 +179,7 @@ bar that leaves your windows uncovered.
 | Your own shortcut for a page | Open the island on that page from anywhere (Settings → Island → Shortcuts) |
 | Drag a file towards the notch | Open the files tray to drop it |
 | Super+I | Ask the voice assistant; press again to finish speaking, or after an answer to ask more. Start typing (or click the keyboard) to type the request instead |
+| Super+Shift+I | Dictate: speak, press again, and what you said is written in the app in front (see [Dictation](#dictation)) |
 | Enter or Esc on the assistant's card | Run or Deny the command it shows |
 
 The island reopens on the page you picked last (for five minutes), or on
@@ -381,6 +382,25 @@ copy of it. **Settings → Assistant → Clear the conversation now** deletes it
 at once. Your voice is never kept: the recording lives in memory only until
 it is text. The conversation is kept in `~/.local/share/island/chat.json`,
 readable by you alone, and the AI's copy apart from your own chats with it.
+
+## Dictation
+
+Click where you want to write, press **Super+Shift+I**, speak, and press it again: what you said is written there, in
+any app. The island says "Dictating" for as long as it listens, with **Cancel** to forget it. It uses the speech
+recognition, model and languages of the voice assistant (**Set up** downloads them, once), but works with the assistant
+off and asks no AI.
+
+- **In a terminal** it writes one line and never presses Enter: you read it, then run it yourself. Everywhere else it is
+  one line too, so nothing is sent before you say so.
+- **It stays on this computer.** The recording is never kept, and what was typed is in no history (words that were
+  copied instead are in the clipboard history, as any copy).
+- If another window came in front before the words were ready, or it stopped by itself (after five minutes), nothing is
+  typed: the words are on the clipboard instead, and the island says so.
+- Change or clear the shortcut in Settings → Assistant, or Niro Control → Island → Shortcuts.
+
+**What Wayland does not allow:** GNOME does not tell which field has the cursor, or whether there is one, so click in it
+first; with no field there, the words reach the app as keys all the same, and it may take them for
+shortcuts (Vim in its normal mode does). Words come once you have finished, not as you speak.
 
 ## AI usage
 

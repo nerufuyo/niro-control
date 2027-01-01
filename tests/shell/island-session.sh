@@ -33,7 +33,7 @@ if [ "${1:-}" = "--inner" ]; then
     # A headless shell starts in the Overview, where the closed island steps aside: leave it before anything is measured.
     ev "Main.overview.hide(); 1" > /dev/null; sleep 3
     # island-daemon was started by the bus for this session only; found by the bus name, never by pattern.
-    DAEMON_PID=$(gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.GetConnectionUnixProcessID org.niro.island.Daemon 2>/dev/null | grep -oE '[0-9]+')
+    DAEMON_PID=$(gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.GetConnectionUnixProcessID org.niro.island.Daemon 2>/dev/null | grep -oE '[0-9]+' | tail -1)   # (uint32 N,)
     [ -n "$DAEMON_PID" ] && echo "$DAEMON_PID" >> "$WORK/pids"
     source "$STEPS"
     stop_player
