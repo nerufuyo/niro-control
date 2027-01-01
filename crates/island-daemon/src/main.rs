@@ -12,6 +12,7 @@ mod caller;
 mod clipboard;
 mod commands;
 mod clock;
+mod convert;
 mod device;
 mod eds;
 mod flow;
@@ -184,6 +185,9 @@ async fn run() -> anyhow::Result<()> {
     server.at(OBJECT_PATH, PomodoroService::load()).await?;
     server.at(OBJECT_PATH, TodoService::load()).await?;
     server.at(OBJECT_PATH, ShelfService::load()).await?;
+    let shelf = server.interface::<_, ShelfService>(OBJECT_PATH).await?;
+    phone_files::start(shelf.clone());
+    server.at(OBJECT_PATH, convert::ConvertService { shelf }).await?;
     server.at(OBJECT_PATH, ShareService::default()).await?;
     server.at(OBJECT_PATH, ClipboardService::load()).await?;
     server.at(OBJECT_PATH, CalendarService::load()).await?;
@@ -268,7 +272,6 @@ async fn run() -> anyhow::Result<()> {
     // Started only now: a restored phase that ran out while island-daemon was down finishes at once,
     // and clients only see its PhaseFinished signal if it comes from the claimed name.
     tokio::spawn(pomodoro::run(pomodoro));
-    phone_files::start(server.interface::<_, ShelfService>(OBJECT_PATH).await?);
     let phone = server.interface::<_, phone::PhoneService>(OBJECT_PATH).await?;
     tokio::spawn(phone::run(phone, session.clone()));
     tokio::spawn(servers::run());

@@ -12,6 +12,7 @@ import St from 'gi://St';
 
 import {VERTICAL, onUiScale} from '../compat.js';
 import {isShelfCopy} from '../downloads.js';
+import {choices, making} from '../convertRules.js';
 import {DropLight} from '../dropLight.js';
 import {dur} from '../motion.js';
 import {fileProgress, fileTargets} from '../niroDeviceRules.js';
@@ -54,6 +55,8 @@ export const ShelfPage = GObject.registerClass({
         'helper-area-changed': {},
         // ↓ on a file the Shelf keeps itself: save it into Downloads.
         'save-requested': {param_types: [GObject.TYPE_STRING]},
+        // A file was made of another while the Shelf was closed: its name, or the original's and why not.
+        'made': {param_types: [GObject.TYPE_STRING, GObject.TYPE_STRING]},
     },
 }, class ShelfPage extends Page {
     /** `history` copies and pastes clipboard items; `settings` holds whether history is kept at all. */
@@ -83,6 +86,11 @@ export const ShelfPage = GObject.registerClass({
         this._shelved = null;
         /** A file just landed: the hint says so. */
         this._added = false;
+        /** The file right-clicked, what can be made of it, and whether its buttons are up; what is being made, in words. */
+        this._askUri = null;
+        this._choices = null;
+        this._asking = false;
+        this._making = null;
         this._light = new DropLight(this);
         this._light.connect('changed', () => {
             this.emit('tint-changed');
@@ -100,7 +108,7 @@ export const ShelfPage = GObject.registerClass({
         this._thumbnails = new Thumbnails();
         this._files = new FilesView(daemon, this._thumbnails);
         this._files.connect('save', (_view, uri) => this.emit('save-requested', uri));
-        this._files.connect('menu', (_view, uri) => this.askSend(uri));
+        this._files.connect('menu', (_view, uri) => this.ask(uri));
         // The helper window must match the tab exactly, so it follows every
         // change of size or place (sync only reads them; nothing relayouts).
         this._files.connect('notify::allocation', () => {
@@ -138,8 +146,8 @@ export const ShelfPage = GObject.registerClass({
         this.watch(['share'], () => this._syncShare());
         this.watch(['phones'], () => {
             // Asking where to: the phones that are here now.
-            if (this._sendUri && JSON.stringify(fileTargets(this.daemon.state.phones?.phones).targets) !== this._sendTo)
-                this.askSend(this._sendUri);
+            if (this._asking && JSON.stringify(fileTargets(this.daemon.state.phones?.phones).targets) !== this._askedTo)
+                this._showAsk({sizes: this._sizing});
             this._updateFilesHint();
         });
         this._settingsChanged = settings.connect('changed::clipboard-history', () => this._refresh('clips'));
@@ -169,6 +177,7 @@ export const ShelfPage = GObject.registerClass({
             this._tabButtons.set(name, button);
             tabs.add_child(button);
         }
+        this._tabs = tabs;
         bar.add_child(tabs);
 
         // Clipboard: type filters, search (a button that opens into a field)
@@ -241,9 +250,9 @@ export const ShelfPage = GObject.registerClass({
         });
         this._phoneStart.connect('clicked', () => this._startSharing());
         bar.add_child(this._phoneStart);
-        // In their place after a right click on a file: which of your phones it goes to (see `askSend`).
-        this._sendBar = new St.BoxLayout({style_class: 'island-shelf-controls', x_expand: true, x_align: Clutter.ActorAlign.END});
-        bar.add_child(this._sendBar);
+        // In place of all of them after a right click on a file: what can be done with it (see `ask`).
+        this._askBar = new St.BoxLayout({style_class: 'island-shelf-controls', x_expand: true});
+        bar.add_child(this._askBar);
 
         // Phone: Stop, at the end.
         this._phoneControls = new St.BoxLayout({style_class: 'island-shelf-controls', x_expand: true, x_align: Clutter.ActorAlign.END});
@@ -312,7 +321,7 @@ export const ShelfPage = GObject.registerClass({
         }
         this._syncControls();
         if (name !== 'files') {
-            this._endSend();
+            this._endAsk();
             this._light.off();
             this._setAdded(false);
         }
@@ -332,52 +341,108 @@ export const ShelfPage = GObject.registerClass({
     _syncControls() {
         const name = this._tab;
         this._clipboardControls.visible = name === 'clipboard';
-        const asking = Boolean(this._sendUri);
+        const asking = this._asking;
+        this._tabs.visible = !asking;
         this._filesHint.visible = name === 'files' && !asking;
         this._phoneStart.visible = name === 'files' && !this._phoneSharing && !asking;
-        this._sendBar.visible = name === 'files' && asking;
+        this._askBar.visible = name === 'files' && asking;
         this._phoneControls.visible = name === 'phone';
         this._code.visible = name === 'phone';
     }
 
-    // Sending a file to a phone
+    // What can be done with a file
 
-    /** A right click on the file at `uri`: a button for each of your phones that is here, or why there is none. */
-    askSend(uri) {
+    /** A right click on the file at `uri`: a button for each of your phones that is here and for each thing that can be made of it. */
+    async ask(uri) {
+        this._askUri = uri;
+        this._choices = null;
+        const {result} = await this.daemon.attemptQuietly('convert', 'Offers', uri);
+        if (this._destroyed || this._askUri !== uri)
+            return;
+        this._choices = choices(result?.[0]);
+        this._showAsk();
+    }
+
+    /** The buttons, in place of the tabs and the hint; with `sizes`, how small to make it. Says why there are none. */
+    _showAsk({sizes = false} = {}) {
+        if (!this._choices)
+            return;
+        const uri = this._askUri;
         const item = this._files.items.find(each => each.uri === uri);
         const {targets, why} = fileTargets(this.daemon.state.phones?.phones);
-        this._sendBar.destroy_all_children();
-        this._sendUri = item && targets.length ? uri : null;
-        // Drawn again only when these change: a phone says something all the time, and a click takes a moment.
-        this._sendTo = JSON.stringify(targets);
-        if (this._sendUri) {
-            this._sendBar.add_child(label(`Send ${item.name} to`, 'island-shelf-hint'));
-            for (const {id, name} of targets) {
-                const button = pillButton(name, 'island-pill-small', () => this._send(id, uri));
-                button.accessible_name = `Send ${item.name} to ${name}`;
-                // Two named alike differ at the end.
-                button.get_child().ellipsize = Pango.EllipsizeMode.MIDDLE;
-                this._sendBar.add_child(button);
-            }
-            this._sendBar.add_child(iconButton('island-close-symbolic', 'island-button-round island-button-small', () => this._endSend(),
-                {size: 10, accessibleName: 'Don’t send it'}));
-        } else if (item) {
-            this._sayWhy(why);
+        const {buttons, sizes: limits} = this._choices;
+        this._askBar.destroy_all_children();
+        if (!item || !(targets.length + buttons.length + limits.length)) {
+            this._endAsk();
+            if (item)
+                this._sayWhy(why);
+            return;
         }
+        const button = (text, accessibleName, clicked) => {
+            const pill = pillButton(text, 'island-pill-small', clicked);
+            pill.accessible_name = accessibleName;
+            // Two phones named alike differ at the end.
+            pill.get_child().ellipsize = Pango.EllipsizeMode.MIDDLE;
+            this._askBar.add_child(pill);
+            return pill;
+        };
+        const name = label(sizes ? `${item.name} under` : item.name, 'island-shelf-hint island-shelf-asked', {x_expand: true});
+        name.clutter_text.ellipsize = Pango.EllipsizeMode.MIDDLE;
+        this._askBar.add_child(name);
+        for (const {what, label: text} of sizes ? limits : buttons)
+            button(text, sizes ? `Make ${item.name} smaller than ${text}` : `${text}: ${item.name}`, () => this._make(item, what));
+        if (!sizes) {
+            if (limits.length) {
+                button('Smaller', `Make ${item.name} smaller`, () => {
+                    this._showAsk({sizes: true});
+                    this._askBar.navigate_focus(null, St.DirectionType.TAB_FORWARD, false);
+                });
+            }
+            if (targets.length)
+                this._askBar.add_child(label('Send to', 'island-shelf-hint'));
+            for (const {id, name: phone} of targets)
+                button(phone, `Send ${item.name} to ${phone}`, () => this._send(id, uri));
+        }
+        this._askBar.add_child(iconButton('island-close-symbolic', 'island-button-round island-button-small', () => this._endAsk(),
+            {size: 10, accessibleName: 'Close'}));
+        this._asking = true;
+        this._sizing = sizes;
+        // Drawn again only when these change: a phone says something all the time, and a click takes a moment.
+        this._askedTo = JSON.stringify(targets);
         this._syncControls();
     }
 
     /** Puts the buttons away. */
-    _endSend() {
-        if (!this._sendUri)
-            return;
-        this._sendUri = null;
+    _endAsk() {
+        this._askUri = null;
+        this._asking = false;
         this._syncControls();
+    }
+
+    /** Has `what` made of `item`; it lands on the Shelf beside it. The island says how it went if the Shelf isn't open by then. */
+    async _make(item, what) {
+        this._endAsk();
+        if (this._making) {
+            this._sayWhy('One at a time: another file is being made');
+            return;
+        }
+        this._making = making(item.name, what);
+        this._updateFilesHint();
+        const {result, error} = await this.daemon.attempt('convert', 'Make', item.uri, what);
+        if (this._destroyed)
+            return;
+        this._making = null;
+        const failed = result ? '' : error ?? 'Is Island’s service running?';
+        if (this._files.mapped)
+            this._sayWhy(failed || `${result[0]} is on the Shelf`);
+        else
+            this.emit('made', result?.[0] ?? item.name, failed);
+        this._updateFilesHint();
     }
 
     /** Starts sending; the hint then says how far it is, and an alert how it went (`Phone1.Sent`). */
     async _send(phone, uri) {
-        this._endSend();
+        this._endAsk();
         const {error, result, unknownMethod} = await this.daemon.attempt('phone', 'SendFile', phone, uri);
         if (!this._destroyed && (error || result === null))
             this._sayWhy(error ?? (unknownMethod ? 'Log out and back in to send files to a phone' : 'Couldn’t send it · is Island’s service running?'));
@@ -505,8 +570,8 @@ export const ShelfPage = GObject.registerClass({
         } else {
             this._files.update();
             this._updateFilesHint();
-            if (!this._files.items.some(item => item.uri === this._sendUri))
-                this._endSend();
+            if (!this._files.items.some(item => item.uri === this._askUri))
+                this._endAsk();
         }
     }
 
@@ -514,7 +579,7 @@ export const ShelfPage = GObject.registerClass({
     set dropping(dropping) {
         this._dropping = dropping;
         this._files.dropping = dropping;
-        this._endSend();
+        this._endAsk();
         if (!dropping) {
             this._dropOver = this._files.dropOver = false;
             // The next drag brings its own colours; a drop under way keeps its light.
@@ -597,8 +662,8 @@ export const ShelfPage = GObject.registerClass({
         let text;
         if (this._shareError && !this._dropping)
             text = this._shareError;
-        else if (sending && !this._dropping)
-            text = sending;
+        else if ((this._making || sending) && !this._dropping)
+            text = this._making || sending;
         // An empty shelf's drop zone says it all itself.
         else if (count === 0 && !this._added)
             text = '';
@@ -615,7 +680,7 @@ export const ShelfPage = GObject.registerClass({
         else if (full)
             text = 'Full · remove a file to add another';
         else if (fileTargets(phones).targets.length)
-            text = `${count} of ${SHELF_CAPACITY} · click to copy, right-click to send to your phone`;
+            text = `${count} of ${SHELF_CAPACITY} · click to copy, right-click for more`;
         else
             text = this._files.items.some(item => isShelfCopy(item.uri))
                 ? `${count} of ${SHELF_CAPACITY} · click to copy, ↓ to save, or drag out`
@@ -781,7 +846,7 @@ export const ShelfPage = GObject.registerClass({
     /** Items copied while open move to the front now, and the search empties for next time. */
     onDeactivate() {
         this._light.off();
-        this._endSend();
+        this._endAsk();
         this._added = false;
         this._updateFilesHint();
         // Skipping any removed or cleared since.

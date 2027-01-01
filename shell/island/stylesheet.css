@@ -936,7 +936,10 @@
 
 /* Shelf: tabs, filters and search in one bar, cards below */
 
-.island-shelf-bar { spacing: 8px; }
+/* As tall as its tabs, also while a file's buttons are in their place. */
+.island-shelf-bar { spacing: 8px; min-height: 27px; }
+/* The file's name takes what its buttons leave, and is the first to shorten. */
+.island-shelf-asked { max-width: 48px; }
 .island-shelf-controls { spacing: 8px; }
 
 /* A segmented control: the chosen segment is a raised pill,

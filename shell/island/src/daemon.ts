@@ -69,6 +69,14 @@ const INTERFACES = {
             <property name="Items" type="s" access="read"/>`),
         properties: {Items: 'shelf'},
     },
+    convert: {
+        xml: node('Convert1', `
+            <method name="Offers"><arg name="uri" type="s" direction="in"/><arg type="s" direction="out"/></method>
+            <method name="Make"><arg name="uri" type="s" direction="in"/><arg name="what" type="s" direction="in"/><arg type="s" direction="out"/></method>`),
+        properties: {},
+        // Milliseconds: Make answers once the file is there, and island-daemon gives up sooner (convert.rs).
+        timeout: 240_000,
+    },
     share: {
         xml: node('Share1', `
             <method name="Start"/>
@@ -258,10 +266,10 @@ export class Daemon extends Signals.EventEmitter {
         this._inFlight = new Map();
         this._cancellable = new Gio.Cancellable();
 
-        for (const [name, {xml, properties}] of Object.entries(INTERFACES)) {
+        for (const [name, {xml, properties, timeout}] of Object.entries(INTERFACES)) {
             for (const key of Object.values(properties))
                 this.state[key] = null;
-            this._connect(name, xml, properties);
+            this._connect(name, xml, properties, timeout);
         }
         /** Whether island-daemon is on the bus. */
         this.running = false;
@@ -295,7 +303,7 @@ export class Daemon extends Signals.EventEmitter {
     }
 
     /** Makes the proxy for interface `name` and keeps its `properties` mirrored in `state`. */
-    _connect(name, xml, properties) {
+    _connect(name, xml, properties, timeout = -1) {
         const DaemonProxy = Gio.DBusProxy.makeProxyWrapper(xml);
         // The proxy is created even while island-daemon is not running, and picks up
         // its state whenever it appears (or restarts).
@@ -305,6 +313,7 @@ export class Daemon extends Signals.EventEmitter {
                     console.warn(`Island: could not create the ${name} proxy: ${error.message}`);
                 return;
             }
+            proxy.set_default_timeout(timeout);
             this._proxies[name] = proxy;
 
             const refresh = () => {
