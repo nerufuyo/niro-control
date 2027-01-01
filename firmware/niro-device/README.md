@@ -75,6 +75,13 @@ mkdir -p /tmp/film && /tmp/ui_test film /tmp/film && ffmpeg -framerate 50 -i /tm
 
 The times that it prints are estimates. On the board, `hw` on the console says how long a frame takes and how much memory is left.
 
+`main/main.c` says what the buttons and the computer's messages do; `main_test` presses every button and plays the computer:
+
+```sh
+gcc -O2 -DNIRO_CLOCK -ffunction-sections -Wl,--gc-sections -o /tmp/main_test \
+    test/host/main_test.c main/screen.c main/face.c main/draw.c main/adpcm.c $J/cJSON.c -Imain -Itest/host/stub -I$J -lm && /tmp/main_test
+```
+
 The letters are Niro's own Inter, made by `tools/make_font.py`.
 
 ## Build

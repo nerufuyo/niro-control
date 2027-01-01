@@ -92,7 +92,11 @@ void hw_check(void) {
         vTaskDelay(pdMS_TO_TICKS(20));
     }
     printf("battery  pin %d to %d mV in 2 s, charge pin low %d%% of it; shown as %d (255 is none)\n", lo, hi, low, battery_percent());
-    // shortcut: shares the microphone with "Momo Niro"; turn that off first, until the microphone has one owner.
+    // shortcut: "Momo Niro" switched on during these seconds still shares the microphone, until that has one owner.
+    if (mic_on()) {
+        printf("mic      in use, not tested: turn \"Momo Niro\" off first\n");
+        return;
+    }
     if (mic_init() != 0 || mic_start() != 0) {
         printf("mic      does not start\n");
         return;

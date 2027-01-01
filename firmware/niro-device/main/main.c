@@ -400,9 +400,11 @@ static void serve(const uint8_t daemon_id[16], const uint8_t key[32]) {
             if (kind == 9) ui_computer(text);
             if (kind == 10) ui_lyric(text);
             if (kind == 3 || kind == 4) ui_poke();
-            if (kind == 3 && !notifying) {
+            if (kind == 3) {
                 int m = face_in(text);
-                if (m >= 0) ui_mood((face_mood_t)m, NULL);
+                // "Momo Niro" was heard: what is on the screen makes room, as it does for the button.
+                if (m == FACE_LISTENING || (m == FACE_THINKING && answering)) notifying = answering = false;
+                if (m >= 0 && !notifying) ui_mood((face_mood_t)m, NULL);
             }
             if (kind == 4 && answer_in(text, answer, sizeof answer)) {
                 page = 0;
