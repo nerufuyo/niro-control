@@ -173,6 +173,7 @@ bar that leaves your windows uncovered.
 | Rest the pointer on an alert | Keep it until the pointer leaves |
 | Swipe up or down on an alert (touchpad) | Put it away, or open it |
 | Right-click the notch | Put an alert away; else bring the call, or the music player, to the front |
+| Right-click the lyrics | Set their timing for this song: click the line you hear, or Earlier and Later |
 | Super+V | Open the Calendar page (or the clipboard history, search ready, Enter pastes: Settings → Island → Shortcuts) |
 | Ctrl+Tab, Ctrl+1–6 | In the island opened from the keyboard: the next page, or the first to sixth group |
 | Click something in a corner of the screen | Open the island on the page about it (AI plans, the next event, network, processor, battery, date) |
