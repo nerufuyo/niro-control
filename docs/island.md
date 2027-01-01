@@ -35,6 +35,7 @@ appear in the same place instead of in the middle of the screen.
 - [Features](#features)
 - [Requirements](#requirements)
 - [Usage](#usage)
+  - [Long commands in the terminal](#long-commands-in-the-terminal)
 - [Settings](#settings)
 - [Voice assistant](#voice-assistant)
   - [The conversation](#the-conversation)
@@ -173,12 +174,14 @@ bar that leaves your windows uncovered.
 | Rest the pointer on an alert | Keep it until the pointer leaves |
 | Swipe up or down on an alert (touchpad) | Put it away, or open it |
 | Right-click the notch | Put an alert away; else bring the call, or the music player, to the front |
+| Right-click the lyrics | Set their timing for this song: click the line you hear, or Earlier and Later |
 | Super+V | Open the Calendar page (or the clipboard history, search ready, Enter pastes: Settings → Island → Shortcuts) |
 | Ctrl+Tab, Ctrl+1–6 | In the island opened from the keyboard: the next page, or the first to sixth group |
 | Click something in a corner of the screen | Open the island on the page about it (AI plans, the next event, network, processor, battery, date) |
 | Your own shortcut for a page | Open the island on that page from anywhere (Settings → Island → Shortcuts) |
 | Drag a file towards the notch | Open the files tray to drop it |
 | Super+I | Ask the voice assistant; press again to finish speaking, or after an answer to ask more. Start typing (or click the keyboard) to type the request instead |
+| Super+Shift+I | Dictate: speak, press again, and what you said is written in the app in front (see [Dictation](#dictation)) |
 | Enter or Esc on the assistant's card | Run or Deny the command it shows |
 
 The island reopens on the page you picked last (for five minutes), or on
@@ -194,6 +197,20 @@ While you share or record the screen, alerts leave out what notifications
 say, and the clipboard history stays hidden. If Island's background service
 stops, a warning shows in the closed island; click it to start it again.
 
+### Long commands in the terminal
+
+Put `niro-run` before a command that takes a while and leave it: `niro-run make test`. A circle beside the closed island says it runs,
+the Commands page for how long, and an alert that it finished or failed, which waits for you if you are away. The command itself notices
+nothing: it keeps the terminal, its input and output, every signal (Ctrl+C and Ctrl+Z too) and its exit code, and runs just the same
+when Island doesn't.
+
+- Only its name is shown, never its arguments, which can hold a password: the program, with the subcommand of well-known ones
+  (`cargo build`, `npm run dev`). `niro-run --name "Nightly backup" ./backup.sh` says it in your words.
+- A script can say how far along it is, and the circle fills: `niro-run --percent 40`, from inside the command. Run without `niro-run`, that
+  line does nothing.
+- An alias or a shell function is not a program: `niro-run bash -ic 'my-alias'`.
+- What takes less than two seconds is not shown. One stopped with Ctrl+C gives no alert.
+
 ## Settings
 
 Click the gear right of the clock in the open island (or Island's gear in the
@@ -203,7 +220,7 @@ Click the gear right of the clock in the open island (or Island's gear in the
   is behind it (windows and wallpaper) blurred, with a slider from clear to dark smoked glass; the top bar on a slider from glass (default) to black, and black anyway while a window reaches it (off by default);
   the island's shape, a notch joined to the top or a pill floating free;
   a little space below the island inside the bar (on by default); auto-hide (always, with a top bar that hides, or beside maximized windows; off by default); a 24- or 12-hour clock (or as GNOME's), and the date beside it; a standard or large open island; privacy dots; which pages the open island has (Music,
-  Notifications, Timer, Reminders, Shelf, Calendar, Apps, Devices, AI Usage) and whether it
+  Notifications, Timer, Reminders, Shelf, Calendar, Meeting, Agents, Commands, Apps, Devices, AI Usage) and whether it
   has the AI assistant at all; a shortcut of your own for each page (none at first); world clocks, and their cities;
   the closed island inside the bar or hanging below it; with more than one
   display, on the main one, the one you are using, or all of them; opening when the
@@ -220,6 +237,9 @@ Click the gear right of the clock in the open island (or Island's gear in the
   decisions, action items and a follow-up email, kept in `~/.local/share/island/meetings` (the newest 30).
   The AI you picked in Settings gets the words, never the sound. It does not hide itself from a screen
   share, and everyone on the call should know it is on. The owner's phone shows it too.
+- **Agents:** the AI agents at work in Orca, on a card each: name, project, the tool in use and how long it has been at it, or
+  "Needs you" in amber. Beside the closed island a circle says how many; pointing at it opens the page. The page is there only
+  while an agent is at work. Only agents that run in Orca are known.
 - **Clipboard:** turn the history on or off, clear it, and choose apps whose copies
   are never kept (password managers are on the list from the start). What Super+V
   opens (the calendar or the clipboard history) is set with the other shortcuts, in
@@ -382,6 +402,25 @@ at once. Your voice is never kept: the recording lives in memory only until
 it is text. The conversation is kept in `~/.local/share/island/chat.json`,
 readable by you alone, and the AI's copy apart from your own chats with it.
 
+## Dictation
+
+Click where you want to write, press **Super+Shift+I**, speak, and press it again: what you said is written there, in
+any app. The island says "Dictating" for as long as it listens, with **Cancel** to forget it. It uses the speech
+recognition, model and languages of the voice assistant (**Set up** downloads them, once), but works with the assistant
+off and asks no AI.
+
+- **In a terminal** it writes one line and never presses Enter: you read it, then run it yourself. Everywhere else it is
+  one line too, so nothing is sent before you say so.
+- **It stays on this computer.** The recording is never kept, and what was typed is in no history (words that were
+  copied instead are in the clipboard history, as any copy).
+- If another window came in front before the words were ready, or it stopped by itself (after five minutes), nothing is
+  typed: the words are on the clipboard instead, and the island says so.
+- Change or clear the shortcut in Settings → Assistant, or Niro Control → Island → Shortcuts.
+
+**What Wayland does not allow:** GNOME does not tell which field has the cursor, or whether there is one, so click in it
+first; with no field there, the words reach the app as keys all the same, and it may take them for
+shortcuts (Vim in its normal mode does). Words come once you have finished, not as you speak.
+
 ## AI usage
 
 Island finds your plans from the apps you are signed in to: **Claude** with
@@ -531,6 +570,7 @@ else lives in Rust behind a D-Bus API.
 | Path | Contents |
 |---|---|
 | `crates/island-core` | Platform-independent logic: LRC parsing, track-title clean-up, Pomodoro, tasks, calendar, shelf, clipboard history. Unit tested. |
+| `crates/niro-run` | `niro-run`, which runs a terminal command as it is and tells `island-daemon` (`src/commands.rs`) its name, how far it is and how it ended. |
 | `crates/island-daemon` | `island-daemon`, the D-Bus service; `src/assistant` is the voice assistant (speech, the three AIs, the agent loop, its tools), `src/usage.rs` the AI usage, `src/agents` the AI agents' hooks, `src/meeting.rs` meeting links, `src/updates.rs` the look for new versions, and `src/caller.rs` who may call what. |
 | `crates/island-shelf` | `island-shelf`, the files tray's drag-and-drop window. |
 | `crates/island-whisper` | `island-whisper`, the voice assistant's speech recognition: whisper.cpp, on the GPU through Vulkan or on the processor. |

@@ -17,7 +17,7 @@ const CHUNK_SAMPLES: usize = (RATE * CHUNK_MS / 1000) as usize;
 /// A running `pw-record`, read chunk by chunk.
 pub struct Mic {
     _child: Child,
-    chunks: mpsc::Receiver<Vec<i16>>,
+    pub(super) chunks: mpsc::Receiver<Vec<i16>>,
     reader: JoinHandle<()>,
 }
 

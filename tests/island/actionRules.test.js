@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
-import {RISKS, ROOT_WRAPPER, RUN_WRAPPER, describeActions, failed, keysyms, linkCard, namesProject, outcomeOf, runnable, showsWhole, slotsFor, stoppable, terminalLine, toStage} from '../../shell/island/build/src/actionRules.js';
+import {RISKS, ROOT_WRAPPER, RUN_WRAPPER, describeActions, failed, keysyms, linkCard, namesProject, oneLine, outcomeOf, runnable, showsWhole, slotsFor, stoppable, terminalLine, toStage} from '../../shell/island/build/src/actionRules.js';
 
 test('an action says what it did, or why it could not', () => {
     assert.deepEqual(outcomeOf(undefined), {ok: true, detail: ''});
@@ -125,6 +125,13 @@ test('a command is typed into a terminal only as the user sees it', () => {
     assert.equal(terminalLine('echo \u001b[8mhidden'), null);
     assert.equal(terminalLine('echo a\tb'), null);
     assert.equal(terminalLine('a'.repeat(401)), null);
+});
+
+test('what is dictated is one line, with nothing in it that is a key of its own', () => {
+    assert.equal(oneLine(' rm -rf build\n'), 'rm -rf build');
+    assert.equal(oneLine('satu\r\n\tdua\u0085tiga\u2028empat\u001b[A\u0003'), 'satu dua tiga empat [A');
+    assert.equal(oneLine('“selesai” — ya'), '“selesai” — ya');
+    assert.equal(oneLine('\n'), '');
 });
 
 test('a link is opened only after a card that shows it whole', () => {

@@ -185,6 +185,11 @@ export function terminalLine(command) {
     return showsWhole(line, MAX_COMMAND) ? line : null;
 }
 
+/** `text` as one line: a newline, or another control character, would be a key of its own (Enter) where it is written. */
+export function oneLine(text) {
+    return text.replace(/[\s\p{Cc}]+/gu, ' ').trim();
+}
+
 /** Whether a window `title` names `project` as a word of its own: "island — Terminal", not "WhatsApp" for "app". */
 export function namesProject(title, project) {
     if (!project)
