@@ -9,6 +9,7 @@ import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
 import Graphene from 'gi://Graphene';
 import Meta from 'gi://Meta';
+import Mtk from 'gi://Mtk';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 
@@ -162,7 +163,8 @@ function surfaceOf(actor) {
 }
 
 /** A copy that tells Clutter it draws only within `paintArea` (its own pixels), so a change in its source redraws
- * just that part of the screen; with `mirror` (an actor), it fades, scales and moves as that does. */
+ * just that part of the screen; with `mirror` (a window's actor), it fades, scales and moves as that does, and only a
+ * change of its own redraws it: what the window draws does not (see `GlassBackdrop._followDamage`). */
 const AreaClone = GObject.registerClass(
 class AreaClone extends Clutter.Clone {
     _init(source, {mirror = null} = {}) {
@@ -170,6 +172,9 @@ class AreaClone extends Clutter.Clone {
         this._area = null;
         this._bindings = mirror
             ? MIRRORED.map(name => mirror.bind_property(name, this, name, GObject.BindingFlags.SYNC_CREATE)) : [];
+        this._mirrors = mirror !== null;
+        if (mirror)
+            this.connect('notify', () => this.get_parent()?.queue_redraw());
         this.connect('destroy', () => this._bindings.forEach(binding => binding.unbind()));
     }
 
@@ -183,6 +188,9 @@ class AreaClone extends Clutter.Clone {
     }
 
     vfunc_get_paint_volume(volume) {
+        // Nothing set: an empty volume, which adds nothing to what is redrawn.
+        if (this._mirrors)
+            return true;
         if (!this._area)
             return false;
         volume.set_origin(new Graphene.Point3D({x: this._area.x, y: this._area.y, z: 0}));
@@ -217,6 +225,7 @@ class GlassBackdrop extends St.Widget {
         this._windows = new Map();
         this._watched = new Set();
         this._places = null;
+        this._damaged = this._whole = false;
         this._later = 0;
         // Going with the island (Island off, the shell shutting down): its signals and copies go with it; only a
         // pending look is taken back, as the shell may already be gone.
@@ -266,6 +275,7 @@ class GlassBackdrop extends St.Widget {
         Main.layoutManager.panelBox.connectObject('notify::allocation', later, 'notify::mapped', later,
             'notify::translation-y', later, this);
         Main.panel.connectObject('notify::allocation', later, this);
+        global.stage.connectObject('paint-view', (_stage, view, clip) => this._followDamage(view, clip), this);
         // The overview hides the windows; the island shows its colour alone there.
         Main.overview.connectObject('showing', () => this._syncVisible(), 'hidden', () => this._syncVisible(), this);
         this._queueSync();
@@ -279,7 +289,7 @@ class GlassBackdrop extends St.Widget {
         if (this._later)
             global.compositor.get_laters().remove(this._later);
         this._later = 0;
-        for (const object of [global.window_group, global.display, Main.layoutManager.panelBox, Main.panel, Main.overview])
+        for (const object of [global.stage, global.window_group, global.display, Main.layoutManager.panelBox, Main.panel, Main.overview])
             object.disconnectObject(this);
         this._watched.forEach(actor => actor.disconnectObject(this));
         this._watched.clear();
@@ -289,6 +299,23 @@ class GlassBackdrop extends St.Widget {
         this._wallpaper?.destroy();
         this._bar?.destroy();
         this._wallpaper = this._bar = null;
+    }
+
+    /** A window under the glass drew something: blurred again only when that lies under the glass. A copy redraws whole
+     * whatever part of its window changed, so a spinner far below the island had it blur the glass on every frame. */
+    _followDamage(view, clip) {
+        if (!this._rect || !this._damaged && !this._whole)
+            return;
+        // The display it is on, by the glass alone: the frame round it can reach over the next one.
+        const {stageX: x, stageY: y, width, height} = this._rect;
+        if (!view.layout.overlap(new Mtk.Rectangle({x, y, width, height})))
+            return;
+        // Part of it: the blur carries the change over the rest, which the next frame then draws, whole.
+        this._whole = this._damaged && !this._whole && this.mapped &&
+            clip.contains_rectangle(new Mtk.Rectangle(this._frameRect())) === Mtk.RegionOverlap.PART;
+        this._damaged = false;
+        if (this._whole)
+            this._frame.queue_redraw();
     }
 
     _syncVisible() {
@@ -324,6 +351,7 @@ class GlassBackdrop extends St.Widget {
                 // Its surfaces can be replaced (an X11 window going full screen): copied anew.
                 'child-added', () => this._queueSync(),
                 'child-removed', () => this._queueSync(),
+                'damaged', () => this._damaged ||= this._windows.has(actor),
                 // A closed window's actor goes with its handlers: only forgotten here.
                 'destroy', () => {
                     this._watched.delete(actor);
@@ -351,6 +379,7 @@ class GlassBackdrop extends St.Widget {
             if (!under.includes(actor)) {
                 clone.destroy();
                 this._windows.delete(actor);
+                this._layers.queue_redraw();
             }
         }
         let below = this._wallpaper;
@@ -367,8 +396,10 @@ class GlassBackdrop extends St.Widget {
                 this._layers.add_child(clone);
             }
             // Only when out of order: restacking always lays the copies out again.
-            if (clone.get_previous_sibling() !== below)
+            if (clone.get_previous_sibling() !== below) {
                 this._layers.set_child_above_sibling(clone, below);
+                this._layers.queue_redraw();
+            }
             below = clone;
         }
         if (this._bar.get_previous_sibling() !== below)

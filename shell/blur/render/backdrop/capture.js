@@ -5,7 +5,12 @@ import GObject from 'gi://GObject';
 import Mtk from 'gi://Mtk';
 import St from 'gi://St';
 import { BackdropOutputEffect } from './output.js';
-import { registerBackdrop, unregisterBackdrop, queueBackdropRedraw } from './damage.js';
+import {
+    is_own_window_damage,
+    registerBackdrop,
+    unregisterBackdrop,
+    queueBackdropRedraw,
+} from './damage.js';
 import { get_painted_view, get_view_framebuffer, get_view_paint } from './painted_view.js';
 import { get_snippet } from '../shader/snippet_cache.js';
 import {
@@ -20,6 +25,8 @@ import {
 const PIXEL_EPSILON = 1 / 1024;
 // a clone that stopped being painted, like a workspace thumbnail once the overview closes
 const CLONE_TARGET_LIFETIME_US = 1000000;
+// what changes behind a window that keeps drawing, and is no window itself (the wallpaper), shows after this
+const UNSEEN_CHANGE_DELAY_MS = 200;
 const CAPTURE_TEXTURE_REGION = 'bms_capture_region';
 
 function getCaptureSnippet() {
@@ -197,6 +204,10 @@ export const BackdropCaptureEffect = GObject.registerClass({
         this.clonesPainted = 0;
         this.viewDestroyIds = new Map();
         this.actorGeometry = null;
+        // the target the blur was last made from, while that holds the whole backdrop
+        this.blurred = null;
+        this.refreshId = 0;
+        this.contentActor = contentActor;
         this.output = new St.Widget();
         this.output.add_constraint(new Clutter.BindConstraint({
             source: contentActor,
@@ -335,9 +346,26 @@ export const BackdropCaptureEffect = GObject.registerClass({
                 geometry.width, geometry.height, sourceFramebuffer, view);
         }
 
-        this.target.geometry = geometry;
-        this.target.inClone = inClone;
-        this.target.lastUsed = GLib.get_monotonic_time();
+        const target = this.target;
+        // A window drawing something new doesn't change what is behind it: blurring that again on each
+        // of its frames would make a spinner cost as much as the whole window.
+        this.contentActor._bms_live_input = !(view && this.blurred === target && target.geometry
+            && is_own_window_damage(actor, target.paint));
+        target.paint = get_view_paint();
+        if (!this.contentActor._bms_live_input) {
+            node.add_child(new Clutter.ActorNode(actor, -1));
+            this.refreshId ||= GLib.timeout_add(GLib.PRIORITY_DEFAULT, UNSEEN_CHANGE_DELAY_MS, () => {
+                this.refreshId = 0;
+                this.blurred = null;
+                actor.queue_redraw();
+                return GLib.SOURCE_REMOVE;
+            });
+            return;
+        }
+
+        target.geometry = geometry;
+        target.inClone = inClone;
+        target.lastUsed = GLib.get_monotonic_time();
         const rectangles = captureRectangles(paintContext, view, geometry);
         for (const rect of rectangles) {
             if (rect.width <= 0 || rect.height <= 0)
@@ -354,7 +382,9 @@ export const BackdropCaptureEffect = GObject.registerClass({
         }
 
         node.add_child(new Clutter.ActorNode(actor, -1));
-        if (rectangles.length > 0 && !coversCapture(rectangles, geometry))
+        const complete = coversCapture(rectangles, geometry);
+        this.blurred = complete ? target : null;
+        if (rectangles.length > 0 && !complete)
             queueBackdropRedraw(actor);
     }
 
@@ -369,6 +399,10 @@ export const BackdropCaptureEffect = GObject.registerClass({
 
     release() {
         unregisterBackdrop(this);
+        if (this.refreshId)
+            GLib.source_remove(this.refreshId);
+        this.refreshId = 0;
+        this.blurred = null;
         if (this.output)
             this.output.destroy();
         for (const view of [...this.viewDestroyIds.keys()])

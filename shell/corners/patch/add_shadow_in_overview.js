@@ -37,7 +37,14 @@ export function addShadowInOverview(window, self) {
     // Apply liear interpolation to the window preview to make it look
     // better (there's an upstream GNOME bug causing windows to be blurry,
     // this makes the effect less noticeable)
-    firstChild?.add_effect(new LinearFilterEffect());
+    const filter = new LinearFilterEffect();
+    firstChild?.add_effect(filter);
+    // Only while the overview stands still: a preview changes size on every frame of the way in and out,
+    // and each new size makes the effect a new texture with all its mipmaps, for every window.
+    const state = overview._overview?.controls?._stateAdjustment;
+    const syncFilter = () => filter.enabled = Number.isInteger(state?.value ?? 0);
+    state?.connectObject('notify::value', syncFilter, self);
+    syncFilter();
     // Create a clone of the window's shadow actor and add it to the preview
     const shadowActorClone = new OverviewShadowActorClone(shadow, self);
     windowContainer.bind_property('scale-x', shadowActorClone, 'scale-x', 1);
