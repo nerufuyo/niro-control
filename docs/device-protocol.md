@@ -35,6 +35,9 @@ The daemon advertises `_niro-device._tcp` with TXT records:
 A paired device looks for its stored `id`. An unpaired one lists daemons with `pair=1`. mDNS never carries a
 secret, only who to talk to.
 
+The record names the computer as Avahi calls it (`fedora.local`). Avahi takes another name when one on the network
+has it already, and forgets everything when it restarts: the daemon announces itself again after both.
+
 ## Pairing
 
 1. In the control panel or the island the user presses **Add a device**. The daemon makes a code of 6 digits,

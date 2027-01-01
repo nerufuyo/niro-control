@@ -15,9 +15,10 @@ use log::{debug, info, warn};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{Semaphore, mpsc};
 use tokio::time::{sleep, timeout};
+use zbus::Connection;
 use zbus::object_server::InterfaceRef;
 
-use super::avahi::Publication;
+use super::avahi::{self, Publication};
 use super::enroll::{Offer, enroll};
 use super::link::{Error, Incoming, Link, Opening, accept_hello, open};
 use super::proto::{FromDevice, ToDevice};
@@ -39,22 +40,32 @@ const RECHECK: Duration = Duration::from_secs(60);
 /// The listening socket and its announcement.
 struct Listening {
     listener: TcpListener,
+    port: u16,
     publication: Option<Publication>,
     pair_flag: bool,
 }
 
 /// Listens while there is something to offer, and serves what connects.
 pub async fn run(iface: InterfaceRef<DeviceService>) {
+    listen_on(iface, Connection::system().await).await;
+}
+
+/// `run`, with Avahi on the bus `system`.
+async fn listen_on(iface: InterfaceRef<DeviceService>, system: zbus::Result<Connection>) {
     let hub = iface.get().await.hub.clone();
     let slots = Arc::new(Semaphore::new(MAX_CONNECTIONS));
     let mut listening: Option<Listening> = None;
+    let mut states = match &system {
+        Ok(bus) => avahi::states(bus).await.ok(),
+        Err(_) => None,
+    };
     loop {
         let (wanted, pairing) = {
             let service = iface.get().await;
             (service.listening_wanted(), service.pairing_open())
         };
         match (wanted, listening.is_some()) {
-            (true, false) => listening = start(&iface, pairing).await,
+            (true, false) => listening = start(&iface, &system, pairing).await,
             (false, true) => {
                 if let Some(stopped) = listening.take() {
                     stop(&iface, stopped).await;
@@ -73,6 +84,18 @@ pub async fn run(iface: InterfaceRef<DeviceService>) {
         tokio::select! {
             () = hub.notified() => {}
             () = sleep(RECHECK) => {}
+            () = async {
+                match &mut states {
+                    Some(states) => avahi::ready(states).await,
+                    None => pending().await,
+                }
+            } => if let Some(open_now) = listening.as_mut() {
+                if let Some(old) = open_now.publication.take() {
+                    old.withdraw().await;
+                }
+                open_now.publication = announce(&iface, &system, open_now.port, open_now.pair_flag).await;
+                info!("told Avahi again: it started again, or this computer's name on the network changed");
+            },
             accepted = async {
                 match &listening {
                     Some(open_now) => open_now.listener.accept().await,
@@ -90,7 +113,11 @@ pub async fn run(iface: InterfaceRef<DeviceService>) {
 }
 
 /// Opens the socket and announces it.
-async fn start(iface: &InterfaceRef<DeviceService>, pairing: bool) -> Option<Listening> {
+async fn start(
+    iface: &InterfaceRef<DeviceService>,
+    system: &zbus::Result<Connection>,
+    pairing: bool,
+) -> Option<Listening> {
     let listener = match TcpListener::bind(("0.0.0.0", 0)).await {
         Ok(listener) => listener,
         Err(err) => {
@@ -99,24 +126,32 @@ async fn start(iface: &InterfaceRef<DeviceService>, pairing: bool) -> Option<Lis
         }
     };
     let port = listener.local_addr().ok()?.port();
-    let id = {
-        let mut service = iface.get_mut().await;
-        service.port = Some(port);
-        service.daemon_id()
-    };
-    let publication = match Publication::publish(port, &id, pairing).await {
-        Ok(publication) => Some(publication),
-        Err(err) => {
-            warn!("devices cannot find this computer by name: mDNS is not available ({err})");
-            None
-        }
-    };
+    iface.get_mut().await.port = Some(port);
+    let publication = announce(iface, system, port, pairing).await;
     info!("listening for devices on port {port}");
     Some(Listening {
         listener,
+        port,
         publication,
         pair_flag: pairing,
     })
+}
+
+/// Announces the socket at `port`, if Avahi takes it.
+async fn announce(
+    iface: &InterfaceRef<DeviceService>,
+    system: &zbus::Result<Connection>,
+    port: u16,
+    pairing: bool,
+) -> Option<Publication> {
+    let id = iface.get_mut().await.daemon_id();
+    let published = match system {
+        Ok(bus) => Publication::publish(bus, port, &id, pairing).await,
+        Err(err) => Err(err.clone()),
+    };
+    published
+        .inspect_err(|err| warn!("devices cannot find this computer by name: mDNS is not available ({err})"))
+        .ok()
 }
 
 async fn stop(iface: &InterfaceRef<DeviceService>, listening: Listening) {
@@ -437,6 +472,95 @@ mod tests {
                 other => return other,
             }
         }
+    }
+
+    /// Avahi as far as an announcement needs it: where its entry group stands.
+    struct Avahi(&'static str);
+
+    #[zbus::interface(name = "org.freedesktop.Avahi.Server")]
+    impl Avahi {
+        fn entry_group_new(&self) -> zbus::zvariant::OwnedObjectPath {
+            self.0.try_into().unwrap()
+        }
+    }
+
+    /// Passes on what it is asked, in order.
+    struct Group(mpsc::UnboundedSender<String>);
+
+    #[zbus::interface(name = "org.freedesktop.Avahi.EntryGroup")]
+    impl Group {
+        #[allow(clippy::too_many_arguments)]
+        fn add_service(&self, _if: i32, _ip: i32, _flags: u32, _name: &str, kind: &str, _domain: &str, host: &str, port: u16, txt: Vec<Vec<u8>>) {
+            // No host: whatever Avahi is called at that moment.
+            assert_eq!((kind, host), ("_niro-device._tcp", ""));
+            let _ = self.0.send(format!("{port} {}", String::from_utf8_lossy(&txt.concat())));
+        }
+        fn commit(&self) {
+            let _ = self.0.send("commit".into());
+        }
+        fn free(&self) {
+            let _ = self.0.send("free".into());
+        }
+    }
+
+    /// Starts an Avahi on `bus` whose entry group stands at `group`.
+    async fn avahi(bus: &crate::caller::test_bus::Bus, group: &'static str) -> (Connection, mpsc::UnboundedReceiver<String>) {
+        let (told, asked) = mpsc::unbounded_channel();
+        let avahi = bus.connect().await;
+        avahi.object_server().at(group, Group(told)).await.unwrap();
+        avahi.object_server().at("/", Avahi(group)).await.unwrap();
+        avahi.request_name("org.freedesktop.Avahi").await.unwrap();
+        (avahi, asked)
+    }
+
+    /// Seen on 2026-12-30: Avahi went from fedora.local to fedora-2.local, the announcement kept naming fedora.local,
+    /// and a device that lost its connection found this computer no more.
+    #[tokio::test]
+    async fn avahi_is_told_again_when_its_name_changes_or_it_restarts() {
+        let Some(bus) = crate::caller::test_bus::Bus::start() else {
+            eprintln!("no dbus-daemon: skipped");
+            return;
+        };
+        async fn next(asked: &mut mpsc::UnboundedReceiver<String>) -> String {
+            timeout(Duration::from_secs(5), asked.recv()).await.expect("Avahi is asked").unwrap()
+        }
+        async fn state(avahi: &Connection, state: i32) {
+            avahi.emit_signal(None::<()>, "/", "org.freedesktop.Avahi.Server", "StateChanged", &(state, "")).await.unwrap();
+        }
+        let dir = std::env::temp_dir().join(format!("niro-devices-avahi-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (first, mut asked) = avahi(&bus, "/first").await;
+        let daemon = bus.connect().await;
+        daemon.object_server().at(PATH, DeviceService::with_store(Store::at(dir.join("devices.json")))).await.unwrap();
+        let iface = daemon.object_server().interface::<_, DeviceService>(PATH).await.unwrap();
+        iface.get_mut().await.open_pairing();
+        let listening = tokio::spawn(listen_on(iface.clone(), Ok(bus.connect().await)));
+
+        let announced = next(&mut asked).await;
+        assert!(announced.ends_with("v=1pair=1"), "{announced}");
+        assert_eq!(next(&mut asked).await, "commit");
+
+        // A conflict (3), the new name registered (1), and in use (2): only then, once, for the same socket.
+        for now in [3, 1, 2] {
+            state(&first, now).await;
+        }
+        for expected in ["free", &announced, "commit"] {
+            assert_eq!(next(&mut asked).await, expected);
+        }
+        assert!(asked.try_recv().is_err());
+
+        // Another Avahi knows nothing of it, not even the group to free.
+        first.close().await.unwrap();
+        let (second, mut asked) = avahi(&bus, "/second").await;
+        state(&second, 2).await;
+        for expected in [&announced, "commit"] {
+            assert_eq!(next(&mut asked).await, expected);
+        }
+        assert_eq!(iface.get().await.port.map(|port| port.to_string()).as_deref(), announced.split(' ').next());
+
+        listening.abort();
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[tokio::test]
