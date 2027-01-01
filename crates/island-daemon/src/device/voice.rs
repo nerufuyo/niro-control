@@ -107,7 +107,7 @@ pub fn answer(heard: Heard, busy: &Busy, outbox: UnboundedSender<ToDevice>, assi
         busy,
         outbox,
         assistant,
-        |audio, lang| async move { crate::assistant::transcribe(&audio, &lang).await },
+        |audio, lang| async move { crate::assistant::transcribe(&audio, &lang, "").await },
         |text, lang| async move { super::tts::speak(&text, &lang).await },
     );
 }
@@ -140,6 +140,8 @@ fn answer_with<F, Fut, S, Spoken>(
 /// An utterance heard while the device waits for its keyword: nothing happens unless it holds "Momo Niro". What follows
 /// the keyword is the question; the keyword alone wakes the device, and the next utterance is the question.
 pub fn hear(utterance: Vec<i16>, lang: String, busy: &Busy, awake: &super::wake::Awake, outbox: UnboundedSender<ToDevice>, assistant: Option<UnboundedSender<Command>>) {
+    // Once awake it is the question that comes, not the name.
+    let hint = if awake.active() { "" } else { super::wake::NAME };
     hear_with(
         utterance,
         lang,
@@ -147,7 +149,7 @@ pub fn hear(utterance: Vec<i16>, lang: String, busy: &Busy, awake: &super::wake:
         awake,
         outbox,
         assistant,
-        |audio, lang| async move { crate::assistant::transcribe(&audio, &lang).await },
+        move |audio, lang| async move { crate::assistant::transcribe(&audio, &lang, hint).await },
         |text, lang| async move { super::tts::speak(&text, &lang).await },
     );
 }

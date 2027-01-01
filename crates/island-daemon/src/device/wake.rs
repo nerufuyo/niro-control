@@ -14,12 +14,16 @@ const FRAME: usize = 320;
 const HANG: usize = 35;
 /// The sound just before the gate opened is kept (0.2 s): a word's first sound is soft.
 const PRE_ROLL: usize = 10;
-/// Shorter than this much speech is a click or a cough (0.4 s).
-const MIN_VOICED: usize = 20;
+/// Shorter than this much speech is a click or a cough (0.3 s): "Momo Niro" said fast from afar has little more above the gate.
+const MIN_VOICED: usize = 15;
 /// An utterance past this is not a wake phrase and a question: it is let go (8 s).
 const MAX_FRAMES: usize = 400;
-/// The least the gate opens at, whatever the room's own noise (an RMS on 16-bit samples).
-const GATE: f32 = 380.0;
+/// The least the gate opens at, whatever the room's own noise (an RMS on 16-bit samples). A normal voice a metre from the
+/// device comes in at about 165, by what such microphones usually give; not measured on a board yet.
+const GATE: f32 = 80.0;
+
+/// The keyword as it is written; Whisper is told it, for it does not know the name.
+pub const NAME: &str = "Momo Niro";
 
 /// What is awake after the keyword was heard alone: the next utterance is the question, for this long.
 pub const AWAKE: Duration = Duration::from_secs(8);
@@ -53,7 +57,9 @@ impl Cutter {
     }
 
     fn frame(&mut self, frame: Vec<i16>) -> Option<Vec<i16>> {
-        let energy = (frame.iter().map(|s| f32::from(*s).powi(2)).sum::<f32>() / FRAME as f32).sqrt();
+        // Around its own middle: a microphone's samples may all sit a little to one side, which is not sound.
+        let middle = frame.iter().map(|s| f32::from(*s)).sum::<f32>() / FRAME as f32;
+        let energy = (frame.iter().map(|s| (f32::from(*s) - middle).powi(2)).sum::<f32>() / FRAME as f32).sqrt();
         // The room's own level, followed slowly while the gate is shut.
         if !self.open {
             self.floor = if self.floor == 0.0 { energy } else { self.floor * 0.98 + energy * 0.02 };
@@ -179,7 +185,7 @@ mod tests {
 
     #[test]
     fn other_talk_is_not_the_keyword() {
-        for said in ["", "good morning", "mama nina", "the memo is here", "niro momo", "Momo is nice"] {
+        for said in ["", "good morning", "mama nina", "the memo is here", "niro momo", "Momo is nice", "momen ini", "pada momen itu"] {
             assert_eq!(after_keyword(said), None, "{said}");
         }
     }
@@ -198,6 +204,16 @@ mod tests {
         let got = got.expect("an utterance");
         // The speech, the sound just before it and the silence that ended it.
         assert!(got.len() >= 50 * FRAME && got.len() <= (50 + PRE_ROLL + HANG + 2) * FRAME, "{}", got.len());
+    }
+
+    #[test]
+    fn a_normal_voice_from_a_metre_away_opens_it() {
+        // 0.5 s at an RMS of 165 in a quiet room, on a microphone whose samples sit 90 to one side.
+        let mut cutter = Cutter::default();
+        let aside = |sound: Vec<i16>| sound.into_iter().map(|s| s + 90).collect::<Vec<i16>>();
+        assert!(cutter.push(&aside(quiet(100))).is_none());
+        assert!(cutter.push(&aside(tone(25, 165.0 * 1.414))).is_none());
+        assert!(cutter.push(&aside(quiet(60))).is_some());
     }
 
     #[test]
