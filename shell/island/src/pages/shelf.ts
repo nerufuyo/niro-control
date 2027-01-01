@@ -138,7 +138,7 @@ export const ShelfPage = GObject.registerClass({
         this.watch(['share'], () => this._syncShare());
         this.watch(['phones'], () => {
             // Asking where to: the phones that are here now.
-            if (this._sendUri)
+            if (this._sendUri && JSON.stringify(fileTargets(this.daemon.state.phones?.phones).targets) !== this._sendTo)
                 this.askSend(this._sendUri);
             this._updateFilesHint();
         });
@@ -348,6 +348,8 @@ export const ShelfPage = GObject.registerClass({
         const {targets, why} = fileTargets(this.daemon.state.phones?.phones);
         this._sendBar.destroy_all_children();
         this._sendUri = item && targets.length ? uri : null;
+        // Drawn again only when these change: a phone says something all the time, and a click takes a moment.
+        this._sendTo = JSON.stringify(targets);
         if (this._sendUri) {
             this._sendBar.add_child(label(`Send ${item.name} to`, 'island-shelf-hint'));
             for (const {id, name} of targets) {

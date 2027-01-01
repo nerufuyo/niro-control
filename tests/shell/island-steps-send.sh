@@ -31,6 +31,8 @@ check "two named alike are told apart, guests are left out" "$(ev "__bar().split
 check "long names stay inside the page" "$(ev "__out()")" 0
 ev "__tell2(__phone({id: 'p3'})); 1" > /dev/null; sleep 0.2
 check "a phone that left loses its button" "$(ev "__page._sendBar.get_children()[1].label + __page._sendBar.get_n_children()")" '"POCO X8 Pro3"'
+ev "globalThis.__was = __page._sendBar.get_children()[1]; __tell2(__phone({id: 'p3', status: {battery: 12}})); 1" > /dev/null
+check "a phone that says something leaves the buttons" "$(ev "__page._sendBar.get_children()[1] === __was")" true
 ev "__page._sendBar.get_last_child().emit('clicked', 1); 1" > /dev/null
 check "× puts the buttons away" "$(ev "__bar() + __page._filesHint.visible")" '"nonetrue"'
 say() { ev "__tell2($1); __right(1); 1" > /dev/null; sleep 0.1; ev "__bar() + ': ' + __page._filesHint.text"; }
