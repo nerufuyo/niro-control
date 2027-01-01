@@ -203,6 +203,7 @@ place, dimmed, so the layout never jumps.
 | Two-finger swipe up / down on an alert | Put it away / open it | – |
 | Super+V (GNOME's calendar shortcut) | Open the Calendar page, held open (Settings → Island → Shortcuts may give it to the clipboard history instead, search ready, pressed on the Shelf's row; with the page it opens left out of the island, it opens the other one) | Close; on another page, turn to this one |
 | Super+I (Settings: any shortcut) | Ask the assistant; typing while it listens types the request instead | Speak again |
+| Super+Shift+I (Settings: any shortcut) | Dictate into the app in front: an alert, "Dictating" then "Writing", with Cancel, for as long as it takes; pressed again, it writes | Close, then the same |
 | Click a circle | Open that thing's page | Turn to that thing's page |
 | Click a group in the bottom row | – | Open it, on the page it was left on or the one with news |
 | Click a name in the heading | – | Turn to that page of the group |
@@ -316,13 +317,13 @@ the one with news.
 Every page shares the header row inside the top bar. On the left the names of the group's pages, the open one white; a
 click turns to another. On the right a red "● 0:42" pill while the screen records (click to stop), the privacy
 dots, the music bars, "Ask" for the assistant, `[timer ring] Tue 20 Oct 12:26` and the gear. The heading, the gear's
-icon and the pages' contents share the same 16 px edges. The Call page only shows during a call, and the
-Devices page only while a Bluetooth device is connected. Scrolling or swiping over the header or the row of pages changes
+icon and the pages' contents share the same 16 px edges. The Call page only shows during a call, the
+Devices page only while a Bluetooth device is connected, the Agents page only while an AI agent is at work in Orca, and the Commands page only with a command started by `niro-run`, or one that ended in the last hour. Scrolling or swiping over the header or the row of pages changes
 the page (see §3).
 
 **Circles** (Settings → Appearance → Circles beside it: none, one or two; two by default): closed, what runs besides
-what the island itself shows, in this order: call, recording, meeting, music, timer, a plan nearly used up,
-each with its progress as a ring. The pointer on one opens its page.
+what the island itself shows, in this order: call, recording, meeting, Orca's agents at work, a terminal command, music, timer, a plan nearly used up,
+each with its progress as a ring; the agents with how many they are in place of an icon, the ring amber once one waits for you. The pointer on one opens its page.
 
 **The corners of the screen** (`corners.ts`, `cornerRules.ts`; Settings → Corners of the screen, a switch each, all on): where
 GNOME's bar had its things. Left: how full each AI plan is, a line of your own, the next event or reminder. Right: the
@@ -405,6 +406,11 @@ reach the lyrics", "Lyrics are busy right now".
 A song often has several timings on LRCLIB: the album's, a video's with its own intro. Taken is the one made for
 this length (within 3 s), and of several the one most records agree on; when there is none, the words show without
 times, so nothing is highlighted at the wrong moment, and a Niro Device shows the player.
+
+Still too soon or too late, they are set by ear: a right click on the lines opens a row under them, "Click the line you
+hear", with Earlier and Later (half a second each), how far they are moved, a way back to the timing they came with and ×.
+While it is open, a click on a line says that it is sung now instead of jumping there. The song keeps it, and
+`island-daemon` applies it, so the player's two lines and a Niro Device follow.
 
 Between songs the island stays steady: when a song that was playing gives
 way to nothing (browsers report no title and "Paused" for a moment between
@@ -744,6 +750,7 @@ banner does. Right-clicking an alert puts it away without opening it.
 | Saving it failed | warning, red | Couldn't save to Downloads / why | – | 4 s |
 | Newer Island (once per version) | update | Island 0.x is out | How | 8 s |
 | AI plan nearly used up | the plan's logo in a ring of its colour (Claude coral, ChatGPT green; red when nearly gone) | Claude / Weekly limit · resets Sat 09:30 | 86% | 8 s |
+| A command run through `niro-run` ended (not one stopped with Ctrl+C) | terminal | make test finished / After 4:12; red, with the exit code, when it failed | – | sticky |
 | Event about to start (Settings: 1–60 min before, 5 by default) | video camera when it has a meeting link, else calendar | Weekly sync in 5 min / 17:30 – 18:00 · Google Meet | Join (blue), with a Meet, Zoom, Teams or Webex link | sticky |
 | Claude Code needs the user (off by default) | Claude's logo | Claude needs your OK / project · Allow Bash? (or "is waiting for you") | Show (its window) | sticky |
 | Claude Code or Codex is done (off by default) | its logo | Codex is done / project · the gist of its last message | Show | 8 s |
@@ -895,7 +902,8 @@ hovering opens the Notifications page.
   live in `~/.local/share/island/*.json`,
   written atomically and flushed to disk (file and folder), so they survive
   reboots and power cuts. A corrupt file is set aside, never lost silently.
-- Lyrics and cover art are cached in `~/.cache/island`.
+- Lyrics and cover art are cached in `~/.cache/island`; the songs whose lyrics you moved, and by how much, are in
+  `~/.local/share/island/lyric-shifts.json`.
 - `island-daemon` restarts on failure (systemd); the extension reconnects on its own.
 
 ## 8. Performance budget

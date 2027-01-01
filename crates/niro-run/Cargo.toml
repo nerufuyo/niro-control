@@ -1,0 +1,12 @@
+[package]
+name = "niro-run"
+description = "Runs a command as it is and shows it in the island: its name, how long it runs and how it ended"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+libc.workspace = true

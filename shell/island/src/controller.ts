@@ -24,6 +24,7 @@ import {ClipboardHistory} from './clipboard.js';
 import {CompactView} from './compact.js';
 import {HAS_ACCENT, grabsKeyboard, inhibitScanout, isWayland, onUiScale, px, uiScale} from './compat.js';
 import {Daemon} from './daemon.js';
+import {Dictation} from './dictation.js';
 import {BELOW_PAGE, ExpandedView, PAGE_HEIGHT} from './expanded.js';
 import {Island} from './island.js';
 import {MirrorIsland} from './mirror.js';
@@ -41,9 +42,11 @@ import * as Playback from './playback.js';
 import {KeyboardWatcher, OsdHook, REACH_PX, TopBar, windowAtTop} from './shell.js';
 import {ShelfHelper} from './shelfHelper.js';
 import {isShelfCopy, saveToDownloads, showInFiles} from './downloads.js';
+import {AgentsPage} from './pages/agents.js';
 import {AppsPage} from './pages/apps.js';
 import {CallPage} from './pages/call.js';
 import {CalendarPage} from './pages/calendar.js';
+import {CommandsPage} from './pages/commands.js';
 import {DevicesPage} from './pages/devices.js';
 import {MeetingPage} from './pages/meeting.js';
 import {NiroDevicePage} from './pages/niroDevice.js';
@@ -58,7 +61,7 @@ import {PowerPage} from './pages/power.js';
 import {ControlsPage} from './pages/controls.js';
 import {ReminderWatcher} from './reminders.js';
 import {buttonCommand} from './niroDeviceRules.js';
-import {circlesFor} from './pageRules.js';
+import {agentsCount, circlesFor, commandEnd, commandsProgress} from './pageRules.js';
 import {Circles} from './circles.js';
 import {Corners} from './corners.js';
 import {DesktopWidgets} from './desktopWidgets.js';
@@ -163,7 +166,7 @@ const PILL_HEADER_TOP = 8;
 
 /** The pages a shortcut of their own may open from anywhere (Settings → Shortcuts; `shortcut-<page>`, none set at
  * first: the usual ones are GNOME's). As prefs.js lists them. */
-const SHORTCUT_PAGES = ['music', 'notifications', 'focus', 'reminders', 'shelf', 'calendar', 'apps', 'devices',
+const SHORTCUT_PAGES = ['music', 'notifications', 'focus', 'reminders', 'shelf', 'calendar', 'meeting', 'agents', 'commands', 'apps', 'devices',
     'usage', 'controls', 'system', 'power'];
 
 /** A question back is shown this long before the island listens for the reply. */
@@ -250,6 +253,8 @@ export class Controller {
         this._tint = null;
         this._tintStyle = null;
         this._voiceOpen = false;
+        /** Ids of ended commands already said. */
+        this._commandsTold = new Set();
         this._voiceBound = false;
         /** The touchpad swipe over an alert under way: {dy, at, done} (see `_onAlertScroll`). */
         this._swipe = null;
@@ -367,7 +372,8 @@ export class Controller {
         this._shelfHelper = new ShelfHelper(this._island, this._shelf);
         for (const view of [this._compact, ...this._peeks, this._expanded, this._voice])
             this._island.addView(view);
-        this._circles = new Circles(this._island, {onPress: page => this._showPage(page), progressOf: name => this._progressOf(name)});
+        this._circles = new Circles(this._island, {onPress: page => this._showPage(page), progressOf: name => this._progressOf(name),
+            countOf: name => name === 'agents' ? agentsCount(this._daemon.state.orcaAgents ?? []) : null});
         this._compact.beside = this._besideMost > 0;
         /** The island's size as it is now, or as it will be once it has moved. */
         this._takes = {width: 0, height: 0};
@@ -470,6 +476,11 @@ export class Controller {
             }));
         });
         this._syncVoiceEnabled();
+        this._dictation = new Dictation(this._daemon, this._settings, this._writer, {
+            post: alert => this._post(alert),
+            withdraw: key => this._withdrawAlert(key),
+            makeRoom: () => this._makeRoomToDictate(),
+        });
         this._bindPageShortcuts();
         this._syncUsage();
         this._syncEventAlerts();
@@ -490,6 +501,8 @@ export class Controller {
             () => new MediaPage(this._daemon, this._audio, size),
             () => new TimerPage(this._daemon, size),
             () => new MeetingPage(this._daemon, this._settings, size),
+            () => new AgentsPage(this._daemon, size),
+            () => new CommandsPage(this._daemon, size),
             () => new CallPage(this._daemon, this._call, this._privacy, this._settings, size),
             () => new NotificationsPage(this._daemon, this._notifications, size),
             () => new CalendarPage(this._daemon, this._settings, size),
@@ -725,7 +738,9 @@ export class Controller {
                 this._onAssistant();
             else if (key === 'chat')
                 this._onHistory();
-            if (['nowPlaying', 'pomodoro', 'meeting', 'usage'].includes(key))
+            else if (key === 'commands')
+                this._onCommands();
+            if (['nowPlaying', 'pomodoro', 'meeting', 'usage', 'orcaAgents', 'commands'].includes(key))
                 this._syncCircles();
         });
         daemon.connect('voice-level', (_daemon, level) => {
@@ -752,6 +767,8 @@ export class Controller {
                 this._syncLyrics();
             else if (name === 'appUsage')
                 this._syncAppUsage();
+            else if (name === 'orca')
+                this._expanded.pageNamed('agents').look();
             else if (name === 'agents') {
                 this._syncAgents(true);
                 this._sayPresent(true);
@@ -1162,7 +1179,7 @@ export class Controller {
      * notification, a call, a timer or reminder, a meeting, an AI's question), not what only informs (music, volume, devices). */
     _fullscreenImportant(alert) {
         const key = String(alert?.key ?? '');
-        return alert?.kind === 'notification' || /^(notification|pomodoro|reminder|meeting|agent-ask|task-ask|phone-ask|assistant|recording|power)/.test(key);
+        return alert?.kind === 'notification' || /^(notification|pomodoro|reminder|meeting|agent-ask|task-ask|phone-ask|assistant|dictation|recording|power)/.test(key);
     }
 
     /** Whether `alert` waits until the full-screen app is gone (see `fullscreen-alerts`). */
@@ -1398,6 +1415,7 @@ export class Controller {
             else if (page.name !== 'call' && page.name !== 'usage')
                 page.hidden = hidden.includes(page.name);
         }
+        this._expanded.pageNamed('agents').look();
         this._syncUnseen();
         this._syncLyrics();
         this._syncAppUsage();
@@ -2315,12 +2333,14 @@ export class Controller {
 
     /** What runs now, whether the island shows it or not (see `circlesFor`). */
     _liveThings() {
-        const {nowPlaying, pomodoro, meeting} = this._daemon.state;
+        const {nowPlaying, pomodoro, meeting, orcaAgents, commands} = this._daemon.state;
         const usage = this._expanded.pageNamed('usage');
         return [
             this._call.active && 'call',
             this._privacy.recording && 'recording',
             ['recording', 'writing'].includes(meeting?.phase) && 'meeting',
+            orcaAgents?.length && 'agents',
+            commands?.some(run => run.ended_ms === null) && 'commands',
             Playback.showsClosed(nowPlaying) && 'music',
             pomodoro && pomodoro.phase !== 'idle' && 'focus',
             usage && !usage.hidden && this._usageShare() * 100 >= (usage._marks?.warn ?? 80) && 'usage',
@@ -2344,6 +2364,8 @@ export class Controller {
         }
         if (name === 'usage')
             return this._usageShare();
+        if (name === 'commands')
+            return commandsProgress(this._daemon.state.commands ?? []);
         return this._liveThings().includes(name) ? 1 : 0;
     }
 
@@ -2679,7 +2701,7 @@ export class Controller {
         this._render();
     }
 
-    /** The agents' asks on screen or waiting, unanswered, go back to their terminals. */
+    /** The agents' asks on screen or waiting, unanswered, go back to their terminals (and dictation, unseen, stops). */
     _passAgentAsks() {
         const asks = [this._alert, ...this._queue].filter(alert => alert?.onDismissed && !alert.answered);
         this._queue = this._queue.filter(alert => !asks.includes(alert));
@@ -2695,6 +2717,25 @@ export class Controller {
         // Never starting island-daemon just to hear the island goes: one not running has no asks waiting.
         if (present || this._daemon.running)
             this._daemon.attemptQuietly('agents', 'SetPresent', present);
+        // Nobody to show Orca's agents to (the Agents page asks for them again once the island is back).
+        if (!present && this._daemon.running)
+            this._daemon.attemptQuietly('orca', 'SetWatching', false, false);
+    }
+
+    /** Says how each command run through niro-run ended, once: island-daemon keeps which were said, as the screen may lock meanwhile. */
+    _onCommands() {
+        const page = this._expanded.pageNamed('commands');
+        for (const run of this._daemon.state.commands ?? []) {
+            if (run.ended_ms === null || run.seen || this._commandsTold.has(run.id))
+                continue;
+            this._commandsTold.add(run.id);
+            const seen = () => this._daemon.call('commands', 'Seen', run.id);
+            // Not wanted, stopped by hand, or in view on its page: nothing to say, now or later.
+            if (page.hidden || commandEnd(run.code).status === 'Stopped' || page.active || this._notifications.dnd)
+                seen();
+            else
+                this._post(Alerts.commandEnded(run, seen));
+        }
     }
 
     /** Shows the first alert in line that still has something to say, once nothing else is on screen. */
@@ -2927,10 +2968,7 @@ export class Controller {
     // The shortcut (or the face) opens the assistant listening; while listening it finishes,
     // and once answered it listens again for a follow-up.
     _onVoiceKey() {
-        // Over a full-screen app the island comes in for the shortcut; else it would listen unseen.
-        if (!this._island.visible && this._settings.get_boolean('fullscreen-reveal') && this._fullscreenHere())
-            this._revealOverFullscreen();
-        if (!this._island.visible)
+        if (!this._comeIntoView())
             return;
         if (!this._voiceOpen) {
             // A request still at work shows its progress; a new one waits until it is done.
@@ -2948,6 +2986,24 @@ export class Controller {
             this._autoListens = 0;
             this._listen();
         }
+    }
+
+    /** Over a full-screen app the island comes in for a shortcut that listens. False if it stays hidden: it would
+     * listen unseen. */
+    _comeIntoView() {
+        if (!this._island.visible && this._settings.get_boolean('fullscreen-reveal') && this._fullscreenHere())
+            this._revealOverFullscreen();
+        return this._island.visible;
+    }
+
+    /** Closes the open island for dictation: the keyboard goes back to the app in front, and the assistant stops
+     * listening. */
+    _makeRoomToDictate() {
+        if (!this._comeIntoView())
+            return false;
+        if (this._voiceOpen || this._expandWanted)
+            this.collapse();
+        return true;
     }
 
     // Opened by Super+I it listens; with `typing` (opened with the mouse) the field is ready instead, and an
@@ -3118,6 +3174,7 @@ export class Controller {
 
     /** Shows "Listening…" and sends island-daemon a Listen with the request's context; `greet` for a conversation's first. */
     async _listen({greet = false} = {}) {
+        this._dictation.cancel();
         this._voiceByHover = false;
         this._askedTyped = false;
         // Read before the keyboard is taken, while the selection is surely the app's.
@@ -3629,6 +3686,7 @@ export class Controller {
             this._daemon.call('share', 'Stop');
         // What waits goes with Island, never shown (a notification marked read, its sound played) as it goes.
         this._queue = [];
+        this._dictation.destroy();
         Alerts.stopWatching();
         global.display.get_selection().disconnect(this._primaryChanged);
         Main.layoutManager.uiGroup.disconnect(this._panelAdded);
@@ -3738,6 +3796,7 @@ export class Controller {
             global.display.disconnect(id);
         if (this._voiceBound)
             Main.wm.removeKeybinding('voice-shortcut');
+        this._dictation?.destroy();
         this._unbindPageShortcuts();
         this._setKeyboard(false);
         const monitor = global.backend.get_core_idle_monitor();

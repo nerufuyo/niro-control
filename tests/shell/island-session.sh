@@ -33,7 +33,7 @@ if [ "${1:-}" = "--inner" ]; then
     # A headless shell starts in the Overview, where the closed island steps aside: leave it before anything is measured.
     ev "Main.overview.hide(); 1" > /dev/null; sleep 3
     # island-daemon was started by the bus for this session only; found by the bus name, never by pattern.
-    DAEMON_PID=$(gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.GetConnectionUnixProcessID org.niro.island.Daemon 2>/dev/null | grep -oE '[0-9]+')
+    DAEMON_PID=$(gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.GetConnectionUnixProcessID org.niro.island.Daemon 2>/dev/null | grep -oE '[0-9]+' | tail -1)   # (uint32 N,)
     [ -n "$DAEMON_PID" ] && echo "$DAEMON_PID" >> "$WORK/pids"
     source "$STEPS"
     stop_player
@@ -71,7 +71,7 @@ cleanup() { for p in $(cat "$WORK/pids" 2>/dev/null); do kill "$p" 2>/dev/null; 
 trap cleanup EXIT
 # Hermetic: every location the shell or the daemon may write is under $WORK, set on the environment of the bus itself.
 export HOME="$WORK/home" XDG_CONFIG_HOME="$WORK/config" XDG_CACHE_HOME="$WORK/cache" XDG_DATA_HOME="$WORK/data" XDG_STATE_HOME="$WORK/state"
-unset CODEX_HOME CLAUDE_CONFIG_DIR DEEPSEEK_API_KEY   # they point past the empty HOME, at the real AI accounts
+unset CODEX_HOME CLAUDE_CONFIG_DIR DEEPSEEK_API_KEY "${!ORCA_@}"   # they point past the empty HOME, at the real AI accounts and Orca
 export XDG_RUNTIME_DIR="$WORK/run" GSETTINGS_BACKEND=keyfile NIRO_RESTORE_MARKER="$WORK/state/restored" LC_ALL=C.UTF-8
 timeout "${SESSION_TIMEOUT:-420}" dbus-run-session -- bash "$0" --inner 2>&1 | grep -vE "dbus-daemon|island_daemon|Gdk-Message|Gtk-WARNING|portal|goa-|evolution|fusermount|fuse|keyring|SSH_AUTH|discover_other|^$"
 echo "out: $OUT"

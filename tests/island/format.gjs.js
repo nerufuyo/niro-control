@@ -5,7 +5,7 @@
 
 import GLib from 'gi://GLib';
 
-import {answerPlain, clockParts, hoursMinutes, setClockFormat, shortcutLabel, uses12Hour, weekendDays} from '../../shell/island/build/src/format.js';
+import {answerPlain, clockParts, hoursMinutes, setClockFormat, shiftText, shortcutLabel, uses12Hour, weekendDays} from '../../shell/island/build/src/format.js';
 
 let failures = 0;
 // Prints a failure and counts it; JSON compares arrays by value.
@@ -18,6 +18,9 @@ function check(what, actual, expected) {
 
 check('Super+I', shortcutLabel('<Super>i'), 'Super+I');
 check('Ctrl+Alt+Space', shortcutLabel('<Primary><Alt>space'), 'Ctrl+Alt+Space');
+check('lyrics later', shiftText(1270), '+1.3 s');
+check('lyrics sooner', shiftText(-500), '\u22120.5 s');
+check('lyrics as they came', shiftText(-40), '0 s');
 check('no shortcut', shortcutLabel(''), '');
 check('app time in seconds', hoursMinutes(29_999), '<1m');
 check('app time at half a minute', hoursMinutes(30_000), '<1m');

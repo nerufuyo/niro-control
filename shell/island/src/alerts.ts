@@ -9,6 +9,7 @@ import GLib from 'gi://GLib';
 import {RISKS} from './actionRules.js';
 import * as Format from './format.js';
 import * as Playback from './playback.js';
+import {commandEnd} from './pageRules.js';
 import {notificationIcon, plainBody} from './notifications.js';
 import * as Theme from './theme.js';
 import {LOW_BATTERY, deviceIcon} from './widgets.js';
@@ -391,6 +392,23 @@ export function usage(provider, window, percent, resetsAt, critical) {
             : name.includes('gpt') || name.includes('codex') ? 'codex' : 'neutral',
         duration: REMINDER_DURATION,
         page: 'usage',
+    };
+}
+
+/** A command run through niro-run ended (Commands1's `{id, name, started_ms, ended_ms, code}`). `onShown` once on screen. */
+export function commandEnded({id, name, started_ms: started, ended_ms: ended, code}, onShown) {
+    const {failed, status} = commandEnd(code);
+    return {
+        key: `command:${id}`,
+        icon: 'island-terminal-symbolic',
+        motion: 'bounce',
+        title: `${name} ${status.toLowerCase()}`,
+        subtitle: `After ${Format.duration(ended - started)}${failed ? ` · exit code ${code}` : ''}`,
+        tone: failed ? 'bad' : 'good',
+        duration: REMINDER_DURATION,
+        // Long commands are left alone: its time only runs while someone is there to see it.
+        sticky: true,
+        onShown,
     };
 }
 
@@ -840,6 +858,54 @@ export function assistant(state, open) {
         // Long enough to read, as the open island gives it.
         duration: Math.min(ANSWER_MAX_DURATION, STATUS_DURATION + 45 * text.length),
         onActivate: open,
+    };
+}
+
+/** Dictation at work: it listens, or makes out what was said. `cancel` forgets it, and so does putting the alert away. */
+export function dictating(phase, shortcut, cancel) {
+    const listening = phase === 'listening';
+    return {
+        key: 'dictation',
+        icon: listening ? 'island-mic-symbolic' : 'island-keyboard-symbolic',
+        motion: listening ? 'pulse' : undefined,
+        title: listening ? 'Dictating' : 'Writing',
+        subtitle: listening ? `${shortcut} writes it in the app in front` : 'In the app in front, in a moment',
+        tone: listening ? 'bad' : 'neutral',
+        action: {label: 'Cancel', callback: cancel},
+        onDismissed: cancel,
+        // As long as it takes: island-daemon ends it.
+        sticky: true,
+        duration: 30 * 60 * 1000,
+        priority: 'instant',
+    };
+}
+
+/** What was dictated went nowhere: no app in front to take it, or another one than when it ended. */
+export function dictationCopied() {
+    return {
+        key: 'dictation',
+        icon: 'island-clipboard',
+        motion: 'bounce',
+        title: 'What you said is copied',
+        subtitle: 'Paste it where you want it',
+        tone: 'neutral',
+        duration: 2 * STATUS_DURATION,
+        priority: 'instant',
+    };
+}
+
+/** Dictation did not work ({error, hint, set_up}); `setUp` downloads what it needs. */
+export function dictationFailed({error, hint, set_up: needsSetUp}, setUp) {
+    return {
+        key: 'dictation',
+        icon: 'dialog-warning-symbolic',
+        motion: 'shake',
+        title: error,
+        subtitle: hint,
+        tone: 'bad',
+        action: needsSetUp ? {label: 'Set up', callback: setUp} : undefined,
+        duration: 3 * STATUS_DURATION,
+        priority: 'instant',
     };
 }
 

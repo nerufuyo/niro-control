@@ -960,7 +960,7 @@ impl Watcher {
         }
     }
 
-    /// Publishes lyrics that still belong to the current track.
+    /// Publishes lyrics that still belong to the current track, moved as the user set for it.
     async fn set_lyrics(&self, lyrics: Lyrics) {
         // Drop results for a track that is no longer playing.
         if lyrics.status != LyricsStatus::None
@@ -969,6 +969,7 @@ impl Watcher {
             return;
         }
         let mut service = self.iface.get_mut().await;
+        let lyrics = service.shifted(lyrics);
         if service.lyrics != lyrics {
             service.lyrics = lyrics;
             if let Err(err) = service.lyrics_changed(self.iface.signal_emitter()).await {

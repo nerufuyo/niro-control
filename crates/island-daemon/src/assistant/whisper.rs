@@ -6,7 +6,7 @@
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 use anyhow::Context;
@@ -20,6 +20,8 @@ use super::child::{self, Group};
 use crate::store::{data_dir, write_private};
 
 const NATIVE: &str = "island-whisper";
+/// How the names of the recordings handed to it start.
+const RECORDING: &str = "island-voice-";
 /// Set, the user picked the GPUs (by their Vulkan numbers) the helper may use.
 const PINNED: &str = "GGML_VK_VISIBLE_DEVICES";
 /// How long `island-daemon --doctor` waits for the helper to say where it runs.
@@ -58,6 +60,15 @@ fn downloaded(dir: &Path) -> Vec<&'static str> {
 /// Whether speech recognition is set up: `island-whisper` and a model for it.
 pub fn installed() -> bool {
     native().is_some() && !downloaded(&models_dir()).is_empty()
+}
+
+/// Removes recordings left in `dir` by an island-daemon that was killed before it could.
+pub fn forget_recordings(dir: &Path) {
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        if entry.file_name().to_string_lossy().starts_with(RECORDING) {
+            std::fs::remove_file(entry.path()).ok();
+        }
+    }
 }
 
 /// What `island-daemon --doctor` says about speech recognition.
@@ -182,10 +193,14 @@ impl Whisper {
         let mut child = child::spawn(&mut command).context("could not start speech recognition")?;
         let stdin = child.stdin.take().expect("piped stdin");
         let lines = BufReader::new(child.stdout.take().expect("piped stdout")).lines();
-        // A private folder: the session's runtime directory, else Island's own data folder.
-        let audio = dirs::runtime_dir()
-            .unwrap_or_else(data_dir)
-            .join(format!("island-voice-{}.pcm", std::process::id()));
+        // A private folder: the session's runtime directory, else Island's own data folder. A file of its own:
+        // the assistant, a meeting and dictation can each have a helper at once.
+        static COUNT: AtomicU32 = AtomicU32::new(0);
+        let audio = dirs::runtime_dir().unwrap_or_else(data_dir).join(format!(
+            "{RECORDING}{}-{}.pcm",
+            std::process::id(),
+            COUNT.fetch_add(1, Ordering::Relaxed)
+        ));
         Ok(Self {
             _child: child,
             stdin,
@@ -349,6 +364,17 @@ mod tests {
     fn lists_the_downloaded_models() {
         let dir = folder(&["small", "base"]);
         assert_eq!(downloaded(&dir), vec!["base", "small"]);
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn a_recording_left_behind_is_removed() {
+        let dir = folder(&["medium"]);
+        std::fs::write(dir.join("island-voice-7-0.pcm"), b"said").unwrap();
+        std::fs::write(dir.join("other.pcm"), b"kept").unwrap();
+        forget_recordings(&dir);
+        assert!(!dir.join("island-voice-7-0.pcm").exists());
+        assert!(dir.join("other.pcm").exists());
         std::fs::remove_dir_all(dir).ok();
     }
 

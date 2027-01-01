@@ -1066,7 +1066,7 @@ export const INDEX = [
   "menu": "Island",
   "group": "Pages",
   "title": "Pages left out of the island",
-  "help": "Names of the open island’s pages that have no tab: music, notifications, focus, reminders, shelf, calendar.",
+  "help": "Names of the open island’s pages that have no tab: music, notifications, focus, reminders, shelf, calendar, meeting, agents, commands.",
   "key": "hidden-pages",
   "kind": "list",
   "managed": false
@@ -1662,6 +1662,16 @@ export const INDEX = [
   "type": "b"
  },
  {
+  "id": "island.dictation-shortcut",
+  "menu": "Island",
+  "group": "Shortcuts",
+  "title": "Dictation shortcut",
+  "help": "Listens, and pressed again writes what was said in the app in front.",
+  "key": "dictation-shortcut",
+  "kind": "shortcut",
+  "managed": false
+ },
+ {
   "id": "island.super-v",
   "menu": "Island",
   "group": "Shortcuts",
@@ -1809,6 +1819,36 @@ export const INDEX = [
   "title": "Shortcut to the AI Usage page",
   "help": "Opens the island on the AI Usage page from anywhere, holding the keyboard; pressed again, it closes.",
   "key": "shortcut-usage",
+  "kind": "shortcut",
+  "managed": false
+ },
+ {
+  "id": "island.shortcut-meeting",
+  "menu": "Island",
+  "group": "Shortcuts",
+  "title": "Shortcut to the Meeting page",
+  "help": "Opens the island on the Meeting page from anywhere, holding the keyboard; pressed again, it closes.",
+  "key": "shortcut-meeting",
+  "kind": "shortcut",
+  "managed": false
+ },
+ {
+  "id": "island.shortcut-agents",
+  "menu": "Island",
+  "group": "Shortcuts",
+  "title": "Shortcut to the Agents page",
+  "help": "Opens the island on the Agents page (the AI agents at work in Orca) from anywhere, holding the keyboard; pressed again, it closes.",
+  "key": "shortcut-agents",
+  "kind": "shortcut",
+  "managed": false
+ },
+ {
+  "id": "island.shortcut-commands",
+  "menu": "Island",
+  "group": "Shortcuts",
+  "title": "Shortcut to the Commands page",
+  "help": "Opens the island on the Commands page (terminal commands started with niro-run) from anywhere, holding the keyboard; pressed again, it closes.",
+  "key": "shortcut-commands",
   "kind": "shortcut",
   "managed": false
  },
