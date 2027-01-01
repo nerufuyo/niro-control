@@ -70,7 +70,7 @@ Island,Opening and hiding,"How long the pointer rests before the island opens, i
 Island,Opening and hiding,Auto-hide the closed island,select,Off / Always / Top bar / Windows,off,"Alerts still show while it is hidden, and pointing at its place brings it back.",auto-hide,island.auto-hide
 Island,Opening and hiding,"How long the closed island waits before hiding, in seconds",stepper,1–60,3,,auto-hide-delay,island.auto-hide-delay
 Island,Opening and hiding,Show the island at the top edge over full-screen apps,switch,,true,Move the pointer to the top edge to see it.,fullscreen-reveal,island.fullscreen-reveal
-Island,Pages,Pages left out of the island,list,,[],"Names of the open island’s pages that have no tab: music, notifications, focus, reminders, shelf, calendar.",hidden-pages,island.hidden-pages
+Island,Pages,Pages left out of the island,list,,[],"Names of the open island’s pages that have no tab: music, notifications, focus, reminders, shelf, calendar, meeting, commands.",hidden-pages,island.hidden-pages
 Island,Pages,"The Apps page, timing the application in front",switch,,false,"Kept for 30 days, on this computer only.",app-usage,island.app-usage
 Island,Pages,The Devices page,switch,,false,Shows the Devices page: each connected Bluetooth device with its battery.,devices-page,island.devices-page
 Island,Pages,The Niro Devices page,switch,,false,"Your paired Android phones: battery, notifications and their screens.",niro-device-page,island.niro-device-page
@@ -124,6 +124,7 @@ Island,Shortcuts,Shortcut to the Power page,shortcut,,['<Super><Alt>p'],"Lock, s
 Island,Shortcuts,Shortcut to the Controls page,shortcut,,['<Super><Alt>k'],"Volume, brightness, Bluetooth, Wi-Fi and power mode.",shortcut-controls,island.shortcut-controls
 Island,Shortcuts,Shortcut to the System page,shortcut,,['<Super><Alt>i'],"Processor, memory, temperature and network.",shortcut-system,island.shortcut-system
 Island,Shortcuts,Shortcut to the AI Usage page,shortcut,,['<Super><Alt>u'],"Opens the island on the AI Usage page from anywhere, holding the keyboard; pressed again, it closes.",shortcut-usage,island.shortcut-usage
+Island,Shortcuts,Shortcut to the Commands page,shortcut,,[],"Opens the island on the Commands page (terminal commands started with niro-run) from anywhere, holding the keyboard; pressed again, it closes.",shortcut-commands,island.shortcut-commands
 Dock,Most used,Icon size,stepper,16–128,40,From 16 to 128 pixels.,icon-size,dock.icon-size
 Dock,Most used,Dock position,select,Bottom / Left / Right / Top,0,The edge of the screen it sits on.,dock-position,dock.dock-position
 Dock,Most used,Auto-hide,switch,,true,"It slides away when the pointer leaves, and comes back at the edge.",auto-hide,dock.auto-hide

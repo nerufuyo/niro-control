@@ -35,6 +35,7 @@ appear in the same place instead of in the middle of the screen.
 - [Features](#features)
 - [Requirements](#requirements)
 - [Usage](#usage)
+  - [Long commands in the terminal](#long-commands-in-the-terminal)
 - [Settings](#settings)
 - [Voice assistant](#voice-assistant)
   - [The conversation](#the-conversation)
@@ -194,6 +195,20 @@ While you share or record the screen, alerts leave out what notifications
 say, and the clipboard history stays hidden. If Island's background service
 stops, a warning shows in the closed island; click it to start it again.
 
+### Long commands in the terminal
+
+Put `niro-run` before a command that takes a while and leave it: `niro-run make test`. A circle beside the closed island says it runs,
+the Commands page for how long, and an alert that it finished or failed, which waits for you if you are away. The command itself notices
+nothing: it keeps the terminal, its input and output, every signal (Ctrl+C and Ctrl+Z too) and its exit code, and runs just the same
+when Island doesn't.
+
+- Only its name is shown, never its arguments, which can hold a password: the program, with the subcommand of well-known ones
+  (`cargo build`, `npm run dev`). `niro-run --name "Nightly backup" ./backup.sh` says it in your words.
+- A script can say how far along it is, and the circle fills: `niro-run --percent 40`, from inside the command. Run without `niro-run`, that
+  line does nothing.
+- An alias or a shell function is not a program: `niro-run bash -ic 'my-alias'`.
+- What takes less than two seconds is not shown. One stopped with Ctrl+C gives no alert.
+
 ## Settings
 
 Click the gear right of the clock in the open island (or Island's gear in the
@@ -203,7 +218,7 @@ Click the gear right of the clock in the open island (or Island's gear in the
   is behind it (windows and wallpaper) blurred, with a slider from clear to dark smoked glass; the top bar on a slider from glass (default) to black, and black anyway while a window reaches it (off by default);
   the island's shape, a notch joined to the top or a pill floating free;
   a little space below the island inside the bar (on by default); auto-hide (always, with a top bar that hides, or beside maximized windows; off by default); a 24- or 12-hour clock (or as GNOME's), and the date beside it; a standard or large open island; privacy dots; which pages the open island has (Music,
-  Notifications, Timer, Reminders, Shelf, Calendar, Apps, Devices, AI Usage) and whether it
+  Notifications, Timer, Reminders, Shelf, Calendar, Meeting, Commands, Apps, Devices, AI Usage) and whether it
   has the AI assistant at all; a shortcut of your own for each page (none at first); world clocks, and their cities;
   the closed island inside the bar or hanging below it; with more than one
   display, on the main one, the one you are using, or all of them; opening when the
@@ -531,6 +546,7 @@ else lives in Rust behind a D-Bus API.
 | Path | Contents |
 |---|---|
 | `crates/island-core` | Platform-independent logic: LRC parsing, track-title clean-up, Pomodoro, tasks, calendar, shelf, clipboard history. Unit tested. |
+| `crates/niro-run` | `niro-run`, which runs a terminal command as it is and tells `island-daemon` (`src/commands.rs`) its name, how far it is and how it ended. |
 | `crates/island-daemon` | `island-daemon`, the D-Bus service; `src/assistant` is the voice assistant (speech, the three AIs, the agent loop, its tools), `src/usage.rs` the AI usage, `src/agents` the AI agents' hooks, `src/meeting.rs` meeting links, `src/updates.rs` the look for new versions, and `src/caller.rs` who may call what. |
 | `crates/island-shelf` | `island-shelf`, the files tray's drag-and-drop window. |
 | `crates/island-whisper` | `island-whisper`, the voice assistant's speech recognition: whisper.cpp, on the GPU through Vulkan or on the processor. |

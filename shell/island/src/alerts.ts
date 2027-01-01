@@ -9,6 +9,7 @@ import GLib from 'gi://GLib';
 import {RISKS} from './actionRules.js';
 import * as Format from './format.js';
 import * as Playback from './playback.js';
+import {commandEnd} from './pageRules.js';
 import {notificationIcon, plainBody} from './notifications.js';
 import * as Theme from './theme.js';
 import {LOW_BATTERY, deviceIcon} from './widgets.js';
@@ -391,6 +392,23 @@ export function usage(provider, window, percent, resetsAt, critical) {
             : name.includes('gpt') || name.includes('codex') ? 'codex' : 'neutral',
         duration: REMINDER_DURATION,
         page: 'usage',
+    };
+}
+
+/** A command run through niro-run ended (Commands1's `{id, name, started_ms, ended_ms, code}`). `onShown` once on screen. */
+export function commandEnded({id, name, started_ms: started, ended_ms: ended, code}, onShown) {
+    const {failed, status} = commandEnd(code);
+    return {
+        key: `command:${id}`,
+        icon: 'island-terminal-symbolic',
+        motion: 'bounce',
+        title: `${name} ${status.toLowerCase()}`,
+        subtitle: `After ${Format.duration(ended - started)}${failed ? ` · exit code ${code}` : ''}`,
+        tone: failed ? 'bad' : 'good',
+        duration: REMINDER_DURATION,
+        // Long commands are left alone: its time only runs while someone is there to see it.
+        sticky: true,
+        onShown,
     };
 }
 

@@ -957,6 +957,7 @@ const PAGES = [
     ['shelf', 'Shelf', 'edit-paste-symbolic', 'Clipboard history (Super+V), the files tray and sharing with a phone'],
     ['calendar', 'Calendar', 'x-office-calendar-symbolic', 'The month, its events and world clocks'],
     ['meeting', 'Meeting', 'audio-input-microphone-symbolic', 'A live transcript of a call, answers to its questions and the notes after'],
+    ['commands', 'Commands', 'utilities-terminal-symbolic', 'Terminal commands started with niro-run, and an alert as each ends; its tab shows while there are any'],
 ];
 
 /** The pages a shortcut of their own may open from anywhere, as the controller's SHORTCUT_PAGES, with their names. */
