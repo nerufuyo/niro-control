@@ -1,12 +1,29 @@
 #!/usr/bin/env python3
 """Judges the frames tests/shell/island-steps-motion.sh recorded (see island-steps-lib.sh for the row layout).
-Per movement: the shape's path (which axis leads, overshoot), and continuity: between two on-time frames the spring value must move by what
-its own velocity says (|delta - mean velocity * dt|), so a retarget that dropped the velocity, or a jump, shows. Exits 1 on a failure."""
+Per movement: the shape's path (which axis leads, overshoot), and continuity: each frame must be where the spring's law takes the value and
+velocity of the frame before in the time the spring was given, so a retarget that dropped the velocity, or a jump, shows, however late the
+frame came. That time itself is judged against the real one over the whole recording. A movement named `planted_*` has a jump put in by
+hand: there, not finding it is the failure. Exits 1 on a failure."""
 import json, sys
 
-MAX_GAP_MS = 80       # a later frame is a dropped one: not judged
-RESIDUAL_PX = 5.0     # allowed |delta - v*dt| per frame, px: a peak-speed frame moves ~50 px, so a dropped velocity or a jump is far above this
+MAX_FRAME, SUBSTEP = 0.1, 1 / 240   # s, as in shell/shared/motionEngine.js
+JUMP_PX = 1.0         # off the spring's path in one frame: coming to rest snaps it by 0.25 px at most, all else is exact
+CLOCK_OFF = 0.05      # of the real time, for the time the springs were given
 OVERSHOOT = 0.08      # of the span, for a size spring (it is elastic by design: ~3.5%)
+
+def predict(value, velocity, step):
+    """Where one frame takes a damped spring; written again here, so the engine is not judged by itself."""
+    if step is None:
+        return value
+    dt, target, stiffness, damping = step
+    left = min(dt, MAX_FRAME)
+    while left > 0:
+        h = min(left, SUBSTEP)
+        velocity += (-stiffness * (value - target) - damping * velocity) * h
+        value += velocity * h
+        left -= h
+    return value
+
 
 rows = json.load(open(sys.argv[1]))
 by = {}
@@ -27,14 +44,11 @@ for label, frames in by.items():
         continue
     t = [f[0] for f in frames]
     out = []
-    for name, vi, ii in (('width', 11, 8), ('height', 12, 9)):
+    for axis, (name, vi, ii) in enumerate((('width', 11, 8), ('height', 12, 9))):
         worst = 0.0
         at = 0
         for a, b in zip(frames, frames[1:]):
-            dt = (b[0] - a[0]) / 1000
-            if dt * 1000 > MAX_GAP_MS or dt <= 0:
-                continue
-            residual = abs((b[ii] - a[ii]) - 0.5 * (a[vi] + b[vi]) * dt)
+            residual = abs(b[ii] - predict(a[ii], a[vi], b[15][axis]))
             if residual > worst:
                 worst, at = residual, b[0] - t[0]
         out.append((name, worst, at))
@@ -72,10 +86,14 @@ for label, frames in by.items():
     for f in frames:
         if not states or states[-1] != f[13]:
             states.append(f[13])
-    bad = [(n, w, at) for n, w, at in out if w > RESIDUAL_PX]
+    bad = [(n, w, at) for n, w, at in out if w > JUMP_PX]
+    planted = label.startswith('planted_')
     for n, w, at in bad:
+        fails += not planted
+        print(f"{'ok  ' if planted else 'FAIL'} {label}: {n} jumps {w:.2f}px off its spring's path at {at:.0f} ms")
+    if planted and not bad:
         fails += 1
-        print(f"FAIL {label}: {n} jumps {w:.2f}px off its own velocity at {at:.0f} ms")
+        print(f"FAIL {label}: the jump put in by hand was not seen")
     if label.startswith('reduced_') and len(halves) == 2 and abs(halves['width'] - halves['height']) > 40:
         fails += 1
         print(f"FAIL {label}: reduced motion still sequences the axes ({halves})")
@@ -84,5 +102,13 @@ for label, frames in by.items():
         print(f"FAIL {label}: width does not lead when growing ({halves})")
     print(f"{label:28} {len(frames):4} frames {t[-1]-t[0]:6.0f} ms  w {first[8]:6.1f}->{last[8]:6.1f} h {first[9]:5.1f}->{last[9]:5.1f}  "
           f"max residual w {out[0][1]:.2f} h {out[1][1]:.2f}  {'; '.join(lead)}  {'; '.join(over)}  states {'>'.join(states)}")
+# Between two frames in motion: from rest the spring's time starts with the movement, not with the last frame.
+pairs = [(a, b) for a, b in zip(rows, rows[1:]) if a[11] and b[15][0] and not b[6].startswith('off_')]
+real = sum(b[0] - a[0] for a, b in pairs) / 1000
+given = sum(b[15][0][0] for _, b in pairs)
+if real and abs(given - real) > CLOCK_OFF * real:
+    fails += 1
+    print(f"FAIL clock: the springs were given {given:.2f} s in {real:.2f} s")
+print(f"clock: {len(pairs)} frames, springs given {given:.2f} s in {real:.2f} s")
 print("ISLAND_MOTION_FAILS", fails)
 sys.exit(1 if fails else 0)

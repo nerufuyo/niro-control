@@ -37,6 +37,10 @@ echo "RETARGET2 $(ev "(function(){ const b = $SNAP; $C.expand('music'); const a 
 sleep 2.5
 rec_label interrupt_flurry
 for i in 1 2 3; do ev "$C.expand('music'); 1" > /dev/null; sleep 0.1; ev "$C.collapse(); 1" > /dev/null; sleep 0.1; done; sleep 2.5
+# ---- the judge itself: a jump of 3 px, and a velocity lost, put in by hand in mid-flight; it must find both
+PLANT() { ev "$1; imports.gi.GLib.timeout_add(0, 150, () => { const i = $C._island; $2; return false; }); 1" > /dev/null; sleep 1.5; }
+rec_label planted_jump; PLANT "$C.expand('music')" "i._width.value += 3"
+rec_label planted_stop; PLANT "$C.collapse()" "i._height.velocity = 0"
 rec_label end; sleep 0.5
 rec_stop "$RAW"
 echo "TRANSITIONS $(ev "JSON.stringify($C._surfaceLog.map(e => e.from + '>' + e.to))")"
