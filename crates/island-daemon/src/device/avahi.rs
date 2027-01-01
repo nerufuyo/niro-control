@@ -6,8 +6,9 @@
 //! pairing code is open (`pair`); it carries no secret. Without Avahi nothing is announced and the
 //! daemon says so; devices then cannot find it by name.
 
-use zbus::Connection;
+use futures_util::StreamExt;
 use zbus::zvariant::OwnedObjectPath;
+use zbus::{Connection, MatchRule, MessageStream};
 
 const DEST: &str = "org.freedesktop.Avahi";
 const SERVER: &str = "org.freedesktop.Avahi.Server";
@@ -15,6 +16,8 @@ const GROUP: &str = "org.freedesktop.Avahi.EntryGroup";
 const SERVICE: &str = "_niro-device._tcp";
 /// AVAHI_IF_UNSPEC and AVAHI_PROTO_UNSPEC: every interface, both IP versions.
 const UNSPEC: i32 = -1;
+/// AVAHI_SERVER_RUNNING: Avahi answers under its host name.
+const RUNNING: i32 = 2;
 
 /// The announcement, while it lasts.
 pub struct Publication {
@@ -38,10 +41,32 @@ fn service_name(id: &str) -> String {
     format!("Niro {}", id.get(..8).unwrap_or(id))
 }
 
+/// What Avahi says of its state, for `ready`.
+pub async fn states(bus: &Connection) -> zbus::Result<MessageStream> {
+    let rule = MatchRule::builder()
+        .msg_type(zbus::message::Type::Signal)
+        .sender(DEST)?
+        .interface(SERVER)?
+        .member("StateChanged")?
+        .build();
+    MessageStream::for_match_rule(rule, bus, None).await
+}
+
+/// Waits until Avahi has to be told again: it started again and knows nothing of an announcement, or it took another
+/// host name (the network had one like it) and an announcement still names the old one, which nobody answers to.
+pub async fn ready(states: &mut MessageStream) {
+    while let Some(message) = states.next().await {
+        let state = message.and_then(|message| message.body().deserialize::<(i32, String)>());
+        if matches!(state, Ok((RUNNING, _))) {
+            return;
+        }
+    }
+    std::future::pending().await
+}
+
 impl Publication {
     /// Announces the daemon at `port`.
-    pub async fn publish(port: u16, id: &str, pair: bool) -> zbus::Result<Self> {
-        let bus = Connection::system().await?;
+    pub async fn publish(bus: &Connection, port: u16, id: &str, pair: bool) -> zbus::Result<Self> {
         let reply = bus
             .call_method(Some(DEST), "/", Some(SERVER), "EntryGroupNew", &())
             .await?;
@@ -68,7 +93,7 @@ impl Publication {
         bus.call_method(Some(DEST), group.as_str(), Some(GROUP), "Commit", &())
             .await?;
         Ok(Self {
-            bus,
+            bus: bus.clone(),
             group,
             name,
             id: id.to_owned(),
@@ -129,7 +154,8 @@ mod tests {
     #[tokio::test]
     #[ignore = "needs avahi-daemon"]
     async fn avahi_takes_an_announcement_and_updates_it() {
-        let publication = Publication::publish(45678, "00112233445566778899aabbccddeeff", false)
+        let bus = Connection::system().await.expect("a system bus");
+        let publication = Publication::publish(&bus, 45678, "00112233445566778899aabbccddeeff", false)
             .await
             .expect("announced");
         publication.set_pair(true).await.expect("updated");
