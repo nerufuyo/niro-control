@@ -277,7 +277,7 @@ class AllIconsActivity : IconScreen() {
     private var told = false
     private fun tell() = over(s(R.string.twice_title), s(R.string.twice_how)) { dialog ->
         val settings = settings()
-        addView(keys(settings?.let { page -> button(s(R.string.old_open), main = true) { told = true; dialog.dismiss(); start(page) } },
+        addView(keys(settings?.let { page -> button(s(R.string.use_open), main = true) { told = true; dialog.dismiss(); start(page) } },
             button(s(R.string.twice_go), main = settings == null) { told = true; dialog.dismiss(); go() }), inset(Ui.EDGE))
     }
     private fun settings() = listOf("com.miui.home.Setting", "com.mi.android.globallauncher.Setting").map(::Intent).firstOrNull(::opens)
