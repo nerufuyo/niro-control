@@ -77,7 +77,7 @@ abstract class PcScreen : NiroScreen() {
         NotificationMirror.wake(this)
         DirectServers.watch(true)
         askedAt = 0; openedAt = SystemClock.uptimeMillis()
-        handler.post(refresh)
+        refresh.run() // now, not posted: the first picture of the page has to have all of it
     }
 
     override fun onPause() {

@@ -127,7 +127,7 @@ class AgentActivity : NiroScreen() {
     override fun onResume() {
         super.onResume()
         askedAt = 0
-        handler.post(tick)
+        tick.run()
     }
 
     override fun onPause() {
