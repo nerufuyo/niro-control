@@ -129,7 +129,7 @@ class IconsActivity : IconScreen() {
         addView(say, inset(8))
         if (place.id in there()) return@over say.setText(R.string.icons_already)
         if (!shortcuts.isRequestPinShortcutSupported) return@over say.setText(R.string.icons_no_pin)
-        val xiaomi = home()?.packageName in XIAOMI
+        val xiaomi = home()?.packageName in NoirIcons.XIAOMI
         say.text = "${s(R.string.icons_shortcut_note, app.label)} ${s(if (xiaomi) R.string.icons_themed else R.string.icons_badge)}"
         val allow = button(s(R.string.ob_allow)) { permissions() }.apply { visibility = View.GONE }
         // Xiaomi's launcher adds it at once, or says nothing at all when it may not.
@@ -170,7 +170,7 @@ class IconsActivity : IconScreen() {
                     runCatching { startActivity(request) }.onSuccess { said.text = s(R.string.use_sent, called); said.visibility = View.VISIBLE }
                 }), inset(Ui.EDGE))
             }
-            id in XIAOMI -> startActivity(Intent(this, AllIconsActivity::class.java))
+            id in NoirIcons.XIAOMI -> startActivity(Intent(this, AllIconsActivity::class.java))
             id == "com.google.android.apps.nexuslauncher" -> over(title, s(R.string.use_none, called)) { dialog ->
                 val other = packageManager.queryIntentActivities(homes, 0).map { it.activityInfo }.firstOrNull { it.packageName.startsWith(LAWNCHAIR) || request(it.packageName) != null }
                 val how = if (other == null) s(R.string.use_other_how) else s(R.string.use_other_here, other.applicationInfo.loadLabel(packageManager))

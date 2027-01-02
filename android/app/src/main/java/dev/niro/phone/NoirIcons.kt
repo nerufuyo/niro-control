@@ -4,7 +4,15 @@ package dev.niro.phone
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ShortcutInfo
+import android.content.pm.ShortcutManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.Icon as Picture
+import android.net.Uri
 import org.xmlpull.v1.XmlPullParser
 
 /**
@@ -32,7 +40,10 @@ class IconMap(private val names: Map<String, String>, packages: Map<String, Stri
 object NoirIcons {
     data class Icon(val drawable: String, val name: String)
     /** An app with an entry on the home screen; [icon] null when the set has none for it. */
-    data class App(val id: String, val activity: String, val label: String, val icon: IconMap.Found?)
+    data class App(val id: String, val activity: String, val label: String, val icon: IconMap.Found?) {
+        /** What its shortcut on the home screen is called. */
+        val shortcut get() = "$SHORTCUT$id/$activity"
+    }
 
     /** What this phone had when it was last looked at; the main screen shows the count from it. */
     @Volatile var apps: List<App>? = null
@@ -69,4 +80,44 @@ object NoirIcons {
     fun id(context: Context, drawable: String) = context.resources.getIdentifier(drawable, "drawable", context.packageName)
 
     fun picture(context: Context, drawable: String): Drawable? = id(context, drawable).takeIf { it != 0 }?.let(context::getDrawable)
+
+    // MARK: On the home screen
+
+    const val SHORTCUT = "noir:"
+    /** Xiaomi's and POCO's own home screens: they take no icon packs, and add a shortcut without asking. */
+    val XIAOMI = setOf("com.miui.home", "com.mi.android.globallauncher")
+
+    /** The home screen in use; null while the phone asks each time which. */
+    fun home(context: Context) = context.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.takeIf { it.packageName != "android" }
+
+    /** Opens [app], with its NOIR icon; null when the set has none. */
+    fun shortcut(context: Context, app: App): ShortcutInfo? {
+        val picture = app.icon?.let { picture(context, it.drawable) } ?: return null
+        return ShortcutInfo.Builder(context, app.shortcut).setShortLabel(app.label)
+            .setIcon(whole(context, picture))
+            .setIntent(Intent(Intent.ACTION_VIEW, Uri.fromParts("package", app.id, null), context, OpenActivity::class.java).putExtra(OpenActivity.ENTRY, app.activity))
+            .build()
+    }
+
+    /**
+     * Black to the edges, for the home screen to cut its own shape from; of the tile's 86 dp the middle 72 are seen, all of
+     * every mark and nothing of the rim. Android has adaptive pictures for that. Xiaomi cuts one of those round first, then
+     * takes the cut corners for a shape of the app's own and puts a white plate behind it: a plain square fills its tile.
+     */
+    private fun whole(context: Context, picture: Drawable): Picture {
+        fun dp(value: Int) = (value * context.resources.displayMetrics.density).toInt()
+        val plain = home(context)?.packageName in XIAOMI
+        val size = dp(if (plain) 72 else 108); val out = (size - dp(86)) / 2
+        val whole = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        picture.setBounds(out, out, size - out, size - out)
+        Canvas(whole).apply { drawColor(Color.BLACK); picture.draw(this) }
+        return if (plain) Picture.createWithBitmap(whole) else Picture.createWithAdaptiveBitmap(whole)
+    }
+
+    /** An update may draw icons anew: those on the home screen follow, each in its place. Takes a moment: not on the main thread. */
+    fun refresh(context: Context) {
+        val shortcuts = context.getSystemService(ShortcutManager::class.java)
+        val there = shortcuts.pinnedShortcuts.map { it.id }.filter { it.startsWith(SHORTCUT) }.ifEmpty { return }
+        shortcuts.updateShortcuts(look(context).filter { it.shortcut in there }.mapNotNull { shortcut(context, it) })
+    }
 }

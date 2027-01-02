@@ -305,9 +305,13 @@
     <string name="all_add_more">Pasang %1$d lagi</string>
     <string name="all_remove_more">Copot %1$d lagi</string>
     <string name="all_see">Lihat layar utama</string>
+    <string name="all_last">Tinggal satu langkah: copot ikon lamanya.</string>
+    <string name="twice_title">Nanti tiap aplikasi jadi dobel</string>
+    <string name="twice_how">Di “Klasik” ikon lama nggak bisa dicopot dari layar utama. Pilih “Dengan Laci aplikasi” dulu di setelannya, baru bisa.\n\n“Dengan Laci aplikasi” punya halaman sendiri. Halaman kamu yang sekarang tetap ada di “Klasik”.</string>
+    <string name="twice_go">Pasang sekarang</string>
     <string name="old_title">Ikon lama kamu</string>
     <string name="old_sub">Bisa dicopot tanpa hapus aplikasinya</string>
-    <string name="old_how">1. Di setelan layar utama pilih “Dengan Laci aplikasi”. Lakuin ini sebelum masang ikon.\n\n2. Habis itu cubit layar utama, centang ikon lama, terus tekan “Hapus”. Aplikasinya tetap ada di laci.\n\nDi “Klasik” ikon asli aplikasi nggak bisa dicopot. Kumpulin aja di folder.\n\nAngka pesan baru cuma muncul di ikon lama.</string>
+    <string name="old_how">Cubit layar utama, centang ikon lama, terus tekan “Hapus”. Aplikasinya tetap ada di laci.\n\nTulisannya “Uninstal”? Berhenti dulu: layar utama masih di “Klasik”. Pilih “Dengan Laci aplikasi” dulu di setelannya.\n\nKalau nggak ada yang bisa dicentang, matiin “Kunci susunan Layar utama” di situ.\n\nAngka pesan baru cuma muncul di ikon lama.</string>
     <string name="old_open">Setelan layar utama</string>
     <string name="away_title">Copot semua ikon NOIR</string>
     <string name="away_how">Ikonnya hilang dari layar utama, aplikasinya tetap ada. Ikon lama yang udah kamu copot nggak balik sendiri: ambil lagi dari laci aplikasi.\n\nKalau Niro Control dihapus, ikon ini ikut hilang.</string>

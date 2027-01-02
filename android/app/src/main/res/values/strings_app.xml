@@ -311,9 +311,13 @@
     <string name="all_add_more">Add %1$d more</string>
     <string name="all_remove_more">Remove %1$d more</string>
     <string name="all_see">See the home screen</string>
+    <string name="all_last">One step is left: take the old icons off.</string>
+    <string name="twice_title">Your apps would show twice</string>
+    <string name="twice_how">With “Classic” the old icons can\'t leave the home screen. Choose “With App drawer” in its settings first, then they can.\n\n“With App drawer” has pages of its own. The ones you have now stay under “Classic”.</string>
+    <string name="twice_go">Add them now</string>
     <string name="old_title">Your old icons</string>
     <string name="old_sub">They can go without removing the apps</string>
-    <string name="old_how">1. In the home screen settings choose “With App drawer”. Do this before you add the icons.\n\n2. Then pinch the home screen, tick the old icons and press “Remove”. The apps stay in the drawer.\n\nWith “Classic” an app\'s own icon can\'t leave the home screen. Put them in a folder there.\n\nOnly the old icons count new messages.</string>
+    <string name="old_how">Pinch the home screen, tick the old icons and press “Remove”. The apps stay in the drawer.\n\nDoes it say “Uninstall”? Stop: the home screen is still on “Classic”. Choose “With App drawer” in its settings first.\n\nIf nothing can be ticked, switch off “Lock Home screen layout” there.\n\nOnly the old icons count new messages.</string>
     <string name="old_open">Home screen settings</string>
     <string name="away_title">Remove all NOIR icons</string>
     <string name="away_how">They leave the home screen. Your apps stay. Old icons you took off yourself don\'t come back: put them back from the app drawer.\n\nIf you remove Niro Control, these icons go with it.</string>

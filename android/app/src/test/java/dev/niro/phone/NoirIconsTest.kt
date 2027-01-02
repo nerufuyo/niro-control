@@ -78,4 +78,7 @@ class NoirIconsTest {
         assertNull(row.now); assertEquals("the one on its way may still come", listOf("a", "b"), row.done.toList())
         assertEquals(listOf("c"), row.rest); assertTrue(row.failed.isEmpty())
     }
+
+    /** Icons on a home screen carry this name: another one would leave them there without an app that knows them. */
+    @Test fun aShortcutKeepsItsName() = assertEquals("noir:com.example/com.example.Main", NoirIcons.App("com.example", "com.example.Main", "Example", null).shortcut)
 }

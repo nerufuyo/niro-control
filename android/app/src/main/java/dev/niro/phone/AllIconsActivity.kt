@@ -180,7 +180,7 @@ class AllIconsActivity : IconScreen() {
             row != null -> listOfNotNull(
                 row.failed.size.takeIf { it > 0 }?.let { s(R.string.all_silent, it) },
                 (row.rest.size - row.failed.size).takeIf { it > 0 }?.let { s(R.string.all_left, it) },
-                if (away && row.failed.isNotEmpty()) s(R.string.away_by_hand) else null,
+                if (away && row.failed.isNotEmpty()) s(R.string.away_by_hand) else if (!away && row.rest.isEmpty()) s(R.string.all_last) else null,
             ).joinToString(" ")
             wanted + skipped.size > 0 -> listOfNotNull(s(R.string.all_how), if (has > 0) s(R.string.all_there, has) else null).joinToString(" ")
             else -> ""
@@ -265,12 +265,22 @@ class AllIconsActivity : IconScreen() {
     private fun go() {
         val row = row
         when {
+            row == null && !told -> tell()
             row == null -> if (allowed() == false && !opened) permit(R.string.all_permit_how) else start(free.orEmpty().filter { it.id !in skipped }, away = false)
             row.now != null -> { row.stop(); went(row, null) }
             row.rest.isNotEmpty() -> start(places.filter { it.id in row.rest }, away)
             else -> startActivity(homes.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
+
+    /** Said before the first icon, once a visit and on every phone: which of its two ways the home screen is in, no app can read. */
+    private var told = false
+    private fun tell() = over(s(R.string.twice_title), s(R.string.twice_how)) { dialog ->
+        val settings = settings()
+        addView(keys(settings?.let { page -> button(s(R.string.old_open), main = true) { told = true; dialog.dismiss(); start(page) } },
+            button(s(R.string.twice_go), main = settings == null) { told = true; dialog.dismiss(); go() }), inset(Ui.EDGE))
+    }
+    private fun settings() = listOf("com.miui.home.Setting", "com.mi.android.globallauncher.Setting").map(::Intent).firstOrNull(::opens)
 
     /** Xiaomi's switch "Home screen shortcuts" for Niro, which Android has no name for; null where it can't be read. */
     @android.annotation.SuppressLint("DiscouragedPrivateApi")
@@ -284,7 +294,7 @@ class AllIconsActivity : IconScreen() {
     private fun permit(how: Int) { ask(s(R.string.all_permit), s(how), s(R.string.step_open)) { opened = true; permissions() } }
 
     private fun old() = over(s(R.string.old_title), s(R.string.old_how)) { dialog ->
-        val settings = listOf("com.miui.home.Setting", "com.mi.android.globallauncher.Setting").map(::Intent).firstOrNull(::opens) ?: return@over
+        val settings = settings() ?: return@over
         addView(keys(button(s(R.string.old_open), main = true) { dialog.dismiss(); start(settings) }), inset(Ui.EDGE))
     }
 

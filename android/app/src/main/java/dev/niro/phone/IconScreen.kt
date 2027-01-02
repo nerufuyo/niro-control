@@ -8,14 +8,10 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.PackageManager
-import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.drawable.Drawable
-import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -36,7 +32,7 @@ import java.util.concurrent.Executors
 /** What the pages of icons share: their grid, and the way of one icon to the home screen. */
 abstract class IconScreen : NiroScreen() {
     /** One place in the grid: an app of this phone, an icon of the set, or both. [id]: what its shortcut is called. */
-    protected class Place(val label: String, val drawable: String?, val app: NoirIcons.App?, val id: String? = app?.let { "$NOIR${it.id}/${it.activity}" })
+    protected class Place(val label: String, val drawable: String?, val app: NoirIcons.App?, val id: String? = app?.shortcut)
 
     protected var places = emptyList<Place>()
     private val across by lazy { resources.configuration.screenWidthDp.coerceAtMost(640) }
@@ -130,14 +126,14 @@ abstract class IconScreen : NiroScreen() {
 
     protected val shortcuts: ShortcutManager by lazy { getSystemService(ShortcutManager::class.java) }
     /** The shortcuts with a NOIR icon that are on the home screen. */
-    protected fun there() = shortcuts.pinnedShortcuts.map { it.id }.filter { it.startsWith(NOIR) }
+    protected fun there() = shortcuts.pinnedShortcuts.map { it.id }.filter { it.startsWith(NoirIcons.SHORTCUT) }
 
     /** The launcher says it has taken the shortcut [id]. */
     protected abstract fun added(id: String)
     private val pinned = object : BroadcastReceiver() { override fun onReceive(context: Context, intent: Intent) { intent.getStringExtra(APP)?.let(::added) } }
 
     /** The home screen in use; null while the phone asks each time which. */
-    protected fun home() = packageManager.resolveActivity(homes, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.takeIf { it.packageName != "android" }
+    protected fun home() = NoirIcons.home(this)
     protected val homes get() = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
     protected fun opens(intent: Intent) = packageManager.resolveActivity(intent, 0) != null
 
@@ -149,35 +145,15 @@ abstract class IconScreen : NiroScreen() {
 
     /** Asks the launcher to take the shortcut of [place]; [added] hears when it did. */
     protected fun pin(place: Place) {
-        val app = place.app ?: return; val id = place.id ?: return
-        val picture = place.drawable?.let { NoirIcons.picture(this, it) } ?: return
-        val info = ShortcutInfo.Builder(this, id).setShortLabel(app.label)
-            .setIcon(whole(picture))
-            .setIntent(Intent(Intent.ACTION_VIEW, Uri.fromParts("package", app.id, null), this, OpenActivity::class.java).putExtra(OpenActivity.ENTRY, app.activity))
-            .build()
-        val done = PendingIntent.getBroadcast(this, id.hashCode(), Intent(PINNED).setPackage(packageName).putExtra(APP, id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val info = NoirIcons.shortcut(this, place.app ?: return) ?: return
+        val done = PendingIntent.getBroadcast(this, info.id.hashCode(), Intent(PINNED).setPackage(packageName).putExtra(APP, info.id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         shortcuts.requestPinShortcut(info, done.intentSender)
     }
 
-    /**
-     * Black to the edges, for the launcher to cut its own shape from: a picture with a shape of its own gets a white plate
-     * behind it. The middle 72 of its 108 dp are seen: all of every mark, and nothing of the tile's rim.
-     */
-    private fun whole(picture: Drawable): Icon {
-        val size = dp(108); val out = dp(11)
-        val whole = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        picture.setBounds(out, out, size - out, size - out)
-        Canvas(whole).apply { drawColor(Color.BLACK); picture.draw(this) }
-        return Icon.createWithAdaptiveBitmap(whole)
-    }
-
     protected companion object {
-        /** Xiaomi's and POCO's own home screens: they take no icon packs, and add a shortcut without asking. */
-        val XIAOMI = setOf("com.miui.home", "com.mi.android.globallauncher")
         /** An icon's size in the grid, in dp: as on a home screen. */
         const val ICON = 56
         private const val MARK = 22
-        private const val NOIR = "noir:"
         private const val PINNED = "dev.niro.phone.PINNED"
         private const val APP = "app"
     }
