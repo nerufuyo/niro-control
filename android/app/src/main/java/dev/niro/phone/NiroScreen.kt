@@ -215,8 +215,8 @@ abstract class NiroScreen : Activity() {
                 setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f * resources.configuration.fontScale.coerceAtMost(1.3f)); maxLines = 1
             }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(6) })
         }, FrameLayout.LayoutParams(-1, -2))
-        if (tab == Tab.WORK && !on) addView(View(context).apply { background = box(R.color.bad, 6, R.color.card); dot = this; visibility = View.GONE },
-            FrameLayout.LayoutParams(dp(11), dp(11), Gravity.CENTER_HORIZONTAL or Gravity.TOP).apply { topMargin = dp(9); marginStart = dp(22) })
+        if (tab == Tab.WORK && !on) addView(View(context).apply { background = box(R.color.bad, 7).apply { setStroke(dp(2), getColor(R.color.card)) }; dot = this; visibility = View.GONE },
+            FrameLayout.LayoutParams(dp(14), dp(14), Gravity.CENTER_HORIZONTAL or Gravity.TOP).apply { topMargin = dp(8); marginStart = dp(12) })
         taps(s(tab.label), 12) { if (on) again() else open(tab) }
         isSelected = on
     }
@@ -507,6 +507,11 @@ abstract class NiroScreen : Activity() {
 
     /** The phone's page for it; where what to do there is not plain, that is said first: once there, Niro's words are gone. */
     protected fun allow(what: Access) { if (what == Access.LINKS) ask(s(what.label), s(R.string.step_links_how, Access.host(this)), s(R.string.step_open)) { start(what.page(this)) } else start(what.page(this)) }
+
+    /** [what] was not allowed. Turned down twice, Android asks no more: then only the app's own page can allow it. */
+    protected fun denied(what: String, permission: String) {
+        if (!shouldShowRequestPermissionRationale(permission)) ask(what, s(R.string.denied_how, Access.name(this, permission)), s(R.string.step_open)) { startActivity(Access.app(this)) }
+    }
 
     protected fun autostart() { ask(s(R.string.autostart_title), if (Autostart.hasList(this)) s(R.string.autostart_how, applicationInfo.loadLabel(packageManager)) else s(R.string.autostart_other), s(R.string.step_open)) { Autostart.open(this) } }
 

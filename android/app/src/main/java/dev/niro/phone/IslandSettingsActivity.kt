@@ -642,7 +642,7 @@ class IslandSettingsActivity : NiroScreen() {
         super.onRequestPermissionsResult(code, permissions, results)
         val granted = results.isNotEmpty() && results.all { it == PackageManager.PERMISSION_GRANTED }
         // A feature's switch turned on: on only once allowed.
-        if (code == ASK) asking?.also { asking = null }?.let { f -> if (granted) { settings.set(f, true); NotificationMirror.instance?.redrawIsland() } }
+        if (code == ASK) asking?.also { asking = null }?.let { f -> if (granted) { settings.set(f, true); NotificationMirror.instance?.redrawIsland() } else permissions.firstOrNull()?.let { denied(title(f), it) } }
         if (code == ASK_PLACE) { if (granted) locate() else placeDialog() }
         // On either way (an empty answer is a cancelled request): read from now, or the row says "Not allowed" and nothing is read.
         if (code == ASK_STEPS && results.isNotEmpty()) {

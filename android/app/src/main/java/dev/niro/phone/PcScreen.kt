@@ -379,8 +379,7 @@ abstract class PcScreen : NiroScreen() {
         super.onRequestPermissionsResult(code, permissions, results)
         if (code != ASK_WATCH || results.isEmpty()) return
         if (results[0] == PackageManager.PERMISSION_GRANTED) chooseWatch()
-        // Android asks no more: from here on only the app's own page can allow it.
-        else if (!shouldShowRequestPermissionRationale(Manifest.permission.BLUETOOTH_CONNECT)) ask(s(R.string.more_watch), s(R.string.more_watch_denied), s(R.string.step_open)) { startActivity(Access.app(this)) }
+        else denied(s(R.string.more_watch), permissions[0])
     }
 
     companion object {

@@ -2,6 +2,7 @@
 // Copyright 2027 Niro Control contributors.
 package dev.niro.phone
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.NotificationManager
 import android.content.Context
@@ -50,6 +51,14 @@ enum class Access(val label: Int, val why: Int, val picture: Int) {
 
         private fun hosts(context: Context): Map<String, Int> = if (Build.VERSION.SDK_INT < 31) emptyMap() else
             context.getSystemService(DomainVerificationManager::class.java).getDomainVerificationUserState(context.packageName)?.hostToStateMap.orEmpty()
+
+        /** What the phone's own page calls it, in the phone's words. */
+        fun name(context: Context, permission: String): CharSequence = context.packageManager.getPermissionGroupInfo(when (permission) {
+            Manifest.permission.BLUETOOTH_CONNECT -> Manifest.permission_group.NEARBY_DEVICES
+            Manifest.permission.ACCESS_COARSE_LOCATION -> Manifest.permission_group.LOCATION
+            Manifest.permission.READ_CALENDAR -> Manifest.permission_group.CALENDAR
+            else -> if (Build.VERSION.SDK_INT >= 33) Manifest.permission_group.READ_MEDIA_VISUAL else Manifest.permission_group.STORAGE
+        }, 0).loadLabel(context.packageManager)
 
         fun app(context: Context) = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
     }
