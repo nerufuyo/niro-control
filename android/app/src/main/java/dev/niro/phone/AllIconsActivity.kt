@@ -116,10 +116,11 @@ class AllIconsActivity : IconScreen() {
     private var asked: String? = null
     private var waited = 0
 
-    /** Back from the home screen: what came of it was read, so the page starts afresh. */
-    override fun onRestart() { super.onRestart(); if (row?.now == null) row = null }
+    /** What came of it was there to read before the page was left: back from the home screen it starts afresh. */
+    private var read = false
+    override fun onRestart() { super.onRestart(); if (read) row = null }
     override fun onStart() { super.onStart(); seen = true; next() }
-    override fun onStop() { seen = false; main.removeCallbacks(turn); super.onStop() }
+    override fun onStop() { read = row?.now == null; seen = false; main.removeCallbacks(turn); super.onStop() }
 
     private fun start(these: List<Place>, away: Boolean) {
         if (these.isEmpty()) return
@@ -264,7 +265,7 @@ class AllIconsActivity : IconScreen() {
     private fun go() {
         val row = row
         when {
-            row == null -> if (allowed() == false) permit(R.string.all_permit_how) else start(free.orEmpty().filter { it.id !in skipped }, away = false)
+            row == null -> if (allowed() == false && !opened) permit(R.string.all_permit_how) else start(free.orEmpty().filter { it.id !in skipped }, away = false)
             row.now != null -> { row.stop(); went(row, null) }
             row.rest.isNotEmpty() -> start(places.filter { it.id in row.rest }, away)
             else -> startActivity(homes.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -278,7 +279,9 @@ class AllIconsActivity : IconScreen() {
             .invoke(getSystemService(AppOpsManager::class.java), 10017, Process.myUid(), packageName) == AppOpsManager.MODE_ALLOWED
     }.getOrNull()
 
-    private fun permit(how: Int) { ask(s(R.string.all_permit), s(how), s(R.string.step_open)) { permissions() } }
+    /** Its page was opened from here. From then on the launcher's answer counts: a phone may give that switch another number. */
+    private var opened = false
+    private fun permit(how: Int) { ask(s(R.string.all_permit), s(how), s(R.string.step_open)) { opened = true; permissions() } }
 
     private fun old() = over(s(R.string.old_title), s(R.string.old_how)) { dialog ->
         val settings = listOf("com.miui.home.Setting", "com.mi.android.globallauncher.Setting").map(::Intent).firstOrNull(::opens) ?: return@over
