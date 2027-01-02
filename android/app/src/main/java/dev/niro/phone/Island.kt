@@ -1367,8 +1367,8 @@ class Island(private val service: NotificationMirror) {
         if (opened() && (card.player?.playing == true || counts)) main.postDelayed(tick, 1000) else if (counts) main.postDelayed(tick, 10_000)
     }
 
-    /** The screen turned or the settings changed: the window is made again for what is there now. */
-    fun redraw() { overlay.detach(); sources.watch(); again(); update() }
+    /** The screen turned, the settings changed or the island may show at last: the window is made again for what is there now. */
+    fun redraw() { quiet(); overlay.detach(); sources.watch(); again(); update() }
 
     /** What goes on, and the messages that wait, are read once more: the profile, or the lock screen, may hide now what it showed. */
     private fun again() = runCatching { service.activeNotifications }.getOrNull().orEmpty().filter { it.key in lives || "n:${it.key}" in waiting }.forEach { posted(it, again = true) }
