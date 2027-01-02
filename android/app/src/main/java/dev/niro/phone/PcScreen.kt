@@ -206,8 +206,9 @@ abstract class PcScreen : NiroScreen() {
     protected fun steps(steps: List<Step>): View? = strip(steps.map { step -> { card(step) } }, 302)
 
     private fun card(step: Step) = line().apply {
-        background = box(R.color.note, 16, R.color.note_edge); minimumHeight = dp(112); setPadding(dp(Ui.EDGE), dp(14), dp(Ui.EDGE), dp(6)); gravity = Gravity.BOTTOM
+        background = box(R.color.note, 16, R.color.note_edge); minimumHeight = dp(112); setPadding(dp(Ui.EDGE), 0, 0, dp(6)); gravity = Gravity.BOTTOM
         addView(column().apply {
+            setPadding(0, dp(14), 0, 0)
             addView(words(step.words, 15f, R.color.note_ink, 700))
             addView(Space(context), LinearLayout.LayoutParams(1, 0, 1f)) // a View would take all the room there is
             addView(words(step.key, 14f, weight = 600).apply {
@@ -216,9 +217,9 @@ abstract class PcScreen : NiroScreen() {
             }, LinearLayout.LayoutParams(-2, -2))
         }, LinearLayout.LayoutParams(0, -1, 1f))
         addView(FrameLayout(context).apply {
-            addView(picture(step.picture), FrameLayout.LayoutParams(dp(56), dp(56), Gravity.BOTTOM or Gravity.END).apply { bottomMargin = dp(8) })
-            if (step.close != null) addView(key(R.drawable.ph_close, s(R.string.step_close), R.color.note_ink) { step.close.invoke() }.apply { pad(16, 16) }, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.END).apply { topMargin = -dp(14); marginEnd = -dp(Ui.EDGE) })
-        }, LinearLayout.LayoutParams(dp(72), -1).apply { marginStart = dp(8) })
+            addView(picture(step.picture), FrameLayout.LayoutParams(dp(56), dp(56), Gravity.BOTTOM or Gravity.END).apply { bottomMargin = dp(8); marginEnd = dp(Ui.EDGE) })
+            if (step.close != null) addView(key(R.drawable.ph_close, s(R.string.step_close), R.color.note_ink) { step.close.invoke() }.apply { pad(16, 16) }, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.END))
+        }, LinearLayout.LayoutParams(dp(72 + Ui.EDGE), -1).apply { marginStart = dp(8) })
     }
 
     /** Cards of one width beside each other; one alone is as wide as the page. Null when there are none. */
