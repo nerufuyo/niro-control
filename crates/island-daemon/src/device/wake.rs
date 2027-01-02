@@ -145,7 +145,7 @@ fn energy(samples: &[i16]) -> f32 {
 
 /// The loudest 20 ms of a recording, for the log.
 pub fn loudest(samples: &[i16]) -> f32 {
-    samples.chunks_exact(FRAME).map(energy).fold(0.0, f32::max)
+    samples.as_chunks::<FRAME>().0.iter().map(|frame| energy(frame)).fold(0.0, f32::max)
 }
 
 /// A word as the keyword is looked for in it: letters and digits only, in lower case.
