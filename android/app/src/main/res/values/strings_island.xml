@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The Dynamic Island settings screen. -->
 <resources>
-    <string name="set_title">Island</string>
     <string name="set_back">Back</string>
     <string name="set_sec_preview">Try it</string>
     <string name="gest_title">Touching the island</string>
@@ -38,8 +37,7 @@
     <string name="set_mode_native">Phone\'s own island</string>
     <string name="set_mode_overlay">On</string>
     <string name="set_mode_off">Off</string>
-    <string name="set_need_listener">Allow notification access</string>
-    <string name="set_need_overlay">Allow display over other apps</string>
+    <string name="set_need_listener">Allow notification access first</string>
     <string name="set_sec_appearance">Look and place</string>
     <string name="set_place">Place and size</string>
     <string name="set_matching">Status bar matching</string>
@@ -87,14 +85,14 @@
     <string name="smp_order">Order, stage by stage</string>
     <string name="set_sec_system">Help and permissions</string>
     <string name="set_stops">If the island stops</string>
-    <string name="set_stops_note">Some phones stop apps they think idle. Allow Niro to run in the background (Autostart, no battery limits).</string>
+    <string name="set_stops_note">Some phones stop apps they think are idle. Let Niro run in the background: turn on autostart and lift its battery limit.</string>
     <string name="set_app_info">App info</string>
     <string name="set_guide">Guide</string>
     <string name="set_permissions">Permissions</string>
     <string name="perm_listener">Notification access</string>
-    <string name="perm_listener_sub">To show calls, music and messages</string>
+    <string name="perm_listener_sub">So they can show on the island and your PC</string>
     <string name="perm_overlay">Display over other apps</string>
-    <string name="perm_overlay_sub">To draw the island at the top</string>
+    <string name="perm_overlay_sub">So the island can show at the top of the screen</string>
     <string name="perm_banners_sub">To hide the phone\'s own banners</string>
     <string name="set_allowed">Allowed</string>
     <string name="set_not_allowed">Not allowed</string>
@@ -148,7 +146,6 @@
     <string name="set_fs_apps_note">When an app goes full screen, Niro asks Android which app it is, at that moment only, and keeps nothing. Without usage access every app follows the choice for all apps. Games follow calls and alarms only unless you choose, and a game played 10 minutes or more gets a short card with the time when you leave it.</string>
     <string name="set_fs_ruled">With their own</string>
     <string name="set_fs_add">Tap an app to give it its own</string>
-    <string name="set_need_usage">Allow usage access</string>
     <string name="perm_usage">Usage access</string>
     <string name="perm_usage_sub">To tell which app went full screen</string>
     <string name="set_hide_codes">Hide codes</string>
@@ -218,13 +215,13 @@
     <string name="ob_next">Next</string>
     <string name="ob_done">Done</string>
     <string name="ob_allow">Allow</string>
-    <string name="ob_show">Show me</string>
+    <string name="ob_show">Show me one</string>
     <string name="ob1_title">Your island</string>
     <string name="ob1_body">Calls, music, timers and messages, live around the camera.</string>
     <string name="ob2_title">Display over other apps</string>
-    <string name="ob2_body">Lets Niro draw the island at the top of the screen.</string>
+    <string name="ob2_body">Lets the island show at the top of the screen, over any app.</string>
     <string name="ob3_title">Notification access</string>
-    <string name="ob3_body">Lets the island show calls, music and messages. It stays on this phone.</string>
+    <string name="ob3_body">Lets the island show calls, music and messages. They go nowhere but to a PC you connect yourself.</string>
     <string name="ob4_body">Fit the pill around the camera. The island moves as you change it.</string>
     <string name="ob5_title">What to show</string>
     <string name="ob5_body">You can change these any time.</string>
@@ -276,7 +273,7 @@
     <string name="sample">Sample</string>
     <string name="set_nights">Quiet at night</string>
     <string name="set_nights_sub">Calls and timers only, 22:00 to 06:00</string>
-    <string name="set_computer">Your computer</string>
+    <string name="set_computer">Your PC</string>
     <string name="set_computer_on">Connected</string>
     <string name="set_computer_off">Not connected</string>
     <string name="set_movement">Movement</string>

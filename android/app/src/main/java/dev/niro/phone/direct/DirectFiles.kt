@@ -17,6 +17,7 @@ import android.net.Uri
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.webkit.MimeTypeMap
+import dev.niro.phone.MainActivity
 import dev.niro.phone.R
 import dev.niro.phone.Trace
 import org.json.JSONObject
@@ -24,6 +25,7 @@ import java.io.OutputStream
 import java.util.Timer
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 import kotlin.concurrent.timerTask
 
@@ -49,17 +51,26 @@ object DirectFiles {
     private val reads = Executors.newSingleThreadExecutor { r -> Thread(r, "direct-files").apply { isDaemon = true } }
     private val clock = Timer("direct-files-clock", true)
 
-    /** What was shared at once, with one notification: how far it is, then how it went. */
-    private class Share(val session: DirectServer.Session, val name: String, val files: Int, val bytes: Long) {
-        val notification = UUID.randomUUID().hashCode()
-        var sent = 0L
-        var arrived = 0
-        var failed = 0
-        var failure = ""
-        var told = 0L
-        @Volatile var moved = SystemClock.elapsedRealtime()
+    /** What was shared at once, with one notification and one place in the app: how far it is, then how it went. */
+    class Share(internal val session: DirectServer.Session, val name: String, val files: Int, private val bytes: Long) {
+        val id = UUID.randomUUID().hashCode()
+        val to get() = session.name
+        val at = System.currentTimeMillis()
+        @Volatile var sent = 0L; internal set
+        @Volatile var arrived = 0; internal set
+        @Volatile var failed = 0; internal set
+        /** The first file that did not arrive, and why. */
+        @Volatile var failure = ""; internal set
+        @Volatile var cancelled = false; internal set
+        internal var told = 0L
+        @Volatile internal var moved = SystemClock.elapsedRealtime()
         val over get() = arrived + failed >= files
+        /** How much of it is there, of 100; null when the app it came from does not know how long it is. */
+        val percent get() = if (bytes > 0) (sent * 100 / bytes).toInt().coerceAtMost(100) else null
     }
+
+    /** What was shared since the app started, the newest last. */
+    val shares = CopyOnWriteArrayList<Share>()
 
     private class Offer(val share: Share, val name: String, val source: AssetFileDescriptor)
     private val offers = ConcurrentHashMap<String, Offer>()
@@ -97,8 +108,10 @@ object DirectFiles {
     // --- To the computer ---------------------------------------------------------------------
 
     /** Offers [files], each a name and the file, opened; null for one that couldn't be. They are closed here. */
-    fun offer(context: Context, session: DirectServer.Session, files: List<Pair<String, AssetFileDescriptor?>>) {
+    fun offer(context: Context, session: DirectServer.Session, files: List<Pair<String, AssetFileDescriptor?>>): Share {
         val share = Share(session, files.first().first, files.size, files.sumOf { it.second?.length?.coerceAtLeast(0) ?: 0 })
+        shares += share
+        if (shares.size > 20) shares.firstOrNull { it.over }?.let(shares::remove)
         // All of them before the first answer can come: the share is over when each has one.
         val mine = files.map { (name, source) -> UUID.randomUUID().toString() to (name to source) }
         for ((id, file) in mine) file.second?.let { offers[id] = Offer(share, file.first, it) }
@@ -106,6 +119,7 @@ object DirectFiles {
         for ((id, file) in mine) {
             val (name, source) = file
             if (source == null) { count(context, share, name, "unreadable"); continue }
+            if (source.length > MAX_FILE) { settle(context, session, id, "too-big"); continue } // the computer would refuse it
             val msg = JSONObject().put("t", "file-ready").put("id", id).put("name", name)
             if (source.length >= 0) msg.put("size", source.length) // some apps don't know how long theirs are
             if (!session.send(msg)) settle(context, session, id, "lost")
@@ -115,6 +129,14 @@ object DirectFiles {
             else if (SystemClock.elapsedRealtime() - share.moved > SILENT_MS) session.close() // its reader ends, and then `closed`
         }
         clock.schedule(watch, 10_000, 10_000)
+        return share
+    }
+
+    /** Not to be sent after all: what is on its way stops at its next piece, and the computer throws the half of it away. */
+    fun cancel(context: Context, share: Share) {
+        share.cancelled = true
+        offers.filterValues { it.share === share }.keys.forEach { settle(context, share.session, it, "cancelled") }
+        context.getSystemService(NotificationManager::class.java).cancel(share.id)
     }
 
     private fun send(context: Context, session: DirectServer.Session, id: String, stream: Int) {
@@ -125,7 +147,7 @@ object DirectFiles {
                 while (true) {
                     val n = input.read(buffer)
                     if (n < 0) break
-                    // Refused meanwhile (too long, no room left): the rest needn't go.
+                    // Refused meanwhile (too long, no room left) or cancelled here: the rest needn't go.
                     if (offers[id] !== offer || !session.sendData(stream, buffer, n)) throw java.io.IOException("no longer wanted")
                     offer.share.sent += n
                     offer.share.moved = SystemClock.elapsedRealtime()
@@ -167,13 +189,14 @@ object DirectFiles {
     /** The share's one notification, as it stands. */
     private fun tell(context: Context, share: Share) = synchronized(share) {
         share.told = SystemClock.elapsedRealtime()
+        if (share.cancelled) return@synchronized // the person knows
         val to = share.session.name
         // A group of its own: beside "Connected to …" Android would fold both into one line each, without the bar.
         val n = Notification.Builder(context, channel(context)).setSmallIcon(R.drawable.ic_notification).setOnlyAlertOnce(true).setGroup(CHANNEL)
         if (!share.over) {
-            val percent = if (share.bytes > 0) (share.sent * 100 / share.bytes).toInt().coerceAtMost(100) else 0
-            n.setContentTitle(context.getString(R.string.files_sending, to)).setOngoing(true).setProgress(100, percent, share.bytes <= 0)
-                .setContentText((if (share.bytes > 0) "$percent% · " else "") +
+            val percent = share.percent
+            n.setContentTitle(context.getString(R.string.files_sending, to)).setOngoing(true).setProgress(100, percent ?: 0, percent == null)
+                .setContentText((if (percent != null) "$percent% · " else "") +
                     if (share.files == 1) share.name else context.getString(R.string.files_count, share.arrived + share.failed, share.files))
         } else {
             n.setAutoCancel(true).setOngoing(false)
@@ -185,7 +208,9 @@ object DirectFiles {
             val text = share.failure.ifEmpty { if (share.files == 1) share.name else context.getString(R.string.files_all, share.files) }
             n.setContentText(text).setStyle(Notification.BigTextStyle().bigText(text))
         }
-        context.getSystemService(NotificationManager::class.java).notify(share.notification, n.build())
+        // It opens where the app shows the same, and where it can be cancelled.
+        n.setContentIntent(PendingIntent.getActivity(context, 1, MainActivity.work(context), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        context.getSystemService(NotificationManager::class.java).notify(share.id, n.build())
     }
 
     // --- From the computer -------------------------------------------------------------------

@@ -1,143 +1,281 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Niro's own screens: the main one, icons, agents, meeting and the pairing question. The island's are in strings_island. -->
+<!-- Niro's own screens. The island's are in strings_island, what goes to and from the computer in strings_files. -->
 <resources>
-    <!-- The main screen: the computer. -->
-    <string name="home_pair">Sambungkan komputer Anda</string>
-    <string name="home_pair_how">Di komputer, buka Niro Devices dan pilih Pair a phone. Pindai kode yang muncul, di Wi-Fi yang sama.</string>
-    <string name="home_scan">Pindai kode</string>
-    <string name="home_pairing">Menyambungkan ke %1$s</string>
-    <string name="home_pairing_how">Tetap di Wi-Fi yang sama. Perlu beberapa detik.</string>
-    <string name="home_here">Di Wi-Fi ini</string>
-    <string name="home_relay">Lewat relay Anda</string>
-    <string name="home_guest">Ponsel tamu</string>
-    <string name="home_guest_how">Komputer menerima notifikasi dan status ponsel ini. Ponsel ini tidak menerima apa pun milik komputer.</string>
-    <string name="home_away">Tidak terhubung</string>
-    <string name="home_away_how">Tersambung sendiri di Wi-Fi yang sama.</string>
-    <string name="home_away_relay">Tersambung sendiri, dari mana saja.</string>
-    <string name="home_several">%1$d komputer</string>
-    <string name="home_several_on">%1$d terhubung</string>
-    <string name="home_screen">Buka layar</string>
-    <string name="home_screen_of">Buka layar %1$s</string>
-    <string name="home_answer">Jawab</string>
-    <string name="home_agents">%1$d agen</string>
-    <string name="home_unpair">Putuskan</string>
-    <string name="home_unpair_of">Putuskan %1$s</string>
-    <string name="unpair_title">Putuskan %1$s?</string>
-    <string name="unpair_how">Komputer itu tidak bisa lagi menjangkau ponsel ini. Kalau sedang terhubung, ia juga melupakan ponsel ini. Untuk memakainya lagi, sambungkan dari halaman Niro Devices di komputer.</string>
+    <!-- The bar at the foot. -->
+    <string name="tab_home">Beranda</string>
+    <string name="tab_icons">Ikon</string>
+    <string name="tab_work">Aktivitas</string>
+    <string name="tab_island">Island</string>
 
-    <!-- The main screen: what Niro has. -->
-    <string name="key_island">Island</string>
-    <string name="key_needs">Perlu izin</string>
-    <string name="key_icons">Ikon</string>
-    <string name="key_agents">Agen</string>
-    <string name="key_meeting">Rapat</string>
+    <!-- Home: the computer in a few words. -->
+    <string name="hello">Halo!</string>
+    <string name="home_on">PC kamu nyala</string>
+    <string name="home_away">PC kamu lagi nggak nyambung</string>
+    <string name="home_pair">Yuk, sambungin PC kamu</string>
+    <string name="home_pair_how">Tinggal pindai kode di PC kamu</string>
+    <string name="home_pairing">Lagi nyambungin…</string>
+    <string name="home_pairing_how">HP dan PC tetap di Wi-Fi yang sama, ya. Cuma beberapa detik.</string>
+    <string name="home_quiet">Lagi santai, nggak ada yang jalan</string>
+    <string name="home_now">Lagi jalan sekarang</string>
+    <string name="home_icons">Ikon buat HP kamu</string>
+    <string name="checking">Bentar, lagi ngecek…</string>
+    <string name="see_all">Lihat semua</string>
+    <string name="find_icon">Cari ikon WhatsApp</string>
+    <plurals name="sum_servers">
+        <item quantity="other">%d server aman</item>
+    </plurals>
+    <plurals name="sum_down">
+        <item quantity="other">%d server mati</item>
+    </plurals>
+    <plurals name="sub_asks">
+        <item quantity="other">%d agen nanya</item>
+    </plurals>
+    <plurals name="sum_busy">
+        <item quantity="other">%d agen lagi kerja</item>
+    </plurals>
+    <string name="sum_meeting">rapat lagi direkam</string>
 
-    <!-- The main screen: what is left to allow, and the rest. -->
-    <string name="step_notifications">Notifikasi</string>
-    <string name="step_notifications_how">Agar island dan komputer bisa menampilkannya.</string>
-    <string name="step_notifications_held">Sudah diizinkan, tetapi dihentikan ponsel. Aktifkan Autostart untuk Niro.</string>
-    <string name="step_overlay">Island di atas</string>
-    <string name="step_overlay_how">Agar bisa tampil di atas aplikasi lain.</string>
-    <string name="step_links">Kode sambungan</string>
-    <string name="step_links_how">Agar kode yang dipindai membuka Niro. Pilih Tambahkan link, lalu centang %1$s.</string>
-    <string name="step_background">Jalan di latar belakang</string>
-    <string name="step_background_how">Tanpa ini Android menjeda Niro, dan komputer kehilangan ponsel ini.</string>
-    <string name="step_open">Buka</string>
+    <!-- Over a picture: as short as can be. -->
+    <plurals name="tag_asks">
+        <item quantity="other">%d NANYA</item>
+    </plurals>
+    <string name="tag_down">%1$d MATI</string>
+    <string name="tag_live">REKAM</string>
+    <string name="tag_new">BARU</string>
+
+    <!-- The computer. -->
+    <string name="pc_here">Lewat Wi-Fi ini</string>
+    <string name="pc_relay">Lewat relay kamu</string>
+    <string name="pc_away">Belum nyambung</string>
+    <string name="pc_joining">Lagi nyambungin…</string>
+    <string name="pc_joins">Nanti nyambung sendiri kalau PC-nya nyala dan Wi-Fi-nya sama.</string>
+    <string name="pc_joins_far">Nanti nyambung sendiri kalau PC-nya nyala, dari mana aja.</string>
+    <string name="pc_none">Belum ada PC</string>
+    <string name="pc_none_how">Sambungin dulu, yuk</string>
+    <string name="pc_owner">Nyambung, kamu pemiliknya</string>
+    <string name="pc_guest">Nyambung sebagai tamu</string>
+    <string name="pc_screen">Layar</string>
+    <string name="pc_send">Kirim</string>
+    <string name="pc_more">Lainnya</string>
+    <string name="pc_more_of">Lainnya buat %1$s</string>
+    <string name="pc_which">PC yang mana?</string>
+    <string name="pc_connect">Sambungin PC</string>
+    <string name="pc_other">Sambungin PC lain</string>
+    <string name="pc_unpair">Putusin PC ini</string>
+    <string name="guest_how">HP ini jadi tamu. Agen, rapat, server, file, dan layar PC cuma buat HP pemiliknya.</string>
+    <string name="unpair_title">Putusin %1$s?</string>
+    <string name="unpair_how">PC itu nggak bisa nyambung ke HP ini lagi. Kalau sekarang lagi nyambung, PC-nya juga lupa sama HP ini. Mau dipakai lagi? Tinggal pindai kodenya.</string>
+
+    <!-- What Niro has. -->
+    <string name="do_agents">Agen</string>
+    <string name="do_meeting">Rapat</string>
+    <string name="do_servers">Server</string>
+    <string name="do_away">Jarak jauh</string>
+    <string name="do_screen">Layar PC</string>
+    <string name="do_send">Kirim file</string>
+    <string name="more_title">Semua yang ada di Niro</string>
     <string name="more_watch">Jam tangan</string>
-    <string name="more_watch_how">Baterainya tampil di komputer</string>
-    <string name="more_watch_none">Tidak ada</string>
-    <string name="more_watch_title">Jam tangan Anda</string>
-    <string name="more_away">Saat di luar</string>
-    <string name="more_away_on">Relay Anda menjangkau ponsel ini di jaringan mana pun</string>
-    <string name="more_away_off">Hanya di Wi-Fi yang sama. Untuk jaringan lain, atur relay di komputer: niro-phone relay set</string>
-    <string name="more_problem">Laporkan masalah</string>
-    <string name="home_version">%1$s %2$s. Berbasis Nearside, © The Nearside contributors. AGPL-3.0.</string>
+    <string name="more_watch_title">Jam tangan kamu</string>
+    <string name="more_watch_how">Baterainya kelihatan di PC kamu.</string>
+    <string name="more_watch_none">Belum ada</string>
+    <string name="more_problem">Laporin masalah</string>
+    <string name="relay_on">Udah nyala. PC dan HP kamu nyambung dari mana aja lewat relay.</string>
+    <string name="relay_off">Sekarang cuma bisa di Wi-Fi yang sama. Biar nyambung dari mana aja, atur relay di PC kamu. Ketik ini di sana:</string>
+    <string name="screen_off">Layarnya belum dibagiin</string>
+    <string name="screen_how">Ketik ini di terminal PC kamu. Butuh relay, jadi atur relay-nya dulu, ya.</string>
+    <string name="screen_app">Buat lihat layarnya, pasang Windows App dari Microsoft. Gratis.</string>
+    <string name="screen_app_get">Pasang</string>
+
+    <!-- What waits for the person. -->
+    <string name="asks_title">Ada yang nanya nih</string>
+    <string name="down_title">%1$s lagi mati</string>
+    <string name="failed_title">Catatan rapatnya gagal</string>
+    <string name="answer">Jawab</string>
+    <string name="view">Lihat</string>
+    <string name="cancel">Batalin</string>
+    <string name="again">Coba lagi</string>
+
+    <!-- What goes on: what it is, and how it is. -->
+    <string name="kind_agent">agen</string>
+    <string name="kind_meeting">rapat</string>
+    <string name="kind_server">server</string>
+    <string name="kind_files">file</string>
+    <string name="kind_music">musik</string>
+    <string name="is_asking">Nunggu jawaban kamu</string>
+    <string name="is_working">Lagi dikerjain</string>
+    <string name="is_done">Beres</string>
+    <string name="is_up">Nyala</string>
+    <string name="is_close">Perlu dicek</string>
+    <string name="is_down">Mati</string>
+    <string name="is_failed">Gagal</string>
+    <string name="is_sending">Lagi dikirim…</string>
+    <string name="is_sending_at">Lagi dikirim, %1$d%%</string>
+    <string name="is_there">Udah sampai</string>
+    <string name="is_cancelled">Dibatalin</string>
+    <string name="doing_edit">Lagi ngubah %1$s</string>
+    <string name="doing_read">Lagi baca %1$s</string>
+    <string name="doing_run">Lagi jalanin %1$s</string>
+    <string name="doing_search">Lagi nyari %1$s</string>
+    <string name="doing_open">Lagi buka %1$s</string>
+    <string name="doing_asks">Minta izin pakai %1$s</string>
+    <string name="time_now">Sekarang</string>
+    <string name="time_today">Hari ini, %1$s</string>
+    <string name="time_yesterday">Kemarin, %1$s</string>
+
+    <!-- Activity. -->
+    <string name="work_now">Berlangsung</string>
+    <string name="work_done">Selesai</string>
+    <string name="work_status">Status</string>
+    <string name="work_any">Semua</string>
+    <string name="work_waits">Nunggu aku</string>
+    <string name="work_goes">Lagi jalan</string>
+    <string name="work_files">%1$d file ke %2$s</string>
+    <string name="work_pair">Nanti yang lagi dikerjain PC kamu muncul di sini.</string>
+    <string name="work_none_how">Yang lagi dikerjain PC kamu muncul di sini.</string>
+    <string name="work_none_done">Belum ada yang selesai</string>
+    <string name="work_none_waits">Nggak ada yang nunggu kamu</string>
+    <string name="servers_fine">Server: %1$d nyala, aman semua</string>
+    <string name="servers_down">Server: %1$d nyala, %2$d mati</string>
+    <string name="servers_check">Server: %1$d nyala, %2$d perlu dicek</string>
+    <string name="servers_none">Belum ada server</string>
+    <string name="servers_how">Tambahin punya kamu di PC, di %1$s</string>
+
+    <!-- An agent. -->
+    <string name="agents_failed">Agennya nggak kebaca</string>
+    <string name="agents_none">Nggak ada agen yang jalan</string>
+    <string name="agents_none_how">Agen yang kamu jalanin di Orca di PC muncul di sini.</string>
+    <string name="agents_away">Ini muncul di HP pemiliknya selama PC-nya nyambung.</string>
+    <string name="agents_gone">Agen ini udah nggak ada</string>
+    <string name="agents_chat">Agen ini jalan sebagai obrolan di PC. Di sini cuma bisa dibaca.</string>
+    <string name="agents_you">Kamu</string>
+    <string name="agents_reply">Agen</string>
+    <string name="agents_terminal">Terminal</string>
+    <string name="agents_prompt">Tulis ke agennya…</string>
+    <string name="agents_send">Kirim</string>
+    <string name="agents_no_answer">Nggak ada jawaban. Cek terminalnya dulu sebelum kirim lagi.</string>
+
+    <!-- A meeting. -->
+    <string name="meeting_on">Rapat di %1$s</string>
+    <string name="meeting_none">Nggak ada rapat yang direkam</string>
+    <string name="meeting_none_how">Mulai dari PC, di halaman Meeting di island-nya.</string>
+    <string name="meeting_recording">Lagi direkam</string>
+    <string name="meeting_writing">Lagi nulis catatannya</string>
+    <string name="meeting_done">Catatannya udah jadi</string>
+    <string name="meeting_later">Catatannya jadi kalau rapat selesai</string>
+    <string name="meeting_answer">Jawaban</string>
+    <string name="meeting_thinking">Lagi mikir…</string>
+    <string name="meeting_summary">Ringkasan</string>
+    <string name="meeting_decisions">Keputusan</string>
+    <string name="meeting_actions">Yang harus dikerjain</string>
+    <string name="meeting_email">Email lanjutan</string>
+    <string name="meeting_heard">Yang diomongin</string>
+    <string name="meeting_me">Aku</string>
+    <string name="meeting_them">Mereka</string>
+
+    <!-- Connecting a computer. -->
+    <string name="pair_go">Sambungin</string>
+    <string name="pair_title">Sambungin PC kamu</string>
+    <string name="pair_step_1">Di PC, buka Niro Devices.</string>
+    <string name="pair_step_2">Pencet Add my phone, nanti muncul kodenya.</string>
+    <string name="pair_step_3">Pindai kodenya pakai HP ini, di Wi-Fi yang sama.</string>
+    <string name="pair_scan">Pindai kode</string>
+    <string name="pair_replaces">Ini gantiin %1$s. Satu HP cuma bisa satu PC.</string>
+    <string name="pair_with">Sambungin ke %1$s?</string>
+    <string name="pair_owner">Sambungin ke %1$s sebagai pemilik?</string>
+    <string name="pair_check">Ini juga muncul di PC, di sebelah kodenya. Lanjut cuma kalau sama persis dan kamu barusan pindai di sana.</string>
+    <string name="pair_owner_gets">HP ini juga dapat isi PC-nya: layar, server, dan clipboard, dari mana aja lewat relay.</string>
+    <string name="pair_guest_gets">%1$s nampilin notifikasi dan status HP ini. Sebagai tamu, HP ini nggak dapat apa-apa dari PC-nya.</string>
+    <string name="pair_yes">Sambungin</string>
+    <string name="pair_bad">Kodenya nggak bisa dipakai</string>
+    <string name="pair_bad_how">Pindai lagi kode di PC kamu.</string>
+    <string name="pair_ok">Oke</string>
+
+    <!-- What the phone still has to allow: what is so, and the key. -->
+    <string name="step_listener">Niro belum bisa lihat notifikasi kamu</string>
+    <string name="step_held">HP kamu nyetop Niro. Nyalain lagi, yuk.</string>
+    <string name="step_overlay">Island belum boleh tampil di atas aplikasi lain</string>
+    <string name="step_background">HP bisa nyetop Niro buat hemat baterai</string>
+    <string name="step_links">Kode dari PC belum kebuka di Niro</string>
+    <string name="step_links_how">Di halaman yang kebuka, pencet Tambahkan link, terus centang %1$s.</string>
+    <string name="step_notices">Notifikasi dari Niro masih mati</string>
+    <string name="step_autostart">Xiaomi bisa matiin Niro diam-diam. Cegah, yuk.</string>
+    <string name="step_looked">Saklar buat Niro udah nyala?</string>
+    <string name="step_looked_yes">Udah</string>
+    <string name="step_set">Atur</string>
+    <string name="step_open">Buka</string>
+    <string name="step_close">Tutup</string>
+
+    <!-- Xiaomi's switch, by the name it has on the phone in that language. -->
+    <string name="autostart_title">Mulai otomatis di latar belakang</string>
+    <string name="autostart_how">Di daftar yang kebuka, cari %1$s terus nyalain saklarnya. Di HP lama namanya Mulai otomatis. Tanpa ini, HP nggak nyalain Niro lagi habis restart atau update.</string>
+    <string name="autostart_other">Di halaman yang kebuka, izinin Niro jalan di latar belakang, terus balik ke sini.</string>
+    <string name="autostart_look">Cek di sana</string>
+    <string name="autostart_why">Biar HP nyalain Niro lagi habis restart atau update</string>
+    <string name="access_more">Tambahan</string>
+    <string name="perm_background">Jalan di latar belakang</string>
+    <string name="perm_background_sub">Biar HP nggak nyetop Niro buat hemat baterai</string>
+    <string name="perm_links">Kode dari PC</string>
+    <string name="perm_links_sub">Biar kode yang dipindai kebuka di Niro</string>
+    <string name="perm_notices">Notifikasi dari Niro</string>
+    <string name="perm_notices_sub">Buat file, sambungan, dan island bawaan Xiaomi</string>
+
+    <!-- The account. -->
+    <string name="account">Akun</string>
+    <string name="account_pc">Komputer</string>
+    <string name="account_phone">Tampilan HP</string>
+    <string name="account_help">Bantuan</string>
+    <string name="about">Tentang Niro</string>
+    <string name="about_text">Dibuat dari Nearside, © The Nearside contributors. Gratis dan terbuka, lisensi AGPL-3.0. Gambar, simbol, dan huruf di aplikasi ini dari:</string>
+
+    <!-- Sending files. -->
+    <string name="send_cannot">Belum bisa kirim dari HP ini</string>
+    <string name="send_hide">Sembunyiin</string>
+    <string name="send_no_picker">HP ini nggak punya pemilih file</string>
 
     <!-- Icons. -->
-    <string name="icons_have">%1$d dari %2$d aplikasi di sini punya</string>
-    <string name="icons_looking">Melihat aplikasi Anda…</string>
+    <string name="icons_name">Ikon NOIR</string>
+    <string name="icons_have">%1$d dari %2$d aplikasi di sini udah punya</string>
+    <string name="icons_looking">Lagi lihat aplikasi kamu…</string>
     <string name="icons_use">Pakai ikon ini</string>
     <string name="icons_search">Cari ikon</string>
     <string name="icons_clear">Hapus pencarian</string>
-    <string name="icons_mine">Di ponsel ini</string>
+    <string name="icons_mine">Di HP ini</string>
     <string name="icons_all">Semua %1$d</string>
     <string name="icons_without">Belum punya</string>
-    <string name="icons_nothing">Tidak ada ikon bernama “%1$s”.</string>
-    <string name="icons_every">Semua aplikasi di ponsel ini sudah punya.</string>
-    <string name="icons_absent">Tidak ada di ponsel ini</string>
-    <string name="icons_plain">Belum ada ikon NOIR</string>
-    <string name="icons_by_hand">Paket ikon bisa melewatkan versi aplikasi ini. Pintasan tetap bisa.</string>
-    <string name="icons_add">Tambahkan ke layar utama</string>
-    <string name="icons_added">%1$s ada di layar utama Anda</string>
-    <string name="icons_already">Pintasan dengan ikon ini sudah ada di layar utama Anda.</string>
-    <string name="icons_shortcut_note">Menambah ikon kedua yang membuka %1$s. Ikon pertama tetap ada, bersama angka pesan barunya.</string>
-    <string name="icons_badge">Launcher Anda bisa menaruh tanda kecil Niro di sudutnya.</string>
-    <string name="icons_themed">Tema ponsel Anda bisa mengubah bentuknya.</string>
-    <string name="icons_silent">Layar utama Anda tidak menjawab. Xiaomi memblokir pintasan dari aplikasi baru: izinkan pintasan layar utama, lalu tambahkan lagi.</string>
-    <string name="icons_no_pin">Launcher Anda tidak menerima pintasan dari aplikasi.</string>
-    <string name="icons_gone">Aplikasi ini sudah tidak ada di ponsel</string>
+    <string name="icons_nothing">Nggak ada ikon namanya “%1$s”</string>
+    <string name="icons_every">Semua aplikasi di HP ini udah punya</string>
+    <string name="icons_absent">Nggak ada di HP ini</string>
+    <string name="icons_plain">Belum ada ikon NOIR-nya</string>
+    <string name="icons_by_hand">Paket ikon bisa kelewat versi aplikasi ini. Pintasan tetap bisa.</string>
+    <string name="icons_add">Taruh di layar utama</string>
+    <string name="icons_added">%1$s udah ada di layar utama kamu</string>
+    <string name="icons_already">Pintasan dengan ikon ini udah ada di layar utama kamu.</string>
+    <string name="icons_shortcut_note">Nambah ikon kedua yang buka %1$s. Ikon aslinya tetap ada, sama angka pesan barunya.</string>
+    <string name="icons_badge">Launcher kamu mungkin naruh tanda kecil Niro di pojoknya.</string>
+    <string name="icons_themed">Tema HP kamu bisa ngubah bentuknya.</string>
+    <string name="icons_silent">Layar utama kamu nggak jawab. Xiaomi nahan pintasan dari aplikasi baru: izinin pintasan layar utama, terus coba lagi.</string>
+    <string name="icons_no_pin">Launcher kamu nggak nerima pintasan dari aplikasi.</string>
+    <string name="icons_gone">Aplikasi ini udah nggak ada di HP</string>
     <string name="icons_credit">Tentang ikon ini</string>
-    <string name="icons_credit_text">Set tidak resmi. Nama dan logo milik pemiliknya masing-masing, yang tidak terlibat di sini.\n\nGambar NOIR diterbitkan dengan izin pemilik proyek ini. Gambar lain, huruf, dan nama launcher berasal dari:</string>
+    <string name="icons_credit_text">Set tidak resmi. Nama dan logo milik pemiliknya masing-masing, yang nggak terlibat di sini.\n\nGambar NOIR diterbitkan dengan izin pemilik proyek ini. Gambar lain, huruf, dan nama launcher dari:</string>
     <string name="icons_credit_names">Nama launcher</string>
 
     <!-- Icons: how each launcher takes them. -->
     <string name="use_title">Pakai ikon ini</string>
-    <string name="use_choose">Ponsel Anda selalu bertanya layar utama mana yang dibuka. Pilih satu dulu.</string>
-    <string name="use_ask">Layar utama Anda memakai %1$s. Semua ikon bisa diganti sekaligus.</string>
-    <string name="use_lawnchair">Layar utama Anda memakai %1$s. Di setelannya buka General, lalu Icon pack, dan pilih Niro Control.</string>
+    <string name="use_choose">HP kamu selalu nanya mau buka layar utama yang mana. Pilih satu dulu, ya.</string>
+    <string name="use_ask">Layar utama kamu pakai %1$s. Semua ikon bisa diganti sekaligus.</string>
+    <string name="use_lawnchair">Layar utama kamu pakai %1$s. Di setelannya buka General, terus Icon pack, pilih Niro Control.</string>
     <string name="use_open">Buka setelannya</string>
-    <string name="use_hold">Untuk menemukannya, tahan tempat kosong di layar utama.</string>
+    <string name="use_hold">Buat nemuinnya, tahan tempat kosong di layar utama.</string>
     <string name="use_apply">Minta ke %1$s</string>
-    <string name="use_sent">%1$s sudah diminta. Niro tidak bisa melihat hasilnya: lihat layar utama Anda.</string>
-    <string name="use_none">%1$s tidak menerima paket ikon. Ada dua cara.</string>
+    <string name="use_sent">%1$s udah diminta. Niro nggak bisa lihat hasilnya, jadi cek layar utama kamu.</string>
+    <string name="use_none">%1$s nggak nerima paket ikon. Ada dua cara.</string>
     <string name="use_other">Layar utama lain</string>
-    <string name="use_other_how">Lawnchair gratis dan mengganti semua ikon sekaligus.</string>
-    <string name="use_other_here">%1$s ada di ponsel ini dan menerimanya: jadikan layar utama Anda.</string>
-    <string name="use_other_gestures">Xiaomi lalu mematikan gestur usapnya dan menampilkan tombol.</string>
+    <string name="use_other_how">Lawnchair gratis dan bisa ganti semua ikon sekaligus.</string>
+    <string name="use_other_here">%1$s udah ada di HP ini dan bisa pakai ikonnya: jadiin layar utama kamu.</string>
+    <string name="use_other_gestures">Tapi Xiaomi matiin gestur usapnya dan nampilin tombol.</string>
     <string name="use_single">Satu per satu</string>
-    <string name="use_single_how">Pilih ikon di sini, lalu Tambahkan ke layar utama. Ikon pertama aplikasinya tetap ada.</string>
-    <string name="use_single_drawer">Dengan Laci aplikasi aktif, ikon itu bisa dikeluarkan dari layar utama.</string>
-    <string name="use_steps">Layar utama Anda memakai %1$s. Jika mendukung paket ikon, setelannya punya “Icon pack”: pilih Niro Control di sana. Jika tidak, tambahkan ikon satu per satu: pilih di sini.</string>
-
-    <!-- Agents and meeting. -->
-    <string name="agents_asking">Menanyakan ke komputer…</string>
-    <string name="agents_away">Komputer Anda tidak terhubung. Agennya hanya tampil di ponsel pemilik.</string>
-    <string name="agents_none">Tidak ada agen yang berjalan di Orca.</string>
-    <string name="agents_gone">Agen ini sudah tidak ada.</string>
-    <string name="agents_chat">Agen ini berjalan sebagai obrolan di komputer. Di sini hanya bisa dibaca, tidak bisa diketik.</string>
-    <string name="agents_needs">Menunggu Anda</string>
-    <string name="agents_working">Bekerja</string>
-    <string name="agents_done">Selesai</string>
-    <string name="agents_you">Anda</string>
-    <string name="agents_reply">Jawaban</string>
-    <string name="agents_terminal">Terminal</string>
-    <string name="agents_prompt">Perintah</string>
-    <string name="agents_send">Kirim</string>
-    <string name="agents_not_sent">Komputer Anda tidak terhubung</string>
-    <string name="agents_no_answer">Tidak ada jawaban. Lihat terminalnya sebelum mengirim lagi.</string>
-    <string name="meeting_none">Tidak ada rapat yang direkam. Mulai di komputer, di halaman Meeting pada island.</string>
-    <string name="meeting_recording">Merekam</string>
-    <string name="meeting_writing">Menulis catatan…</string>
-    <string name="meeting_done">Selesai</string>
-    <string name="meeting_failed">Tidak berhasil</string>
-    <string name="meeting_answer">Jawaban</string>
-    <string name="meeting_thinking">Sedang berpikir…</string>
-    <string name="meeting_summary">Ringkasan</string>
-    <string name="meeting_decisions">Keputusan</string>
-    <string name="meeting_actions">Yang harus dilakukan</string>
-    <string name="meeting_email">Email tindak lanjut</string>
-    <string name="meeting_heard">Yang dibicarakan</string>
-    <string name="meeting_me">Saya</string>
-    <string name="meeting_them">Mereka</string>
-
-    <!-- The pairing question. -->
-    <string name="pair_with">Sambungkan ke %1$s?</string>
-    <string name="pair_owner">Sambungkan sebagai pemilik %1$s?</string>
-    <string name="pair_check">Komputer Anda menampilkan angka ini di samping kodenya. Sambungkan hanya jika sama, dan Anda baru saja memindainya di sana.</string>
-    <string name="pair_owner_gets">Ponsel ini juga menerima milik komputer: layar, server, dan clipboard, dari mana saja lewat relay.</string>
-    <string name="pair_guest_gets">%1$s menampilkan notifikasi dan status ponsel ini. Sebagai tamu, ponsel ini tidak menerima apa pun milik komputer.</string>
-    <string name="pair_yes">Sambungkan</string>
-    <string name="pair_bad">Tautan sambungan ini tidak berfungsi</string>
-    <string name="pair_bad_how">Pindai lagi kode di komputer Anda.</string>
-    <string name="pair_ok">OK</string>
+    <string name="use_single_how">Pilih ikon di sini, terus Taruh di layar utama. Ikon asli aplikasinya tetap ada.</string>
+    <string name="use_single_drawer">Kalau laci aplikasinya nyala, ikon asli itu bisa dicopot dari layar utama.</string>
+    <string name="use_steps">Layar utama kamu pakai %1$s. Kalau bisa paket ikon, di setelannya ada “Icon pack”: pilih Niro Control di sana. Kalau nggak, taruh ikon satu per satu: pilih di sini.</string>
 </resources>

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's colours. values-night has the same names for the phone's dark mode. (The island over other apps is always black: IslandTokens.) -->
+<resources>
+    <!-- What things lie on: a page, the grey under cards, a card, a field or a chip, the round place of a picture. -->
+    <color name="page">#FFFFFF</color>
+    <color name="ground">#F2F3F6</color>
+    <color name="card">#FFFFFF</color>
+    <color name="pale">#F8F8F9</color>
+    <color name="round">#F3F4F6</color>
+    <color name="edge">#E4E4E8</color>
+    <!-- The phone drawn on the Island page: light enough to see the black pill on it. -->
+    <color name="phone">#FFFFFF</color>
+    <color name="touch">#1F1C1C1C</color>
+    <!-- The shadow under a card that lies on another colour. -->
+    <color name="shade">#3C140A</color>
+
+    <!-- Words: what matters, what goes with it, what only tells. -->
+    <color name="ink">#1C1C1C</color>
+    <color name="ink_2">#4A4A4F</color>
+    <color name="grey">#5B5B60</color>
+
+    <!-- Niro's red: a main key and what is chosen, the same as words, and a quiet key. White on the first: 4.8 to 1. -->
+    <color name="main">#D23A1C</color>
+    <color name="on_main">#FFFFFF</color>
+    <color name="link">#B5341D</color>
+    <color name="soft">#FDEAE4</color>
+    <!-- The same red where it is a line or a picture: what of a row is chosen. -->
+    <color name="accent">#D23A1C</color>
+    <color name="accent_pale">#FBDCD3</color>
+
+    <!-- How something is. -->
+    <color name="good">#0F7F44</color>
+    <color name="busy">#1767B5</color>
+    <color name="warn">#A85300</color>
+    <color name="bad">#C81E2E</color>
+    <color name="lilac">#5B4BC4</color>
+
+    <!-- What the person should see to. -->
+    <color name="note">#FFF3DC</color>
+    <color name="note_edge">#FFE2AD</color>
+    <color name="note_ink">#8A4207</color>
+
+    <!-- An agent's terminal: dark in both, as on the computer. -->
+    <color name="term">#17171A</color>
+    <color name="term_ink">#E6E6E9</color>
+
+    <!-- Behind the coloured pictures. -->
+    <color name="tint_lilac">#E9E6FB</color>
+    <color name="tint_sky">#E1F0FF</color>
+    <color name="tint_sand">#FFF0DB</color>
+    <color name="tint_mint">#E6F5EE</color>
+
+    <!-- Home's header from top to bottom (it ends in the page), and the hills behind the account. -->
+    <color name="head_1">#D23A1C</color>
+    <color name="head_2">#E8472B</color>
+    <color name="head_3">#FF8D68</color>
+    <color name="head_4">#FFD3C2</color>
+    <color name="hill_sky">#FFE6DD</color>
+    <color name="hill_1">#FFC9B6</color>
+    <color name="hill_2">#FF9C7C</color>
+    <color name="hill_3">#F0694A</color>
+</resources>

@@ -4,409 +4,233 @@
 package dev.niro.phone
 
 import android.Manifest
-import android.animation.Animator
-import android.animation.AnimatorListenerAdapter
-import android.animation.ValueAnimator
-import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
-import android.media.MediaMetadata
-import android.media.session.MediaSessionManager
-import android.media.session.PlaybackState
-import android.net.Uri
+import android.graphics.drawable.InsetDrawable
 import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
-import android.os.PowerManager
-import android.os.SystemClock
-import android.provider.MediaStore
-import android.provider.Settings
-import android.text.Spanned
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
-import android.view.animation.LinearInterpolator
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import dev.niro.phone.direct.DirectAgents
 import dev.niro.phone.direct.DirectKeys
-import dev.niro.phone.direct.DirectMeeting
-import dev.niro.phone.direct.DirectRelay
-import dev.niro.phone.direct.DirectScreen
-import dev.niro.phone.direct.DirectServer
-import dev.niro.phone.direct.DirectServers
 import dev.niro.phone.direct.PendingPairing
-import org.json.JSONObject
 
 /**
- * The main screen: the computer with what matters most now on its screen, under it what else goes on or waits, and at
- * the foot what Niro has. Every line is a fact from now; what has not changed is not made again.
+ * Home: how the computer is, what Niro has, then what waits for the person, what the phone still has to allow, what goes on
+ * now, and the icons. All of it is so at this moment; a part with nothing to say is not there.
  */
-class MainActivity : NiroScreen() {
-    private val handler = Handler(Looper.getMainLooper())
-    private val refresh = object : Runnable {
-        override fun run() {
-            // The same question the Agents screen asks, here only for who waits.
-            val now = SystemClock.uptimeMillis()
-            if (DirectAgents.available && now - askedAt > 5000 && DirectAgents.reachable(this@MainActivity)) { askedAt = now; DirectAgents.ask(this@MainActivity, "") }
-            render()
-            handler.postDelayed(this, 1000)
-        }
-    }
-    private var askedAt = 0L
-
-    private lateinit var computer: Computer
-    private lateinit var facts: LinearLayout
-    private lateinit var dock: LinearLayout
-
-    /** [screen]: the port here for its shared screen (DirectScreen), if it shares it. */
-    private data class Paired(val name: String, val connected: Boolean, val relayed: Boolean, val screen: Int?, val fingerprint: String, val owner: Boolean)
-    private enum class Do { SCAN, SCREEN, UNPAIR, COMPUTER, AGENT, AGENTS, LISTENER, AUTOSTART, OVERLAY, LINKS, BACKGROUND, ISLAND, ICONS, MEETING, WATCH, PLAYER, AWAY, GUEST, PROBLEM }
-    /** What a press does, and [with] what. */
-    private data class Act(val does: Do, val with: String = "")
-    private data class Key(val act: Act, val label: String, val spoken: String = label)
-    /** What the computer's screen says: small its [name] and [way] when something else matters more, large the thing, then more of it. */
-    private data class Scene(val name: String, val way: String, val now: String, val waits: Boolean, val more: String, val keys: List<Key>, val lit: Boolean = true)
-    private data class Fact(val name: String, val value: String? = null, val more: String? = null, val waits: Boolean = false, val act: Act? = null, val key: String? = null)
-    private data class Tool(val act: Act, val icon: Int, val name: String, val state: String)
-    private data class Home(val scene: Scene, val facts: List<Fact>, val rest: List<Fact>, val tools: List<Tool>)
-    private var shown: Home? = null
-
-    /** Paired and connected computers last time: one more of either greets for a moment. */
-    private var before: Pair<Int, Int>? = null
-    private var greetUntil = 0L
+class MainActivity : PcScreen() {
+    private lateinit var page: ScrollView
+    private lateinit var title: TextView
+    private lateinit var said: TextView
+    private lateinit var niro: Drop
+    private val pc by lazy { Part() }
+    private val tiles by lazy { Part() }
+    private val asks by lazy { Part() }
+    private val todo by lazy { Part() }
+    private val now by lazy { Part() }
+    private val icons by lazy { Part() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        computer = Computer(this)
-        facts = column()
-        dock = line().apply { setPadding(dp(Noir.GAP), dp(8), dp(Noir.GAP), dp(8)) }
-        val page = ScrollView(this).apply {
-            isVerticalScrollBarEnabled = false; isVerticalFadingEdgeEnabled = true; setFadingEdgeLength(dp(Noir.EDGE))
-            addView(column().apply { clipChildren = false; addView(computer, inset()); addView(facts, wide(top = Noir.GAP)) })
+        under(window, white = true)
+        title = text(25f, weight = 800).heading()
+        said = text(14f, weight = 600)
+        niro = Drop(this, if (large || narrow) 84 else 108)
+        val head = column().apply {
+            clipChildren = false; clipToPadding = false
+            // Red at the top, the page's own colour where the computer's card lies over its end.
+            background = InsetDrawable(GradientDrawable().apply {
+                orientation = GradientDrawable.Orientation.TOP_BOTTOM
+                setColors(listOf(R.color.head_1, R.color.head_2, R.color.head_3, R.color.head_4, R.color.page).map(::getColor).toIntArray(), floatArrayOf(0f, 0.32f, 0.58f, 0.84f, 1f))
+            }, 0, 0, 0, dp(20))
+            addView(line().apply {
+                setPadding(dp(18), 0, dp(if (narrow) Ui.EDGE else 26), 0); gravity = Gravity.TOP
+                addView(column().apply { addView(words(s(R.string.hello), 15f, weight = 600)); addView(title, wide(2)); addView(said, wide(4)) }, rest().apply { topMargin = dp(2) })
+                addView(niro)
+            }, wide())
+            addView(pc, inset(Ui.GAP))
         }
-        setContentView(frame(null, page, dock))
+        asks.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        page = scroll(capped(column().apply {
+            clipChildren = false; setPadding(0, 0, 0, dp(28))
+            addView(head, wide()); addView(tiles, wide(15)); addView(asks, inset(10)); addView(todo, wide(Ui.GAP)); addView(now, wide(9)); addView(icons, wide(9))
+        }))
+        val find = line().apply {
+            background = ColorDrawable(getColor(R.color.head_1)).apply { alpha = 0 }
+            addView(line().apply {
+                background = within(box(R.color.card, 21), 3); setPadding(dp(14), 0, dp(14), 0); minimumHeight = dp(48)
+                addView(glyph(R.drawable.ph_search), square(20))
+                addView(words(s(R.string.find_icon), 15f, R.color.grey).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }, rest().apply { marginStart = dp(Ui.GAP) })
+                taps(s(R.string.icons_search), 21, 3) { startActivity(Intent(context, IconsActivity::class.java).putExtra(IconsActivity.FIND, true)) }
+            }, rest().apply { marginEnd = dp(9) })
+            addView(glyph(R.drawable.ph_user, R.color.accent).apply {
+                background = within(box(R.color.card, 21), 3, 3); pad(12, 12)
+                taps(s(R.string.account), 24) { startActivity(Intent(context, AccountActivity::class.java)) }
+            }, square(48))
+        }
+        // Solid before the greeting gets to it: nothing is read through it.
+        page.setOnScrollChangeListener { _, _, y, _, _ -> find.background.alpha = (y * 255 / dp(16)).coerceIn(0, 255) }
+        setContentView(frame(null, FrameLayout(this).apply { addView(page); addView(find, FrameLayout.LayoutParams(-1, -2)) }, tab = Tab.HOME) { clock ->
+            find.setPadding(dp(Ui.EDGE), clock + dp(3), dp(Ui.EDGE - 3), dp(3)); head.setPadding(0, clock + dp(68), 0, 0)
+        })
         // Android 13 and later hide Niro's own notifications (the link's, Xiaomi's island) until this is allowed.
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2)
+        if (savedInstanceState == null) lead(intent)
     }
+
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); lead(intent) }
+
+    /** On to what a notification is about. */
+    private fun lead(intent: Intent) { if (intent.getBooleanExtra(WORK, false)) open(Tab.WORK) }
 
     override fun onResume() {
         super.onResume()
-        open = true
-        // Some phones (Xiaomi's Autostart) drop the boot and update broadcasts: opening the app
-        // puts the listener back for its paired computers.
-        if (DirectKeys.isOn(this) && DirectKeys.paired(this).isNotEmpty()) DirectServer.start(this)
-        NotificationMirror.wake(this)
-        DirectServers.watch(true)
         Thread { runCatching { NoirIcons.look(applicationContext) } }.start()
-        askedAt = 0
-        handler.post(refresh)
     }
 
-    override fun onPause() {
-        open = false
-        DirectServers.watch(false)
-        handler.removeCallbacks(refresh)
-        super.onPause()
-    }
+    override fun again() = page.smoothScrollTo(0, 0)
 
-    // MARK: What is so now
-
-    private fun render() {
-        val computers = computers()
-        val here = computers.filter { it.connected }
+    override fun render() {
+        val pcs = pcs(); val here = pcs.any { it.connected }
         // A pairing link opened while a computer is connected waits behind it: what is connected comes first.
-        val pairing = PendingPairing.current?.takeUnless { it.expired }?.takeIf { here.isEmpty() }
-        val counts = computers.size to here.size
-        before?.let { (paired, online) -> if (counts.first > paired || counts.second > online) greetUntil = SystemClock.uptimeMillis() + 2500 }
-        before = counts
+        val pairing = PendingPairing.current?.takeUnless { here || it.expired }?.name
+        val works = works().ordered()
+        val down = works.count { it.state == Work.State.DOWN }
 
-        val waiting = if (here.isEmpty()) emptyList() else waiting()
-        val scene = when {
-            pairing != null -> Scene("", "", s(R.string.home_pairing, pairing.name), false, s(R.string.home_pairing_how), emptyList())
-            computers.isEmpty() -> Scene("", "", s(R.string.home_pair), false, s(R.string.home_pair_how), listOf(Key(Act(Do.SCAN), s(R.string.home_scan))))
-            else -> scene(computers, here, waiting.firstOrNull())
-        }
-        val now = Home(scene, waiting.drop(1) + steps(computers.isEmpty()) + others(computers) + going(here.isNotEmpty()), rest(computers), tools())
-        computer.show(when { pairing != null -> Light.RUNNING; here.isNotEmpty() -> Light.ON; computers.isEmpty() -> Light.REST; else -> Light.OFF }, when {
-            SystemClock.uptimeMillis() < greetUntil -> Drop.Mood.HAPPY
-            pairing != null -> Drop.Mood.LOOKING
-            scene.waits -> Drop.Mood.NEEDED
-            here.isNotEmpty() -> Drop.Mood.CALM
-            computers.isEmpty() -> Drop.Mood.CURIOUS
-            else -> Drop.Mood.ASLEEP
-        })
-        val was = shown
-        if (now == was) return
-        shown = now
-        if (now.scene != was?.scene) show(now.scene, toss = now.scene.waits && was != null && was.scene.now != now.scene.now)
-        if (now.facts != was?.facts || now.rest != was.rest || (large && now.tools != was.tools)) show(now.facts, now.rest, now.tools)
-        if (now.tools != was?.tools) show(now.tools)
+        title.say(s(if (pairing != null) R.string.home_pairing else if (pcs.isEmpty()) R.string.home_pair else if (here) R.string.home_on else R.string.home_away))
+        said.say(if (pairing != null) s(R.string.home_pairing_how) else if (pcs.isEmpty()) s(R.string.home_pair_how) else if (here) sum(works) else joins())
+        niro.mood = if (pairing != null) Drop.Mood.LOOKING else if (pcs.isEmpty()) Drop.Mood.CALM else if (!here) Drop.Mood.ASLEEP else if (down > 0) Drop.Mood.SAD else Drop.Mood.HAPPY
+        pc.show(pcs to pairing) { computer(pcs, pairing) }
+
+        val asking = works.count { it.state == Work.State.ASKS }
+        val watch = if (Watch.allowed(this)) Watch.read(this)?.takeIf { it.connected }?.battery else null
+        val says = listOfNotNull(
+            if (asking > 0) Do.AGENTS to many(R.plurals.tag_asks, asking) else null,
+            if (works.any { it.state == Work.State.RECORDS }) Do.MEETING to s(R.string.tag_live) else null,
+            if (down > 0) Do.SERVERS to s(R.string.tag_down, down) else null,
+            if (IconsActivity.isNew(this)) Do.ICONS to s(R.string.tag_new) else null,
+            watch?.let { Do.WATCH to "$it%" },
+        ).toMap()
+        tiles.show(says) { grid(Do.entries.take(8), says) }
+
+        // What waits comes first, then a meeting that gave no notes: also something to see to.
+        val first = works.firstOrNull { it.waits } ?: works.firstOrNull { it.kind == Work.Kind.MEETING && it.state == Work.State.FAILED }
+        asks.show(first) { first?.let(::waiting) }
+        val steps = steps(all = pcs.isEmpty())
+        todo.show(steps.map { it.id }) { steps(steps) }
+
+        val music = player()?.metadata?.let { Work("music", Work.Kind.MUSIC, Work.State.RUNS, it.getString(android.media.MediaMetadata.METADATA_KEY_TITLE), it.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST).orEmpty()) }
+        val going = works.part(over = false).filter { it != first } + listOfNotNull(music)
+        now.show(going) { if (going.isEmpty()) null else column().apply {
+            addView(section(s(R.string.home_now), s(R.string.see_all)) { open(Tab.WORK) })
+            addView(strip(going.map { work -> { card(work) } }, 262)!!, wide(-2))
+        } }
+
+        // Those of the apps here; the first of the set until the phone has been looked at.
+        val some = NoirIcons.apps?.mapNotNull { it.icon?.drawable }?.distinct()?.take(12)?.ifEmpty { null } ?: SOME
+        icons.show(some) { column().apply {
+            addView(section(s(R.string.home_icons)))
+            addView(sideways(line().apply {
+                some.forEachIndexed { i, name -> addView(ImageView(context).apply { setImageDrawable(NoirIcons.picture(context, name)) }, square(60).apply { if (i > 0) marginStart = dp(14) }) }
+                taps(s(R.string.home_icons), Ui.CORNER) { open(Tab.ICONS) }
+            }), wide(-2))
+        } }
     }
 
-    /** The computer's screen while it is paired: what of it waits for the person, else its name and how it is reached. */
-    private fun scene(computers: List<Paired>, here: List<Paired>, waits: Fact?): Scene {
-        val one = (here.ifEmpty { computers }).singleOrNull()
-        val name = one?.name ?: s(R.string.home_several, computers.size)
-        val way = when { here.isEmpty() -> s(R.string.home_away); one == null -> s(R.string.home_several_on, here.size); else -> s(if (one.relayed) R.string.home_relay else R.string.home_here) }
-        val open = one?.takeIf { it.screen != null }?.let { Key(Act(Do.SCREEN, it.screen.toString()), s(R.string.home_screen), s(R.string.home_screen_of, it.name)) }
-        if (here.isEmpty()) return Scene("", "", name, false, "$way. ${s(if (DirectRelay.relay(this) != null) R.string.home_away_relay else R.string.home_away_how)}", emptyList(), lit = false)
-        if (waits == null) return Scene("", "", name, false, way, listOfNotNull(open))
-        return Scene(name, way, waits.name, true, waits.more.orEmpty(), listOfNotNull(waits.act?.let { Key(it, s(if (it.does == Do.AGENT) R.string.home_answer else R.string.step_open)) }, open))
-    }
-
-    /** What on the computer waits for the person: an agent's question, a server that is down, a meeting that failed. */
-    private fun waiting() = agents().filter(DirectAgents::waits).map { agent ->
-        Fact(agent.optString("name"), more = DirectAgents.asks(agent), waits = true, act = Act(Do.AGENT, agent.optString("pane")))
-    } + servers().filter { !it.optBoolean("ok") }.map { Fact(it.optString("name"), more = it.optString("line"), waits = true) } +
-        listOfNotNull(DirectMeeting.view?.takeIf { it.optString("phase") == "failed" }?.let { Fact(s(R.string.key_meeting), more = it.optString("error"), waits = true, act = Act(Do.MEETING)) })
-
-    /** What goes on without the person: agents at work, a meeting, what plays, the watch, the servers that are fine. */
-    private fun going(here: Boolean): List<Fact> {
-        val busy = if (here) agents().filter { it.optString("state") == "working" } else emptyList()
-        val watch = if (Watch.allowed(this)) Watch.read(this) else null
+    /** The computer in a few words: its servers, its agents, its meeting. */
+    private fun sum(works: List<Work>): String {
+        if (pcs().none { it.connected && it.owner }) return s(R.string.pc_guest)
+        if (DirectAgents.available && DirectAgents.view == null) return s(R.string.checking)
+        fun count(state: Work.State, kind: Work.Kind) = works.count { it.state == state && it.kind == kind }
+        val servers = works.count { it.kind == Work.Kind.SERVER }; val down = count(Work.State.DOWN, Work.Kind.SERVER); val asks = count(Work.State.ASKS, Work.Kind.AGENT); val busy = count(Work.State.RUNS, Work.Kind.AGENT)
         return listOfNotNull(
-            busy.singleOrNull()?.let { Fact(it.optString("name"), s(R.string.agents_working), act = Act(Do.AGENT, it.optString("pane"))) },
-            if (busy.size > 1) Fact(s(R.string.home_agents, busy.size), s(R.string.agents_working), act = Act(Do.AGENTS)) else null,
-            if (!here) null else when (DirectMeeting.view?.optString("phase")) { "recording" -> R.string.meeting_recording; "writing" -> R.string.meeting_writing; else -> null }
-                ?.let { Fact(s(R.string.key_meeting), s(it), act = Act(Do.MEETING)) },
-            player()?.metadata?.let { Fact(it.getString(MediaMetadata.METADATA_KEY_TITLE), it.getString(MediaMetadata.METADATA_KEY_ARTIST), act = Act(Do.PLAYER)) },
-            watch?.let { Fact(it.name, if (!it.connected) s(R.string.home_away) else it.battery?.let { full -> "$full%" } ?: s(R.string.set_computer_on), act = Act(Do.WATCH)) },
-        ) + (if (here) servers() else emptyList()).filter { it.optBoolean("ok") }.map { Fact(it.optString("name"), it.optString("line")) }
+            if (down > 0) many(R.plurals.sum_down, down) else if (servers > 0) many(R.plurals.sum_servers, servers) else null,
+            if (asks > 0) many(R.plurals.sub_asks, asks) else if (busy > 0) many(R.plurals.sum_busy, busy) else null,
+            if (count(Work.State.RECORDS, Work.Kind.MEETING) > 0) s(R.string.sum_meeting) else null,
+        ).joinToString(", ").ifEmpty { s(R.string.home_quiet) }
     }
 
-    /** Agents at work or waiting, as Orca lists them: not those that are done. */
-    private fun agents(): List<JSONObject> {
-        val list = (if (DirectAgents.reachable(this)) DirectAgents.view?.optJSONArray("list") else null) ?: return emptyList()
-        return (0 until list.length()).mapNotNull { list.optJSONObject(it) }.filter { it.optBoolean("listed", true) && (DirectAgents.waits(it) || it.optString("state") == "working") }
-    }
-
-    private fun servers() = DirectServers.list.let { list -> (0 until list.length()).mapNotNull { list.optJSONObject(it) } }
-
-    /** What plays on this phone, as far as its notification access lets Niro see. */
-    private fun player() = if (NotificationMirror.instance == null) null else runCatching {
-        getSystemService(MediaSessionManager::class.java).getActiveSessions(ComponentName(this, NotificationMirror::class.java))
-    }.getOrNull()?.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING && !it.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).isNullOrBlank() }
-
-    /** More than one (paired before a phone had one computer): each with what can be done with it. */
-    private fun others(computers: List<Paired>) = if (computers.size < 2) emptyList() else computers.map {
-        Fact(it.name, s(if (!it.connected) R.string.home_away else if (it.relayed) R.string.home_relay else R.string.home_here), act = Act(Do.COMPUTER, it.fingerprint))
-    }
-
-    /** What the person still has to allow: the first thing waits, the others are for after it. Codes are scanned only to [pair]. */
-    private fun steps(pair: Boolean): List<Fact> {
-        val listening = NotificationMirror.instance != null
-        // Allowed, but the phone won't start it: Xiaomi's Autostart, off for every new app.
-        val held = !listening && NotificationMirror.allowed(this)
-        // A scanned code is a link to Niro's website: Android opens it here only once the user allows it.
-        val links = if (!pair || Build.VERSION.SDK_INT < 31) emptyMap() else getSystemService(android.content.pm.verify.domain.DomainVerificationManager::class.java)
-            .getDomainVerificationUserState(packageName)?.hostToStateMap.orEmpty()
-        return listOfNotNull(
-            if (listening) null else if (held) Fact(s(R.string.step_notifications), more = s(R.string.step_notifications_held), act = Act(Do.AUTOSTART), key = s(R.string.step_open))
-                else Fact(s(R.string.step_notifications), more = s(R.string.step_notifications_how), act = Act(Do.LISTENER), key = s(R.string.ob_allow)),
-            if (listening && Island.mode(this) == Island.Mode.OFF) Fact(s(R.string.step_overlay), more = s(R.string.step_overlay_how), act = Act(Do.OVERLAY), key = s(R.string.ob_allow)) else null,
-            if (!pair || Build.VERSION.SDK_INT < 31 || links.values.any { it != android.content.pm.verify.domain.DomainVerificationUserState.DOMAIN_STATE_NONE }) null
-                else Fact(s(R.string.step_links), more = s(R.string.step_links_how, links.keys.firstOrNull() ?: "nerufuyo.github.io"), act = Act(Do.LINKS), key = s(R.string.ob_allow)),
-            if (getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)) null
-                else Fact(s(R.string.step_background), more = s(R.string.step_background_how), act = Act(Do.BACKGROUND), key = s(R.string.ob_allow)),
-        ).mapIndexed { i, step -> step.copy(waits = i == 0) }
-    }
-
-    private fun rest(computers: List<Paired>) = listOfNotNull(
-        if (Watch.allowed(this) && Watch.chosen(this) != null) null else Fact(s(R.string.more_watch), s(R.string.more_watch_none), act = Act(Do.WATCH)),
-        Fact(s(R.string.more_away), s(if (DirectRelay.relay(this) != null) R.string.set_on else R.string.set_off), act = Act(Do.AWAY)),
-        if (computers.any { it.connected && !it.owner }) Fact(s(R.string.home_guest), act = Act(Do.GUEST)) else null,
-        // Niro's issues, not Nearside's: problems with this fork go to its own repository.
-        Fact(s(R.string.more_problem), "GitHub", act = Act(Do.PROBLEM)),
-        computers.singleOrNull()?.let { Fact(s(R.string.home_unpair_of, it.name), act = Act(Do.UNPAIR, it.fingerprint)) },
-    )
-
-    private fun tools(): List<Tool> {
-        val owner = DirectAgents.reachable(this)
-        val island = NotificationMirror.instance != null && Island.mode(this) != Island.Mode.OFF
-        val apps = NoirIcons.apps
-        return listOfNotNull(
-            Tool(Act(Do.ISLAND), R.drawable.ic_set_island, s(R.string.key_island), s(if (island) R.string.set_on else R.string.key_needs)),
-            Tool(Act(Do.ICONS), R.drawable.ic_set_icons, s(R.string.key_icons), if (apps == null) "" else s(R.string.icons_have, apps.count { it.icon != null }, apps.size)),
-            if (owner && DirectAgents.available) Tool(Act(Do.AGENTS), R.drawable.ic_set_agents, s(R.string.key_agents), "") else null,
-            if (owner && DirectMeeting.live) Tool(Act(Do.MEETING), R.drawable.ic_set_meeting, s(R.string.key_meeting), "") else null,
-        )
-    }
-
-    // MARK: How it is shown
-
-    private fun show(now: Scene, toss: Boolean) {
-        val grey = if (now.lit) Noir.WHITE else Noir.GREY
-        val main = name(if (now.waits) Noir.due(now.now) else now.now, if (now.now.length > 28) Noir.TITLE else Noir.NOW).apply { setTextColor(grey); isAccessibilityHeading = true }
-        if (now.waits) main.contentDescription = "${now.now}. ${s(R.string.agents_needs)}"
-        computer.screen.apply {
-            removeAllViews()
-            if (now.name.isNotEmpty()) addView(line().apply {
-                addView(text().apply { text = now.name; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }, rest())
-                addView(text(Noir.SMALL, Noir.GREY).apply { text = now.way }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(Noir.GAP) })
-            }, wide().apply { bottomMargin = dp(18) })
-            addView(main)
-            if (now.more.isNotEmpty()) addView(text(color = if (now.waits) Noir.WHITE else Noir.GREY).apply { text = now.more; maxLines = 4; ellipsize = TextUtils.TruncateAt.END }, wide(top = 8))
-            if (now.keys.isNotEmpty()) addView(keys(*now.keys.mapIndexed { i, key -> button(key.label, main = i == 0) { act(key.act, it) }.apply { contentDescription = key.spoken } }.toTypedArray()), wide(top = 20))
-            else addView(View(context), LinearLayout.LayoutParams(1, dp(Noir.EDGE)))
-        }
-        if (toss) toss(main)
-    }
-
-    /** A drop of its ember jumps out of Niro's side and becomes the full stop: this waits for you, since now. */
-    private fun toss(to: TextView) {
-        val stop = (to.text as? Spanned)?.getSpans(0, to.text.length, Due::class.java)?.firstOrNull() ?: return
-        if (!Noir.moves) return
-        stop.size = 0f
-        // Once Niro has landed, if it is on its way.
-        to.postDelayed({
-            val words = to.layout ?: return@postDelayed
-            val at = to.text.length - 1; val from = IntArray(2); val end = IntArray(2)
-            computer.niro.getLocationInWindow(from); to.getLocationInWindow(end)
-            val x0 = from[0] + computer.niro.width * 0.18f; val y0 = from[1] + computer.niro.feet * 0.8f
-            val x1 = end[0] + words.getPrimaryHorizontal(at) + to.textSize * 0.145f; val y1 = end[1] + words.getLineBaseline(words.getLineForOffset(at)) - to.textSize * 0.105f
-            val drop = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Noir.EMBER) }
-            val over = window.decorView.overlay.also { it.add(drop) }
-            val r = to.textSize * 0.105f
-            ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = Noir.HOP; interpolator = LinearInterpolator()
-                addUpdateListener {
-                    val t = it.animatedValue as Float
-                    val x = x0 + (x1 - x0) * t; val y = y0 + (y1 - y0) * t - dp(40) * 4 * t * (1 - t)
-                    drop.setBounds((x - r).toInt(), (y - r).toInt(), (x + r).toInt(), (y + r).toInt())
-                }
-                addListener(object : AnimatorListenerAdapter() {
-                    override fun onAnimationEnd(animation: Animator) {
-                        over.remove(drop)
-                        ValueAnimator.ofFloat(1.8f, 1f).apply { duration = Noir.CHANGE; interpolator = Noir.EASE; addUpdateListener { stop.size = it.animatedValue as Float; to.invalidate() }; start() }
-                    }
+    /** The computer's own card, with what is done with it most; before there is one, the way to it. */
+    private fun computer(pcs: List<Pc>, pairing: String?): View {
+        val pc = pcs.firstOrNull()
+        val name = pairing ?: pc?.name ?: s(R.string.pc_none)
+        val how = s(if (pairing != null) R.string.pc_joining else if (pc == null) R.string.pc_none_how else if (!pc.connected) R.string.pc_away else if (pc.relayed) R.string.pc_relay else R.string.pc_here)
+        val who = line().apply {
+            setPadding(dp(14), dp(12), dp(4), dp(12)); minimumHeight = dp(66)
+            if (!narrow) addView(tile(R.drawable.pic_pc, R.color.round, 38, 26, 19), square(38).apply { marginEnd = dp(10) })
+            addView(column().apply {
+                addView(line().apply {
+                    addView(words(name, Ui.NAME, weight = 700).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(-2, -2, 0f))
+                    if (pc?.connected == true) addView(glyph(R.drawable.ph_check_circle, R.color.good), square(16).apply { marginStart = dp(5) })
                 })
-                start()
+                addView(words(how, Ui.SMALL, R.color.grey).apply { maxLines = if (large) 2 else 1; ellipsize = TextUtils.TruncateAt.END }, wide(1))
+            }, rest())
+            taps("$name. $how", Ui.CORNER) { startActivity(Intent(context, AccountActivity::class.java)) }
+        }
+        fun key(glyph: Int, label: Int, spoken: String, go: () -> Unit) = column().apply {
+            gravity = Gravity.CENTER_HORIZONTAL; minimumWidth = dp(54); minimumHeight = dp(64); setPadding(dp(3), dp(11), dp(3), dp(6))
+            addView(glyph(glyph, R.color.on_main).apply { background = box(R.color.main, 7); pad(4, 4) }, square(24))
+            addView(words(s(label), 12f, R.color.ink_2, 500).apply { maxLines = 1 }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(5) })
+            taps(spoken, 10) { go() }
+        }
+        val keys = line().apply {
+            setPadding(0, 0, dp(8), 0); if (large) gravity = Gravity.CENTER
+            if (pc == null) { if (pairing == null) addView(button(s(R.string.pair_go), main = true) { pair() }) }
+            else {
+                addView(key(R.drawable.ph_monitor, R.string.pc_screen, s(R.string.do_screen)) { screen() })
+                addView(key(R.drawable.ph_send, R.string.pc_send, s(R.string.do_send)) { act(Do.SEND) })
+                addView(key(R.drawable.ph_more, R.string.pc_more, s(R.string.pc_more_of, pc.name)) { if (pcs.size == 1) look(pc) else sheet(s(R.string.pc_which), null, pcs, null, { it!!.name }, { how(it!!) }) { look(it!!) } })
             }
-        }, if (computer.hops) Noir.HOP else 0)
-    }
-
-    private fun show(now: List<Fact>, rest: List<Fact>, tools: List<Tool>) {
-        facts.removeAllViews()
-        // With very large words what Niro has is part of the page: four words beside each other no longer fit at its foot.
-        if (large) tools.forEach { tool -> facts.addView(thing(tool.name, sub = tool.state) { act(tool.act, it) }) }
-        now.forEach { fact ->
-            if (fact.key == null) facts.addView(thing(fact.name, fact.value, fact.more, fact.waits, fact.act?.let { what -> { from: View -> act(what, from) } }))
-            else facts.addView(row(name(if (fact.waits) Noir.due(fact.name) else fact.name), fact.more, button(fact.key) { act(fact.act!!, it) }.apply { contentDescription = "${fact.key}. ${fact.name}" }))
         }
-        facts.addView(View(this), LinearLayout.LayoutParams(1, dp(Noir.EDGE)))
-        rest.forEach { fact -> facts.addView(nav(fact.name, fact.value) { act(fact.act!!, it) }) }
-        val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty()
-        facts.addView(note(s(R.string.home_version, applicationInfo.loadLabel(packageManager), version)).apply { setPadding(dp(Noir.EDGE), dp(Noir.GAP), dp(Noir.EDGE), dp(Noir.EDGE)) })
-    }
-
-    /** What Niro has, each a NOIR icon as it would be on the home screen. */
-    private fun show(tools: List<Tool>) {
-        dock.removeAllViews()
-        dock.visibility = if (large) View.GONE else View.VISIBLE
-        tools.forEach { tool ->
-            dock.addView(column().apply {
-                gravity = Gravity.CENTER_HORIZONTAL; setPadding(0, dp(6), 0, dp(6))
-                addView(icon(tool.icon).apply { setBackgroundResource(R.drawable.tile_noir); setPadding(dp(14), dp(14), dp(14), dp(14)) }, LinearLayout.LayoutParams(dp(56), dp(56)))
-                addView(text(Noir.SMALL).apply { text = tool.name; gravity = Gravity.CENTER; setPadding(0, dp(6), 0, 0) })
-                taps(listOf(tool.name, tool.state).filter { it.isNotEmpty() }.joinToString(". "), Edge(context, 20, rim = false)) { act(tool.act, it) }.button()
-            }, LinearLayout.LayoutParams(0, -2, 1f))
+        return (if (large) column() else line()).apply {
+            background = box(R.color.card, Ui.CORNER, R.color.edge); elevation = dp(3).toFloat(); outlineAmbientShadowColor = getColor(R.color.shade); outlineSpotShadowColor = getColor(R.color.shade)
+            addView(who, if (large) wide() else rest()); addView(keys, if (large) wide().apply { bottomMargin = dp(8) } else LinearLayout.LayoutParams(-2, -2))
         }
     }
 
-    // MARK: What is pressed
+    /** What waits for the person, with the way to it. */
+    private fun waiting(work: Work): View {
+        val agent = work.kind == Work.Kind.AGENT
+        val name = s(if (agent) R.string.asks_title else if (work.kind == Work.Kind.MEETING) R.string.failed_title else R.string.down_title, work.title)
+        return notice(if (agent) R.drawable.pic_asks else picture(work.kind), name, work.line, button(s(if (agent) R.string.answer else R.string.view), main = true) { open(work) }.apply { contentDescription = "$text. $name. ${work.line}" })
+    }
 
-    private fun act(what: Act, from: View) {
-        val app = Uri.parse("package:$packageName")
-        when (what.does) {
-            Do.SCAN -> scan()
-            Do.SCREEN -> openScreen(what.with.toInt())
-            Do.UNPAIR -> computers().firstOrNull { it.fingerprint == what.with }?.let(::unpair)
-            Do.COMPUTER -> computers().firstOrNull { it.fingerprint == what.with }?.let(::look)
-            Do.LISTENER -> startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-            Do.AUTOSTART -> openAutostart()
-            Do.OVERLAY -> startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, app))
-            Do.LINKS -> if (Build.VERSION.SDK_INT >= 31) startActivity(Intent(Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS, app))
-            Do.BACKGROUND -> @android.annotation.SuppressLint("BatteryLife") startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, app))
-            Do.ISLAND -> go(from, IslandSettingsActivity::class.java)
-            Do.ICONS -> go(from, IconsActivity::class.java)
-            Do.AGENT -> go(from, AgentsActivity::class.java) { putExtra(AgentsActivity.PANE, what.with) }
-            Do.AGENTS -> go(from, AgentsActivity::class.java)
-            Do.MEETING -> go(from, MeetingActivity::class.java)
-            Do.WATCH -> chooseWatch()
-            Do.PLAYER -> player()?.sessionActivity?.let { runCatching { startIntentSender(it.intentSender, null, 0, 0, 0) } }
-            Do.AWAY -> ask(s(R.string.more_away), s(if (DirectRelay.relay(this) != null) R.string.more_away_on else R.string.more_away_off), s(R.string.pair_ok), no = null) {}
-            Do.GUEST -> ask(s(R.string.home_guest), s(R.string.home_guest_how), s(R.string.pair_ok), no = null) {}
-            Do.PROBLEM -> web("https://github.com/nerufuyo/niro-control/issues")
+    /** One thing that goes on now. */
+    private fun card(work: Work): View {
+        val (kind, color) = when (work.kind) {
+            Work.Kind.AGENT -> R.string.kind_agent to R.color.lilac; Work.Kind.MEETING -> R.string.kind_meeting to R.color.busy; Work.Kind.SERVER -> R.string.kind_server to R.color.lilac
+            Work.Kind.FILES -> R.string.kind_files to R.color.good; Work.Kind.MUSIC -> R.string.kind_music to R.color.warn
+        }
+        val line = if (work.kind == Work.Kind.MEETING || work.line.isBlank()) said(work) else work.line
+        return line().apply {
+            background = box(R.color.card, Ui.CORNER, R.color.edge); minimumHeight = dp(104); pad(14, Ui.GAP)
+            addView(column().apply {
+                addView(words(s(kind), 14f, color, 800))
+                addView(words(work.title, 15.5f, weight = 700).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }, wide(8))
+                addView(words(line, Ui.SMALL, R.color.grey).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }, wide(5))
+            }, rest().apply { gravity = Gravity.TOP })
+            addView(picture(picture(work.kind)), square(50).apply { marginStart = dp(Ui.GAP) })
+            taps(listOf(s(kind), work.title, said(work), work.line).filter { it.isNotBlank() }.distinct().joinToString(". "), Ui.CORNER) { open(work) }
         }
     }
-
-    private fun look(computer: Paired) = over(computer.name) { dialog ->
-        computer.screen?.let { port -> addView(nav(s(R.string.home_screen)) { dialog.dismiss(); openScreen(port) }) }
-        addView(nav(s(R.string.home_unpair)) { dialog.dismiss(); unpair(computer) })
-    }
-
-    /** Every computer paired with this phone, the connected ones first. */
-    private fun computers(): List<Paired> {
-        val online = DirectServer.sessions.associate { it.fingerprint to it.relayed }
-        val screens = DirectScreen.all(this).associate { it.fingerprint to it.local }
-        return DirectKeys.paired(this).map { (fingerprint, name) ->
-            Paired(name, connected = fingerprint in online, relayed = online[fingerprint] == true, screen = screens[fingerprint],
-                fingerprint = fingerprint, owner = DirectKeys.isOwner(this, fingerprint))
-        }.sortedWith(compareBy({ !it.connected }, { it.name.lowercase() }))
-    }
-
-    /** Optional: the watch whose link and battery the computer shows. */
-    @android.annotation.SuppressLint("MissingPermission") // the names: in runCatching
-    private fun chooseWatch() {
-        if (!Watch.allowed(this)) return requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 1)
-        sheet(s(R.string.more_watch_title), s(R.string.more_watch_how), Watch.paired(this).map { it.address } + null, Watch.chosen(this)?.address, { address ->
-            if (address == null) s(R.string.more_watch_none) else Watch.paired(this).firstOrNull { it.address == address }?.let { runCatching { it.name }.getOrNull() } ?: address
-        }) {
-            Watch.choose(this, it)
-            PhoneStatus.watchChanged()
-            render()
-        }
-    }
-
-    /** Xiaomi's list of apps that may start by themselves; the app's own settings on other phones. */
-    private fun openAutostart() {
-        val xiaomi = Intent().setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")
-        runCatching { startActivity(xiaomi) }
-            .onFailure { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
-    }
-
-    /** The phone's own code scanner, then its camera (which reads codes on most phones), then Google Lens. */
-    private fun scan() {
-        val launch = { pkg: String -> Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(pkg) }
-        for (intent in listOf(launch("com.xiaomi.scanner"), Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), launch("com.google.ar.lens"))) {
-            if (runCatching { startActivity(intent) }.isSuccess) return
-        }
-    }
-
-    /** Asks first: the computer can't reach this phone afterwards until it pairs again. */
-    private fun unpair(computer: Paired) {
-        ask(s(R.string.unpair_title, computer.name), s(R.string.unpair_how), s(R.string.home_unpair)) {
-            DirectServer.unpair(this, computer.fingerprint)
-            render()
-        }
-    }
-
-    /** The computer's screen in a remote desktop app (Windows App takes rdp: links), at DirectScreen's port. */
-    private fun openScreen(port: Int) {
-        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("rdp://full%20address=s:127.0.0.1:$port"))) }
-            .onFailure { web("market://details?id=com.microsoft.rdc.androidx") }
-    }
-
-    private fun web(link: String) = runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }
 
     companion object {
-        /** It is in front, and shows by itself that a computer connects. */
-        @Volatile var open = false
-            private set
+        private const val WORK = "work"
+        private val SOME = listOf("noir_whatsapp", "noir_instagram", "noir_spotify", "noir_gmail", "noir_maps", "noir_youtube")
+
+        /** Home with Activity over it, for a notification. */
+        fun work(context: Context): Intent = Intent(context, MainActivity::class.java).putExtra(WORK, true)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
 }

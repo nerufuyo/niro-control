@@ -2,16 +2,17 @@
 // Niro Control, 2026. See android/NOTICE.
 package dev.niro.phone
 
+import android.content.res.ColorStateList
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.view.Gravity
 import android.view.View
-import android.widget.FrameLayout
-import android.widget.LinearLayout
+import android.widget.ImageView
 import android.widget.ScrollView
 import android.widget.TextView
+import dev.niro.phone.direct.DirectKeys
 import dev.niro.phone.direct.DirectMeeting
+import dev.niro.phone.direct.DirectServer
 import org.json.JSONObject
 
 /** The meeting the computer is recording: what is heard, the answer to the last question, then the notes. Read-only. */
@@ -19,11 +20,12 @@ class MeetingActivity : NiroScreen() {
     private val handler = Handler(Looper.getMainLooper())
     private var shown: JSONObject? = null
 
-    private lateinit var state: TextView
-    private lateinit var niro: Drop
-    private lateinit var line: View
     private lateinit var scroll: ScrollView
-    private lateinit var notice: Notice
+    private lateinit var empty: Empty
+    private lateinit var head: View
+    private lateinit var name: TextView
+    private lateinit var sign: ImageView
+    private lateinit var state: TextView
     private lateinit var hint: TextView
     private lateinit var answer: TextView
     private lateinit var notes: List<TextView>
@@ -38,39 +40,40 @@ class MeetingActivity : NiroScreen() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        state = text(Noir.BODY, Noir.GREY)
-        niro = Drop(this, 0.42f)
-        line = beam(Light.REST)
-        notice = Notice()
-        hint = note("").apply { setPadding(0, 0, 0, dp(Noir.EDGE)) }
-        answer = reading(s(R.string.meeting_answer))
-        notes = listOf(R.string.meeting_summary, R.string.meeting_decisions, R.string.meeting_actions, R.string.meeting_email).map { reading(s(it)) }
-        heard = reading(s(R.string.meeting_heard))
-        scroll = ScrollView(this).apply {
-            isVerticalScrollBarEnabled = false; isVerticalFadingEdgeEnabled = true; setFadingEdgeLength(dp(Noir.EDGE))
-            addView(column().apply {
-                setPadding(dp(Noir.EDGE), dp(Noir.EDGE), dp(Noir.EDGE), 0)
-                addView(hint)
-                for (part in listOf(answer) + notes + heard) addView(part.parent as View, wide().apply { bottomMargin = dp(28) })
+        name = text(Ui.NAME, weight = 700); sign = glyph(0); state = text(Ui.SMALL, R.color.ink_2, 600)
+        hint = text(Ui.SMALL, R.color.grey)
+        head = card().apply {
+            addView(line().apply {
+                pad(14, 14)
+                addView(tile(R.drawable.pic_meeting, R.color.tint_sky, 56, 44), square(56))
+                addView(column().apply {
+                    addView(name); addView(line().apply { addView(sign, square(16)); addView(state, rest().apply { marginStart = dp(5) }) }, wide(5)); addView(hint, wide(4))
+                }, rest().apply { marginStart = dp(Ui.GAP) })
             })
         }
-        // Niro listens beside the name, on the line its light goes along while the computer records.
-        val head = column().apply {
-            clipChildren = false
-            addView(back())
-            addView(line().apply {
-                gravity = Gravity.BOTTOM; clipChildren = false
-                addView(column().apply { addView(name(s(R.string.key_meeting), Noir.TITLE).apply { isAccessibilityHeading = true; setPadding(0, dp(6), 0, 0) }); addView(state, wide(top = 2).apply { bottomMargin = dp(14) }) }, rest())
-                addView(niro, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = -niro.below })
-            }, inset())
-            addView(line, LinearLayout.LayoutParams(-1, dp(2)).apply { marginStart = dp(Noir.EDGE); marginEnd = dp(Noir.EDGE) })
-        }
-        setContentView(frame(head, FrameLayout(this).apply { addView(scroll); addView(notice) }))
+        answer = reading(R.string.meeting_answer)
+        notes = listOf(R.string.meeting_summary, R.string.meeting_decisions, R.string.meeting_actions, R.string.meeting_email).map(::reading)
+        heard = reading(R.string.meeting_heard)
+        empty = Empty()
+        scroll = scroll(capped(column().apply {
+            pad(Ui.EDGE, 4, 24)
+            addView(head, wide())
+            for (part in listOf(answer) + notes + heard) addView(part.parent as View, wide(Ui.GAP))
+            addView(empty)
+        }))
+        setContentView(frame(top(s(R.string.do_meeting)), scroll, ground = R.color.ground))
+    }
+
+    /** A card with words to read in peace: they can be selected. */
+    private fun reading(name: Int) = text(15f).also { said ->
+        said.setTextIsSelectable(true); said.setLineSpacing(0f, 1.12f)
+        card().apply { pad(Ui.EDGE, 14); addView(words(s(name), 14f, R.color.grey, 600).heading()); addView(said, wide(8)) }
     }
 
     override fun onResume() {
         super.onResume()
         shown = null
+        render()
         handler.post(tick)
     }
 
@@ -80,23 +83,22 @@ class MeetingActivity : NiroScreen() {
     }
 
     private fun render() {
+        val computer = DirectServer.sessions.firstOrNull { DirectKeys.isOwner(this, it.fingerprint) }
+        if (computer == null) return say(s(R.string.home_away), s(R.string.agents_away), Drop.Mood.ASLEEP)
         val view = DirectMeeting.view
-        if (view === shown) return
-        shown = view
         val phase = view?.optString("phase").orEmpty()
-        if (view == null || phase == "idle" || phase.isEmpty()) return say(s(R.string.meeting_none), Light.OFF, Drop.Mood.ASLEEP)
-        if (phase == "failed") return say((listOf(s(R.string.meeting_failed), view.optString("error"), view.optString("hint"))).filter { it.isNotEmpty() }.joinToString("\n"), Light.REST, Drop.Mood.SAD)
-        if (phase == "writing") return say(s(R.string.meeting_writing), Light.RUNNING, Drop.Mood.LOOKING)
-        val recording = phase == "recording"
-        notice.visibility = View.GONE; scroll.visibility = View.VISIBLE
-        hint.text = view.optString("hint")
+        if (view == null || phase == "idle" || phase.isEmpty()) return say(s(R.string.meeting_none), s(R.string.meeting_none_how))
+        if (view === shown) return
+        if (phase == "failed") return say(s(R.string.failed_title), listOf(view.optString("error"), view.optString("hint")).filter { it.isNotEmpty() }.joinToString("\n"), Drop.Mood.SAD)
+        if (phase == "writing") return say(s(R.string.meeting_writing), mood = Drop.Mood.LOOKING)
+        shown = view
+        val now = if (phase == "recording") Work.State.RECORDS else Work.State.DONE
+        empty.visibility = View.GONE; head.visibility = View.VISIBLE
+        name.say(s(R.string.meeting_on, computer.name))
+        sign.setImageResource(now.glyph); sign.imageTintList = ColorStateList.valueOf(getColor(now.color))
+        state.say(s(if (now == Work.State.DONE) R.string.meeting_done else now.words))
+        hint.say(view.optString("hint").ifEmpty { if (now == Work.State.DONE) "" else s(R.string.meeting_later) })
         hint.visibility = if (hint.text.isEmpty()) View.GONE else View.VISIBLE
-        // The ember's full stop is the red light of a recorder here.
-        state.text = if (recording) Noir.due(s(R.string.meeting_recording)) else s(R.string.meeting_done)
-        state.visibility = View.VISIBLE
-        niro.visibility = View.VISIBLE; line.visibility = View.VISIBLE
-        niro.mood = if (recording) Drop.Mood.LISTENING else Drop.Mood.CALM
-        (line.background as Edge).light = if (recording) Light.RUNNING else Light.REST
 
         val reply = view.optJSONObject("reply")
         val said = reply?.optString("say").orEmpty().ifEmpty { if (reply?.optString("status") == "thinking") s(R.string.meeting_thinking) else "" }
@@ -111,12 +113,13 @@ class MeetingActivity : NiroScreen() {
         fill(heard, (0 until (lines?.length() ?: 0)).mapNotNull { lines?.optJSONObject(it) }
             .joinToString("\n") { s(if (it.optString("who") == "me") R.string.meeting_me else R.string.meeting_them) + ": " + it.optString("text") })
         // Live, the newest line stays in view unless the reader scrolled up.
-        if (atEnd && recording) scroll.post { scroll.scrollTo(0, scroll.getChildAt(0).height) }
+        if (atEnd && now == Work.State.RECORDS) scroll.post { scroll.scrollTo(0, scroll.getChildAt(0).height) }
     }
 
     /** Only a sentence: nothing of an earlier meeting stays on screen. */
-    private fun say(message: String, light: Light, mood: Drop.Mood) {
-        notice.say(message, light, mood)
-        for (view in listOf(scroll, state, niro, line)) view.visibility = View.GONE
+    private fun say(what: String, more: String = "", mood: Drop.Mood = Drop.Mood.CALM) {
+        shown = null
+        for (view in listOf(head) + (listOf(answer) + notes + heard).map { it.parent as View }) view.visibility = View.GONE
+        empty.say(what, more, mood)
     }
 }

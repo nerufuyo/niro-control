@@ -3,9 +3,6 @@
 package dev.niro.phone
 
 import android.Manifest
-import android.animation.Animator
-import android.animation.AnimatorListenerAdapter
-import android.animation.ValueAnimator
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -21,12 +18,9 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Canvas
 import android.graphics.ColorFilter
-import android.graphics.LinearGradient
+import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.PixelFormat
-import android.graphics.Rect
-import android.graphics.RectF
-import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.ClipDrawable
 import android.graphics.drawable.Drawable
@@ -48,10 +42,11 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
+import android.view.ViewOutlineProvider
+import android.view.animation.DecelerateInterpolator
 import android.text.InputType
 import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
@@ -65,9 +60,9 @@ import dev.niro.phone.bridge.Profile
 import dev.niro.phone.bridge.Quiet
 
 /**
- * The island's settings: one list of groups, a page for each thing too big for a row, short choices in a sheet
- * from the bottom, and a strip of samples drawn by the real island at the real status bar. The first time it
- * opens it walks through the permissions and the camera's place, once.
+ * The island: the phone's top with the pill on it, samples drawn by the real island at the real status bar, and its settings:
+ * one list of groups, a page for each thing too big for a row, short choices in a sheet. The first time it opens it walks
+ * through the permissions and the camera's place, once.
  */
 class IslandSettingsActivity : NiroScreen() {
     private val settings by lazy { IslandSettings(this) }
@@ -75,9 +70,14 @@ class IslandSettingsActivity : NiroScreen() {
     private val handler = Handler(Looper.getMainLooper())
     private val manager by lazy { getSystemService(NotificationManager::class.java) }
 
-    private enum class Page { MAIN, PLACE, MATCH, SHOWN, BUTTONS, FOCUS, APPS, BANNERS, SAMPLES, STOPS, PERMISSIONS, WELCOME, FULLSCREEN, PRAYER, LOOK, BEHAVIOR, WELLNESS, SYSTEM, GESTURES }
-    /** A page lies over the one it was opened from, so that one is still where it was scrolled to. [from]: the row it opened out of. */
-    private class Shown(val page: Page, val scroll: ScrollView, val holder: FrameLayout, val from: Rect?)
+    /** The main one is one of the bar's places; the others lie over the one they were opened from, which stays where it was scrolled to. */
+    private enum class Page(val title: Int) {
+        MAIN(R.string.tab_island), PLACE(R.string.set_place), MATCH(R.string.set_matching), SHOWN(R.string.set_shown), BUTTONS(R.string.set_msg_buttons), FOCUS(R.string.set_focus),
+        APPS(R.string.set_apps), BANNERS(R.string.set_banners), SAMPLES(R.string.set_samples), STOPS(R.string.set_stops), ACCESS(R.string.set_permissions), WELCOME(R.string.ob1_title),
+        FULLSCREEN(R.string.set_fs_apps), PRAYER(R.string.feat_prayer), LOOK(R.string.set_sec_appearance), BEHAVIOR(R.string.set_sec_behavior), WELLNESS(R.string.set_sec_wellness),
+        SYSTEM(R.string.set_sec_system), GESTURES(R.string.gest_title)
+    }
+    private class Shown(val page: Page, val view: View, val scroll: ScrollView, val holder: FrameLayout, val foot: FrameLayout)
     private val stack = ArrayDeque<Shown>()
     private lateinit var root: FrameLayout
     private var openSample = false
@@ -89,9 +89,10 @@ class IslandSettingsActivity : NiroScreen() {
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { back() }
         root = FrameLayout(this)
         setContentView(root)
+        fun page(name: String?) = Page.entries.firstOrNull { it.name == name }
         // A language or rotation change makes the screen again: it opens on the same page.
-        val pages = savedInstanceState?.getStringArray(PAGES)?.mapNotNull { name -> Page.entries.firstOrNull { it.name == name } }
-        if (pages.isNullOrEmpty()) put(if (ui.getBoolean(DONE, false)) Page.MAIN else Page.WELCOME, null) else pages.forEach { put(it, null) }
+        val pages = savedInstanceState?.getStringArray(PAGES)?.mapNotNull(::page)
+        if (!pages.isNullOrEmpty()) pages.forEach(::put) else put(page(intent.getStringExtra(PAGE)) ?: if (ui.getBoolean(DONE, false)) Page.MAIN else Page.WELCOME)
     }
 
     override fun onSaveInstanceState(out: Bundle) {
@@ -114,46 +115,41 @@ class IslandSettingsActivity : NiroScreen() {
         if (stack.last().page == Page.WELCOME && step > 0) { step--; render(); stack.last().scroll.scrollTo(0, 0); return }
         if (stack.size == 1) return finish()
         val gone = stack.removeLast()
-        stack.last().scroll.visibility = View.VISIBLE
+        stack.last().view.visibility = View.VISIBLE
         render() // what was changed above it may be said on it
-        grow(gone, false) { root.removeView(gone.scroll) }
+        slide(gone.view, false) { root.removeView(gone.view) }
     }
 
-    private fun put(page: Page, from: Rect?) {
-        stack.lastOrNull()?.scroll?.visibility = View.INVISIBLE
-        val holder = FrameLayout(this)
-        stack.addLast(Shown(page, page(holder), holder, from).also { root.addView(it.scroll) })
+    override fun again() = stack.last().scroll.smoothScrollTo(0, 0)
+
+    private fun put(page: Page) {
+        stack.lastOrNull()?.view?.visibility = View.INVISIBLE
+        val holder = FrameLayout(this); val scroll = scroll(capped(holder)); val foot = FrameLayout(this)
+        val top = when (page) { Page.MAIN -> title(s(page.title)); Page.WELCOME -> null; else -> top(s(page.title), ::back) }
+        val view = frame(top, scroll, foot.takeIf { page == Page.WELCOME }, Tab.ISLAND.takeIf { page == Page.MAIN }, R.color.ground) { holder.setPadding(0, it, 0, 0) }
+        view.accessibilityPaneTitle = s(page.title) // said when it comes up
+        stack.addLast(Shown(page, view, scroll, holder, foot)); root.addView(view)
         root.requestApplyInsets() // the page is newer than the last time the screen was told of its bars
     }
 
-    private fun open(page: Page, from: View) {
-        val under = stack.last().scroll
-        put(page, Rect().also(from::getGlobalVisibleRect))
-        render()
+    private fun open(page: Page) {
+        val under = stack.last().view
+        put(page); render()
         under.visibility = View.VISIBLE
-        grow(stack.last(), true) { if (stack.last().scroll !== under) under.visibility = View.INVISIBLE }
+        slide(stack.last().view, true) { if (stack.last().view !== under) under.visibility = View.INVISIBLE }
     }
 
-    /** A page opens out of the row that was tapped and goes back into it. */
-    private fun grow(page: Shown, open: Boolean, then: () -> Unit) {
-        val from = page.from
-        if (from == null || !Noir.moves) return then()
-        val box = Rect()
-        ValueAnimator.ofFloat(if (open) 0f else 1f, if (open) 1f else 0f).apply {
-            duration = if (open) Noir.CHANGE else Noir.CHANGE / 2; interpolator = Noir.EASE
-            addUpdateListener {
-                val part = it.animatedValue as Float
-                fun mix(a: Int, b: Int) = Math.round(a + (b - a) * part)
-                box.set(mix(from.left, 0), mix(from.top, 0), mix(from.right, page.scroll.width), mix(from.bottom, page.scroll.height))
-                page.scroll.clipBounds = box
-            }
-            addListener(object : AnimatorListenerAdapter() { override fun onAnimationEnd(animation: Animator) { page.scroll.clipBounds = null; then() } })
-            start()
-        }
+    /** A page comes in from the side over the one it was opened from, and goes back there. */
+    private fun slide(page: View, open: Boolean, then: () -> Unit) {
+        if (!Ui.moves) return then()
+        val off = dp(40).toFloat()
+        if (open) { page.alpha = 0f; page.translationX = off }
+        page.animate().alpha(if (open) 1f else 0f).translationX(if (open) 0f else off).setDuration(if (open) 200 else 140)
+            .setInterpolator(DecelerateInterpolator(1.6f)).withEndAction(then)
     }
 
     private fun render() {
-        val column = column().apply { setPadding(0, 0, 0, dp(32)) }
+        val column = column().apply { clipChildren = false; setPadding(0, 0, 0, dp(28)) }
         when (stack.last().page) {
             Page.MAIN -> main(column)
             Page.PLACE -> place(column)
@@ -165,13 +161,13 @@ class IslandSettingsActivity : NiroScreen() {
             Page.BANNERS -> banners(column)
             Page.SAMPLES -> samples(column)
             Page.STOPS -> stops(column)
-            Page.PERMISSIONS -> permissions(column)
+            Page.ACCESS -> access(column)
             Page.WELCOME -> welcome(column)
             Page.FULLSCREEN -> fullscreen(column)
             Page.PRAYER -> prayer(column)
             Page.LOOK -> look(column)
             Page.BEHAVIOR -> behavior(column)
-            Page.WELLNESS -> { column.addView(bar(s(R.string.set_sec_wellness))); column.addView(wellness()) }
+            Page.WELLNESS -> column.addView(wellness())
             Page.SYSTEM -> system(column)
             Page.GESTURES -> gestures(column)
         }
@@ -181,42 +177,39 @@ class IslandSettingsActivity : NiroScreen() {
     // MARK: Main
 
     private fun main(c: LinearLayout) {
-        c.addView(bar(s(R.string.set_title)))
         // Opened by Health Connect's "privacy policy" link: what Niro does with the steps, first.
         if (intent.action == Intent.ACTION_VIEW_PERMISSION_USAGE) c.addView(note(s(R.string.steps_privacy)))
-        val listening = NotificationMirror.instance != null
-        if (!listening) c.addView(needed(s(R.string.set_need_listener)) { listenerSettings() })
-        if (!Settings.canDrawOverlays(this)) c.addView(needed(s(R.string.set_need_overlay)) { overlaySettings() })
-        c.addView(placeCard(), inset(top = 20))
+        if (NotificationMirror.instance == null) c.addView(needed(Access.LISTENER), inset().apply { bottomMargin = dp(Ui.GAP) })
+        if (!Settings.canDrawOverlays(this)) c.addView(needed(Access.OVERLAY), inset().apply { bottomMargin = dp(Ui.GAP) })
+        c.addView(placeCard(), inset(2))
         samplesStrip(c)
 
         val apps = settings.excluded.size
         c.addView(group(null,
-            nav(s(R.string.set_shown), getString(R.string.set_count, SHOWN_FEATURES.count { settings.on(it) }, SHOWN_FEATURES.size)) { open(Page.SHOWN, it) },
-            nav(s(R.string.set_apps), if (apps == 0) s(R.string.set_apps_all) else getString(R.string.set_apps_off, apps)) { open(Page.APPS, it) },
-            nav(s(R.string.set_sec_appearance)) { open(Page.LOOK, it) },
-            nav(s(R.string.set_sec_behavior), title(settings.profile)) { open(Page.BEHAVIOR, it) },
-            nav(s(R.string.set_sec_wellness)) { open(Page.WELLNESS, it) },
+            nav(s(R.string.set_shown), getString(R.string.set_count, SHOWN_FEATURES.count { settings.on(it) }, SHOWN_FEATURES.size)) { open(Page.SHOWN) },
+            nav(s(R.string.set_apps), if (apps == 0) s(R.string.set_apps_all) else getString(R.string.set_apps_off, apps)) { open(Page.APPS) },
+            nav(s(R.string.set_sec_appearance)) { open(Page.LOOK) },
+            nav(s(R.string.set_sec_behavior), title(settings.profile)) { open(Page.BEHAVIOR) },
+            nav(s(R.string.set_sec_wellness)) { open(Page.WELLNESS) },
         ))
         val computer = dev.niro.phone.direct.DirectServer.hasComputers
         c.addView(group(null,
             toggle(s(R.string.set_always), null, settings.always) { settings.always = it; redraw() },
             toggle(s(R.string.set_hide_codes), s(R.string.set_hide_codes_sub), settings.hideCode) { settings.hideCode = it; redraw() },
             toggle(s(R.string.set_nights), s(R.string.set_nights_sub), settings.quietNights) { settings.quietNights = it; redraw() },
-            row(s(R.string.set_movement), null, choice(listOf(false to s(R.string.set_full), true to s(R.string.set_calm)), settings.calm) { settings.calm = it; redraw(); render() }),
+            nav(s(R.string.set_movement), calm(settings.calm)) { choose(s(R.string.set_movement), null, listOf(false, true), settings.calm, ::calm) { settings.calm = it; redraw() } },
             row(s(R.string.set_computer), null, value(s(if (computer) R.string.set_computer_on else R.string.set_computer_off))),
         ))
         c.addView(group(null,
-            nav(s(R.string.set_samples)) { open(Page.SAMPLES, it) },
-            nav(s(R.string.set_sec_system)) { open(Page.SYSTEM, it) },
+            nav(s(R.string.set_samples)) { open(Page.SAMPLES) },
+            nav(s(R.string.set_sec_system)) { open(Page.SYSTEM) },
         ))
     }
 
     private fun look(c: LinearLayout) {
-        c.addView(bar(s(R.string.set_sec_appearance)))
         c.addView(group(null,
-            nav(s(R.string.set_place)) { open(Page.PLACE, it) },
-            nav(s(R.string.set_matching), onOff(settings.look.match)) { open(Page.MATCH, it) },
+            nav(s(R.string.set_place)) { open(Page.PLACE) },
+            nav(s(R.string.set_matching), onOff(settings.look.match)) { open(Page.MATCH) },
         ))
         c.addView(group(null,
             if (HyperIsland.supported()) toggle(s(R.string.set_own), s(R.string.set_own_sub), settings.system) { settings.system = it; redraw() } else null,
@@ -229,12 +222,11 @@ class IslandSettingsActivity : NiroScreen() {
     }
 
     private fun behavior(c: LinearLayout) {
-        c.addView(bar(s(R.string.set_sec_behavior)))
         c.addView(group(null,
             nav(s(R.string.set_profile), title(settings.profile)) {
                 choose(s(R.string.set_profile), null, Profile.entries, settings.profile, ::title, ::about) { settings.profile = it; redraw() }
             },
-            nav(s(R.string.set_focus)) { open(Page.FOCUS, it) },
+            nav(s(R.string.set_focus)) { open(Page.FOCUS) },
         ))
         c.addView(group(null,
             nav(s(R.string.set_fullscreen), name(settings.fullscreen)) {
@@ -246,29 +238,27 @@ class IslandSettingsActivity : NiroScreen() {
                 !Island.usageAllowed(this) -> s(R.string.set_not_allowed)
                 settings.fullscreenApps().isEmpty() -> s(R.string.fs_same)
                 else -> getString(R.string.set_fs_apps_count, settings.fullscreenApps().size)
-            }) { open(Page.FULLSCREEN, it) },
+            }) { open(Page.FULLSCREEN) },
             toggle(s(R.string.set_cameras), null, settings.hideForCamera) { settings.hideForCamera = it; NotificationMirror.instance?.redrawIsland() },
             toggle(s(R.string.set_sideways), null, settings.hideLandscape) { settings.hideLandscape = it; NotificationMirror.instance?.redrawIsland() },
-            nav(s(R.string.set_banners), if (Quiet.allowed(this)) onOff(settings.on(Feature.BANNERS)) else s(R.string.set_not_allowed)) { open(Page.BANNERS, it) },
+            nav(s(R.string.set_banners), if (Quiet.allowed(this)) onOff(settings.on(Feature.BANNERS)) else s(R.string.set_not_allowed)) { open(Page.BANNERS) },
         ))
     }
 
     private fun system(c: LinearLayout) {
-        c.addView(bar(s(R.string.set_sec_system)))
         val mode = Island.mode(this)
         val stopped = NotificationMirror.instance == null
         val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty()
         c.addView(group(null,
-            thing(s(R.string.set_status), if (stopped) s(R.string.set_status_stopped) else name(mode), waits = stopped || mode == Island.Mode.OFF, go = null),
-            nav(s(R.string.gest_title)) { open(Page.GESTURES, it) },
-            nav(s(R.string.set_stops)) { open(Page.STOPS, it) },
-            nav(s(R.string.set_permissions)) { open(Page.PERMISSIONS, it) },
+            row(s(R.string.set_status), null, value(if (stopped) s(R.string.set_status_stopped) else name(mode), if (stopped || mode == Island.Mode.OFF) R.color.bad else R.color.good)),
+            nav(s(R.string.gest_title)) { open(Page.GESTURES) },
+            nav(s(R.string.set_stops)) { open(Page.STOPS) },
+            nav(s(R.string.set_permissions)) { open(Page.ACCESS) },
             row(s(R.string.set_version), null, value(version)),
         ))
     }
 
     private fun gestures(c: LinearLayout) {
-        c.addView(bar(s(R.string.gest_title)))
         c.addView(group(s(R.string.gest_card),
             row(s(R.string.gest_tap), s(R.string.gest_tap_card)),
             row(s(R.string.gest_down), s(R.string.gest_down_card)),
@@ -292,25 +282,23 @@ class IslandSettingsActivity : NiroScreen() {
         val cal = settings.calibration.safe()
         val mode = Island.mode(this)
         val own = mode != Island.Mode.OVERLAY
-        val pill = LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            background = Edge(context, 99, IslandTokens.ISLAND).apply { light = if (mode == Island.Mode.OFF || NotificationMirror.instance == null) Light.OFF else Light.ON }
+        val pill = line().apply {
+            background = GradientDrawable().apply { cornerRadius = dp(cal.height).toFloat(); setColor(IslandTokens.ISLAND) }
+            if (mode == Island.Mode.OFF || NotificationMirror.instance == null) alpha = 0.45f
             addView(FrameLayout(context).apply {
-                addView(icon(R.drawable.ic_island_timer), FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER_VERTICAL or Gravity.START).apply { marginStart = dp(11) })
+                addView(picture(R.drawable.ic_island_timer), FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER_VERTICAL or Gravity.START).apply { marginStart = dp(11) })
             }, LinearLayout.LayoutParams(dp(maxOf(cal.side, 44)), -1))
-            addView(View(context).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xFF1A1A1E.toInt()) } }, LinearLayout.LayoutParams(dp(12), dp(12)).apply { marginStart = dp(8); marginEnd = dp(8) })
-            addView(text(strong = true).apply { text = "18:42"; setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 13f); gravity = Gravity.CENTER_VERTICAL or Gravity.END; setPadding(0, 0, dp(11), 0); fontFeatureSettings = "tnum" }, LinearLayout.LayoutParams(dp(maxOf(cal.side, 44)), -1))
+            addView(View(context).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xFF1A1A1E.toInt()) } }, square(12).apply { marginStart = dp(8); marginEnd = dp(8) })
+            addView(words("18:42", weight = 600).apply { setTextColor(IslandTokens.TEXT); setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 13f); gravity = Gravity.CENTER_VERTICAL or Gravity.END; setPadding(0, 0, dp(11), 0); fontFeatureSettings = "tnum" }, LinearLayout.LayoutParams(dp(maxOf(cal.side, 44)), -1))
         }
         val density = resources.displayMetrics.density
         if (!own) pill.translationX = cal.x * density
         return FrameLayout(this).apply {
-            background = PhoneTop(context); minimumHeight = dp(148)
-            addView(pill, FrameLayout.LayoutParams(-2, dp(cal.height), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(20) })
-            addView(text(Noir.BODY).apply { text = if (own) name(mode) else s(R.string.set_drag) },
-                FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(40 + cal.height); bottomMargin = dp(12) })
-            contentDescription = s(R.string.set_place)
-            isClickable = true; isFocusable = true
-            setOnClickListener { open(Page.PLACE, it) }
+            background = PhoneTop(context); minimumHeight = dp(148); clipToOutline = true; outlineProvider = ViewOutlineProvider.BACKGROUND
+            addView(pill, FrameLayout.LayoutParams(-2, dp(cal.height), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(28) })
+            addView(words(if (own) name(mode) else s(R.string.set_drag), 14f, weight = 600).apply { gravity = Gravity.CENTER },
+                FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(48 + cal.height); bottomMargin = dp(16); marginStart = dp(40); marginEnd = dp(40) })
+            taps(s(R.string.set_place), 16) { open(Page.PLACE) }
             if (own) return@apply
             val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
             var from = 0f; var start = 0f; var dragging = false; var last = cal.x
@@ -341,19 +329,15 @@ class IslandSettingsActivity : NiroScreen() {
 
     /** Each is drawn by the real island at the top of the screen, said to be a sample. */
     private fun samplesStrip(c: LinearLayout) {
-        c.addView(section(s(R.string.set_sec_preview)))
-        c.addView(HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false; isHorizontalFadingEdgeEnabled = true; setFadingEdgeLength(dp(Noir.EDGE))
-            addView(line().apply {
-                setPadding(dp(Noir.EDGE - 10), 0, dp(Noir.EDGE - 10), 0)
-                listOf("idle" to R.string.chip_idle, "music" to R.string.chip_music, "charging" to R.string.chip_charging, "call" to R.string.chip_call,
-                    "message" to R.string.chip_message, "timer" to R.string.chip_timer, "route" to R.string.chip_route, "delivery" to R.string.chip_delivery,
-                    "download" to R.string.chip_download, "bluetooth" to R.string.chip_bluetooth, "multi" to R.string.chip_multi).forEach { (kind, label) ->
-                    addView(text().apply { text = s(label); gravity = Gravity.CENTER; minHeight = dp(48); setPadding(dp(10), 0, dp(10), 0); taps(surface = Edge(context, rim = false)) { sample(kind) }.button() })
-                }
-            })
-        })
-        c.addView(toggle(s(R.string.chip_open), null, openSample) { openSample = it })
+        c.addView(section(s(R.string.set_sec_preview)), wide(8))
+        c.addView(sideways(line().apply {
+            listOf("idle" to R.string.chip_idle, "music" to R.string.chip_music, "charging" to R.string.chip_charging, "call" to R.string.chip_call,
+                "message" to R.string.chip_message, "timer" to R.string.chip_timer, "route" to R.string.chip_route, "delivery" to R.string.chip_delivery,
+                "download" to R.string.chip_download, "bluetooth" to R.string.chip_bluetooth, "multi" to R.string.chip_multi).forEachIndexed { i, (kind, label) ->
+                addView(chip(s(label)) { sample(kind) }, LinearLayout.LayoutParams(-2, -2).apply { if (i > 0) marginStart = dp(8) })
+            }
+        }), wide(-6))
+        c.addView(group(null, toggle(s(R.string.chip_open), null, openSample) { openSample = it }))
     }
 
     private fun sample(kind: String) {
@@ -365,7 +349,6 @@ class IslandSettingsActivity : NiroScreen() {
 
     /** Sliders and steps for where the pill sits and how big it is; the island itself is the preview while they move. */
     private fun place(c: LinearLayout) {
-        c.addView(bar(s(R.string.set_place)))
         placeGroup(c)
         c.addView(note(s(R.string.set_place_note)))
     }
@@ -389,7 +372,6 @@ class IslandSettingsActivity : NiroScreen() {
 
     /** The closed pill's words and pictures beside the status bar's own: the pill shows a symbol and the time while they move. */
     private fun match(c: LinearLayout) {
-        c.addView(bar(s(R.string.set_matching)))
         var l = settings.look.safe()
         val sync = ArrayList<() -> Unit>()
         fun slider(title: String, range: IntRange, get: () -> Int, set: (Int) -> Unit, say: (Int) -> String) =
@@ -420,12 +402,11 @@ class IslandSettingsActivity : NiroScreen() {
     }
 
     private fun shown(c: LinearLayout) {
-        c.addView(bar(s(R.string.set_shown)))
         c.addView(group(null,
             nav(s(R.string.set_notif_show), name(settings.preview)) {
                 choose(s(R.string.set_notif_show), s(R.string.set_notif_note), IslandSettings.Preview.entries, settings.preview, ::name) { settings.preview = it }
             },
-            nav(s(R.string.set_msg_buttons)) { open(Page.BUTTONS, it) },
+            nav(s(R.string.set_msg_buttons)) { open(Page.BUTTONS) },
             nav(s(R.string.set_charge_reminder), percent(settings.chargeLimit)) {
                 choose(s(R.string.set_charge_reminder), s(R.string.set_charge_note), listOf(0, 80, 85, 90, 95, 100), settings.chargeLimit, ::percent) { settings.chargeLimit = it }
             },
@@ -434,7 +415,6 @@ class IslandSettingsActivity : NiroScreen() {
     }
 
     private fun buttons(c: LinearLayout) {
-        c.addView(bar(s(R.string.set_msg_buttons)))
         c.addView(group(null, *listOf(Feature.OTP, Feature.LINKS, Feature.PHONES, Feature.TRACKING, Feature.DIRECTIONS).map { feature(it) }.toTypedArray()))
     }
 
@@ -452,17 +432,15 @@ class IslandSettingsActivity : NiroScreen() {
     private var asking: Feature? = null
 
     private fun focus(c: LinearLayout) {
-        c.addView(bar(s(R.string.set_focus)))
         c.addView(note(s(R.string.set_focus_note)))
-        c.addView(keys(button(s(R.string.set_start), main = true) { NotificationMirror.instance?.pomodoro(true) }, button(s(R.string.set_stop)) { NotificationMirror.instance?.pomodoro(false) }), inset(top = Noir.GAP))
+        c.addView(keys(button(s(R.string.set_start), main = true) { NotificationMirror.instance?.pomodoro(true) }, button(s(R.string.set_stop)) { NotificationMirror.instance?.pomodoro(false) }), inset(Ui.EDGE))
     }
 
     /** Every app with an icon on the home screen: off keeps its notifications off the island. */
     private fun apps(c: LinearLayout) {
-        c.addView(bar(s(R.string.set_apps)))
         c.addView(note(s(R.string.set_apps_note)))
         apps(c) { all ->
-            val list = column().also { c.addView(it, wide(top = Noir.GAP)) }
+            val list = card().also { c.addView(it, inset(Ui.GAP)) }
             fill(list, all) { app ->
                 val own = settings.previewOf(app.info.packageName)
                 toggle(app.label, own?.let(::name), settings.allows(app.info.packageName), picture = app.picture) { settings.allow(app.info.packageName, it) }.apply {
@@ -500,14 +478,13 @@ class IslandSettingsActivity : NiroScreen() {
     /** A screenful of rows at once, the rest as the phone finds time; drawn again, all at once, so the page stays where it was scrolled to. */
     private fun fill(list: LinearLayout, apps: List<Known>, row: (Known) -> View) {
         val now = if (list.isAttachedToWindow) 12 else apps.size
-        apps.take(now).forEach { list.addView(row(it)) }
+        apps.take(now).forEach { list.add(row(it)) }
         if (apps.size > now) list.post { if (list.isAttachedToWindow) fill(list, apps.drop(now), row) }
     }
 
     /** A full-screen rule of each app's own. Which app went full screen is known only with Usage access. */
     private fun fullscreen(c: LinearLayout) {
-        c.addView(bar(s(R.string.set_fs_apps)))
-        if (!Island.usageAllowed(this)) c.addView(group(null, needed(s(R.string.set_need_usage)) { usageSettings() }))
+        if (!Island.usageAllowed(this)) c.addView(notice(R.drawable.pic_shield, s(R.string.perm_usage), s(R.string.perm_usage_sub), button(s(R.string.ob_allow), main = true) { usageSettings() }), inset(2))
         c.addView(note(s(R.string.set_fs_apps_note)))
         fun row(app: Known): View {
             val own = settings.fullscreenOf(app.info.packageName)
@@ -522,29 +499,24 @@ class IslandSettingsActivity : NiroScreen() {
         apps(c) { all ->
             val (ruled, others) = all.partition { settings.fullscreenOf(it.info.packageName) != null }
             if (ruled.isNotEmpty()) c.addView(group(s(R.string.set_fs_ruled), *ruled.map(::row).toTypedArray()))
-            c.addView(section(s(R.string.set_fs_add)))
-            fill(column().also(c::addView), others, ::row)
+            c.addView(words(s(R.string.set_fs_add), 14f, R.color.grey, 600).heading().apply { setPadding(dp(Ui.EDGE + 2), dp(18), dp(Ui.EDGE), dp(9)) })
+            fill(card().also { c.addView(it, inset()) }, others, ::row)
         }
     }
 
     private fun banners(c: LinearLayout) {
-        c.addView(bar(s(R.string.set_banners)))
         c.addView(group(null, toggle(title(Feature.BANNERS), s(R.string.set_banners_sub), settings.on(Feature.BANNERS)) { settings.set(Feature.BANNERS, it); applyQuiet() }))
         if (Quiet.allowed(this)) return
         val command = "adb shell pm grant $packageName android.permission.WRITE_SECURE_SETTINGS"
         c.addView(note(s(R.string.set_banners_note)))
-        c.addView(text(Noir.SMALL).apply {
-            text = command; typeface = Typeface.MONOSPACE; setTextIsSelectable(true)
-            background = Edge(context); setPadding(dp(16), dp(14), dp(16), dp(14))
-        }, inset(top = Noir.GAP))
-        c.addView(keys(button(s(R.string.set_copy)) {
+        c.addView(words(command, Ui.SMALL).apply { typeface = Typeface.MONOSPACE; setTextIsSelectable(true); background = box(R.color.card, 12, R.color.edge); pad(Ui.EDGE, 14) }, inset(Ui.GAP))
+        c.addView(keys(button(s(R.string.set_copy), main = true) {
             getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("adb", command))
-        }), inset(top = Noir.GAP))
+        }), inset(Ui.GAP))
     }
 
     /** Real notifications of Niro's own: each takes the whole way a notification takes. */
     private fun samples(c: LinearLayout) {
-        c.addView(bar(s(R.string.set_samples)))
         c.addView(note(s(R.string.set_samples_note)))
         c.addView(group(null, *listOf(R.string.smp_message to ::tryMessage, R.string.smp_code to ::tryCode, R.string.smp_link to ::tryLink,
             R.string.smp_download to ::tryDownload, R.string.smp_timer to ::tryTimer, R.string.smp_route to ::tryRoute,
@@ -565,11 +537,11 @@ class IslandSettingsActivity : NiroScreen() {
                 settings.set(f, it > 0)
             }
         }
-        fun hours(r: IntRange) = "%02d:00–%02d:00".format(r.first, r.last)
+        fun hours(r: IntRange) = listOf(r.first, r.last).joinToString("–") { android.text.format.DateFormat.getTimeFormat(this).format(java.util.GregorianCalendar(2000, 0, 1, it, 0).time) }
         fun goal(n: Int) = if (n == 0) s(R.string.set_off) else java.text.NumberFormat.getIntegerInstance().format(n)
         val stepsAllowed = IslandWellness.healthConnect(this) && checkSelfPermission(HealthPermissions.READ_STEPS) == PackageManager.PERMISSION_GRANTED
         return group(null,
-            nav(title(Feature.PRAYER), onOff(settings.chosen(Feature.PRAYER))) { open(Page.PRAYER, it) },
+            nav(title(Feature.PRAYER), onOff(settings.chosen(Feature.PRAYER))) { open(Page.PRAYER) },
             reminder(Feature.WATER),
             reminder(Feature.STAND),
             nav(s(R.string.set_waking), hours(settings.wakeFrom..settings.wakeUntil)) {
@@ -596,7 +568,6 @@ class IslandSettingsActivity : NiroScreen() {
     }
 
     private fun prayer(c: LinearLayout) {
-        c.addView(bar(title(Feature.PRAYER)))
         val place = settings.prayerPlace
         val method = settings.prayerMethod
         c.addView(group(null,
@@ -613,7 +584,7 @@ class IslandSettingsActivity : NiroScreen() {
         if (place == null) return
         val clock = android.text.format.DateFormat.getTimeFormat(this)
         c.addView(group(s(R.string.prayer_today), *Prayer.day(java.time.LocalDate.now(), place.first, place.second, method).map { (n, at) ->
-            row(name(n), null, text().apply { text = clock.format(java.util.Date(at.toEpochMilli())) })
+            row(name(n), null, value(clock.format(java.util.Date(at.toEpochMilli())), R.color.ink))
         }.toTypedArray()))
     }
 
@@ -642,20 +613,20 @@ class IslandSettingsActivity : NiroScreen() {
     private fun placeDialog(missing: Boolean = false) {
         val place = settings.prayerPlace
         over(s(R.string.prayer_place), s(if (missing) R.string.prayer_no_location else R.string.prayer_place_note)) { dialog ->
-            addView(nav(s(R.string.prayer_use_location)) { dialog.dismiss(); locate() })
+            addView(keys(button(s(R.string.prayer_use_location)) { dialog.dismiss(); locate() }), inset(14))
             fun number(label: Int, value: Double?) = field().apply {
                 id = View.generateViewId()
                 setText(value?.toString().orEmpty())
                 // A point or a comma, whichever the keyboard gives; the number pad all the same.
                 keyListener = android.text.method.DigitsKeyListener.getInstance("0123456789.,-")
                 setRawInputType(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED)
-                this@over.addView(text(Noir.SMALL, Noir.GREY).also { it.text = s(label); it.labelFor = id; it.setPadding(dp(Noir.EDGE), dp(Noir.GAP), dp(Noir.EDGE), 0) })
-                this@over.addView(this, inset())
+                this@over.addView(words(s(label), Ui.SMALL, R.color.grey, 600).also { it.labelFor = id }, inset(14))
+                this@over.addView(this, inset(6))
             }
             val lat = number(R.string.prayer_lat, place?.first)
             val lon = number(R.string.prayer_lon, place?.second)
-            val wrong = text(Noir.SMALL).apply { setPadding(dp(Noir.EDGE), dp(10), dp(Noir.EDGE), 0); accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
-            addView(wrong)
+            val wrong = text(Ui.SMALL, R.color.bad, 600).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+            addView(wrong, inset(8))
             addView(keys(button(s(R.string.set_save), main = true) {
                 fun read(f: EditText) = f.text.toString().trim().replace(',', '.').replace('−', '-').toDoubleOrNull()
                 val a = read(lat); val o = read(lon)
@@ -663,7 +634,7 @@ class IslandSettingsActivity : NiroScreen() {
                 if (a == null || o == null || a !in -90.0..90.0 || o !in -180.0..180.0) return@button wrong.setText(R.string.prayer_bad_place)
                 settings.prayerPlace = a to o
                 dialog.dismiss(); render()
-            }, word(s(R.string.set_cancel)) { dialog.cancel() }), inset(top = 16))
+            }, button(s(R.string.set_cancel)) { dialog.cancel() }), inset(Ui.EDGE))
         }
     }
 
@@ -683,7 +654,6 @@ class IslandSettingsActivity : NiroScreen() {
 
     // HyperOS stops apps it thinks idle; the island lives in Niro's notification access, so it goes with them.
     private fun stops(c: LinearLayout) {
-        c.addView(bar(s(R.string.set_stops)))
         c.addView(note(s(R.string.set_stops_note)))
         c.addView(group(null,
             nav(s(R.string.set_app_info)) { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) },
@@ -691,14 +661,16 @@ class IslandSettingsActivity : NiroScreen() {
         ))
     }
 
-    private fun permissions(c: LinearLayout) {
-        c.addView(bar(s(R.string.set_permissions)))
+    private fun access(c: LinearLayout) {
         fun allowed(on: Boolean) = s(if (on) R.string.set_allowed else R.string.set_not_allowed)
         c.addView(group(null,
-            nav(s(R.string.perm_listener), allowed(NotificationMirror.instance != null), s(R.string.perm_listener_sub)) { listenerSettings() },
-            nav(s(R.string.perm_overlay), allowed(Settings.canDrawOverlays(this)), s(R.string.perm_overlay_sub)) { overlaySettings() },
+            *Access.entries.filter { it.there }.map { what -> nav(s(what.label), allowed(what.given(this)), s(what.why)) { allow(what) } }.toTypedArray(),
+            // Android has no way to read it, so it is not said to be on or off.
+            if (Autostart.applies(Build.MANUFACTURER)) nav(s(R.string.autostart_title), s(R.string.autostart_look), s(R.string.autostart_why)) { autostart() } else null,
+        ))
+        c.addView(group(s(R.string.access_more),
             nav(s(R.string.set_over), onOff(IslandOnTop.instance != null), s(R.string.set_over_sub)) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
-            nav(s(R.string.set_banners), allowed(Quiet.allowed(this)), s(R.string.perm_banners_sub)) { open(Page.BANNERS, it) },
+            nav(s(R.string.set_banners), allowed(Quiet.allowed(this)), s(R.string.perm_banners_sub)) { open(Page.BANNERS) },
             nav(s(R.string.perm_usage), allowed(Island.usageAllowed(this)), s(R.string.perm_usage_sub)) { usageSettings() },
         ))
     }
@@ -713,10 +685,11 @@ class IslandSettingsActivity : NiroScreen() {
     private fun welcome(c: LinearLayout) {
         val last = 4
         c.addView(line().apply {
-            minimumHeight = dp(64); setPadding(dp(Noir.EDGE), 0, dp(Noir.EDGE - 20), 0)
-            addView(text(Noir.BODY, Noir.GREY).apply { text = s(R.string.ob_step, step + 1, last + 1) }, rest())
-            addView(word(s(R.string.ob_skip)) { finishWelcome() })
+            minimumHeight = dp(56); setPadding(dp(Ui.EDGE), 0, dp(4), 0)
+            addView(words(s(R.string.ob_step, step + 1, last + 1), 14f, R.color.grey, 600), rest())
+            addView(words(s(R.string.ob_skip), 14f, R.color.link, 700).apply { gravity = Gravity.CENTER; minHeight = dp(48); pad(12, 8); taps(corner = 24) { finishWelcome() } })
         })
+        c.addView(line().apply { for (i in 0..last) addView(View(context).apply { background = box(if (i <= step) R.color.accent else R.color.edge, 2) }, LinearLayout.LayoutParams(0, dp(4), 1f).apply { if (i > 0) marginStart = dp(6) }) }, inset())
         val (title, body) = when (step) {
             0 -> R.string.ob1_title to R.string.ob1_body
             1 -> R.string.ob2_title to R.string.ob2_body
@@ -724,27 +697,31 @@ class IslandSettingsActivity : NiroScreen() {
             3 -> R.string.set_place to R.string.ob4_body
             else -> R.string.ob5_title to R.string.ob5_body
         }
-        stack.last().scroll.accessibilityPaneTitle = s(title)
-        c.addView(name(s(title), Noir.NOW).apply { isAccessibilityHeading = true; setPadding(dp(Noir.EDGE), dp(Noir.EDGE), dp(Noir.EDGE), 0) })
-        c.addView(text().apply { text = s(body); setPadding(dp(Noir.EDGE), dp(Noir.GAP), dp(Noir.EDGE), dp(Noir.GAP)) })
+        stack.last().view.accessibilityPaneTitle = s(title)
+        if (step == 1 || step == 2) c.addView(picture(if (step == 1) Access.OVERLAY.picture else Access.LISTENER.picture), square(128).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(36) })
+        c.addView(words(s(title), 26f, weight = 800).heading(), inset(24))
+        c.addView(words(s(body), 15f, R.color.ink_2).apply { setLineSpacing(0f, 1.12f) }, inset(8))
         val next = button(s(if (step == last) R.string.ob_done else R.string.ob_next), main = step == 0 || step >= 3) {
             if (step == last) finishWelcome() else { step++; render(); stack.last().scroll.scrollTo(0, 0) }
         }
-        fun granted(on: Boolean, ask: () -> Unit) = if (on) { c.addView(row(s(R.string.set_allowed), null, icon(R.drawable.ic_set_check))); null } else button(s(R.string.ob_allow), main = true) { ask() }
-        val first = when (step) {
-            0 -> { c.addView(placeCard(), inset(top = Noir.GAP)); button(s(R.string.ob_show)) { sample("music") } }
-            1 -> granted(Settings.canDrawOverlays(this)) { overlaySettings() }
-            2 -> granted(NotificationMirror.instance != null) { listenerSettings() }
-            3 -> { placeGroup(c); null }
-            else -> { SHOWN_FEATURES.forEach { c.addView(feature(it)) }; null }
+        fun granted(on: Boolean, what: Access) = if (!on) button(s(R.string.ob_allow), main = true) { allow(what) } else {
+            c.addView(line().apply { addView(glyph(R.drawable.ph_check_circle, R.color.good), square(20)); addView(words(s(R.string.set_allowed), weight = 600), rest().apply { marginStart = dp(8) }) }, inset(18))
+            next.main(true); null
         }
-        // What to do first stands first; on the first page that is to go on.
-        c.addView(if (step == 0) keys(next, first) else keys(first, next), inset(top = Noir.EDGE))
+        val first = when (step) {
+            0 -> { c.addView(placeCard(), inset(20)); button(s(R.string.ob_show)) { sample("music") } }
+            1 -> granted(Settings.canDrawOverlays(this), Access.OVERLAY)
+            2 -> granted(NotificationMirror.instance != null, Access.LISTENER)
+            3 -> { placeGroup(c); null }
+            else -> { c.addView(group(null, *SHOWN_FEATURES.map { feature(it) }.toTypedArray())); null }
+        }
+        // What to do first is the filled one; on the first page that is to go on.
+        stack.last().foot.apply { removeAllViews(); addView(capped(if (step == 0) keys(next, first) else if (first == null) keys(next) else keys(first, next)).apply { pad(Ui.EDGE, 8) }) }
     }
 
     private fun finishWelcome() {
         ui.edit().putBoolean(DONE, true).apply()
-        stack.clear(); root.removeAllViews(); put(Page.MAIN, null)
+        stack.clear(); root.removeAllViews(); put(Page.MAIN)
         render()
     }
 
@@ -752,32 +729,25 @@ class IslandSettingsActivity : NiroScreen() {
 
     private fun tick(view: View) { if (settings.haptics) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
 
-    /** The page's top; a screen reader says the name when the page comes up. */
-    private fun bar(title: String): View {
-        stack.last().scroll.accessibilityPaneTitle = title
-        return top(name(title, Noir.TITLE), back = ::back)
-    }
-
     /** [sheet], with the page drawn again for what was chosen. */
     private fun <T> choose(title: String, note: String?, options: List<T>, now: T, name: (T) -> String, about: (T) -> String? = { null }, pick: (T) -> Unit) {
         sheet(title, note, options, now, name, about) { pick(it); render() }
     }
 
     /** What the person has to do before the island works. */
-    private fun needed(title: String, go: (View) -> Unit) = thing(title, waits = true, go = go)
+    private fun needed(what: Access) = notice(what.picture, s(what.label), s(what.why), button(s(R.string.ob_allow), main = true) { allow(what) }.apply { contentDescription = "$text. ${s(what.label)}" })
 
     /** A labelled slider with a step either side and its value in words; [sync] puts it back to the saved value. */
     private fun slider(sync: MutableList<() -> Unit>, title: String, range: IntRange, get: () -> Int, set: (Int) -> Unit, say: (Int) -> String): View {
-        val value = text(Noir.BODY, Noir.GREY)
+        val value = value("")
         val bar = SeekBar(this).apply {
             max = range.last - range.first
             contentDescription = title
-            fun line(color: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp(2).toFloat() }
-            progressDrawable = LayerDrawable(arrayOf(line(0x66FFFFFF), ClipDrawable(line(Noir.WHITE), Gravity.START, ClipDrawable.HORIZONTAL))).apply {
+            progressDrawable = LayerDrawable(arrayOf(box(R.color.edge, 2), ClipDrawable(box(R.color.accent, 2), Gravity.START, ClipDrawable.HORIZONTAL))).apply {
                 setId(0, android.R.id.background); setId(1, android.R.id.progress)
-                for (i in 0..1) { setLayerHeight(i, dp(3)); setLayerGravity(i, Gravity.CENTER_VERTICAL or Gravity.FILL_HORIZONTAL) }
+                for (i in 0..1) { setLayerHeight(i, dp(4)); setLayerGravity(i, Gravity.CENTER_VERTICAL or Gravity.FILL_HORIZONTAL) }
             }
-            thumb = GradientDrawable().apply { cornerRadius = dp(4).toFloat(); setColor(Noir.WHITE); setSize(dp(14), dp(26)) }
+            thumb = box(R.color.main, 11).apply { setSize(dp(22), dp(22)); setStroke(dp(3), getColor(R.color.card)) }
             splitTrack = false
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(view: SeekBar, p: Int, user: Boolean) {
@@ -795,40 +765,36 @@ class IslandSettingsActivity : NiroScreen() {
             set(to); bar.progress = to - range.first; value.text = say(to); tick(v); previewNow()
         }
         sync += { bar.progress = get() - range.first; value.text = say(get()) }
-        fun stepper(sign: String, by: Int, words: Int) = text(20f).apply {
-            text = sign; gravity = Gravity.CENTER; setLineSpacing(0f, 1f)
-            taps(s(words, title), Edge(context, rim = false), step(by)).button()
+        fun stepper(sign: Int, by: Int, words: Int) = glyph(sign, R.color.link).apply {
+            background = within(box(R.color.soft, 18), 6, 6); pad(17, 17); taps(s(words, title), 24, go = step(by))
         }
         return column().apply {
-            setPadding(dp(Noir.EDGE), dp(12), dp(Noir.EDGE), dp(2))
-            addView(line().apply { addView(text().apply { text = title }, rest()); addView(value) })
+            setPadding(dp(Ui.EDGE), dp(14), dp(Ui.EDGE), dp(6))
+            addView(line().apply { addView(words(title, Ui.NAME, weight = 600), rest()); addView(value) })
             addView(line().apply {
-                setPadding(-dp(16), 0, -dp(16), 0) // the signs under the words' edges, not their 48 dp to touch
-                addView(stepper("−", -1, R.string.set_less), LinearLayout.LayoutParams(dp(48), dp(48)))
+                setPadding(-dp(6), 0, -dp(6), 0) // the keys under the words' edges, not their 48 dp to touch
+                addView(stepper(R.drawable.ph_minus, -1, R.string.set_less), square(48))
                 addView(bar, LinearLayout.LayoutParams(0, dp(48), 1f))
-                addView(stepper("+", 1, R.string.set_more), LinearLayout.LayoutParams(dp(48), dp(48)))
+                addView(stepper(R.drawable.ph_plus, 1, R.string.set_more), square(48))
             })
         }
     }
 
-    /** The top of a phone in the icons' matte black, its sides going out into the page; the screen light enough to see the black pill on it. */
-    private class PhoneTop(context: Context) : Drawable() {
+    /** The top of a phone on a pale card: its sides go down out of it, and its screen is light enough to see the black pill on it. */
+    private class PhoneTop(private val context: Context) : Drawable() {
         private val dp = context.resources.displayMetrics.density
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val box = RectF()
         override fun draw(canvas: Canvas) {
             val w = bounds.width().toFloat(); val h = bounds.height().toFloat()
-            fun down(vararg colors: Int) = LinearGradient(0f, 0f, 0f, h, colors, null, Shader.TileMode.CLAMP)
-            canvas.save(); canvas.clipRect(0f, 0f, w, h)
-            fun round(inset: Float, r: Float, style: Paint.Style, shader: Shader) {
-                box.set(inset, inset, w - inset, h + r * 2); paint.style = style; paint.shader = shader; paint.strokeWidth = 1.5f * dp
-                canvas.drawRoundRect(box, r, r, paint)
+            fun round(inset: Float, top: Float, r: Float, foot: Float, color: Int) {
+                paint.color = context.getColor(color); canvas.drawRoundRect(inset, top, w - inset, foot, r, r, paint)
             }
-            round(0f, 44 * dp, Paint.Style.FILL, down(0xFF2A2A2A.toInt(), 0xFF101010.toInt(), Noir.BLACK))
-            round(0.75f * dp, 43 * dp, Paint.Style.STROKE, down(0x8CFFFFFF.toInt(), 0x29FFFFFF, 0x00FFFFFF))
-            round(8 * dp, 36 * dp, Paint.Style.FILL, down(0xFF3E3E3E.toInt(), 0xFF1A1A1A.toInt(), Noir.BLACK))
+            round(0f, 0f, 16 * dp, h, R.color.tint_sky)
+            canvas.save(); canvas.clipRect(0f, 0f, w, h)
+            round(16 * dp, 14 * dp, 36 * dp, h * 2, R.color.ink); round(20 * dp, 18 * dp, 32 * dp, h * 2, R.color.phone)
             canvas.restore()
         }
+        override fun getOutline(outline: Outline) = outline.setRoundRect(bounds, 16 * dp)
         override fun setAlpha(alpha: Int) {}
         override fun setColorFilter(filter: ColorFilter?) {}
         @Deprecated("Deprecated in Java")
@@ -836,8 +802,9 @@ class IslandSettingsActivity : NiroScreen() {
     }
 
     /** A row that does one thing. */
-    private fun action(title: String, run: () -> Unit) = row(title).taps { run() }.button()
+    private fun action(title: String, run: () -> Unit) = row(title).taps { run() }
 
+    private fun calm(on: Boolean) = s(if (on) R.string.set_calm else R.string.set_full)
     private fun onOff(on: Boolean) = s(if (on) R.string.set_on else R.string.set_off)
     private fun percent(v: Int) = if (v == 0) s(R.string.set_off) else "$v%"
     private fun weight(w: Int) = s(when (w) { 400 -> R.string.w_regular; 600 -> R.string.w_semibold; 700 -> R.string.w_bold; else -> R.string.w_medium })
@@ -894,8 +861,6 @@ class IslandSettingsActivity : NiroScreen() {
         else -> null
     }
 
-    private fun overlaySettings() = startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-    private fun listenerSettings() = startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
     private fun usageSettings() = runCatching { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
 
     private fun redraw() { NotificationMirror.instance?.redrawIsland(); applyQuiet() }
@@ -1006,18 +971,20 @@ class IslandSettingsActivity : NiroScreen() {
         step(0)
     }
 
-    private companion object {
-        const val TRY = "island-samples"
-        const val TRY_LOUD = "island-samples-loud"
-        const val TRY_ID = 7500
-        const val REPLY = "dev.niro.phone.SAMPLE_REPLY"
-        const val DONE = "welcome-done"
-        const val STEP = "welcome-step"
-        const val PAGES = "pages"
-        const val ASK = 7
-        const val ASK_PLACE = 1
-        const val ASK_STEPS = 2
-        val SHOWN_FEATURES = listOf(Feature.ALERTS, Feature.CALLS, Feature.MUSIC, Feature.PROGRESS, Feature.TIMERS, Feature.NAVIGATION,
+    companion object {
+        /** Opened on one page alone: the name of it, as in Home's own list (PcScreen.Do). */
+        const val PAGE = "page"
+        private const val TRY = "island-samples"
+        private const val TRY_LOUD = "island-samples-loud"
+        private const val TRY_ID = 7500
+        private const val REPLY = "dev.niro.phone.SAMPLE_REPLY"
+        private const val DONE = "welcome-done"
+        private const val STEP = "welcome-step"
+        private const val PAGES = "pages"
+        private const val ASK = 7
+        private const val ASK_PLACE = 1
+        private const val ASK_STEPS = 2
+        private val SHOWN_FEATURES = listOf(Feature.ALERTS, Feature.CALLS, Feature.MUSIC, Feature.PROGRESS, Feature.TIMERS, Feature.NAVIGATION,
             Feature.DELIVERY, Feature.PROMOS, Feature.DEVICES, Feature.CHARGING, Feature.TORCH, Feature.SPEED, Feature.VOLUME, Feature.SCREENSHOT, Feature.CALENDAR, Feature.WEATHER)
     }
 }

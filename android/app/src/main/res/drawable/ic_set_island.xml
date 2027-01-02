@@ -1,4 +1,0 @@
-<!-- The island: a pill around the camera. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#fff" android:fillType="evenOdd" android:pathData="M7,7h10a5,5 0,0 1,0 10h-10a5,5 0,0 1,0 -10zM12,10.2a1.8,1.8 0,1 0,0 3.6a1.8,1.8 0,1 0,0 -3.6z" />
-</vector>

@@ -81,6 +81,9 @@ class Island(private val service: NotificationMirror) {
     enum class Mode { NATIVE, OVERLAY, OFF }
 
     companion object {
+        /** Where the closed pill ends, in px from the top of the screen (0: it has had no place yet): Niro's own pages begin under it. */
+        var foot = 0
+
         /** How the island shows on this phone: the system's own (Xiaomi), a window of ours, or not until allowed. */
         fun mode(context: android.content.Context) = when {
             IslandSettings(context).system && HyperIsland.ready(context) -> Mode.NATIVE
@@ -973,7 +976,7 @@ class Island(private val service: NotificationMirror) {
         val now = SystemClock.uptimeMillis()
         if (now - lastLinked < LINKED_EVERY_MS) return
         lastLinked = now
-        if (!MainActivity.open) alert(IslandCard("niro", appIcon(service.packageName), "Niro Control", "Connected to your computer"))
+        if (!PcScreen.open) alert(IslandCard("niro", appIcon(service.packageName), "Niro Control", "Connected to your computer"))
     }
 
     private fun call(sbn: StatusBarNotification) {

@@ -5,15 +5,14 @@ package dev.niro.phone.direct
 
 import android.content.Intent
 import android.os.Bundle
-import android.view.View
-import android.widget.LinearLayout
-import dev.niro.phone.Computer
+import android.view.Gravity
+import android.widget.FrameLayout
 import dev.niro.phone.Drop
-import dev.niro.phone.Light
+import dev.niro.phone.Hills
 import dev.niro.phone.MainActivity
 import dev.niro.phone.NiroScreen
-import dev.niro.phone.Noir
 import dev.niro.phone.R
+import dev.niro.phone.Ui
 
 /**
  * A computer's pairing link: niro://pair?s=<secret>&c=<computer key>&n=<name>. Asks first,
@@ -27,26 +26,26 @@ class PairActivity : NiroScreen() {
         val uri = intent?.data?.let { if (it.scheme == "https") android.net.Uri.parse("niro://pair?${it.encodedFragment}") else it }
         val pending = PendingPairing.from(uri?.getQueryParameter("s"), uri?.getQueryParameter("c"), uri?.getQueryParameter("n"),
             owner = uri?.getQueryParameter("o") == "1")
-        val here = Computer(this)
-        val page = column().apply { clipChildren = false; addView(here, inset()); setPadding(0, 0, 0, dp(Noir.EDGE)) }
-        setContentView(page(page))
-        fun title(words: String) = name(words, Noir.TITLE).apply { isAccessibilityHeading = true; setPadding(dp(Noir.EDGE), dp(Noir.EDGE), dp(Noir.EDGE), dp(8)) }
-        fun words(words: String, color: Int = Noir.WHITE) = text(color = color).apply { text = words; setPadding(dp(Noir.EDGE), 0, dp(Noir.EDGE), dp(Noir.GAP)) }
         if (pending == null) {
-            here.show(Light.OFF, Drop.Mood.SAD)
-            here.screen.addView(View(this), LinearLayout.LayoutParams(1, dp(110)))
-            page.addView(title(s(R.string.pair_bad))); page.addView(words(s(R.string.pair_bad_how)))
-            return page.addView(keys(button(s(R.string.pair_ok), main = true) { finish() }), inset(top = 8))
+            val bad = Empty().apply { say(s(R.string.pair_bad), s(R.string.pair_bad_how), Drop.Mood.SAD, s(R.string.pair_ok), ::finish) }
+            return setContentView(frame(top(""), scroll(bad)))
         }
-        here.show(Light.REST, Drop.Mood.CURIOUS)
-        here.screen.addView(text(Noir.BODY, Noir.GREY).apply { text = pending.name })
-        here.screen.addView(name(pending.code, 56f).apply {
-            setPadding(0, dp(14), 0, dp(30)); fontFeatureSettings = "tnum"; maxLines = 1
-            contentDescription = pending.code.toList().joinToString(" ") // digit by digit, as it is compared
-        })
-        page.addView(title(s(if (pending.owner) R.string.pair_owner else R.string.pair_with, pending.name)))
-        page.addView(words(s(R.string.pair_check)))
-        page.addView(words(if (pending.owner) s(R.string.pair_owner_gets) else s(R.string.pair_guest_gets, pending.name), Noir.GREY))
+        val before = DirectKeys.paired(this).filterKeys { it != pending.computerFingerprint }.values.firstOrNull()
+        val hills = Hills(this)
+        // Niro stands on the card.
+        val head = FrameLayout(this).apply { clipChildren = false; addView(Drop(context, 100), FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = -dp(3) }) }
+        val card = card().apply {
+            pad(20, 22)
+            addView(words(s(if (pending.owner) R.string.pair_owner else R.string.pair_with, pending.name), Ui.TITLE, weight = 800).heading().apply { gravity = Gravity.CENTER })
+            addView(words(pending.code, 52f, weight = 800).apply {
+                gravity = Gravity.CENTER; background = box(R.color.round, Ui.CORNER); pad(8, 12); fontFeatureSettings = "tnum"; maxLines = 1
+                setAutoSizeTextTypeUniformWithConfiguration(20, 52, 2, android.util.TypedValue.COMPLEX_UNIT_SP)
+                contentDescription = pending.code.toList().joinToString(" ") // digit by digit, as it is compared
+            }, wide(18))
+            addView(words(s(R.string.pair_check), weight = 600).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.08f) }, wide(16))
+            addView(words(listOfNotNull(if (pending.owner) s(R.string.pair_owner_gets) else s(R.string.pair_guest_gets, pending.name), before?.let { s(R.string.pair_replaces, it) }).joinToString("\n\n"), color = R.color.grey)
+                .apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.08f) }, wide(12))
+        }
         val yes = button(s(R.string.pair_yes), main = true) {
             PendingPairing.current = pending
             DirectServer.start(this)
@@ -57,6 +56,10 @@ class PairActivity : NiroScreen() {
         }
         // Another app drawing over the question can't trick a tap onto Pair.
         yes.filterTouchesWhenObscured = true
-        page.addView(keys(yes, word(s(R.string.set_cancel)) { finish() }), inset(top = 8))
+        val page = column().apply { background = hills; clipChildren = false; setPadding(0, 0, 0, dp(20)); addView(head, wide()); addView(capped(card), inset()) }
+        val foot = keys(yes, button(s(R.string.set_cancel)) { finish() }).apply { pad(Ui.EDGE, 8) }
+        setContentView(frame(null, scroll(page), foot, ground = R.color.ground) { clock ->
+            hills.high = clock + dp(196); head.layoutParams.height = clock + dp(116); head.requestLayout()
+        })
     }
 }

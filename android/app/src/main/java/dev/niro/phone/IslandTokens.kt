@@ -4,7 +4,7 @@ package dev.niro.phone
 
 /**
  * The island's colours and sizes, in one place: the overlay and its samples take them from here and nowhere else (the
- * app's own screens have [Noir]). Sizes are in dp.
+ * app's own screens have [Ui]). Sizes are in dp.
  */
 object IslandTokens {
     // The island, always dark whatever the phone's theme: it continues the camera.
