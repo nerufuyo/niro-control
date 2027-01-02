@@ -301,9 +301,12 @@ async fn record(folder: &Path) -> anyhow::Result<()> {
     println!("You will say \"Momo Niro\" 10 times close to the board (10 to 20 cm) and 10 times from 1 metre away.");
     println!("The clips stay on this computer, in {}. Delete them with: --momo forget", folder.display());
     println!("\nPause music and films. Then HOLD VOL− ON THE BOARD for a second. Nothing is recorded before that.");
+    let asked = tokio::time::Instant::now();
+    let mut begun = false;
     loop {
         let line = tokio::select! {
             line = lines.next() => line,
+            () = tokio::time::sleep_until(asked + ARMED), if !begun => bail!("VOL− was not held for two minutes, so nothing was recorded. Run this again to start."),
             _ = tokio::signal::ctrl_c() => {
                 daemon.call_method("StopLesson", &()).await?;
                 println!("\nStopped. What was said so far is kept; --momo forget deletes it.");
@@ -311,6 +314,7 @@ async fn record(folder: &Path) -> anyhow::Result<()> {
             }
         };
         let Some(line) = line else { bail!("the daemon is gone") };
+        begun = true;
         let line: Value = serde_json::from_str(line.body().deserialize::<&str>()?)?;
         if let Some(level) = line.get("loud") {
             println!("It is too loud here (level {level}, at most {LOUD}). Pause what is playing; it goes on by itself.");
