@@ -47,7 +47,7 @@ class AccountActivity : PcScreen() {
         val steps = steps(all = true)
         todo.show(steps.map { it.id }) { steps(steps) }
 
-        val watch = if (Watch.allowed(this)) Watch.chosen(this)?.let { runCatching { it.name }.getOrNull() } else null
+        val watch = Watch.chosen(this)?.let(Watch::name)
         val away = s(if (now.isNotEmpty() && DirectRelay.relay(this) != null) R.string.set_on else R.string.set_off)
         val island = s(if (NotificationMirror.instance != null && Island.mode(this) != Island.Mode.OFF) R.string.set_on else R.string.set_off)
         val asked = Access.entries.filter { it.there }; val given = s(R.string.set_count, asked.count { it.given(this) }, asked.size)

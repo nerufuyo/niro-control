@@ -82,6 +82,7 @@
     <string name="more_watch">Watch</string>
     <string name="more_watch_title">Your watch</string>
     <string name="more_watch_how">Its battery shows on your PC.</string>
+    <string name="more_watch_denied">Niro needs “Nearby devices” to see your watch. On the page that opens, go to Permissions and allow it.</string>
     <string name="more_watch_none">None</string>
     <string name="more_problem">Report a problem</string>
     <string name="relay_on">It\'s on. Your PC and phone find each other from anywhere, through your relay.</string>

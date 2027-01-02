@@ -56,7 +56,7 @@ enum class Access(val label: Int, val why: Int, val picture: Int) {
 }
 
 /**
- * Xiaomi's "Background autostart", off for every new app: without it the phone starts Niro neither after a reboot nor after
+ * Xiaomi's "Background autostart", off for most new apps: without it the phone starts Niro neither after a reboot nor after
  * an update. Android has no way to read it, so the person is asked to look, and says when it is done.
  */
 object Autostart {

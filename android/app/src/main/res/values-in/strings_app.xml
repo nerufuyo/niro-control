@@ -77,6 +77,7 @@
     <string name="more_watch">Jam tangan</string>
     <string name="more_watch_title">Jam tangan kamu</string>
     <string name="more_watch_how">Baterainya kelihatan di PC kamu.</string>
+    <string name="more_watch_denied">Niro butuh izin “Perangkat di sekitar” buat lihat jam tangan kamu. Di halaman yang kebuka, masuk ke Izin terus izinin.</string>
     <string name="more_watch_none">Belum ada</string>
     <string name="more_problem">Laporin masalah</string>
     <string name="relay_on">Udah nyala. PC dan HP kamu nyambung dari mana aja lewat relay.</string>

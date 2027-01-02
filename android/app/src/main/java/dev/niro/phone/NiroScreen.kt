@@ -166,7 +166,7 @@ abstract class NiroScreen : Activity() {
     protected fun frame(top: View?, middle: View, foot: View? = null, tab: Tab? = null, ground: Int = R.color.page, clock: (Int) -> Unit = {}): View {
         val bar = tab?.let(::bar)
         // The last of them stands clear of the gesture bar, or runs on under it.
-        val last = bar ?: foot ?: middle
+        val last = bar ?: foot ?: middle as? ScrollView ?: (middle as ViewGroup).getChildAt(0)
         val below = last.paddingBottom
         // As wide as the page's words; its colour goes on to the edges.
         val over = top?.let { capped(it).apply { background = it.background; it.background = null } }
@@ -380,7 +380,7 @@ abstract class NiroScreen : Activity() {
     /** A line to write in. */
     protected fun field(hint: String? = null) = EditText(this).apply {
         textSize = 15f; setTextColor(getColor(R.color.ink)); setHintTextColor(getColor(R.color.grey)); typeface = face(400); this.hint = hint
-        background = box(R.color.pale, 24, R.color.edge); minHeight = dp(48); pad(18, 12)
+        background = box(R.color.pale, 24, R.color.edge); minimumHeight = dp(48); pad(18, 12)
     }
 
     /** Words to choose one of; the chosen one is red. [chosen] moves that, for choices that stay on the page. */

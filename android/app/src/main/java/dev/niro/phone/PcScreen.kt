@@ -364,11 +364,10 @@ abstract class PcScreen : NiroScreen() {
     }
 
     /** Optional: the watch whose link and battery the computer shows. */
-    @android.annotation.SuppressLint("MissingPermission") // the names: in runCatching
     private fun chooseWatch() {
         if (!Watch.allowed(this)) return requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), ASK_WATCH)
         sheet(s(R.string.more_watch_title), s(R.string.more_watch_how), Watch.paired(this).map { it.address } + null, Watch.chosen(this)?.address, { address ->
-            if (address == null) s(R.string.more_watch_none) else Watch.paired(this).firstOrNull { it.address == address }?.let { runCatching { it.name }.getOrNull() } ?: address
+            if (address == null) s(R.string.more_watch_none) else Watch.paired(this).firstOrNull { it.address == address }?.let(Watch::name) ?: address
         }) {
             Watch.choose(this, it)
             PhoneStatus.watchChanged()
@@ -378,7 +377,10 @@ abstract class PcScreen : NiroScreen() {
 
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(code, permissions, results)
-        if (code == ASK_WATCH && results.isNotEmpty() && results[0] == PackageManager.PERMISSION_GRANTED) chooseWatch()
+        if (code != ASK_WATCH || results.isEmpty()) return
+        if (results[0] == PackageManager.PERMISSION_GRANTED) chooseWatch()
+        // Android asks no more: from here on only the app's own page can allow it.
+        else if (!shouldShowRequestPermissionRationale(Manifest.permission.BLUETOOTH_CONNECT)) ask(s(R.string.more_watch), s(R.string.more_watch_denied), s(R.string.step_open)) { startActivity(Access.app(this)) }
     }
 
     companion object {
