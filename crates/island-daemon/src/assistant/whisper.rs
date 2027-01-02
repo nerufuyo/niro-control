@@ -160,7 +160,7 @@ pub struct Whisper {
     helper: PathBuf,
     model: String,
     language: String,
-    /// A name that may be said and that Whisper would not know; empty for none. An older helper takes no notice of it.
+    /// Text with a name that may be said and that Whisper would not know; empty for none. An older helper takes no notice of it.
     pub hint: &'static str,
     /// `island-whisper` free to use the GPU, so falling back to the processor is still possible.
     on_gpu: bool,

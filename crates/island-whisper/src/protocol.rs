@@ -3,7 +3,7 @@
 
 //! What island-daemon and the helper say to each other, one JSON object a line: `{"ready", "device"}` once
 //! the model is loaded, then for each request `{"audio": path}` a `{"text"}` or an `{"error"}`. A
-//! `"hint"` beside it is a name that may be said, which Whisper would not know how to write.
+//! `"hint"` beside it is text that holds a name that may be said, which Whisper would not know how to write.
 
 use std::path::PathBuf;
 

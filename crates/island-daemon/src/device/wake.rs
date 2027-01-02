@@ -26,8 +26,9 @@ const GATE: f32 = 80.0;
 /// How often the log is told of a sound that stayed below the gate (3 s).
 const LOOK: usize = 150;
 
-/// The keyword as it is written; Whisper is told it, for it does not know the name.
-pub const NAME: &str = "Momo Niro";
+/// What Whisper is told before it listens for the keyword, for it does not know the name. It takes this for what was said
+/// just before, so it shows the name in use: the name alone made it leave the name out of a question.
+pub const HINT: &str = "Halo, Momo Niro. Momo Niro, jam berapa?";
 
 /// What is awake after the keyword was heard alone: the next utterance is the question, for this long.
 pub const AWAKE: Duration = Duration::from_secs(8);

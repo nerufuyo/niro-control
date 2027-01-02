@@ -158,8 +158,9 @@ impl Model {
         })
     }
 
-    /// What was said in `samples` (16 kHz mono), in one of the `language` setting's languages. `hint` is a name that may
-    /// be in it (empty: none): Whisper then writes that rather than words it knows that sound alike.
+    /// What was said in `samples` (16 kHz mono), in one of the `language` setting's languages. `hint` is text with a
+    /// name that may be in it (empty: none), which Whisper takes for what was said before: it then writes that name rather
+    /// than words it knows that sound alike.
     pub fn transcribe(&mut self, samples: &[f32], language: &str, hint: &str) -> Result<Heard, String> {
         let speech = match &mut self.vad {
             Some(vad) => {

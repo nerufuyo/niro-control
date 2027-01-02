@@ -141,7 +141,7 @@ fn answer_with<F, Fut, S, Spoken>(
 /// the keyword is the question; the keyword alone wakes the device, and the next utterance is the question.
 pub fn hear(utterance: Vec<i16>, lang: String, busy: &Busy, awake: &super::wake::Awake, outbox: UnboundedSender<ToDevice>, assistant: Option<UnboundedSender<Command>>) {
     // Once awake it is the question that comes, not the name.
-    let hint = if awake.active() { "" } else { super::wake::NAME };
+    let hint = if awake.active() { "" } else { super::wake::HINT };
     hear_with(
         utterance,
         lang,
