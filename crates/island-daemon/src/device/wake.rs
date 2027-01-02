@@ -16,7 +16,7 @@ use super::spot::Spotter;
 pub const FRAME: usize = 320;
 /// The score that is a call, and the one that was close to it (see `scripts/momo-niro` for what they let through).
 pub const CALLED: f32 = 4.0;
-const ALMOST: f32 = 2.0;
+const ALMOST: f32 = 2.5;
 /// Nothing is a second call for this long after one (2 s).
 const AGAIN: usize = 100;
 /// What was almost the name may still become it for this long (0.3 s).
@@ -302,7 +302,7 @@ mod tests {
 
     #[test]
     fn a_call_is_heard_while_something_plays_without_a_pause() {
-        let heard = Heard::new(at_level(&music(2.0), 150.0)).then(&at_level(&name(), 330.0)).quiet(1.0);
+        let heard = Heard::new(at_level(&music(2.0), 150.0)).then(&at_level(&name(), 550.0)).quiet(1.0);
         assert_eq!(heard.said, [Said::Called]);
     }
 

@@ -13,9 +13,10 @@ from sound import LENGTH, RATE, WORK, Board, Corpus, Voices, echo, hear, level, 
 what, part, count = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]) if len(sys.argv) > 3 else 1500
 random = np.random.default_rng([7, part, len(what)])
 checking = what == "check"
-voices = Voices(kept=checking)
+voices = Voices(checking)
 speech = Corpus("id_dev") if checking else Corpus("id_train", "en_dev")
 music, noise, board = Corpus("music_train"), Corpus("noise"), Board()
+hard = [] if checking else [sound for path in sorted(WORK.glob("hard_*.npy")) for sound in np.load(path)]
 
 
 def distance():
@@ -59,7 +60,10 @@ def name():
 
 
 def other():
-    """Phrases near the name, speech, music, noises, or nothing but the room."""
+    """Phrases near the name, speech, music, noises, nothing but the room, or what fooled a network before (`hard.py`)."""
+    if hard and random.random() < 0.2:
+        sound = np.roll(hard[random.integers(len(hard))], random.integers(-8000, 3000)).astype("float32")
+        return place(random, sound, random.uniform(0.2, 2), np.exp(random.uniform(np.log(60), np.log(1000))), 0)[:LENGTH]
     kind = random.random()
     if kind < 0.33:
         said = warp(random, voices.one(random, voices.others))

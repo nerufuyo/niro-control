@@ -30,7 +30,7 @@ def net():
 def calls(job):
     (number, (playing, corpus, loud)), metres = job
     random = np.random.default_rng([number, int(metres * 10)])
-    board, voices, bands = Board(), Voices([str(WORK / "say_id_ID-news_tts-medium.npz")]), []
+    board, voices, bands = Board(), Voices(only="id_ID-news_tts-medium"), []
     end = int(2.2 * RATE)
     for said in voices.names:
         said = said.astype("float32")[-end:]

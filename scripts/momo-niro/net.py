@@ -91,6 +91,8 @@ if __name__ == "__main__":
             x = bands[chosen]
             band = int(torch.randint(0, BANDS - 4, ()))
             x[torch.rand(batch) < 0.3, :, band : band + 5] = 0
+            at = int(torch.randint(0, 300, ()))
+            x[torch.rand(batch) < 0.3, at : at + int(torch.randint(3, 13, ()))] = 0
             names, others = split(net(x), ends[chosen])
             loss = F.softplus(-names).mean() + F.softplus(others.max(1)[0]).mean() + F.softplus(others).mean()
             optimizer.zero_grad()

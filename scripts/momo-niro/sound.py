@@ -4,7 +4,6 @@
 microphone and the firmware's own ADPCM; and the bands in which `spot.rs` hears it."""
 
 import ctypes
-import glob
 import os
 import subprocess
 from pathlib import Path
@@ -130,20 +129,26 @@ class Corpus:
         return np.asarray(part[at : at + n], "float32")
 
 
-class Voices:
-    """Every made "Momo Niro" and every other phrase; one speaker in ten is `kept` apart and never learned from."""
+def kept(voice, speaker):
+    """Whether this speaker, one in ten, is kept apart to check with and never learned from."""
+    return (speaker * 7919 + len(voice)) % 10 == 0
 
-    def __init__(self, files=None, kept=None):
+
+class Voices:
+    """Every made "Momo Niro" and every other phrase: of the speakers kept apart, or of all the others and the mixed ones."""
+
+    def __init__(self, checking=False, only=None):
         self.names, self.others = [], []
-        # The Indonesian news voice may not be used in what is given on (CC BY-NC-SA): it is for the exam alone.
-        files = files or [file for file in sorted(glob.glob(str(WORK / "say_*.npz"))) if "id_ID" not in file]
-        for file in files:
-            said = np.load(file)
-            for kind, into in (("name", self.names), ("other", self.others)):
-                ends = np.cumsum(said[f"{kind}_lengths"])
-                for start, end, speaker in zip(ends - said[f"{kind}_lengths"], ends, said[f"{kind}_speakers"]):
-                    if kept is None or ((int(speaker) * 7919 + len(file)) % 10 == 0) == kept:
-                        into.append(said[kind][start:end])
+        for path in [WORK / f"say_{only}.npz"] if only else sorted([*WORK.glob("say_*.npz"), *WORK.glob("mix_*.npz")]):
+            kind, voice = path.stem.split("_", 1)
+            if voice.startswith("id_ID") and not only or kind == "mix" and checking:
+                continue
+            said = np.load(path)
+            for what, into in (("name", self.names), ("other", self.others)):
+                ends = np.cumsum(said[f"{what}_lengths"])
+                for start, end, speaker in zip(ends - said[f"{what}_lengths"], ends, said[f"{what}_speakers"]):
+                    if only or kind == "mix" or kept(voice, int(speaker)) == checking:
+                        into.append(said[what][start:end])
 
     @staticmethod
     def one(random, clips):
