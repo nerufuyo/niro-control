@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
 
-use log::warn;
+use log::{info, warn};
 use serde_json::{Value, json};
 use tokio::sync::{Notify, mpsc, oneshot};
 use zbus::message::Header;
@@ -574,6 +574,7 @@ impl DeviceService {
         if !self.devices.set_wake(device_id, on) {
             return Err(fdo::Error::InvalidArgs(format!("no device `{device_id}` is paired")));
         }
+        info!("{device_id} is {} to wait for \"Momo Niro\"", if on { "asked" } else { "no longer asked" });
         self.store.save(&self.devices);
         if let Some(config) = self.config_for(device_id) {
             self.send_to(device_id, &config);

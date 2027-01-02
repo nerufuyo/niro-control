@@ -364,6 +364,7 @@ async fn session(iface: &InterfaceRef<DeviceService>, link: Link<TcpStream>) {
                             heard = None;
                             waiting = (matches!(codec.as_str(), "pcm" | "adpcm") && rate == 16_000 && iface.get().await.wants_wake(&device_id))
                                 .then(|| (super::wake::Cutter::default(), codec == "adpcm"));
+                            debug!("{device_id} sends its microphone: {}", if waiting.is_some() { "listening for the name" } else { "not listened to" });
                         } else {
                             let lang = if lang.is_empty() { iface.get().await.language_for(&device_id) } else { lang };
                             waiting = None;
@@ -387,6 +388,7 @@ async fn session(iface: &InterfaceRef<DeviceService>, link: Link<TcpStream>) {
                     }
                     Incoming::Control(FromDevice::ListenStop) if waiting.is_some() && heard.is_none() => {
                         waiting = None;
+                        debug!("{device_id} stopped sending its microphone");
                     }
                     Incoming::Control(FromDevice::ListenStop) => {
                         if let Some(heard) = heard.take() {

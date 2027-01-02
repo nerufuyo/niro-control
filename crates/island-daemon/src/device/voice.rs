@@ -172,6 +172,7 @@ fn hear_with<F, Fut, S, Spoken>(
 {
     // One at a time; what is said while the last is being answered is let go.
     if !busy.take() {
+        debug!("a sound dropped: the one before it is still being worked on");
         return;
     }
     let (busy, awake) = (busy.clone(), awake.clone());
@@ -182,14 +183,24 @@ fn hear_with<F, Fut, S, Spoken>(
                 debug!("could not hear a device's room: {err:#}");
                 String::new()
             }
-            Err(_) => String::new(),
+            Err(_) => {
+                debug!("could not hear a device's room: it took too long");
+                String::new()
+            }
         };
         let was_awake = awake.take();
         let question = match super::wake::after_keyword(&text) {
             Some(rest) => Some(rest),
-            None if was_awake => Some(text),
+            None if was_awake => Some(text.clone()),
             None => None,
         };
+        debug!(
+            "recognised {} words, {} letters off the name{}: {}",
+            text.split_whitespace().count(),
+            super::wake::letters_off(&text),
+            if was_awake { ", after a call" } else { "" },
+            if question.is_some() { "taken" } else { "dropped" },
+        );
         match question {
             None => {}
             Some(question) if question.chars().filter(|c| c.is_alphanumeric()).count() < 2 => {
@@ -234,6 +245,7 @@ where
         return false;
     }
     say_face(outbox, Face::Thinking);
+    debug!("a question by button: {:.1} s, loudest {:.0}", heard.samples.len() as f32 / 16_000.0, super::wake::loudest(&heard.samples));
     let lang = heard.lang.clone();
     let text = match timeout(HEARING, transcribe(heard.samples, heard.lang)).await {
         Ok(Ok(text)) => text.trim().to_owned(),
