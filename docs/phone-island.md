@@ -25,13 +25,13 @@ Where the code lives, under `android/app/src/main/java/dev/niro/phone/`:
 | `bridge/*.kt` | Pure logic with JVM tests: settings, calibration, look, activity order, live notification kinds, delivery stages, masking, the messages that wait (`Waiting.kt`), charge sums, speed, meeting links and the next event (`Sources.kt`), prayer times and reminder hours, rain (`Rain.kt`). |
 | `IslandSettingsActivity.kt` | The Island tab: its settings and its "Try it" samples. |
 
-![The phone app, light above and dark below: Home, Activity, Icons, Island and Account](images/niro-phone-screens.webp)
+![The phone app, light above and dark below: Home, Activity, Island and Account](images/niro-phone-screens.webp)
 
-The app's other tabs are Home (`MainActivity.kt`: the computer, what Niro has, what waits), Icons
-(`IconsActivity.kt`, [NOIR icons on the phone](phone-icons.md)) and Activity (`WorkActivity.kt`: agents, the meeting,
-servers and files, going on and done). `NiroScreen.kt` holds what they share: the type, the spacing, the keys, cards and
-sheets, and the colours of `res/values/colors.xml`, with their dark versions in `values-night`. The app is light or dark
-as the phone is; the island and the NOIR icons are black in both.
+The app's other tabs are Home (`MainActivity.kt`: the computer, what Niro has, what waits), Activity
+(`WorkActivity.kt`: agents, the meeting, servers and files, going on and done) and Account (`AccountActivity.kt`: the
+computer, permissions, help). `NiroScreen.kt` holds what they share: the type, the spacing, the keys, cards and sheets,
+and the colours of `res/values/colors.xml`, with their dark versions in `values-night`. The app is light or dark as the
+phone is; the island is black in both.
 
 ## Capability matrix
 

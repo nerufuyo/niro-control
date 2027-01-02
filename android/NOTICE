@@ -132,31 +132,6 @@ The app's own pictures, but for pic_island and ph_island, which are Niro's, are
   https://phosphoricons.com
 
 -------------------------------------------------------------------------------
-The NOIR icons (android/app/src/main/res/drawable/noir_*, made from SVGs by android/icons/build.py)
-are an unofficial set. App names, logos and trademarks belong to their owners, who have no part in
-it and do not endorse it; a mark is there only so that a person can find the app it stands for. An
-owner who wants one taken out can ask at https://github.com/nerufuyo/niro-control/issues.
-
-  The marks come from
-    Material Design Icons, changed: on NOIR's tile, in white
-      Copyright the Pictogrammers and the Material Design Icons contributors
-      Licensed under the Apache License, Version 2.0 (LICENSES/Apache-2.0.txt)
-      https://pictogrammers.com/library/mdi/
-    Simple Icons, CC0 1.0 (LICENSES/CC0-1.0-Simple-Icons.txt), https://simpleicons.org; its
-      disclaimer on trademarks applies:
-      https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md
-    DejaVu Sans Bold, as outlines of letters (LICENSES/DejaVu-fonts.txt), https://dejavu-fonts.github.io
-    Drawings made for the NOIR / 120 set, published here with the permission of the project owner, and
-      for Niro
-
-  Which launcher entry gets which icon (android/app/src/main/res/xml/appfilter.xml) is partly from
-    Arcticons, its app list only and none of its artwork
-    Copyright Donnnno and the Arcticons contributors
-    Licensed under the GNU General Public License, version 3 (../LICENSE); section 13 of that licence
-    and of this app's allows them to be used together
-    https://github.com/Arcticons-Team/Arcticons
-
--------------------------------------------------------------------------------
 The app is set in
 
   Hanken Grotesk (android/app/src/main/res/font/hanken_grotesk.ttf, Latin only)

@@ -238,11 +238,10 @@ abstract class PcScreen : NiroScreen() {
     protected enum class Do(val label: Int, val picture: Int, val ground: Int) {
         AGENTS(R.string.do_agents, R.drawable.pic_agent, R.color.tint_lilac), MEETING(R.string.do_meeting, R.drawable.pic_meeting, R.color.tint_sky),
         SERVERS(R.string.do_servers, R.drawable.pic_server, R.color.tint_lilac), ISLAND(R.string.tab_island, R.drawable.pic_island, R.color.tint_sky),
-        ICONS(R.string.tab_icons, R.drawable.pic_icons, R.color.tint_sand), WATCH(R.string.more_watch, R.drawable.pic_watch, R.color.tint_sky),
+        FOCUS(R.string.set_focus, R.drawable.pic_focus, R.color.tint_sand), WATCH(R.string.more_watch, R.drawable.pic_watch, R.color.tint_sky),
         AWAY(R.string.do_away, R.drawable.pic_away, R.color.tint_mint), MORE(R.string.pc_more, R.drawable.ph_all, R.color.round),
         SCREEN(R.string.do_screen, R.drawable.pic_pc, R.color.tint_sky), SEND(R.string.do_send, R.drawable.pic_files, R.color.tint_mint),
-        FOCUS(R.string.set_focus, R.drawable.pic_focus, R.color.tint_sand), PRAYER(R.string.feat_prayer, R.drawable.pic_prayer, R.color.tint_lilac),
-        ACCESS(R.string.set_permissions, R.drawable.pic_shield, R.color.tint_sky),
+        PRAYER(R.string.feat_prayer, R.drawable.pic_prayer, R.color.tint_lilac), ACCESS(R.string.set_permissions, R.drawable.pic_shield, R.color.tint_sky),
     }
 
     /** What is not set up yet opens what sets it up. */
@@ -253,7 +252,6 @@ abstract class PcScreen : NiroScreen() {
             Do.SERVERS -> if (paired) startActivity(WorkActivity.of(this, Work.Kind.SERVER)) else pair()
             Do.MEETING -> if (paired) startActivity(Intent(this, MeetingActivity::class.java)) else pair()
             Do.ISLAND -> open(Tab.ISLAND)
-            Do.ICONS -> open(Tab.ICONS)
             Do.WATCH -> chooseWatch()
             Do.AWAY -> away()
             Do.MORE -> more()

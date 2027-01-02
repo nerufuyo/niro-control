@@ -10,6 +10,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import dev.niro.phone.direct.DirectRelay
 
 /** The account: the computer, what the phone still has to allow, and everything that is set once. */
@@ -17,26 +18,29 @@ class AccountActivity : PcScreen() {
     private val pcs by lazy { Part() }
     private val todo by lazy { Part() }
     private val rows by lazy { Part() }
+    private lateinit var page: ScrollView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val hills = Hills(this)
-        val top = capped(top(s(R.string.account))).apply { background = ColorDrawable(getColor(R.color.hill_sky)).apply { alpha = 0 } }
+        val top = capped(title(s(R.string.account))).apply { background = ColorDrawable(getColor(R.color.hill_sky)).apply { alpha = 0 } }
         // Niro stands on the computer's card.
         val head = FrameLayout(this).apply {
             clipChildren = false
             addView(Drop(context, 100), FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply { marginEnd = dp(44); bottomMargin = -dp(3) })
         }
-        val scroll = scroll(capped(column().apply {
+        page = scroll(capped(column().apply {
             clipChildren = false; setPadding(0, 0, 0, dp(28))
             addView(head, wide()); addView(pcs, inset()); addView(todo, wide(20)); addView(rows, wide(2))
         }).apply { background = hills })
-        // The way back stays in reach, and nothing is read through it or through the clock.
-        scroll.setOnScrollChangeListener { _, _, y, _, _ -> top.translationY = -minOf(y, dp(LOW)).toFloat(); top.background.alpha = ((y - dp(LOW)) * 255 / dp(16)).coerceIn(0, 255) }
-        setContentView(frame(null, FrameLayout(this).apply { addView(scroll); addView(top, FrameLayout.LayoutParams(-1, -2)) }, ground = R.color.ground) { clock ->
-            hills.high = clock + dp(196); head.layoutParams.height = clock + dp(106); top.setPadding(0, clock + dp(LOW), 0, 0); head.requestLayout()
+        // Its name stays as on the other pages, and nothing is read through it or through the clock.
+        page.setOnScrollChangeListener { _, _, y, _, _ -> top.background.alpha = (y * 255 / dp(16)).coerceIn(0, 255) }
+        setContentView(frame(null, FrameLayout(this).apply { addView(page); addView(top, FrameLayout.LayoutParams(-1, -2)) }, tab = Tab.ACCOUNT, ground = R.color.ground) { clock ->
+            hills.high = clock + dp(196); head.layoutParams.height = clock + dp(106); top.setPadding(0, clock, 0, 0); head.requestLayout()
         })
     }
+
+    override fun again() = page.smoothScrollTo(0, 0)
 
     override fun render() {
         val now = pcs()
@@ -51,8 +55,7 @@ class AccountActivity : PcScreen() {
         val away = s(if (now.isNotEmpty() && DirectRelay.relay(this) != null) R.string.set_on else R.string.set_off)
         val island = s(if (NotificationMirror.instance != null && Island.mode(this) != Island.Mode.OFF) R.string.set_on else R.string.set_off)
         val asked = Access.entries.filter { it.there }; val given = s(R.string.set_count, asked.count { it.given(this) }, asked.size)
-        val new = IconsActivity.isNew(this)
-        rows.show(listOf(now, watch, away, island, given, new)) { column().apply {
+        rows.show(listOf(now, watch, away, island, given)) { column().apply {
             addView(group(s(R.string.account_pc),
                 nav(s(if (now.isEmpty()) R.string.pc_connect else R.string.pc_other), glyph = R.drawable.ph_qr) { pair() },
                 nav(s(R.string.do_away), away, glyph = R.drawable.ph_broadcast) { act(Do.AWAY) },
@@ -60,7 +63,6 @@ class AccountActivity : PcScreen() {
             ))
             addView(group(s(R.string.account_phone),
                 nav(s(R.string.tab_island), island, glyph = R.drawable.ph_island) { open(Tab.ISLAND) },
-                nav(s(R.string.icons_name), badge = if (new) s(R.string.tag_new) else null, glyph = R.drawable.ph_squares_four) { open(Tab.ICONS) },
                 nav(s(R.string.set_permissions), given, glyph = R.drawable.ph_shield) { act(Do.ACCESS) },
             ))
             addView(group(s(R.string.account_help),
@@ -89,9 +91,7 @@ class AccountActivity : PcScreen() {
     }
 
     private companion object {
-        /** How much lower the page's name begins than it stays. */
-        const val LOW = 24
-        /** Whose work the screens are made with. (The icon set has its own list, in Icons.) */
+        /** Whose work the screens are made with. */
         val LICENCES = listOf(Triple("Fluent Emoji", "MIT", "MIT-Fluent-Emoji.txt"), Triple("Phosphor Icons", "MIT", "MIT-Phosphor.txt"), Triple("Hanken Grotesk", "OFL 1.1", "OFL-1.1-Hanken-Grotesk.txt"))
     }
 }

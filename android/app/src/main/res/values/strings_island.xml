@@ -69,6 +69,7 @@
     <string name="set_apps_all">All</string>
     <string name="set_apps_off">%d off</string>
     <string name="set_apps_note">Off: the app\'s notifications stay off the island. Bank apps start off. Touch and hold an app to choose what its notifications show.</string>
+    <string name="set_apps_looking">Looking at your apps…</string>
     <string name="set_banners">Phone\'s banners</string>
     <string name="set_banners_sub">The phone\'s own floating banner says the same thing again</string>
     <string name="set_banners_note">Android allows this only after one command from a computer, once:</string>

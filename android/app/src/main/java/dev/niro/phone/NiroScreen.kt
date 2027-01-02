@@ -53,9 +53,9 @@ abstract class NiroScreen : Activity() {
     /** The places of the bar at the foot, each a screen of its own. */
     protected enum class Tab(val screen: Class<*>, val glyph: Int, val label: Int) {
         HOME(MainActivity::class.java, R.drawable.ph_house, R.string.tab_home),
-        ICONS(IconsActivity::class.java, R.drawable.ph_squares_four, R.string.tab_icons),
         WORK(WorkActivity::class.java, R.drawable.ph_receipt, R.string.tab_work),
         ISLAND(IslandSettingsActivity::class.java, R.drawable.ph_island, R.string.tab_island),
+        ACCOUNT(AccountActivity::class.java, R.drawable.ph_user, R.string.account),
     }
 
     private val night get() = resources.configuration.isNightModeActive
@@ -330,20 +330,16 @@ abstract class NiroScreen : Activity() {
     /** What something is set to, or how it is. */
     protected fun value(what: String, color: Int = R.color.grey) = words(what, 14f, color, 500).apply { maxWidth = dp(170); gravity = Gravity.END }
 
-    /** A small word in the main colour: what is new, or how many wait. */
-    protected fun badge(what: String) = words(what, 11.5f, R.color.on_main, 800).apply { background = box(R.color.main, 12); pad(9, 4) }
-
-    /** A row that leads somewhere, with what is set there: [value], or a [badge]. */
-    protected fun nav(name: String, value: String? = null, sub: String? = null, picture: Drawable? = null, glyph: Int = 0, badge: String? = null, go: (View) -> Unit): View {
+    /** A row that leads somewhere, with what is set there: [value]. */
+    protected fun nav(name: String, value: String? = null, sub: String? = null, picture: Drawable? = null, glyph: Int = 0, go: (View) -> Unit): View {
         // Beside the name while both fit, else under it.
         val under = !value.isNullOrBlank() && (large || value.length > 22)
         val end = line().apply {
-            if (badge != null) addView(badge(badge))
             if (!value.isNullOrBlank() && !under) addView(value(value))
             addView(glyph(R.drawable.ph_right), square(16).apply { marginStart = dp(10) })
         }
         return row(name, listOfNotNull(if (under) value else null, sub).joinToString("\n"), end, picture, glyph)
-            .taps(listOfNotNull(name, value, badge, sub).filter { it.isNotBlank() }.joinToString(". "), go = go)
+            .taps(listOfNotNull(name, value, sub).filter { it.isNotBlank() }.joinToString(". "), go = go)
     }
 
     /** [this] does [go] when tapped; it reads as a button. Touches show in its corners, [inset] in from what is only there for the finger. */
@@ -455,13 +451,12 @@ abstract class NiroScreen : Activity() {
     // MARK: Over the page
 
     /** Something from the foot of the screen: [fill] puts in what it holds. A screen reader hears its [name] first. */
-    protected fun over(name: String, note: CharSequence? = null, picture: Drawable? = null, fill: LinearLayout.(Dialog) -> Unit): Dialog {
+    protected fun over(name: String, note: CharSequence? = null, fill: LinearLayout.(Dialog) -> Unit): Dialog {
         val dialog = Dialog(this, R.style.Theme_Niro_Sheet)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.setTitle(name)
         val sheet = column().apply {
             addView(View(context).apply { background = box(R.color.edge, 2) }, LinearLayout.LayoutParams(dp(36), dp(4)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(10) })
-            if (picture != null) addView(ImageView(context).apply { setImageDrawable(picture) }, square(76).apply { marginStart = dp(Ui.EDGE); topMargin = dp(18) })
             addView(words(name, Ui.HEAD, weight = 700).heading(), inset(16))
             if (note != null) addView(words(note, color = R.color.grey).apply { setLineSpacing(0f, 1.08f) }, inset(6))
             fill(dialog)
@@ -521,12 +516,11 @@ abstract class NiroScreen : Activity() {
     protected fun web(link: String) { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) } }
 
     /** What others made that is in the app: each with its licence, to read in full. */
-    protected fun credits(name: String, note: String, of: List<Triple<String, String, String>>, more: LinearLayout.() -> Unit = {}) = over(name, note) {
+    protected fun credits(name: String, note: String, of: List<Triple<String, String, String>>) = over(name, note) {
         addView(View(context), LinearLayout.LayoutParams(1, dp(6)))
         for ((what, licence, file) in of) add(nav(what, licence) {
             over("$what, $licence") { addView(words(assets.open(file).bufferedReader().use { it.readText() }, Ui.SMALL, R.color.grey), inset(Ui.GAP)) }
         })
-        more()
     }
 
     protected companion object {

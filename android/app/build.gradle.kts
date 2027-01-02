@@ -55,7 +55,7 @@ android {
         generateLocaleConfig = true
     }
 
-    // The licences of what the app carries travel with it: "About these icons" shows them.
+    // The licences of what the app carries travel with it: "About Niro" shows them.
     sourceSets["main"].assets.srcDir("../LICENSES")
 
     compileOptions {

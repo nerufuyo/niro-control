@@ -3,7 +3,6 @@
 <resources>
     <!-- The bar at the foot. -->
     <string name="tab_home">Home</string>
-    <string name="tab_icons">Icons</string>
     <string name="tab_work">Activity</string>
     <string name="tab_island">Island</string>
 
@@ -17,10 +16,8 @@
     <string name="home_pairing_how">Keep both on the same Wi-Fi. It takes a few seconds.</string>
     <string name="home_quiet">Nothing running, all quiet</string>
     <string name="home_now">Running now</string>
-    <string name="home_icons">Icons for your phone</string>
     <string name="checking">Just a moment…</string>
     <string name="see_all">See all</string>
-    <string name="find_icon">Find the WhatsApp icon</string>
     <plurals name="sum_servers">
         <item quantity="one">%d server fine</item>
         <item quantity="other">%d servers fine</item>
@@ -46,7 +43,6 @@
     </plurals>
     <string name="tag_down">%1$d DOWN</string>
     <string name="tag_live">REC</string>
-    <string name="tag_new">NEW</string>
 
     <!-- The computer. -->
     <string name="pc_here">On this Wi-Fi</string>
@@ -228,7 +224,7 @@
     <!-- The account. -->
     <string name="account">Account</string>
     <string name="account_pc">Computer</string>
-    <string name="account_phone">Phone look</string>
+    <string name="account_phone">Phone</string>
     <string name="account_help">Help</string>
     <string name="about">About Niro</string>
     <string name="about_text">Based on Nearside, © The Nearside contributors. Free software under AGPL-3.0. The pictures, symbols and letters in the app come from:</string>
@@ -238,89 +234,4 @@
     <string name="send_hide">Hide</string>
     <string name="send_pick">Pick again</string>
     <string name="send_no_picker">This phone has no file picker</string>
-
-    <!-- Icons. -->
-    <string name="icons_name">NOIR icons</string>
-    <string name="icons_have">%1$d of %2$d apps here have one</string>
-    <string name="icons_looking">Looking at your apps…</string>
-    <string name="icons_use">Use these icons</string>
-    <string name="icons_search">Search icons</string>
-    <string name="icons_clear">Clear the search</string>
-    <string name="icons_mine">On this phone</string>
-    <string name="icons_all">All %1$d</string>
-    <string name="icons_without">Without one</string>
-    <string name="icons_nothing">No icon is called “%1$s”</string>
-    <string name="icons_every">Every app on this phone has one</string>
-    <string name="icons_absent">Not on this phone</string>
-    <string name="icons_plain">No NOIR icon yet</string>
-    <string name="icons_by_hand">An icon pack may miss this version of the app. A shortcut works.</string>
-    <string name="icons_add">Add to home screen</string>
-    <string name="icons_added">%1$s is on your home screen</string>
-    <string name="icons_already">A shortcut with this icon is already on your home screen.</string>
-    <string name="icons_shortcut_note">Adds a second icon that opens %1$s. The first one stays, with its count of new messages.</string>
-    <string name="icons_badge">Your launcher may put a small Niro mark in its corner.</string>
-    <string name="icons_themed">Your phone\'s theme may change its shape.</string>
-    <string name="icons_silent">Your home screen didn\'t answer. Xiaomi holds back shortcuts from new apps: allow “Home screen shortcuts”, then add it again.</string>
-    <string name="icons_no_pin">Your launcher takes no shortcuts from apps.</string>
-    <string name="icons_gone">This app isn\'t on the phone any more</string>
-    <string name="icons_credit">About these icons</string>
-    <string name="icons_credit_text">An unofficial set. Names and logos belong to their owners, who have no part in it.\n\nThe NOIR drawings are published with the permission of the project owner. The other marks, the letters and the launcher names come from:</string>
-    <string name="icons_credit_names">Launcher names</string>
-
-    <!-- Icons: how each launcher takes them. -->
-    <string name="use_title">Use these icons</string>
-    <string name="use_choose">Your phone asks each time which home screen to open. Choose one first.</string>
-    <string name="use_ask">%1$s is your home screen. It can change every icon at once.</string>
-    <string name="use_lawnchair">%1$s is your home screen. In its settings open General, then Icon style, and choose Niro Control.</string>
-    <string name="use_open">Open its settings</string>
-    <string name="use_hold">To find them, hold an empty place on the home screen.</string>
-    <string name="use_apply">Ask %1$s</string>
-    <string name="use_sent">%1$s was asked. Niro can\'t see what it did: look at your home screen.</string>
-    <string name="use_none">%1$s takes no icon packs. Two ways work.</string>
-    <string name="use_other">Another home screen</string>
-    <string name="use_other_how">Lawnchair is free and changes every icon at once.</string>
-    <string name="use_other_here">%1$s is on this phone and takes them: make it your home screen.</string>
-    <string name="use_single">One app at a time</string>
-    <string name="use_single_how">Choose an icon here, then Add to home screen. The app\'s first icon stays.</string>
-    <string name="use_steps">%1$s is your home screen. If it takes icon packs, its settings have “Icon pack”: choose Niro Control there. If not, add icons one app at a time: choose one here.</string>
-
-    <!-- Icons: all of them in one go, for Xiaomi's own home screens. The names in quotes are the phone's own. -->
-    <string name="all_title">Add all icons</string>
-    <string name="all_how">The ticked ones go on your home screen in this order, after the last icon there. When a page is full, the next one follows.</string>
-    <string name="all_there">Already there: %1$d.</string>
-    <string name="all_chosen">%1$d chosen</string>
-    <string name="all_clear">Clear all</string>
-    <string name="all_choose">Choose all</string>
-    <plurals name="all_add">
-        <item quantity="one">Add %d icon</item>
-        <item quantity="other">Add %d icons</item>
-    </plurals>
-    <string name="all_every">All your icons are on the home screen</string>
-    <string name="all_nothing">No app on this phone has a NOIR icon yet</string>
-    <string name="all_permit">Allow the shortcuts first</string>
-    <string name="all_permit_how">Xiaomi holds back shortcuts from new apps. On the next page choose “Home screen shortcuts”, then “Allow”. Once is enough.</string>
-    <string name="all_adding">Adding %1$s</string>
-    <string name="all_removing">Removing %1$s</string>
-    <string name="all_of">%1$d of %2$d</string>
-    <string name="all_stay">Stay on this page until it is done.</string>
-    <string name="all_stop">Stop</string>
-    <string name="all_added">%1$d of %2$d icons added</string>
-    <string name="all_removed">%1$d of %2$d icons removed</string>
-    <string name="all_silent">Your home screen gave no answer for %1$d.</string>
-    <string name="all_left">Not tried yet: %1$d.</string>
-    <string name="all_add_more">Add %1$d more</string>
-    <string name="all_remove_more">Remove %1$d more</string>
-    <string name="all_see">See the home screen</string>
-    <string name="all_last">One step is left: take the old icons off.</string>
-    <string name="twice_title">Your apps would show twice</string>
-    <string name="twice_how">With “Classic” the old icons can\'t leave the home screen. Choose “With App drawer” in its settings first, then they can.\n\n“With App drawer” has pages of its own. The ones you have now stay under “Classic”.</string>
-    <string name="twice_go">Add them now</string>
-    <string name="old_title">Your old icons</string>
-    <string name="old_sub">They can go without removing the apps</string>
-    <string name="old_how">Pinch the home screen, tick the old icons and press “Remove”. The apps stay in the drawer.\n\nDoes it say “Uninstall”? Stop: the home screen is still on “Classic”. Choose “With App drawer” in its settings first.\n\nIf nothing can be ticked, switch off “Lock Home screen layout” there.\n\nOnly the old icons count new messages.</string>
-    <string name="old_open">Home screen settings</string>
-    <string name="away_title">Remove all NOIR icons</string>
-    <string name="away_how">They leave the home screen. Your apps stay. Old icons you took off yourself don\'t come back: put them back from the app drawer.\n\nIf you remove Niro Control, these icons go with it.</string>
-    <string name="away_yes">Remove</string>
-    <string name="away_by_hand">Hold the icon on the home screen and choose “Remove”.</string>
 </resources>

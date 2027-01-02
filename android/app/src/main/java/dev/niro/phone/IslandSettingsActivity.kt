@@ -433,7 +433,9 @@ class IslandSettingsActivity : NiroScreen() {
 
     private fun focus(c: LinearLayout) {
         c.addView(note(s(R.string.set_focus_note)))
-        c.addView(keys(button(s(R.string.set_start), main = true) { NotificationMirror.instance?.pomodoro(true) }, button(s(R.string.set_stop)) { NotificationMirror.instance?.pomodoro(false) }), inset(Ui.EDGE))
+        // The island shows it: without what that needs there is nothing to start.
+        val missing = listOf(Access.LISTENER, Access.OVERLAY).firstOrNull { !it.given(this) }
+        c.addView(if (missing != null) needed(missing) else keys(button(s(R.string.set_start), main = true) { NotificationMirror.instance?.pomodoro(true) }, button(s(R.string.set_stop)) { NotificationMirror.instance?.pomodoro(false) }), inset(Ui.EDGE))
     }
 
     /** Every app with an icon on the home screen: off keeps its notifications off the island. */
@@ -465,7 +467,7 @@ class IslandSettingsActivity : NiroScreen() {
      */
     private fun apps(c: LinearLayout, then: (List<Known>) -> Unit) {
         known?.let { return then(it) }
-        val wait = note(s(R.string.icons_looking)).also(c::addView)
+        val wait = note(s(R.string.set_apps_looking)).also(c::addView)
         Thread {
             @Suppress("DEPRECATION")
             val found = packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).map { it.activityInfo.applicationInfo }

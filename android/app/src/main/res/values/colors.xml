@@ -52,7 +52,7 @@
 
     <!-- Home's header from top to bottom (it ends in the page), and the hills behind the account. -->
     <color name="head_1">#D23A1C</color>
-    <color name="head_2">#E8472B</color>
+    <color name="head_2">#DF4225</color>
     <color name="head_3">#FF8D68</color>
     <color name="head_4">#FFD3C2</color>
     <color name="hill_sky">#FFE6DD</color>
