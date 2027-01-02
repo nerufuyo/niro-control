@@ -194,10 +194,10 @@ fn hear_with<F, Fut, S, Spoken>(
             None if was_awake => Some(text.clone()),
             None => None,
         };
+        let (off, at) = super::wake::letters_off(&text);
         debug!(
-            "recognised {} words, {} letters off the name{}: {}",
+            "recognised {} words, the closest to the name at word {at}, {off} letters off{}: {}",
             text.split_whitespace().count(),
-            super::wake::letters_off(&text),
             if was_awake { ", after a call" } else { "" },
             if question.is_some() { "taken" } else { "dropped" },
         );

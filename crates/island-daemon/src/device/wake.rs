@@ -20,11 +20,17 @@ const PRE_ROLL: usize = 10;
 const MIN_VOICED: usize = 15;
 /// An utterance past this is not a wake phrase and a question: it is let go (8 s).
 const MAX_FRAMES: usize = 400;
-/// The least the gate opens at, whatever the room's own noise (an RMS on 16-bit samples). A normal voice a metre from the
-/// device comes in at about 165, by what such microphones usually give; not measured on a board yet.
-const GATE: f32 = 80.0;
+/// The least the gate opens at, whatever the room's own noise (an RMS on 16-bit samples, without the rumble). A normal voice
+/// a metre from the device comes in at about 165, by what such microphones usually give.
+const GATE: f32 = 50.0;
+/// How far above the room's own noise a sound must be. On the user's desk the room is at about 115, 70 without its rumble
+/// (measured 2027-01-02): three times that shut out everybody who was not right at the microphone.
+const MARGIN: f32 = 1.6;
 /// How often the log is told of a sound that stayed below the gate (3 s).
 const LOOK: usize = 150;
+/// The most letters before the keyword ("halo", "hey"). Told of the name, Whisper now and then puts it in the middle of
+/// other talk; a call starts with it.
+const BEFORE: usize = 6;
 
 /// What Whisper is told before it listens for the keyword, for it does not know the name. It takes this for what was said
 /// just before, so it shows the name in use: the name alone made it leave the name out of a question.
@@ -43,6 +49,7 @@ pub struct Cutter {
     quiet: usize,
     voiced: usize,
     floor: f32,
+    high: High,
     /// A too-long utterance was let go: nothing starts again until it is quiet.
     skipping: bool,
     /// For the log, which says why a call was not heard, in numbers only: the loudest frame, the loud frames' power, and the
@@ -67,12 +74,12 @@ impl Cutter {
     }
 
     fn frame(&mut self, frame: Vec<i16>) -> Option<Vec<i16>> {
-        let energy = energy(&frame);
+        let energy = self.high.level(&frame);
         // The room's own level, followed slowly while the gate is shut.
         if !self.open {
             self.floor = if self.floor == 0.0 { energy } else { self.floor * 0.98 + energy * 0.02 };
         }
-        let gate = (self.floor * 3.0).max(GATE);
+        let gate = (self.floor * MARGIN).max(GATE);
         let loud = energy > gate;
         if self.skipping {
             self.skipping = !(!loud);
@@ -136,17 +143,28 @@ impl Cutter {
     }
 }
 
-/// How loud a stretch of sound is (RMS), around its own middle: a microphone's samples may all sit a little to one side, which
-/// is not sound.
-fn energy(samples: &[i16]) -> f32 {
-    let count = samples.len() as f32;
-    let middle = samples.iter().map(|s| f32::from(*s)).sum::<f32>() / count;
-    (samples.iter().map(|s| (f32::from(*s) - middle).powi(2)).sum::<f32>() / count).sqrt()
+/// How loud sound is without what lies below 300 Hz (a second-order Butterworth high-pass at 16 kHz): a fan's rumble and a
+/// microphone whose samples sit to one side are not speech, and come and go.
+#[derive(Default)]
+struct High(f32, f32);
+
+impl High {
+    fn level(&mut self, samples: &[i16]) -> f32 {
+        let mut power = 0.0;
+        for x in samples.iter().map(|s| f32::from(*s)) {
+            let y = 0.920_068 * x + self.0;
+            self.0 = -1.840_136 * x + 1.833_738 * y + self.1;
+            self.1 = 0.920_068 * x - 0.846_534 * y;
+            power += y * y;
+        }
+        (power / samples.len() as f32).sqrt()
+    }
 }
 
 /// The loudest 20 ms of a recording, for the log.
 pub fn loudest(samples: &[i16]) -> f32 {
-    samples.as_chunks::<FRAME>().0.iter().map(|frame| energy(frame)).fold(0.0, f32::max)
+    let mut high = High::default();
+    samples.as_chunks::<FRAME>().0.iter().map(|frame| high.level(frame)).fold(0.0, f32::max)
 }
 
 /// A word as the keyword is looked for in it: letters and digits only, in lower case.
@@ -154,11 +172,12 @@ fn plain(word: &str) -> String {
     word.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase()
 }
 
-/// How many letters the words most like the keyword are off it, for the log: 0 is the name itself.
-pub fn letters_off(text: &str) -> usize {
+/// How many letters the words most like the keyword are off it (0 is the name itself), and which word they start at, for the
+/// log.
+pub fn letters_off(text: &str) -> (usize, usize) {
     let words: Vec<String> = text.split_whitespace().map(plain).collect();
     let stretches = (0..words.len()).flat_map(|at| (at + 1..=(at + 3).min(words.len())).map(move |end| (at, end)));
-    stretches.map(|(at, end)| distance(&words[at..end].concat(), "momoniro")).min().unwrap_or("momoniro".len())
+    stretches.map(|(at, end)| (distance(&words[at..end].concat(), "momoniro"), at + 1)).min().unwrap_or(("momoniro".len(), 0))
 }
 
 /// Whether the keyword is spoken, and what follows it: `None` when it is not said.
@@ -166,6 +185,9 @@ pub fn after_keyword(text: &str) -> Option<String> {
     let words: Vec<&str> = text.split_whitespace().collect();
     let cleaned: Vec<String> = words.iter().map(|word| plain(word)).collect();
     for at in 0..cleaned.len() {
+        if cleaned[..at].concat().len() > BEFORE {
+            break;
+        }
         // "momo niro", "mo mo niro", "momoniro"
         let (used, ok) = if cleaned[at].len() >= 6 && distance(&cleaned[at], "momoniro") <= 2 {
             (1, true)
@@ -238,18 +260,19 @@ mod tests {
         }
         assert_eq!(after_keyword("Momo Niro, what time is it?").as_deref(), Some("what time is it"));
         assert_eq!(after_keyword("hey Momo Niro open the music").as_deref(), Some("open the music"));
+        assert_eq!(after_keyword("Halo, Momo Niro!").as_deref(), Some(""));
     }
 
     #[test]
     fn other_talk_is_not_the_keyword() {
-        for said in ["", "good morning", "mama nina", "the memo is here", "niro momo", "Momo is nice", "momen ini", "pada momen itu"] {
+        for said in ["", "good morning", "mama nina", "the memo is here", "niro momo", "Momo is nice", "momen ini", "pada momen itu", "Organisasi Momo Niro"] {
             assert_eq!(after_keyword(said), None, "{said}");
         }
     }
 
     #[test]
     fn the_log_tells_how_far_off_the_keyword_was() {
-        for (said, off) in [("Momo Niro, jam berapa?", 0), ("hey mo mo niro", 0), ("Mama Nero", 3), ("", 8)] {
+        for (said, off) in [("Momo Niro, jam berapa?", (0, 1)), ("hey mo mo niro", (0, 2)), ("Mama Nero", (3, 1)), ("", (8, 0))] {
             assert_eq!(letters_off(said), off, "{said}");
         }
     }
@@ -272,12 +295,16 @@ mod tests {
 
     #[test]
     fn a_normal_voice_from_a_metre_away_opens_it() {
-        // 0.5 s at an RMS of 165 in a quiet room, on a microphone whose samples sit 90 to one side.
+        // 0.5 s at an RMS of 165, in a room with a fan's rumble at 110 and a hiss at 70, on a microphone whose samples sit 90 to
+        // one side: what the user's desk is like.
         let mut cutter = Cutter::default();
-        let aside = |sound: Vec<i16>| sound.into_iter().map(|s| s + 90).collect::<Vec<i16>>();
-        assert!(cutter.push(&aside(quiet(100))).is_none());
-        assert!(cutter.push(&aside(tone(25, 165.0 * 1.414))).is_none());
-        assert!(cutter.push(&aside(quiet(60))).is_some());
+        let room = |sound: Vec<i16>| {
+            let noise = |i: usize| 90 + ((i as f32 * 0.0236).sin() * 155.0) as i16 + if i.is_multiple_of(2) { 70 } else { -70 };
+            sound.into_iter().enumerate().map(|(i, s)| s + noise(i)).collect::<Vec<i16>>()
+        };
+        assert!(cutter.push(&room(quiet(300))).is_none() && !cutter.open);
+        assert!(cutter.push(&room(tone(25, 165.0 * 1.414))).is_none());
+        assert!(cutter.push(&room(quiet(60))).is_some());
     }
 
     #[test]
