@@ -772,11 +772,10 @@ class IslandSettingsActivity : NiroScreen() {
             setPadding(dp(Ui.EDGE), dp(14), dp(Ui.EDGE), dp(6))
             addView(line().apply { addView(words(title, Ui.NAME, weight = 600), rest()); addView(value) })
             addView(line().apply {
-                setPadding(-dp(6), 0, -dp(6), 0) // the keys under the words' edges, not their 48 dp to touch
                 addView(stepper(R.drawable.ph_minus, -1, R.string.set_less), square(48))
                 addView(bar, LinearLayout.LayoutParams(0, dp(48), 1f))
                 addView(stepper(R.drawable.ph_plus, 1, R.string.set_more), square(48))
-            })
+            }, wide().apply { marginStart = -dp(6); marginEnd = -dp(6) }) // what is seen of the keys lies under the words' edges
         }
     }
 
