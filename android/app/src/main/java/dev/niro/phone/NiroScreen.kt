@@ -8,6 +8,7 @@ import android.app.Dialog
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorFilter
@@ -23,7 +24,6 @@ import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.text.TextUtils
 import android.util.TypedValue
@@ -44,6 +44,7 @@ import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
+import dev.niro.phone.bridge.IslandSettings
 import dev.niro.phone.direct.DirectAgents
 import dev.niro.phone.direct.DirectRelay
 
@@ -68,8 +69,7 @@ abstract class NiroScreen : Activity() {
         under(window)
     }
 
-    /** The island may have moved or come since: the page is told of its bars once more. */
-    override fun onResume() { super.onResume(); mark(); window.decorView.requestApplyInsets() }
+    override fun onResume() { super.onResume(); mark() }
 
     /** Draws under the phone's own bars. [white]: the clock's words, over a coloured top. */
     protected fun under(window: Window, white: Boolean = night) {
@@ -167,10 +167,12 @@ abstract class NiroScreen : Activity() {
         val bar = tab?.let(::bar)
         // The last of them stands clear of the gesture bar, or runs on under it.
         val last = bar ?: foot ?: middle
-        val below = last.paddingBottom; val above = top?.paddingTop ?: 0
+        val below = last.paddingBottom
+        // As wide as the page's words; its colour goes on to the edges.
+        val over = top?.let { capped(it).apply { background = it.background; it.background = null } }
         return column().apply {
             setBackgroundColor(getColor(ground))
-            if (top != null) addView(top, wide())
+            if (over != null) addView(over, wide())
             addView(middle, LinearLayout.LayoutParams(-1, 0, 1f))
             if (foot != null) addView(foot, wide())
             if (bar != null) addView(bar, wide())
@@ -178,9 +180,10 @@ abstract class NiroScreen : Activity() {
                 val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
                 val keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom
                 // Under the clock, and under Niro's own pill where that is lower.
-                val high = maxOf(bars.top, if (Island.mode(context) == Island.Mode.OVERLAY) Island.foot else 0)
+                room = pill()
+                val high = maxOf(bars.top, room)
                 view.setPadding(bars.left, 0, bars.right, keyboard)
-                if (top != null) top.setPadding(top.paddingLeft, above + high, top.paddingRight, top.paddingBottom) else clock(high)
+                if (over != null) over.setPadding(0, high, 0, 0) else clock(high)
                 last.setPadding(last.paddingLeft, last.paddingTop, last.paddingRight, below + if (keyboard > 0) 0 else bars.bottom)
                 if (bar != null) for (view in listOfNotNull(foot, bar)) view.visibility = if (keyboard > 0) View.GONE else View.VISIBLE // what is written in needs the room
                 insets
@@ -218,8 +221,16 @@ abstract class NiroScreen : Activity() {
         isSelected = on
     }
 
-    /** An agent waits for the person: a dot on Activity says so wherever they are. */
+    /** Where Niro's own pill ends; 0 while it is not there. */
+    private fun pill() = if (Island.mode(this) != Island.Mode.OVERLAY ||
+        resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE && IslandSettings(this).hideLandscape) 0 else Island.foot
+
+    /** What the page last left free for it. */
+    private var room = 0
+
+    /** An agent waits for the person: a dot on Activity says so wherever they are. And the page makes room for the pill, if that came or moved since. */
     protected fun mark() {
+        if (room != pill()) window.decorView.requestApplyInsets()
         val dot = dot ?: return
         val waits = DirectAgents.waiting(this)
         dot.visibility = if (waits > 0) View.VISIBLE else View.GONE
@@ -497,7 +508,7 @@ abstract class NiroScreen : Activity() {
     /** The phone's page for it; where what to do there is not plain, that is said first: once there, Niro's words are gone. */
     protected fun allow(what: Access) { if (what == Access.LINKS) ask(s(what.label), s(R.string.step_links_how, Access.host(this)), s(R.string.step_open)) { start(what.page(this)) } else start(what.page(this)) }
 
-    protected fun autostart() { ask(s(R.string.autostart_title), if (Autostart.applies(Build.MANUFACTURER)) s(R.string.autostart_how, applicationInfo.loadLabel(packageManager)) else s(R.string.autostart_other), s(R.string.step_open)) { Autostart.open(this) } }
+    protected fun autostart() { ask(s(R.string.autostart_title), if (Autostart.hasList(this)) s(R.string.autostart_how, applicationInfo.loadLabel(packageManager)) else s(R.string.autostart_other), s(R.string.step_open)) { Autostart.open(this) } }
 
     /** When a computer that is away comes back. */
     protected fun joins() = s(if (DirectRelay.relay(this) != null) R.string.pc_joins_far else R.string.pc_joins)

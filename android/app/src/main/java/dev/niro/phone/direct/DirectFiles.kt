@@ -61,6 +61,10 @@ object DirectFiles {
         @Volatile var failed = 0; internal set
         /** The first file that did not arrive, and why. */
         @Volatile var failure = ""; internal set
+        /** The same where its name is said already. */
+        val why get() = if (files == 1) failure.removePrefix("$name: ") else failure
+        /** One of them is too big, and would be so again. */
+        @Volatile var big = false; internal set
         @Volatile var cancelled = false; internal set
         internal var told = 0L
         @Volatile internal var moved = SystemClock.elapsedRealtime()
@@ -171,6 +175,7 @@ object DirectFiles {
             share.moved = SystemClock.elapsedRealtime()
             if (why == null) share.arrived++ else {
                 if (share.failed++ == 0) share.failure = "$name: ${reason(context, why)}"
+                if (why == "too-big") share.big = true
             }
         }
         tell(context, share)

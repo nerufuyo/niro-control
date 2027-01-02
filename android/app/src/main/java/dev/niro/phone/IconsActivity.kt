@@ -83,17 +83,22 @@ class IconsActivity : NiroScreen() {
             selector = getDrawable(android.R.color.transparent)
             setPadding(dp(side), dp(4), dp(side), dp(Ui.GAP)); adapter = grid
         }
-        val head = column().apply {
-            addView(title(s(R.string.tab_icons), key(R.drawable.ph_info, s(R.string.icons_credit)) { credits() }))
-            addView(FrameLayout(context).apply {
-                addView(search, FrameLayout.LayoutParams(-1, -2))
-                addView(glyph(R.drawable.ph_search), FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER_VERTICAL).apply { marginStart = dp(15) })
-                addView(clear, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.CENTER_VERTICAL or Gravity.END))
-            }, inset())
-            addView(sideways(which), wide(6)); addView(count, inset(4).apply { bottomMargin = dp(8) })
+        val find = FrameLayout(this).apply {
+            addView(search, FrameLayout.LayoutParams(-1, -2))
+            addView(glyph(R.drawable.ph_search), FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER_VERTICAL).apply { marginStart = dp(15) })
+            addView(clear, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.CENTER_VERTICAL or Gravity.END))
         }
-        val foot = keys(button(s(R.string.icons_use), main = true) { use() }).apply { pad(Ui.EDGE, 6) }
-        setContentView(frame(capped(head), capped(FrameLayout(this).apply { addView(list); addView(empty) }), capped(foot), tab = Tab.ICONS))
+        val about = key(R.drawable.ph_info, s(R.string.icons_credit)) { credits() }
+        val use = button(s(R.string.icons_use), main = true) { use() }
+        // A phone on its side: all of it on one line, or no icon would be in sight.
+        val low = resources.configuration.screenHeightDp < 480
+        val head = column().apply {
+            if (low) addView(line().apply { setPadding(dp(Ui.EDGE), dp(8), dp(Ui.EDGE - 12), 0); addView(find, rest()); addView(use, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) }); addView(about, square(48)) })
+            else { addView(title(s(R.string.tab_icons), about)); addView(find, inset()) }
+            addView(sideways(which), wide(if (low) 2 else 6))
+            if (!low) addView(count, inset(4).apply { bottomMargin = dp(8) })
+        }
+        setContentView(frame(head, capped(FrameLayout(this).apply { addView(list); addView(empty) }), if (low) null else capped(keys(use).apply { pad(Ui.EDGE, 6) }), tab = Tab.ICONS))
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(pinned, IntentFilter(PINNED), Context.RECEIVER_NOT_EXPORTED)
         else @Suppress("UnspecifiedRegisterReceiverFlag") registerReceiver(pinned, IntentFilter(PINNED))
         if (savedInstanceState == null && intent.getBooleanExtra(FIND, false)) { search.requestFocus(); window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE) }

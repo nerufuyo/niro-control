@@ -230,6 +230,7 @@
     <!-- Sending files. -->
     <string name="send_cannot">Belum bisa kirim dari HP ini</string>
     <string name="send_hide">Sembunyiin</string>
+    <string name="send_pick">Pilih lagi</string>
     <string name="send_no_picker">HP ini nggak punya pemilih file</string>
 
     <!-- Icons. -->

@@ -17,6 +17,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.text.TextUtils
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -33,6 +34,7 @@ import dev.niro.phone.direct.DirectServers
 import org.json.JSONObject
 import java.time.ZoneId
 import java.util.Date
+import kotlin.math.ceil
 
 /**
  * What Home, Activity and the account share: the computer, what goes on with it, what the phone still has to allow, and the
@@ -111,7 +113,7 @@ abstract class PcScreen : NiroScreen() {
     } + DirectFiles.shares.map { share ->
         Work("files:${share.id}", Work.Kind.FILES, if (share.cancelled) Work.State.CANCELLED else if (!share.over) Work.State.SENDS else if (share.failed == 0) Work.State.DONE else Work.State.FAILED,
             if (share.files == 1) share.name else s(R.string.work_files, share.files, share.to),
-            if (share.cancelled || !share.over || share.failed == 0) "" else listOfNotNull(if (share.arrived > 0) s(R.string.files_some, share.arrived, share.files, share.to) else null, share.failure).joinToString(". "),
+            if (share.cancelled || !share.over || share.failed == 0) "" else listOfNotNull(if (share.arrived > 0) s(R.string.files_some, share.arrived, share.files, share.to) else null, share.why).joinToString(". "),
             share.at, share.percent)
     }
 
@@ -272,12 +274,20 @@ abstract class PcScreen : NiroScreen() {
     }
 
     private fun tile(what: Do, says: String?, then: () -> Unit) = column().apply {
-        gravity = Gravity.CENTER_HORIZONTAL; setPadding(0, 0, 0, dp(8))
+        gravity = Gravity.CENTER_HORIZONTAL; setPadding(0, 0, 0, dp(8)); clipChildren = false
         addView(FrameLayout(context).apply {
+            clipChildren = false
             fun at(x: Int, y: Int, size: Int) = FrameLayout.LayoutParams(dp(size), dp(size)).apply { leftMargin = dp(x); topMargin = dp(y) }
             if (what == Do.MORE) addView(glyph(what.picture).apply { background = box(what.ground, 28); pad(15, 15) }, at(6, 9, 55))
             else { addView(View(context).apply { background = box(what.ground, 16) }, at(6, 9, 55)); addView(picture(what.picture), at(13, 13, 54)) }
-            if (says != null) addView(words(says, 10.5f, R.color.page, 700).apply { background = Say(context, getColor(R.color.ink)); setPadding(dp(6), dp(2), dp(6), dp(2 + Say.TAIL)); maxLines = 1 }, FrameLayout.LayoutParams(-2, -2).apply { leftMargin = dp(3) })
+            if (says != null) {
+                val tag = words(says, color = R.color.page, weight = 700).apply {
+                    setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10.5f * resources.configuration.fontScale.coerceAtMost(1.5f))
+                    background = Say(context, getColor(R.color.ink)); setPadding(dp(6), dp(2), dp(6), dp(2 + Say.TAIL)); isSingleLine = true
+                }
+                // As wide as its words, past the picture too: they are never cut.
+                addView(tag, FrameLayout.LayoutParams(ceil(tag.paint.measureText(says)).toInt() + dp(12), -2).apply { leftMargin = dp(3) })
+            }
         }, LinearLayout.LayoutParams(dp(67), dp(67)))
         addView(words(s(what.label), 12.5f, R.color.ink_2, 600).apply { gravity = Gravity.CENTER; maxLines = 2; ellipsize = TextUtils.TruncateAt.END; setPadding(dp(2), dp(5), dp(2), 0) }, wide())
         taps(listOfNotNull(s(what.label), says?.lowercase()).joinToString(". "), 16) { then(); act(what) }

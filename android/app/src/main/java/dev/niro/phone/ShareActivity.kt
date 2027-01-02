@@ -130,7 +130,7 @@ class ShareActivity : NiroScreen() {
                     if (!share.over) { state.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_NONE; state.say(percent?.let { s(R.string.is_sending_at, it) } ?: s(R.string.is_sending)) }
                     else {
                         state.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-                        state.say(when { share.failed == 0 -> s(R.string.files_sent, share.to); share.arrived > 0 -> "${s(R.string.files_some, share.arrived, share.files, share.to)}. ${share.failure}"; else -> "${s(R.string.is_failed)}. ${share.failure}" })
+                        state.say(when { share.failed == 0 -> s(R.string.files_sent, share.to); share.arrived > 0 -> "${s(R.string.files_some, share.arrived, share.files, share.to)}. ${share.why}"; else -> "${s(R.string.is_failed)}. ${share.why}" })
                         state.setTextColor(getColor(if (share.failed == 0) R.color.good else R.color.bad))
                     }
                 }
@@ -138,8 +138,9 @@ class ShareActivity : NiroScreen() {
             }
             val stop = button(s(R.string.cancel)) { shares.filter { !it.over }.forEach { DirectFiles.cancel(applicationContext, it) }; dialog.cancel() }
             val hide = button(s(R.string.send_hide), main = true) { dialog.cancel() }
-            // What did not arrive at all is sent once more as it is; after a part of it, the rest is picked again.
-            val again = button(s(R.string.again), main = true) { dialog.setOnDismissListener(null); dialog.dismiss(); if (shares.none { it.arrived > 0 }) go() else pick() }
+            // What did not arrive at all is sent once more as it is; after a part of it, or when one is too big, files are picked again.
+            val anew = { shares.any { it.arrived > 0 || it.big } }
+            val again = button(s(R.string.again), main = true) { dialog.setOnDismissListener(null); dialog.dismiss(); if (anew()) pick() else go() }
             val close = button(s(R.string.pair_ok)) { dialog.cancel() }
             val going = keys(hide, stop); val lost = keys(again, close); val done = keys(button(s(R.string.pair_ok), main = true) { dialog.cancel() })
             for (keys in listOf(going, lost, done)) addView(keys, inset(18))
@@ -148,7 +149,8 @@ class ShareActivity : NiroScreen() {
                     parts.forEach { it() }
                     val over = shares.all { it.over }; val failed = shares.any { it.failed > 0 }
                     going.visibility = if (over) View.GONE else View.VISIBLE; lost.visibility = if (over && failed) View.VISIBLE else View.GONE; done.visibility = if (over && !failed) View.VISIBLE else View.GONE
-                    if (!over) handler.postDelayed(this, 300)
+                    again.say(s(if (anew()) R.string.send_pick else R.string.again))
+                    if (!over) this@ShareActivity.handler.postDelayed(this, 300) // not the sheet's own, which is none yet
                 }
             }
             tick.run()

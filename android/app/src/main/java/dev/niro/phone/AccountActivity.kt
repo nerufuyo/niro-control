@@ -21,21 +21,20 @@ class AccountActivity : PcScreen() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val hills = Hills(this)
-        val top = top(s(R.string.account)).apply { background = ColorDrawable(getColor(R.color.hill_sky)).apply { alpha = 0 } }
+        val top = capped(top(s(R.string.account))).apply { background = ColorDrawable(getColor(R.color.hill_sky)).apply { alpha = 0 } }
         // Niro stands on the computer's card.
         val head = FrameLayout(this).apply {
             clipChildren = false
             addView(Drop(context, 100), FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply { marginEnd = dp(44); bottomMargin = -dp(3) })
         }
-        val page = column().apply {
-            background = hills; clipChildren = false; setPadding(0, 0, 0, dp(28))
+        val scroll = scroll(capped(column().apply {
+            clipChildren = false; setPadding(0, 0, 0, dp(28))
             addView(head, wide()); addView(pcs, inset()); addView(todo, wide(20)); addView(rows, wide(2))
-        }
-        val scroll = scroll(page)
+        }).apply { background = hills })
         // The way back stays in reach, and nothing is read through it or through the clock.
         scroll.setOnScrollChangeListener { _, _, y, _, _ -> top.translationY = -minOf(y, dp(LOW)).toFloat(); top.background.alpha = ((y - dp(LOW)) * 255 / dp(16)).coerceIn(0, 255) }
         setContentView(frame(null, FrameLayout(this).apply { addView(scroll); addView(top, FrameLayout.LayoutParams(-1, -2)) }, ground = R.color.ground) { clock ->
-            hills.high = clock + dp(196); head.layoutParams.height = clock + dp(106); top.setPadding(top.paddingLeft, clock + dp(LOW + 4), top.paddingRight, 0); head.requestLayout()
+            hills.high = clock + dp(196); head.layoutParams.height = clock + dp(106); top.setPadding(0, clock + dp(LOW), 0, 0); head.requestLayout()
         })
     }
 

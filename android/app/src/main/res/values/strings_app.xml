@@ -235,6 +235,7 @@
     <!-- Sending files. -->
     <string name="send_cannot">Can\'t send from this phone</string>
     <string name="send_hide">Hide</string>
+    <string name="send_pick">Pick again</string>
     <string name="send_no_picker">This phone has no file picker</string>
 
     <!-- Icons. -->

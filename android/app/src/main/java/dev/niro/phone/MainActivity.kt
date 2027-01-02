@@ -9,7 +9,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.InsetDrawable
+import android.graphics.drawable.LayerDrawable
 import android.os.Build
 import android.os.Bundle
 import android.text.TextUtils
@@ -48,11 +48,6 @@ class MainActivity : PcScreen() {
         niro = Drop(this, if (large || narrow) 84 else 108)
         val head = column().apply {
             clipChildren = false; clipToPadding = false
-            // Red at the top, the page's own colour where the computer's card lies over its end.
-            background = InsetDrawable(GradientDrawable().apply {
-                orientation = GradientDrawable.Orientation.TOP_BOTTOM
-                setColors(listOf(R.color.head_1, R.color.head_2, R.color.head_3, R.color.head_4, R.color.page).map(::getColor).toIntArray(), floatArrayOf(0f, 0.32f, 0.58f, 0.84f, 1f))
-            }, 0, 0, 0, dp(20))
             addView(line().apply {
                 setPadding(dp(18), 0, dp(if (narrow) Ui.EDGE else 26), 0); gravity = Gravity.TOP
                 addView(column().apply { addView(words(s(R.string.hello), 15f, weight = 600)); addView(title, wide(2)); addView(said, wide(4)) }, rest().apply { topMargin = dp(2) })
@@ -60,13 +55,20 @@ class MainActivity : PcScreen() {
             }, wide())
             addView(pc, inset(Ui.GAP))
         }
+        // Red at the top, the page's own colour where the computer's card lies over its end.
+        val hill = capped(head).apply {
+            background = LayerDrawable(arrayOf(GradientDrawable().apply {
+                orientation = GradientDrawable.Orientation.TOP_BOTTOM
+                setColors(listOf(R.color.head_1, R.color.head_2, R.color.head_3, R.color.head_4, R.color.page).map(::getColor).toIntArray(), floatArrayOf(0f, 0.32f, 0.58f, 0.84f, 1f))
+            })).apply { setLayerInsetBottom(0, dp(20)) }
+        }
         asks.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-        page = scroll(capped(column().apply {
+        page = scroll(column().apply {
             clipChildren = false; setPadding(0, 0, 0, dp(28))
-            addView(head, wide()); addView(tiles, wide(15)); addView(asks, inset(10)); addView(todo, wide(Ui.GAP)); addView(now, wide(9)); addView(icons, wide(9))
-        }))
+            addView(hill, wide())
+            addView(capped(column().apply { addView(tiles, wide(15)); addView(asks, inset(10)); addView(todo, wide(Ui.GAP)); addView(now, wide(9)); addView(icons, wide(9)) }), wide())
+        })
         val find = line().apply {
-            background = ColorDrawable(getColor(R.color.head_1)).apply { alpha = 0 }
             addView(line().apply {
                 background = within(box(R.color.card, 21), 3); setPadding(dp(14), 0, dp(14), 0); minimumHeight = dp(48)
                 addView(glyph(R.drawable.ph_search), square(20))
@@ -78,9 +80,10 @@ class MainActivity : PcScreen() {
                 taps(s(R.string.account), 24) { startActivity(Intent(context, AccountActivity::class.java)) }
             }, square(48))
         }
+        val over = capped(find).apply { background = ColorDrawable(getColor(R.color.head_1)).apply { alpha = 0 } }
         // Solid before the greeting gets to it: nothing is read through it.
-        page.setOnScrollChangeListener { _, _, y, _, _ -> find.background.alpha = (y * 255 / dp(16)).coerceIn(0, 255) }
-        setContentView(frame(null, FrameLayout(this).apply { addView(page); addView(find, FrameLayout.LayoutParams(-1, -2)) }, tab = Tab.HOME) { clock ->
+        page.setOnScrollChangeListener { _, _, y, _, _ -> over.background.alpha = (y * 255 / dp(16)).coerceIn(0, 255) }
+        setContentView(frame(null, FrameLayout(this).apply { addView(page); addView(over, FrameLayout.LayoutParams(-1, -2)) }, tab = Tab.HOME) { clock ->
             find.setPadding(dp(Ui.EDGE), clock + dp(3), dp(Ui.EDGE - 3), dp(3)); head.setPadding(0, clock + dp(68), 0, 0)
         })
         // Android 13 and later hide Niro's own notifications (the link's, Xiaomi's island) until this is allowed.
@@ -178,19 +181,19 @@ class MainActivity : PcScreen() {
             }, rest())
             taps("$name. $how", Ui.CORNER) { startActivity(Intent(context, AccountActivity::class.java)) }
         }
-        fun key(glyph: Int, label: Int, spoken: String, go: () -> Unit) = column().apply {
+        fun LinearLayout.key(glyph: Int, label: Int, spoken: String, go: () -> Unit) = addView(column().apply {
             gravity = Gravity.CENTER_HORIZONTAL; minimumWidth = dp(54); minimumHeight = dp(64); setPadding(dp(3), dp(11), dp(3), dp(6))
             addView(glyph(glyph, R.color.on_main).apply { background = box(R.color.main, 7); pad(4, 4) }, square(24))
             addView(words(s(label), 12f, R.color.ink_2, 500).apply { maxLines = 1 }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(5) })
             taps(spoken, 10) { go() }
-        }
+        }, if (large) rest() else LinearLayout.LayoutParams(-2, -2))
         val keys = line().apply {
-            setPadding(0, 0, dp(8), 0); if (large) gravity = Gravity.CENTER
+            setPadding(if (large) dp(8) else 0, 0, dp(8), 0); if (large) gravity = Gravity.CENTER
             if (pc == null) { if (pairing == null) addView(button(s(R.string.pair_go), main = true) { pair() }) }
             else {
-                addView(key(R.drawable.ph_monitor, R.string.pc_screen, s(R.string.do_screen)) { screen() })
-                addView(key(R.drawable.ph_send, R.string.pc_send, s(R.string.do_send)) { act(Do.SEND) })
-                addView(key(R.drawable.ph_more, R.string.pc_more, s(R.string.pc_more_of, pc.name)) { if (pcs.size == 1) look(pc) else sheet(s(R.string.pc_which), null, pcs, null, { it!!.name }, { how(it!!) }) { look(it!!) } })
+                key(R.drawable.ph_monitor, R.string.pc_screen, s(R.string.do_screen)) { screen() }
+                key(R.drawable.ph_send, R.string.pc_send, s(R.string.do_send)) { act(Do.SEND) }
+                key(R.drawable.ph_more, R.string.pc_more, s(R.string.pc_more_of, pc.name)) { if (pcs.size == 1) look(pc) else sheet(s(R.string.pc_which), null, pcs, null, { it!!.name }, { how(it!!) }) { look(it!!) } }
             }
         }
         return (if (large) column() else line()).apply {

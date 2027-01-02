@@ -57,7 +57,7 @@ class PairActivity : NiroScreen() {
         // Another app drawing over the question can't trick a tap onto Pair.
         yes.filterTouchesWhenObscured = true
         val page = column().apply { background = hills; clipChildren = false; setPadding(0, 0, 0, dp(20)); addView(head, wide()); addView(capped(card), inset()) }
-        val foot = keys(yes, button(s(R.string.set_cancel)) { finish() }).apply { pad(Ui.EDGE, 8) }
+        val foot = capped(keys(yes, button(s(R.string.set_cancel)) { finish() }).apply { pad(Ui.EDGE, 8) })
         setContentView(frame(null, scroll(page), foot, ground = R.color.ground) { clock ->
             hills.high = clock + dp(196); head.layoutParams.height = clock + dp(116); head.requestLayout()
         })

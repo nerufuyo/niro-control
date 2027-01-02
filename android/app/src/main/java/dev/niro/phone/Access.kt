@@ -71,10 +71,13 @@ object Autostart {
     /** The person looked, or does not want to be asked. */
     fun settle(context: Context) = prefs(context).edit().putBoolean(SEEN, true).apply()
 
-    /** Xiaomi's list of apps that may start by themselves; the app's own page where there is none. */
+    /** Xiaomi's list of apps that may start by themselves. */
+    private val list get() = Intent().setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")
+    fun hasList(context: Context) = context.packageManager.resolveActivity(list, 0) != null
+
+    /** That list, or the app's own page where there is none. */
     fun open(context: Context) {
         looked = true
-        val list = Intent().setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")
         runCatching { context.startActivity(list) }.onFailure { context.startActivity(Access.app(context)) }
     }
 

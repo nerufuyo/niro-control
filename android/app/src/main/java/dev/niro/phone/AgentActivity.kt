@@ -4,6 +4,7 @@ package dev.niro.phone
 
 import android.content.res.ColorStateList
 import android.graphics.Typeface
+import android.graphics.drawable.LayerDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -68,15 +69,12 @@ class AgentActivity : NiroScreen() {
         name = text(Ui.NAME, weight = 700).heading().apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
         sign = glyph(0)
         state = text(Ui.SMALL, R.color.ink_2, 600).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
-        val head = column().apply {
-            setBackgroundColor(getColor(R.color.card))
-            addView(line().apply {
-                setPadding(dp(3), dp(4), dp(Ui.EDGE), dp(8))
-                addView(key(R.drawable.ph_back, s(R.string.set_back), R.color.ink) { finish() }, square(48))
-                addView(tile(R.drawable.pic_agent, R.color.tint_lilac, 40, 30, 20), square(40))
-                addView(column().apply { addView(name); addView(line().apply { addView(sign, square(14)); addView(state, rest().apply { marginStart = dp(4) }) }, wide(3)) }, rest().apply { marginStart = dp(10) })
-            })
-            addView(View(context).apply { setBackgroundColor(getColor(R.color.edge)) }, LinearLayout.LayoutParams(-1, 1))
+        val head = line().apply {
+            background = LayerDrawable(arrayOf(box(R.color.edge, 0), box(R.color.card, 0))).apply { setLayerInsetBottom(1, 1) }
+            setPadding(dp(3), dp(4), dp(Ui.EDGE), dp(9))
+            addView(key(R.drawable.ph_back, s(R.string.set_back), R.color.ink) { finish() }, square(48))
+            addView(tile(R.drawable.pic_agent, R.color.tint_lilac, 40, 30, 20), square(40))
+            addView(column().apply { addView(name); addView(line().apply { addView(sign, square(14)); addView(state, rest().apply { marginStart = dp(4) }) }, wide(3)) }, rest().apply { marginStart = dp(10) })
         }
         asked = said(s(R.string.agents_you), R.color.soft, mine = true)
         reply = said(s(R.string.agents_reply), R.color.card)

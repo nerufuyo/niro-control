@@ -98,7 +98,7 @@
         <activity
             android:name=".AgentActivity"
             android:exported="false"
-            android:windowSoftInputMode="adjustResize" />
+            android:windowSoftInputMode="stateHidden|adjustResize" />
 
         <!-- The meeting the computer is recording, for the owner's phone. -->
         <activity
@@ -109,7 +109,7 @@
         <activity
             android:name=".IconsActivity"
             android:exported="true"
-            android:windowSoftInputMode="adjustResize">
+            android:windowSoftInputMode="stateHidden|adjustResize">
             <intent-filter>
                 <action android:name="com.novalauncher.THEME" />
                 <category android:name="android.intent.category.DEFAULT" />
