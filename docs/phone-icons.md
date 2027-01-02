@@ -5,13 +5,14 @@ the phone's apps have one, all of them, and how the home screen in use gets them
 permission; it is the launcher that draws it, so what is possible depends on the launcher.
 
 Niro cannot see what a launcher did with the icons. It never says that they are applied. The one thing it reports as
-done is a shortcut, because the launcher confirms that one.
+done is a shortcut, because the launcher confirms that one. A shortcut's picture is black to its edges, and each launcher
+cuts its own shape from it: a circle on a Pixel, for example.
 
 ## What works, by launcher
 
 | Home screen | How it gets the icons | Checked |
 |---|---|---|
-| Lawnchair | Its own settings: **General > Icon pack > Niro Control**. Icons opens those settings | Seen with Lawnchair 15 Beta 3 on an emulator |
+| Lawnchair | Its own settings: **General > Icon style > Niro Control**. Icons opens those settings | Seen with Lawnchair 15 Beta 3 on an emulator |
 | Nova | Icons asks it (`com.teslacoilsw.launcher.APPLY_ICON_THEME`), Nova shows its own question | From [Nova's example](https://www.github.com/teslacoil/Example_NovaTheme); not tried |
 | Niagara | Icons asks it (`bitpit.launcher.APPLY_ICONS`) | From [Niagara's page for icon packs](https://niagaralauncher.helpscoutdocs.com/article/24-resources-for-icon-pack-developers); not tried |
 | Smart Launcher | Icons asks it (`ginlemon.smartlauncher.setGSLTHEME`) | From [Smart Launcher's docs](https://docs.smartlauncher.net/work-with-smart-launcher/icon-packs); not tried |
@@ -24,7 +25,8 @@ done is a shortcut, because the launcher confirms that one.
 A launcher finds an icon by the exact name of an app's entry ("package/activity") in
 [`appfilter.xml`](../android/app/src/main/res/xml/appfilter.xml). Apps rename their entries now and then, and a few
 entries in the list are not confirmed. Where the name does not match but the package does, Icons says that a pack may
-miss this version of the app; its shortcut works, because it goes by package.
+miss this version of the app; its shortcut works, because it goes by package. After an update of Niro a launcher may show
+its new icons only once it starts again (seen with Lawnchair).
 
 ## HyperOS, without root
 

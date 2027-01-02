@@ -266,7 +266,7 @@
     <string name="use_title">Pakai ikon ini</string>
     <string name="use_choose">HP kamu selalu nanya mau buka layar utama yang mana. Pilih satu dulu, ya.</string>
     <string name="use_ask">Layar utama kamu pakai %1$s. Semua ikon bisa diganti sekaligus.</string>
-    <string name="use_lawnchair">Layar utama kamu pakai %1$s. Di setelannya buka General, terus Icon pack, pilih Niro Control.</string>
+    <string name="use_lawnchair">Layar utama kamu pakai %1$s. Di setelannya buka General, terus Icon style, pilih Niro Control.</string>
     <string name="use_open">Buka setelannya</string>
     <string name="use_hold">Buat nemuinnya, tahan tempat kosong di layar utama.</string>
     <string name="use_apply">Minta ke %1$s</string>

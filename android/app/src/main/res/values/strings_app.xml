@@ -271,7 +271,7 @@
     <string name="use_title">Use these icons</string>
     <string name="use_choose">Your phone asks each time which home screen to open. Choose one first.</string>
     <string name="use_ask">%1$s is your home screen. It can change every icon at once.</string>
-    <string name="use_lawnchair">%1$s is your home screen. In its settings open General, then Icon pack, and choose Niro Control.</string>
+    <string name="use_lawnchair">%1$s is your home screen. In its settings open General, then Icon style, and choose Niro Control.</string>
     <string name="use_open">Open its settings</string>
     <string name="use_hold">To find them, hold an empty place on the home screen.</string>
     <string name="use_apply">Ask %1$s</string>

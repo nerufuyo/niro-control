@@ -13,6 +13,7 @@ import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.Icon
 import android.net.Uri
@@ -243,14 +244,25 @@ class IconsActivity : NiroScreen() {
 
     /** The launcher asks, and tells [pinned] when it was taken. */
     private fun pin(app: NoirIcons.App, drawable: String, id: String) {
-        val size = shortcuts.iconMaxWidth.coerceIn(dp(48), 432)
         val picture = NoirIcons.picture(this, drawable) ?: return
         val info = ShortcutInfo.Builder(this, id).setShortLabel(app.label)
-            .setIcon(Icon.createWithBitmap(bitmap(picture, size)))
+            .setIcon(whole(picture))
             .setIntent(Intent(Intent.ACTION_VIEW, Uri.fromParts("package", app.id, null), this, OpenActivity::class.java).putExtra(OpenActivity.ENTRY, app.activity))
             .build()
         val done = PendingIntent.getBroadcast(this, id.hashCode(), Intent(PINNED).setPackage(packageName).putExtra(APP, id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         shortcuts.requestPinShortcut(info, done.intentSender)
+    }
+
+    /**
+     * Black to the edges, for the launcher to cut its own shape from: a picture with a shape of its own gets a white plate
+     * behind it. The middle 72 of its 108 dp are seen: all of every mark, and nothing of the tile's rim.
+     */
+    private fun whole(picture: Drawable): Icon {
+        val size = dp(108); val out = dp(11)
+        val whole = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        picture.setBounds(out, out, size - out, size - out)
+        Canvas(whole).apply { drawColor(Color.BLACK); picture.draw(this) }
+        return Icon.createWithAdaptiveBitmap(whole)
     }
 
     // MARK: How the home screen gets them

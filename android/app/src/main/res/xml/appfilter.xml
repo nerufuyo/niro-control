@@ -51,6 +51,7 @@
 <item component="ComponentInfo{com.android.camera/com.android.camera.app.CameraApp}" drawable="noir_camera"/>
 <item component="ComponentInfo{com.android.camera/com.android.camera.module.camera.CameraActivity}" drawable="noir_camera"/>
 <item component="ComponentInfo{com.android.camera/com.android.camera.view.CameraActivity}" drawable="noir_camera"/>
+<item component="ComponentInfo{com.android.camera2/com.android.camera.CameraLauncher}" drawable="noir_camera"/>
 <item component="ComponentInfo{com.android.chrome/com.android.chrome.Main}" drawable="noir_chrome"/>
 <item component="ComponentInfo{com.android.chrome/com.google.android.apps.chrome.Main}" drawable="noir_chrome"/>
 <item component="ComponentInfo{com.android.contacts/com.android.contacts.activities.PeopleActivity}" drawable="noir_contacts"/>
@@ -577,6 +578,10 @@
 <item component="ComponentInfo{com.google.android.calendar/com.android.calendar.HtcCalendarProvider}" drawable="noir_google_calendar"/>
 <item component="ComponentInfo{com.google.android.calendar/com.android.calendar.LaunchActivity}" drawable="noir_google_calendar"/>
 <item component="ComponentInfo{com.google.android.calendar/com.google.android.archive.ReactivateActivity}" drawable="noir_google_calendar"/>
+<item component="ComponentInfo{com.google.android.contacts/com.android.contacts.activities.PeopleActivity}" drawable="noir_contacts"/>
+<item component="ComponentInfo{com.google.android.deskclock/com.android.deskclock.DeskClock}" drawable="noir_clock"/>
+<item component="ComponentInfo{com.google.android.dialer/com.google.android.dialer.extensions.GoogleDialtactsActivity}" drawable="noir_phone"/>
+<item component="ComponentInfo{com.google.android.documentsui/com.android.documentsui.LauncherActivity}" drawable="noir_files"/>
 <item component="ComponentInfo{com.google.android.gm/com.google.android.gm.AutoSendActivity}" drawable="noir_gmail"/>
 <item component="ComponentInfo{com.google.android.gm/com.google.android.gm.ComposeActivityGmail}" drawable="noir_gmail"/>
 <item component="ComponentInfo{com.google.android.gm/com.google.android.gm.ConversationListActivityGmail}" drawable="noir_gmail"/>

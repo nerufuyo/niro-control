@@ -30,6 +30,14 @@ SEASONS = {
     ("com.neruwork.huma", "huma"): "LauncherDefault Launcher_new_year Launcher_imlek Launcher_ramadan Launcher_eid_fitri "
                                    "Launcher_idul_adha Launcher_nyepi Launcher_paskah Launcher_waisak Launcher_independence",
 }
+# What other phones have where the source list has Xiaomi's own: the same pictures. Entries read from Android's emulator.
+TWINS = {
+    "com.google.android.dialer/com.google.android.dialer.extensions.GoogleDialtactsActivity": "phone",
+    "com.google.android.contacts/com.android.contacts.activities.PeopleActivity": "contacts",
+    "com.google.android.deskclock/com.android.deskclock.DeskClock": "clock",
+    "com.google.android.documentsui/com.android.documentsui.LauncherActivity": "files",
+    "com.android.camera2/com.android.camera.CameraLauncher": "camera",
+}
 GROUPS = {
     "System": "phone messages contacts camera gallery settings clock calendar calculator files weather notes compass voice-recorder screen-recorder "
               "scanner gallery-editor wallpaper-carousel themes security downloads sim-toolkit carrier-services facemoji mi-remote mi-mover shareme "
@@ -178,7 +186,7 @@ def main(source):
 
     icons = {re.sub("-", "_", f): f for f in titles}
     items = {(c, name(icons[d])) for c, d in re.findall(r'component="ComponentInfo\{([^}]+)\}" drawable="([^"]+)"', (source / "appfilter.xml").read_text())}
-    items |= {(f"{package}/{package}.{alias}", name(file)) for (package, file), aliases in SEASONS.items() for alias in aliases.split()}
+    items |= {(f"{package}/{package}.{alias}", name(file)) for (package, file), aliases in SEASONS.items() for alias in aliases.split()} | {(entry, name(file)) for entry, file in TWINS.items()}
     head = '<?xml version="1.0" encoding="utf-8"?>\n<!-- Made by android/icons/build.py. Component names partly from Arcticons (GPL-3.0), see android/NOTICE. -->\n<resources>\n'
     (RES / "xml").mkdir(exist_ok=True)
     (RES / "xml/appfilter.xml").write_text(head + "".join(f'<item component="ComponentInfo{{{c}}}" drawable="{d}"/>\n' for c, d in sorted(items)) + "</resources>\n")
