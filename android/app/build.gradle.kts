@@ -50,6 +50,9 @@ android {
         buildConfig = true
     }
 
+    // The licences of what the app carries travel with it: "About these icons" shows them.
+    sourceSets["main"].assets.srcDir("../LICENSES")
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

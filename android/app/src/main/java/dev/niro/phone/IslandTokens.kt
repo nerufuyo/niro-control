@@ -3,8 +3,8 @@
 package dev.niro.phone
 
 /**
- * The island's and its settings' colours and sizes, in one place: the overlay, its settings screens and the
- * samples take them from here and nowhere else. Sizes are in dp.
+ * The island's colours and sizes, in one place: the overlay and its samples take them from here and nowhere else (the
+ * app's own screens have [Noir]). Sizes are in dp.
  */
 object IslandTokens {
     // The island, always dark whatever the phone's theme: it continues the camera.
@@ -41,11 +41,6 @@ object IslandTokens {
         hsv[1] = hsv[1].coerceAtMost(0.75f); hsv[2] = hsv[2].coerceAtLeast(0.85f)
         return android.graphics.Color.HSVToColor(hsv)
     }
-
-    /** The settings screens, following the phone's dark or light theme. */
-    class Theme(val background: Int, val surface: Int, val elevated: Int, val text: Int, val text2: Int, val divider: Int)
-    val DARK = Theme(0xFF141418.toInt(), 0xFF2A2A2E.toInt(), 0xFF3A3A3F.toInt(), 0xFFFFFFFF.toInt(), 0xFFA8A8AE.toInt(), 0x14FFFFFF)
-    val LIGHT = Theme(0xFFF5F5F7.toInt(), 0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt(), 0xFF171719.toInt(), 0xFF66666B.toInt(), 0x14000000)
 
     // Corners.
     const val RADIUS_CONTROL = 12

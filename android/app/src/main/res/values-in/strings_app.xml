@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Niro's own screens: the main one, icons, agents, meeting and the pairing question. The island's are in strings_island. -->
+<resources>
+    <!-- The main screen: the computer. -->
+    <string name="home_pair">Sambungkan komputer Anda</string>
+    <string name="home_pair_how">Di komputer, buka Niro Devices dan pilih Pair a phone. Pindai kode yang muncul, di Wi-Fi yang sama.</string>
+    <string name="home_scan">Pindai kode</string>
+    <string name="home_pairing">Menyambungkan ke %1$s</string>
+    <string name="home_pairing_how">Tetap di Wi-Fi yang sama. Perlu beberapa detik.</string>
+    <string name="home_here">Terhubung di jaringan ini</string>
+    <string name="home_relay">Terhubung lewat relay Anda</string>
+    <string name="home_shared">Notifikasi, musik, clipboard, dan status ikut dibagikan.</string>
+    <string name="home_guest">Notifikasi dan status ikut dibagikan. Ponsel ini tamu: tidak menerima apa pun milik komputer.</string>
+    <string name="home_away">Tidak terhubung</string>
+    <string name="home_away_how">Tersambung sendiri di Wi-Fi yang sama.</string>
+    <string name="home_away_relay">Tersambung sendiri, dari mana saja.</string>
+    <string name="home_several">%1$d komputer</string>
+    <string name="home_several_on">%1$d terhubung</string>
+    <string name="home_screen">Buka layar</string>
+    <string name="home_screen_of">Buka layar %1$s</string>
+    <string name="home_unpair">Putuskan</string>
+    <string name="home_unpair_of">Putuskan %1$s</string>
+    <string name="unpair_title">Putuskan %1$s?</string>
+    <string name="unpair_how">Komputer itu tidak bisa lagi menjangkau ponsel ini. Kalau sedang terhubung, ia juga melupakan ponsel ini. Untuk memakainya lagi, sambungkan dari halaman Niro Devices di komputer.</string>
+
+    <!-- The main screen: what Niro has. -->
+    <string name="key_island">Island</string>
+    <string name="key_on">Aktif</string>
+    <string name="key_needs">Perlu izin</string>
+    <string name="key_icons">Ikon</string>
+    <string name="key_icons_count">%1$d dari %2$d aplikasi</string>
+    <string name="key_agents">Agen</string>
+    <string name="key_agents_sub">Di komputer Anda</string>
+    <string name="key_meeting">Rapat</string>
+    <string name="home_servers">Server</string>
+
+    <!-- The main screen: what is left to allow, and the rest. -->
+    <string name="steps_title">Yang belum</string>
+    <string name="step_notifications">Notifikasi</string>
+    <string name="step_notifications_how">Agar island dan komputer bisa menampilkannya.</string>
+    <string name="step_notifications_held">Sudah diizinkan, tetapi dihentikan ponsel. Aktifkan Autostart untuk Niro.</string>
+    <string name="step_overlay">Island di atas</string>
+    <string name="step_overlay_how">Agar bisa tampil di atas aplikasi lain.</string>
+    <string name="step_links">Kode sambungan</string>
+    <string name="step_links_how">Agar kode yang dipindai membuka Niro. Pilih Tambahkan link, lalu centang %1$s.</string>
+    <string name="step_background">Latar belakang</string>
+    <string name="step_background_how">Tanpa ini Android menjeda Niro dan komputer kehilangan ponsel.</string>
+    <string name="step_open">Buka</string>
+    <string name="more_title">Lainnya</string>
+    <string name="more_watch">Jam tangan</string>
+    <string name="more_watch_how">Baterainya tampil di komputer</string>
+    <string name="more_watch_none">Tidak ada</string>
+    <string name="more_watch_title">Jam tangan Anda</string>
+    <string name="more_away">Saat di luar</string>
+    <string name="more_away_on">Relay Anda menjangkau ponsel ini di jaringan mana pun</string>
+    <string name="more_away_off">Hanya di Wi-Fi yang sama. Untuk jaringan lain, atur relay di komputer: niro-phone relay set</string>
+    <string name="more_problem">Laporkan masalah</string>
+    <string name="more_problem_how">Di GitHub, lewat browser</string>
+    <string name="home_version">%1$s %2$s. Berbasis Nearside, © The Nearside contributors. AGPL-3.0.</string>
+
+    <!-- Icons. -->
+    <string name="icons_have">%1$d dari %2$d aplikasi di ponsel ini punya</string>
+    <string name="icons_looking">Melihat aplikasi Anda…</string>
+    <string name="icons_use">Pakai ikon ini</string>
+    <string name="icons_search">Cari ikon</string>
+    <string name="icons_clear">Hapus pencarian</string>
+    <string name="icons_mine">Di ponsel ini</string>
+    <string name="icons_all">Semua %1$d</string>
+    <string name="icons_without">Belum punya</string>
+    <string name="icons_nothing">Tidak ada ikon bernama “%1$s”.</string>
+    <string name="icons_every">Semua aplikasi di ponsel ini sudah punya.</string>
+    <string name="icons_absent">Tidak ada di ponsel ini</string>
+    <string name="icons_plain">Belum ada ikon NOIR</string>
+    <string name="icons_found">Launcher yang mendukung paket ikon menemukannya sendiri.</string>
+    <string name="icons_by_hand">Versi aplikasi ini memakai nama launcher lain, jadi paket ikon bisa melewatkannya. Pintasan tetap bisa.</string>
+    <string name="icons_add">Tambahkan ke layar utama</string>
+    <string name="icons_added">%1$s ada di layar utama Anda</string>
+    <string name="icons_already">Pintasan dengan ikon ini sudah ada di layar utama Anda.</string>
+    <string name="icons_shortcut_note">Ini menambah ikon kedua yang membuka aplikasinya. Ikon pertama tetap ada, dan angka pesan baru tetap di sana. Launcher Anda bisa menaruh tanda kecil Niro di sudutnya.</string>
+    <string name="icons_no_pin">Launcher Anda tidak menerima pintasan dari aplikasi.</string>
+    <string name="icons_gone">Aplikasi ini sudah tidak ada di ponsel</string>
+    <string name="icons_credit">Tentang ikon ini</string>
+    <string name="icons_credit_text">Set tidak resmi. Nama dan logo milik pemiliknya masing-masing, yang tidak terlibat di sini.\n\nGambar: Material Design Icons dari Pictogrammers (Apache 2.0), Simple Icons (CC0), dan gambar buatan sendiri. Huruf: DejaVu Sans. Nama launcher: sebagian dari Arcticons (GPL 3.0). Keterangan lengkap ada di kode sumber Niro.</string>
+
+    <!-- Icons: how each launcher takes them. -->
+    <string name="use_title">Pakai ikon ini</string>
+    <string name="use_now">Layar utama Anda sekarang: %1$s</string>
+    <string name="use_lawnchair">Tahan tempat kosong di layar utama, lalu Home settings, General, Icon pack, Niro.</string>
+    <string name="use_open">Buka setelannya</string>
+    <string name="use_apply">Terapkan di %1$s</string>
+    <string name="use_sent">%1$s sudah diminta memakai ikon ini. Lihat layar utama Anda untuk memastikan.</string>
+    <string name="use_steps">Tahan tempat kosong di layar utama, buka setelannya, lalu Icon pack atau Look, dan pilih Niro.</string>
+    <string name="use_stock">%1$s tidak menerima paket ikon. Ada dua cara:</string>
+    <string name="use_stock_pack">Launcher lain</string>
+    <string name="use_stock_pack_how">Lawnchair gratis dan mengganti semua ikon sekaligus, juga di daftar aplikasinya.</string>
+    <string name="use_stock_pin">Pintasan, satu per satu</string>
+    <string name="use_stock_pin_how">Ketuk ikon di sini, lalu Tambahkan ke layar utama. Ikon asli aplikasinya tetap ada.</string>
+
+    <!-- Agents and meeting. -->
+    <string name="agents_asking">Menanyakan ke komputer…</string>
+    <string name="agents_away">Komputer Anda tidak terhubung. Agennya hanya tampil di ponsel pemilik.</string>
+    <string name="agents_none">Tidak ada agen yang berjalan di Orca.</string>
+    <string name="agents_gone">Agen ini sudah tidak ada.</string>
+    <string name="agents_chat">Agen ini berjalan sebagai obrolan di komputer. Di sini hanya bisa dibaca, tidak bisa diketik.</string>
+    <string name="agents_needs">Menunggu Anda</string>
+    <string name="agents_working">Bekerja</string>
+    <string name="agents_done">Selesai</string>
+    <string name="agents_you">Anda</string>
+    <string name="agents_reply">Jawaban</string>
+    <string name="agents_terminal">Terminal</string>
+    <string name="agents_prompt">Perintah</string>
+    <string name="agents_send">Kirim</string>
+    <string name="agents_not_sent">Komputer Anda tidak terhubung</string>
+    <string name="agents_no_answer">Tidak ada jawaban. Lihat terminalnya sebelum mengirim lagi.</string>
+    <string name="meeting_none">Tidak ada rapat yang direkam. Mulai di komputer, di halaman Meeting pada island.</string>
+    <string name="meeting_recording">Merekam</string>
+    <string name="meeting_writing">Menulis catatan…</string>
+    <string name="meeting_done">Selesai</string>
+    <string name="meeting_failed">Tidak berhasil</string>
+    <string name="meeting_answer">Jawaban</string>
+    <string name="meeting_thinking">Sedang berpikir…</string>
+    <string name="meeting_summary">Ringkasan</string>
+    <string name="meeting_decisions">Keputusan</string>
+    <string name="meeting_actions">Yang harus dilakukan</string>
+    <string name="meeting_email">Email tindak lanjut</string>
+    <string name="meeting_heard">Yang dibicarakan</string>
+    <string name="meeting_me">Saya</string>
+    <string name="meeting_them">Mereka</string>
+
+    <!-- The pairing question. -->
+    <string name="pair_with">Sambungkan ke %1$s?</string>
+    <string name="pair_owner">Sambungkan sebagai pemilik %1$s?</string>
+    <string name="pair_check">Komputer Anda menampilkan angka ini di samping kodenya. Sambungkan hanya jika sama, dan Anda baru saja memindainya di sana.</string>
+    <string name="pair_owner_gets">Ponsel ini juga menerima milik komputer: layar, server, dan clipboard, dari mana saja lewat relay.</string>
+    <string name="pair_guest_gets">%1$s menampilkan notifikasi dan status ponsel ini. Sebagai tamu, ponsel ini tidak menerima apa pun milik komputer.</string>
+    <string name="pair_yes">Sambungkan</string>
+    <string name="pair_bad">Tautan sambungan ini tidak berfungsi</string>
+    <string name="pair_bad_how">Pindai lagi kode di komputer Anda.</string>
+    <string name="pair_ok">OK</string>
+</resources>

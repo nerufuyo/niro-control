@@ -2,16 +2,15 @@
 // Niro Control, 2026. See android/NOTICE.
 package dev.niro.phone
 
-import android.content.Intent
 import android.graphics.Typeface
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.text.InputType
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
-import android.view.WindowInsets
 import android.widget.EditText
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
@@ -32,7 +31,6 @@ class AgentsActivity : NiroScreen() {
     /** The answer drawn (null once only a sentence is shown), and the one there was when last asking. */
     private var shown: JSONObject? = null
     private var before: JSONObject? = null
-    private var shownRows = ""
     private var askedAt = 0L
     /** When the prompt or key on its way was sent (0: none), and the prompt's text. One at a time, so keys keep their order. */
     private var sentAt = 0L
@@ -40,14 +38,44 @@ class AgentsActivity : NiroScreen() {
 
     private lateinit var title: TextView
     private lateinit var subtitle: TextView
+    private lateinit var mark: View
+    private lateinit var under: View
     private lateinit var scroll: ScrollView
-    private lateinit var notice: TextView
-    private lateinit var rows: LinearLayout
+    private lateinit var notice: Notice
+    private lateinit var readOnly: TextView
+    private lateinit var list: LinearLayout
     private lateinit var asked: TextView
     private lateinit var reply: TextView
     private lateinit var terminal: TextView
     private lateinit var bar: LinearLayout
     private lateinit var input: EditText
+
+    /** An agent in the list. Kept and filled in again, so what is read aloud or held is not taken away every two seconds. */
+    private inner class Line(pane: String) {
+        val name = name("").apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
+        val mark = stop(Stop.NOW)
+        val state = text(Noir.SMALL).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        val about = text(Noir.SMALL, Noir.GREY).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        val said = text(Noir.SMALL, Noir.GREY).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
+        val tile = column().apply {
+            setPadding(dp(20), dp(Noir.EDGE), dp(20), dp(Noir.EDGE))
+            addView(name)
+            addView(line().apply { addView(mark, LinearLayout.LayoutParams(dp(10), dp(10)).apply { marginEnd = dp(8) }); addView(state, rest()) }, wide(top = 4))
+            addView(about, wide(top = 2)); addView(said, wide(top = 8))
+            taps(surface = Tile(context)) { go(it, AgentsActivity::class.java) { putExtra(PANE, pane) } }.button().sinks()
+        }
+
+        fun fill(agent: JSONObject) {
+            name.text = agent.optString("name")
+            val needs = needs(agent)
+            mark.visibility = if (needs) View.VISIBLE else View.GONE
+            state.text = status(agent); state.setTextColor(if (needs) Noir.WHITE else Noir.GREY)
+            about.text = listOf(agent.optString("project"), agent.optString("branch")).filter { it.isNotEmpty() }.joinToString(" · ")
+            said.text = agent.optString("snippet"); said.visibility = if (said.text.isEmpty()) View.GONE else View.VISIBLE
+            (tile.background as Tile).light = if (needs) Light.ON else if (agent.optString("state") == "working") Light.RUNNING else Light.REST
+        }
+    }
+    private val lines = LinkedHashMap<String, Line>()
 
     private val tick = object : Runnable {
         override fun run() {
@@ -63,65 +91,46 @@ class AgentsActivity : NiroScreen() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        dressWindow()
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(pageColor)
-            setOnApplyWindowInsetsListener { view, insets ->
-                val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
-                view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-                insets
-            }
+        title = name(s(R.string.key_agents), Noir.TITLE).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        subtitle = text(Noir.SMALL, Noir.GREY).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
+        mark = stop(Stop.NOW)
+        under = line().apply { visibility = View.GONE; addView(mark, LinearLayout.LayoutParams(dp(10), dp(10)).apply { marginEnd = dp(8) }); addView(subtitle, rest()) }
+        notice = Notice()
+        readOnly = note(s(R.string.agents_chat))
+        list = column()
+        asked = card(s(R.string.agents_you), Noir.SMALL)
+        reply = card(s(R.string.agents_reply))
+        terminal = card(s(R.string.agents_terminal), 12f).apply { typeface = Typeface.MONOSPACE }
+        scroll = ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false; clipToPadding = false
+            addView(column().apply {
+                setPadding(dp(Noir.EDGE), 0, dp(Noir.EDGE), dp(Noir.EDGE))
+                addView(notice, wide(top = Noir.GAP)); addView(readOnly); addView(list)
+                for (card in listOf(asked, reply, terminal)) addView(card.parent as View, wide(top = Noir.GAP))
+            })
         }
-        title = text(22f, bold = true).apply { text = "Agents"; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
-        subtitle = text(13f).apply { maxLines = 2; visibility = View.GONE }
-        root.addView(top(title, subtitle))
 
-        val column = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), 0, dp(16), dp(16))
-        }
-        notice = text(15f).apply { setTextColor(soft); setPadding(dp(6), dp(12), dp(6), dp(12)) }
-        rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        asked = card(13f).apply { setTextColor(soft) }
-        reply = card(15f)
-        terminal = card(12f).apply { typeface = Typeface.MONOSPACE }
-        for (view in listOf(notice, rows)) column.addView(view, block())
-        for (view in listOf(asked, reply, terminal)) column.addView(view, block(top = 10))
-        scroll = ScrollView(this).apply { addView(column) }
-        root.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-
-        bar = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(12), dp(16), dp(12))
-            visibility = View.GONE
-        }
-        val keys = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        for ((label, key, spoken) in KEYS) {
-            keys.addView(pill(label) { send("key", key) }.apply { contentDescription = spoken },
-                LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-                    .apply { marginEnd = dp(6) })
-        }
-        bar.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(keys) })
-        val prompt = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM; setPadding(0, dp(8), 0, 0) }
-        input = EditText(this).apply {
+        input = field(s(R.string.agents_prompt)).apply {
             // A fixed id, so a half-typed prompt survives turning the phone.
             id = android.R.id.input
-            hint = "Prompt"
-            textSize = 15f
-            setTextColor(ink)
-            setHintTextColor(soft)
-            background = rounded(surface, 20)
-            setPadding(dp(14), dp(10), dp(14), dp(10))
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             maxLines = 5
         }
-        prompt.addView(input, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        prompt.addView(pill("Send", main = true) { input.text.toString().takeIf { it.isNotBlank() }?.let { send("text", it) } },
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8) })
-        bar.addView(prompt)
-        root.addView(bar)
-        setContentView(root)
+        bar = column().apply {
+            setPadding(dp(Noir.EDGE), dp(8), dp(Noir.EDGE), dp(8))
+            addView(HorizontalScrollView(context).apply {
+                isHorizontalScrollBarEnabled = false
+                addView(line().apply {
+                    for ((label, key, spoken) in KEYS) addView(button(label) { send("key", key) }.apply { contentDescription = spoken }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+                })
+            })
+            addView(line().apply {
+                gravity = Gravity.BOTTOM
+                addView(input, rest())
+                addView(button(s(R.string.agents_send), main = true) { input.text.toString().takeIf { it.isNotBlank() }?.let { send("text", it) } }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
+            }, wide(top = 8))
+        }
+        setContentView(frame(top(title, under), scroll, bar))
     }
 
     override fun onResume() {
@@ -143,8 +152,9 @@ class AgentsActivity : NiroScreen() {
 
     private fun send(field: String, value: String) {
         if (sentAt != 0L) return
-        if (!DirectAgents.send(this, pane, field, value)) return toast("Your computer isn't connected")
+        if (!DirectAgents.send(this, pane, field, value)) return toast(s(R.string.agents_not_sent))
         sentAt = SystemClock.elapsedRealtime()
+        (input.background as Tile).light = Light.RUNNING
         sentText = value.takeIf { field == "text" }
     }
 
@@ -154,20 +164,22 @@ class AgentsActivity : NiroScreen() {
         val answer = DirectAgents.sent
         if (answer == null) {
             // It may have arrived: never sent again by itself.
-            if (now - sentAt > 25_000) { sentAt = 0; toast("No answer. Check the terminal before sending again.") }
+            if (now - sentAt > 25_000) { arrived(); toast(s(R.string.agents_no_answer)) }
             return
         }
-        sentAt = 0
+        arrived()
         if (!answer.optBoolean("ok")) return toast(answer.optString("error"))
         if (sentText != null && input.text.toString() == sentText) input.text.clear()
         askedAt = 0
     }
 
+    private fun arrived() { sentAt = 0; (input.background as Tile).light = Light.REST }
+
     private fun render() {
-        if (!DirectAgents.reachable(this)) return say("Your computer isn't connected. Niro shows its agents to the owner's phone only.")
+        if (!DirectAgents.reachable(this)) return say(s(R.string.agents_away), Light.OFF, Drop.Mood.ASLEEP)
         val view = DirectAgents.view
         // An answer about another agent is from the screen just left.
-        if (view == null || view.optString("pane") != pane) return say("Asking your computer…")
+        if (view == null || view.optString("pane") != pane) return say(s(R.string.agents_asking), Light.RUNNING, Drop.Mood.WATCHING)
         if (view === shown) return
         shown = view
         if (view.has("error")) return say(view.optString("error"))
@@ -177,87 +189,53 @@ class AgentsActivity : NiroScreen() {
     }
 
     /** Only a sentence: nothing that could be typed into stays on screen. */
-    private fun say(message: String) {
-        notice.text = message
-        notice.visibility = View.VISIBLE
+    private fun say(message: String, light: Light = Light.REST, mood: Drop.Mood = Drop.Mood.CURIOUS) {
+        notice.say(message, light, mood)
         shown = null
-        for (view in listOf(rows, asked, reply, terminal, bar)) view.visibility = View.GONE
-        shownRows = ""
+        for (view in listOf(readOnly, list, asked.parent as View, reply.parent as View, terminal.parent as View, bar)) view.visibility = View.GONE
     }
 
     private fun showList(agents: List<JSONObject>) {
-        if (agents.isEmpty()) return say("No agents are running in Orca.")
-        notice.visibility = View.GONE
-        rows.visibility = View.VISIBLE
-        val now = agents.toString()
-        if (now == shownRows) return
-        shownRows = now
-        rows.removeAllViews()
-        for (agent in agents) {
-            val about = listOf(agent.optString("project"), agent.optString("branch")).filter { it.isNotEmpty() }.joinToString(" · ")
-            val line = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                background = rounded(surface, 20)
-                setPadding(dp(16), dp(12), dp(16), dp(12))
-                isClickable = true
-                isFocusable = true
-                setOnClickListener { startActivity(Intent(this@AgentsActivity, AgentsActivity::class.java).putExtra(PANE, agent.optString("pane"))) }
-            }
-            line.addView(text(15f, bold = true).apply { text = agent.optString("name"); maxLines = 2 })
-            line.addView(text(13f).apply { text = status(agent); setTextColor(colour(agent)) })
-            line.addView(text(13f).apply { text = about; setTextColor(soft); maxLines = 1 })
-            agent.optString("snippet").takeIf { it.isNotEmpty() }?.let { snippet ->
-                line.addView(text(13f).apply { text = snippet; setTextColor(soft); maxLines = 2 })
-            }
-            rows.addView(line, block(top = 8))
+        if (agents.isEmpty()) return say(s(R.string.agents_none), mood = Drop.Mood.AWAKE)
+        for (view in listOf(notice, readOnly, bar)) view.visibility = View.GONE
+        list.visibility = View.VISIBLE
+        val panes = agents.map { it.optString("pane") }
+        if (lines.keys.toList() != panes) {
+            val had = HashMap(lines)
+            lines.clear(); list.removeAllViews()
+            for (pane in panes.distinct()) list.addView((had[pane] ?: Line(pane)).also { lines[pane] = it }.tile, wide(top = Noir.GAP))
         }
+        agents.forEach { lines[it.optString("pane")]?.fill(it) }
     }
 
     private fun showAgent(view: JSONObject, agent: JSONObject?) {
-        if (agent == null) return say("This agent is gone.")
+        if (agent == null) return say(s(R.string.agents_gone))
         title.text = agent.optString("name")
         subtitle.text = status(agent)
-        subtitle.visibility = View.VISIBLE
-        subtitle.setTextColor(colour(agent))
+        mark.visibility = if (needs(agent)) View.VISIBLE else View.GONE
+        under.visibility = View.VISIBLE
         // Stays at the newest line, unless the reader has scrolled up.
         val atEnd = !scroll.canScrollVertically(1)
-        fill(asked, view.optString("prompt").let { if (it.isEmpty()) "" else "You: $it" })
+        fill(asked, view.optString("prompt"))
         fill(reply, view.optString("last"))
         fill(terminal, view.optString("screen"))
         val typable = view.has("screen")
         bar.visibility = if (typable) View.VISIBLE else View.GONE
-        notice.text = "This agent runs as a chat on the computer: it can be read here, not typed into."
-        notice.visibility = if (typable) View.GONE else View.VISIBLE
-        rows.visibility = View.GONE
+        readOnly.visibility = if (typable) View.GONE else View.VISIBLE
+        notice.visibility = View.GONE
+        list.visibility = View.GONE
         // scrollTo, not fullScroll: that would take the focus out of the prompt being typed.
         if (atEnd) scroll.post { scroll.scrollTo(0, scroll.getChildAt(0).height) }
     }
 
-    /** Set only when it changed, so text being selected stays selected. */
-    private fun fill(view: TextView, value: String) {
-        view.visibility = if (value.isEmpty()) View.GONE else View.VISIBLE
-        if (view.text.toString() != value) view.text = value
-    }
-
-    private fun card(size: Float) = text(size).apply {
-        background = rounded(surface, 20)
-        setPadding(dp(14), dp(12), dp(14), dp(12))
-        setTextIsSelectable(true)
-        visibility = View.GONE
-    }
-
     private fun status(agent: JSONObject): String {
-        val state = when (agent.optString("state")) { "blocked", "waiting" -> "Needs you"; "working" -> "Working"; else -> "Done" }
+        val state = s(when (agent.optString("state")) { "blocked", "waiting" -> R.string.agents_needs; "working" -> R.string.agents_working; else -> R.string.agents_done })
         val tool = if (agent.isNull("tool")) "" else agent.optString("tool")
-        if (state == "Done" || tool.isEmpty()) return state
+        if (state == s(R.string.agents_done) || tool.isEmpty()) return state
         return "$state · $tool ${agent.optString("input")}".trim().take(120)
     }
 
-    private fun colour(agent: JSONObject) = when (agent.optString("state")) {
-        "blocked", "waiting" -> if (dark) 0xFFFF9F0A.toInt() else 0xFF9A5B00.toInt()
-        "working" -> if (dark) 0xFF409CFF.toInt() else 0xFF0A62C9.toInt()
-        else -> if (dark) IslandTokens.SUCCESS else 0xFF1D7A37.toInt()
-    }
+    private fun needs(agent: JSONObject) = agent.optString("state") in listOf("blocked", "waiting")
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
 

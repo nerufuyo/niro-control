@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Niro's own screens: the main one, icons, agents, meeting and the pairing question. The island's are in strings_island. -->
+<resources>
+    <!-- The main screen: the computer. -->
+    <string name="home_pair">Pair your computer</string>
+    <string name="home_pair_how">On the computer, open Niro Devices and choose Pair a phone. Scan the code it shows, on the same Wi-Fi.</string>
+    <string name="home_scan">Scan the code</string>
+    <string name="home_pairing">Pairing with %1$s</string>
+    <string name="home_pairing_how">Keep both on the same Wi-Fi. It takes a few seconds.</string>
+    <string name="home_here">Connected on this network</string>
+    <string name="home_relay">Connected through your relay</string>
+    <string name="home_shared">Notifications, music, clipboard and status are shared.</string>
+    <string name="home_guest">Notifications and status are shared. This phone is a guest: it gets nothing of the computer\'s own.</string>
+    <string name="home_away">Not connected</string>
+    <string name="home_away_how">It joins by itself on the same Wi-Fi.</string>
+    <string name="home_away_relay">It joins by itself, from anywhere.</string>
+    <string name="home_several">%1$d computers</string>
+    <string name="home_several_on">%1$d connected</string>
+    <string name="home_screen">Open screen</string>
+    <string name="home_screen_of">Open the screen of %1$s</string>
+    <string name="home_unpair">Unpair</string>
+    <string name="home_unpair_of">Unpair %1$s</string>
+    <string name="unpair_title">Unpair %1$s?</string>
+    <string name="unpair_how">It can no longer reach this phone. If it is connected now, it forgets the phone too. To use it again, pair from its Niro Devices page.</string>
+
+    <!-- The main screen: what Niro has. -->
+    <string name="key_island">Island</string>
+    <string name="key_on">On</string>
+    <string name="key_needs">Needs access</string>
+    <string name="key_icons">Icons</string>
+    <string name="key_icons_count">%1$d of %2$d apps</string>
+    <string name="key_agents">Agents</string>
+    <string name="key_agents_sub">On your computer</string>
+    <string name="key_meeting">Meeting</string>
+    <string name="home_servers">Servers</string>
+
+    <!-- The main screen: what is left to allow, and the rest. -->
+    <string name="steps_title">Left to do</string>
+    <string name="step_notifications">Notifications</string>
+    <string name="step_notifications_how">So the island and your computer can show them.</string>
+    <string name="step_notifications_held">Allowed, but the phone stopped it. Turn on Autostart for Niro.</string>
+    <string name="step_overlay">Island on top</string>
+    <string name="step_overlay_how">So it can show over other apps.</string>
+    <string name="step_links">Pairing codes</string>
+    <string name="step_links_how">So a scanned code opens Niro. Choose Add link, then tick %1$s.</string>
+    <string name="step_background">Background</string>
+    <string name="step_background_how">Or Android pauses Niro and the computer loses it.</string>
+    <string name="step_open">Open</string>
+    <string name="more_title">More</string>
+    <string name="more_watch">Watch</string>
+    <string name="more_watch_how">Its battery shows on your computer</string>
+    <string name="more_watch_none">None</string>
+    <string name="more_watch_title">Your watch</string>
+    <string name="more_away">Away from home</string>
+    <string name="more_away_on">Your relay reaches this phone on any network</string>
+    <string name="more_away_off">Same Wi-Fi only. For other networks, set a relay on the computer: niro-phone relay set</string>
+    <string name="more_problem">Report a problem</string>
+    <string name="more_problem_how">On GitHub, in your browser</string>
+    <string name="home_version">%1$s %2$s. Based on Nearside, © The Nearside contributors. AGPL-3.0.</string>
+
+    <!-- Icons. -->
+    <string name="icons_have">%1$d of %2$d apps on this phone have one</string>
+    <string name="icons_looking">Looking at your apps…</string>
+    <string name="icons_use">Use these icons</string>
+    <string name="icons_search">Search icons</string>
+    <string name="icons_clear">Clear the search</string>
+    <string name="icons_mine">On this phone</string>
+    <string name="icons_all">All %1$d</string>
+    <string name="icons_without">Without one</string>
+    <string name="icons_nothing">No icon is called “%1$s”.</string>
+    <string name="icons_every">Every app on this phone has one.</string>
+    <string name="icons_absent">Not on this phone</string>
+    <string name="icons_plain">No NOIR icon yet</string>
+    <string name="icons_found">Launchers with icon packs find it by themselves.</string>
+    <string name="icons_by_hand">This version of the app has another launcher name, so an icon pack may miss it. A shortcut works.</string>
+    <string name="icons_add">Add to home screen</string>
+    <string name="icons_added">%1$s is on your home screen</string>
+    <string name="icons_already">A shortcut with this icon is already on your home screen.</string>
+    <string name="icons_shortcut_note">This adds a second icon that opens the app. The first one stays, and the number of new messages stays on it. Your launcher may put a small Niro mark in the corner.</string>
+    <string name="icons_no_pin">Your launcher does not take shortcuts from apps.</string>
+    <string name="icons_gone">This app is not on the phone any more</string>
+    <string name="icons_credit">About these icons</string>
+    <string name="icons_credit_text">An unofficial set. Names and logos belong to their owners, who have no part in it.\n\nMarks: Material Design Icons by Pictogrammers (Apache 2.0), Simple Icons (CC0) and drawings of our own. Letters: DejaVu Sans. Launcher names: partly from Arcticons (GPL 3.0). The full notice is in Niro\'s source.</string>
+
+    <!-- Icons: how each launcher takes them. -->
+    <string name="use_title">Use these icons</string>
+    <string name="use_now">Your home screen now: %1$s</string>
+    <string name="use_lawnchair">Hold an empty place on the home screen, then Home settings, General, Icon pack, Niro.</string>
+    <string name="use_open">Open its settings</string>
+    <string name="use_apply">Apply in %1$s</string>
+    <string name="use_sent">%1$s was asked to use the icons. Look at your home screen to see if it did.</string>
+    <string name="use_steps">Hold an empty place on the home screen, open its settings, then Icon pack or Look, and choose Niro.</string>
+    <string name="use_stock">%1$s takes no icon packs. Two ways work:</string>
+    <string name="use_stock_pack">Another launcher</string>
+    <string name="use_stock_pack_how">Lawnchair is free and changes every icon at once, also in its app list.</string>
+    <string name="use_stock_pin">Shortcuts, one app at a time</string>
+    <string name="use_stock_pin_how">Tap an icon here, then Add to home screen. The app\'s own icon stays.</string>
+
+    <!-- Agents and meeting. -->
+    <string name="agents_asking">Asking your computer…</string>
+    <string name="agents_away">Your computer is not connected. Its agents show on the owner\'s phone only.</string>
+    <string name="agents_none">No agents are running in Orca.</string>
+    <string name="agents_gone">This agent is gone.</string>
+    <string name="agents_chat">This one runs as a chat on the computer. You can read it here, not type to it.</string>
+    <string name="agents_needs">Needs you</string>
+    <string name="agents_working">Working</string>
+    <string name="agents_done">Done</string>
+    <string name="agents_you">You</string>
+    <string name="agents_reply">Reply</string>
+    <string name="agents_terminal">Terminal</string>
+    <string name="agents_prompt">Prompt</string>
+    <string name="agents_send">Send</string>
+    <string name="agents_not_sent">Your computer is not connected</string>
+    <string name="agents_no_answer">No answer. Look at the terminal before you send it again.</string>
+    <string name="meeting_none">No meeting is being recorded. Start one on the computer, on the island\'s Meeting page.</string>
+    <string name="meeting_recording">Recording</string>
+    <string name="meeting_writing">Writing the notes…</string>
+    <string name="meeting_done">Done</string>
+    <string name="meeting_failed">It did not work</string>
+    <string name="meeting_answer">Answer</string>
+    <string name="meeting_thinking">Thinking…</string>
+    <string name="meeting_summary">Summary</string>
+    <string name="meeting_decisions">Decisions</string>
+    <string name="meeting_actions">To do</string>
+    <string name="meeting_email">Follow-up email</string>
+    <string name="meeting_heard">What was said</string>
+    <string name="meeting_me">Me</string>
+    <string name="meeting_them">Them</string>
+
+    <!-- The pairing question. -->
+    <string name="pair_with">Pair with %1$s?</string>
+    <string name="pair_owner">Pair as the owner of %1$s?</string>
+    <string name="pair_check">Your computer shows this beside the code. Pair only if it is the same, and you scanned it there a moment ago.</string>
+    <string name="pair_owner_gets">This phone gets the computer\'s own things too: its screen, servers and clipboard, from anywhere through its relay.</string>
+    <string name="pair_guest_gets">%1$s shows this phone\'s notifications and status. As a guest, this phone gets nothing of the computer\'s own.</string>
+    <string name="pair_yes">Pair</string>
+    <string name="pair_bad">This pairing link does not work</string>
+    <string name="pair_bad_how">Scan the code on your computer again.</string>
+    <string name="pair_ok">OK</string>
+</resources>

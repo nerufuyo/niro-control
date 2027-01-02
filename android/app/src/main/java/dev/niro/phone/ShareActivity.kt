@@ -3,8 +3,6 @@
 // Modified for Niro Control, 2026: rebranded as Niro. See android/NOTICE.
 package dev.niro.phone
 
-import android.app.Activity
-import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -19,7 +17,7 @@ import org.json.JSONObject
  * "To computer", under Niro in the share sheet: files go to its Shelf (the owner's phone only, see DirectFiles), a link or
  * some text to its clipboard. With several computers connected it asks which one first, or all of them.
  */
-class ShareActivity : Activity() {
+class ShareActivity : NiroScreen() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val uris = sharedUris(intent).filter(::isForeign)
@@ -29,11 +27,10 @@ class ShareActivity : Activity() {
         if (computers.isEmpty()) return done(getString(R.string.share_no_computer))
         fun go(to: List<DirectServer.Session>) = if (text != null) send(text, to) else send(uris, to)
         if (computers.size == 1) return go(computers)
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle(R.string.share_to)
-            .setItems((computers.map { it.name } + getString(R.string.share_all)).toTypedArray()) { _, which -> go(computers.getOrNull(which)?.let(::listOf) ?: computers) }
-            .setOnCancelListener { finish() }
-            .show()
+        // One more than there are computers: all of them.
+        sheet(getString(R.string.share_to), null, (0..computers.size).toList(), -1, { computers.getOrNull(it)?.name ?: getString(R.string.share_all) }) { which ->
+            go(computers.getOrNull(which)?.let(::listOf) ?: computers)
+        }.setOnCancelListener { finish() }
     }
 
     private fun send(text: String, to: List<DirectServer.Session>) {

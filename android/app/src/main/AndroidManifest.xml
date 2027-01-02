@@ -58,11 +58,10 @@
         android:label="${appLabel}"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
-        android:theme="@android:style/Theme.DeviceDefault">
+        android:theme="@style/Theme.Niro">
 
         <activity
             android:name=".MainActivity"
-            android:theme="@style/Theme.Niro.Glass"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -76,8 +75,7 @@
         <!-- What the Dynamic Island shows and for which apps. -->
         <activity
             android:name=".IslandSettingsActivity"
-            android:exported="false"
-            android:theme="@style/Theme.Niro.Glass" />
+            android:exported="false" />
         <!-- Health Connect (Android 14) asks an app for this before it lets it ask for steps: why it reads them. Only the
              system's permission screens may open it. -->
         <activity-alias
@@ -94,20 +92,42 @@
         <activity
             android:name=".AgentsActivity"
             android:exported="false"
-            android:windowSoftInputMode="adjustResize"
-            android:theme="@android:style/Theme.DeviceDefault.DayNight" />
+            android:windowSoftInputMode="adjustResize" />
 
         <!-- The meeting the computer is recording, for the owner's phone. -->
         <activity
             android:name=".MeetingActivity"
+            android:exported="false" />
+
+        <!-- The NOIR icons: Niro is an icon pack for launchers that take one (res/xml/appfilter.xml), which find it by these. -->
+        <activity
+            android:name=".IconsActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="com.novalauncher.THEME" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="com.novalauncher.category.CUSTOM_ICON_PICKER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="org.adw.launcher.THEMES" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <!-- A shortcut with one of them opens its app through this. -->
+        <activity
+            android:name=".OpenActivity"
             android:exported="false"
-            android:theme="@android:style/Theme.DeviceDefault.DayNight" />
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
 
         <activity
             android:name=".direct.PairActivity"
             android:exported="true"
             android:excludeFromRecents="true"
-            android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar">
+            android:theme="@style/Theme.Niro.Over">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -135,7 +155,7 @@
             android:exported="true"
             android:excludeFromRecents="true"
             android:label="@string/share_label"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            android:theme="@style/Theme.Niro.Over">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <action android:name="android.intent.action.SEND_MULTIPLE" />

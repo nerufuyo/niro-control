@@ -5,10 +5,7 @@ package dev.niro.phone
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.view.Gravity
 import android.view.View
-import android.view.WindowInsets
-import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import dev.niro.phone.direct.DirectMeeting
@@ -21,9 +18,10 @@ class MeetingActivity : NiroScreen() {
 
     private lateinit var subtitle: TextView
     private lateinit var scroll: ScrollView
-    private lateinit var notice: TextView
+    private lateinit var notice: Notice
+    private lateinit var hint: TextView
     private lateinit var answer: TextView
-    private lateinit var notes: TextView
+    private lateinit var notes: List<TextView>
     private lateinit var heard: TextView
 
     private val tick = object : Runnable {
@@ -35,31 +33,21 @@ class MeetingActivity : NiroScreen() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        dressWindow()
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(pageColor)
-            setOnApplyWindowInsetsListener { view, insets ->
-                val bars = insets.getInsets(WindowInsets.Type.systemBars())
-                view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-                insets
-            }
+        subtitle = text(Noir.SMALL, Noir.GREY).apply { maxLines = 2; visibility = View.GONE }
+        notice = Notice()
+        hint = note("")
+        answer = card(s(R.string.meeting_answer))
+        notes = listOf(R.string.meeting_summary, R.string.meeting_decisions, R.string.meeting_actions, R.string.meeting_email).map { card(s(it)) }
+        heard = card(s(R.string.meeting_heard), Noir.SMALL)
+        scroll = ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false; clipToPadding = false
+            addView(column().apply {
+                setPadding(dp(Noir.EDGE), 0, dp(Noir.EDGE), dp(Noir.EDGE))
+                addView(notice, wide(top = Noir.GAP)); addView(hint)
+                for (card in listOf(answer) + notes + heard) addView(card.parent as View, wide(top = Noir.GAP))
+            })
         }
-        subtitle = text(13f).apply { maxLines = 2; visibility = View.GONE; setTextColor(soft) }
-        root.addView(top(text(22f, bold = true).apply { text = "Meeting"; maxLines = 1 }, subtitle))
-        val column = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), 0, dp(16), dp(16))
-        }
-        notice = text(15f).apply { setTextColor(soft); setPadding(dp(6), dp(12), dp(6), dp(12)) }
-        answer = card(15f)
-        notes = card(15f)
-        heard = card(13f)
-        column.addView(notice, block())
-        for (view in listOf(answer, notes, heard)) column.addView(view, block(top = 10))
-        scroll = ScrollView(this).apply { addView(column) }
-        root.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-        setContentView(root)
+        setContentView(frame(top(name(s(R.string.key_meeting), Noir.TITLE), subtitle), scroll))
     }
 
     override fun onResume() {
@@ -78,54 +66,37 @@ class MeetingActivity : NiroScreen() {
         if (view === shown) return
         shown = view
         val phase = view?.optString("phase").orEmpty()
-        if (view == null || phase == "idle" || phase.isEmpty()) return say("No meeting is being recorded on your computer. Start one from the island's Meeting page.")
-        if (phase == "failed") return say(listOf(view.optString("error"), view.optString("hint")).filter { it.isNotEmpty() }.joinToString("\n"))
-        notice.text = view.optString("hint")
-        notice.visibility = if (notice.text.isEmpty()) View.GONE else View.VISIBLE
-        subtitle.text = when (phase) { "recording" -> "Recording"; "writing" -> "Writing the notes…"; else -> "Done" }
-        subtitle.visibility = View.VISIBLE
+        if (view == null || phase == "idle" || phase.isEmpty()) return say(s(R.string.meeting_none), Light.OFF, Drop.Mood.ASLEEP)
+        if (phase == "failed") return say((listOf(s(R.string.meeting_failed), view.optString("error"), view.optString("hint"))).filter { it.isNotEmpty() }.joinToString("\n"), Light.REST, Drop.Mood.CURIOUS)
+        val writing = phase == "writing"
+        if (writing) notice.say(s(R.string.meeting_writing), Light.RUNNING, Drop.Mood.WATCHING) else notice.visibility = View.GONE
+        hint.text = view.optString("hint")
+        hint.visibility = if (hint.text.isEmpty()) View.GONE else View.VISIBLE
+        subtitle.text = s(if (phase == "recording") R.string.meeting_recording else R.string.meeting_done)
+        subtitle.visibility = if (writing) View.GONE else View.VISIBLE
 
         val reply = view.optJSONObject("reply")
-        val say = reply?.optString("say").orEmpty().ifEmpty { if (reply?.optString("status") == "thinking") "…" else "" }
-        fill(answer, if (reply == null) "" else listOf(reply.optString("question"), say).filter { it.isNotEmpty() }.joinToString("\n\n"))
+        val said = reply?.optString("say").orEmpty().ifEmpty { if (reply?.optString("status") == "thinking") s(R.string.meeting_thinking) else "" }
+        fill(answer, if (reply == null) "" else listOf(reply.optString("question"), said).filter { it.isNotEmpty() }.joinToString("\n\n"))
 
         val n = view.optJSONObject("notes")
-        fill(notes, if (n == null) "" else listOf(
-            n.optString("summary"),
-            section("Decisions", n.optJSONArray("decisions")),
-            section("Action items", n.optJSONArray("actions")),
-            n.optString("email").takeIf { it.isNotEmpty() }?.let { "Follow-up email\n$it" }.orEmpty(),
-        ).filter { it.isNotEmpty() }.joinToString("\n\n"))
+        fun points(key: String) = n?.optJSONArray(key).let { list -> (0 until (list?.length() ?: 0)).joinToString("\n") { "• " + list!!.optString(it) } }
+        notes.zip(listOf(n?.optString("summary").orEmpty(), points("decisions"), points("actions"), n?.optString("email").orEmpty())).forEach { (card, words) -> fill(card, words) }
 
         val lines = view.optJSONArray("lines")
         val atEnd = !scroll.canScrollVertically(1)
         fill(heard, (0 until (lines?.length() ?: 0)).mapNotNull { lines?.optJSONObject(it) }
-            .joinToString("\n") { (if (it.optString("who") == "me") "Me: " else "Them: ") + it.optString("text") })
+            .joinToString("\n") { s(if (it.optString("who") == "me") R.string.meeting_me else R.string.meeting_them) + ": " + it.optString("text") })
+        // The light runs while it listens.
+        ((heard.parent as View).background as Tile).light = if (phase == "recording") Light.RUNNING else Light.REST
         // Live, the newest line stays in view unless the reader scrolled up.
         if (atEnd && phase == "recording") scroll.post { scroll.scrollTo(0, scroll.getChildAt(0).height) }
     }
 
-    private fun section(title: String, list: org.json.JSONArray?): String =
-        if (list == null || list.length() == 0) "" else title + "\n" + (0 until list.length()).joinToString("\n") { "• " + list.optString(it) }
-
     /** Only a sentence: nothing of an earlier meeting stays on screen. */
-    private fun say(message: String) {
-        notice.text = message
-        notice.visibility = View.VISIBLE
+    private fun say(message: String, light: Light, mood: Drop.Mood) {
+        notice.say(message, light, mood)
         subtitle.visibility = View.GONE
-        for (view in listOf(answer, notes, heard)) view.visibility = View.GONE
-    }
-
-    /** Set only when it changed, so text being selected stays selected. */
-    private fun fill(view: TextView, value: String) {
-        view.visibility = if (value.isEmpty()) View.GONE else View.VISIBLE
-        if (view.text.toString() != value) view.text = value
-    }
-
-    private fun card(size: Float) = text(size).apply {
-        background = rounded(surface, 20)
-        setPadding(dp(14), dp(12), dp(14), dp(12))
-        setTextIsSelectable(true)
-        visibility = View.GONE
+        for (view in listOf(hint) + (listOf(answer) + notes + heard).map { it.parent as View }) view.visibility = View.GONE
     }
 }
