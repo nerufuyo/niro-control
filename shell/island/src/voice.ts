@@ -24,6 +24,7 @@ import {isTerminal} from './clipboard.js';
 import {answerPlain} from './format.js';
 import {VERTICAL, eventActor, maximize, onUiScale, px, uiScale, unmaximize} from './compat.js';
 import {plainBody} from './notifications.js';
+import {hideCode} from './codeRules.js';
 import {styleNow} from './peek.js';
 import {cornerClose, icon, iconButton, pillButton, revealClose, wrapLines} from './widgets.js';
 
@@ -1231,13 +1232,15 @@ function sharesSelection(settings, selectedIn) {
     return !isTerminal(window) && !(app && settings.get_strv('clipboard-ignored-apps').includes(app.get_id()));
 }
 
-/** The newest notifications as {app, title, body, time}, the time as local HH:MM. */
+/** The newest notifications as {app, title, body, time}, the time as local HH:MM; a phone's one-time codes stay here. */
 function recentNotifications(center) {
     return center.notifications.slice(0, MAX_NOTIFICATIONS).map(notification => {
-        const body = plainBody(notification).replace(/\s+/g, ' ').trim();
+        const code = center.codeIn(notification);
+        const told = text => code ? hideCode(text, code) : text;
+        const body = told(plainBody(notification)).replace(/\s+/g, ' ').trim();
         return {
             app: notification.source?.title ?? '',
-            title: notification.title ?? '',
+            title: told(notification.title ?? ''),
             body: body.length > MAX_NOTIFICATION_BODY ? `${body.slice(0, MAX_NOTIFICATION_BODY - 1)}…` : body,
             time: notification.datetime?.to_local().format('%H:%M') ?? '',
         };

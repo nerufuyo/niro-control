@@ -719,6 +719,7 @@ impl Notes {
         }
         let replaces = self.shown.get(key).map_or(0, |(id, _)| *id);
         let app = msg["app"].as_str().unwrap_or("Phone");
+        // Island knows a phone's by this (`codeIn` in notifications.ts).
         let label = format!("{app} · {phone}");
         let reply: zbus::Result<u32> = proxy
             .call(

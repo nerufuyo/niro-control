@@ -75,8 +75,8 @@ void hw_check(void) {
     esp_flash_get_size(NULL, &flash);
     printf("flash    %lu MB, running %s\n", (unsigned long)(flash >> 20), esp_ota_get_running_partition()->label);
     printf("psram    %u MB, %u KB free\n", (unsigned)(esp_psram_get_size() >> 20), (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) >> 10));
-    printf("memory   %u KB free, %u KB at the least\n", (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) >> 10),
-           (unsigned)(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) >> 10));
+    printf("memory   %u KB free, %u KB at the least, %u KB in one piece\n", (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) >> 10),
+           (unsigned)(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL) >> 10), (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) >> 10));
     printf("chip     %.1f C\n", hw_chip_c());
     printf("wifi     %d dBm, %s\n", net_rssi(), net_connected() ? "connected" : "not connected");
     int ms, fps;
@@ -92,7 +92,11 @@ void hw_check(void) {
         vTaskDelay(pdMS_TO_TICKS(20));
     }
     printf("battery  pin %d to %d mV in 2 s, charge pin low %d%% of it; shown as %d (255 is none)\n", lo, hi, low, battery_percent());
-    // shortcut: shares the microphone with "Momo Niro"; turn that off first, until the microphone has one owner.
+    // shortcut: "Momo Niro" switched on during these seconds still shares the microphone, until that has one owner.
+    if (mic_on()) {
+        printf("mic      in use, not tested: turn \"Momo Niro\" off first\n");
+        return;
+    }
     if (mic_init() != 0 || mic_start() != 0) {
         printf("mic      does not start\n");
         return;

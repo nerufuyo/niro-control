@@ -54,14 +54,16 @@ The display:
 
 - **Battery**: off unless the firmware is built with `CONFIG_NIRO_BATTERY`. The board on hand has none and runs from USB, and yet the pin read 3.90 to 4.16 V, up and down within minutes (2026-12-25): that is not a cell, and the board cannot tell by itself, so only the build says whether one is there. ADC1 channel 7 (GPIO 8), read through a divider whose ratio is not known; `CONFIG_NIRO_BATTERY_DIVIDER_X10` (20, a divider of 2) is a guess. The console's `hw` prints the voltage: compare it with a meter on the battery and set the ratio. A reading outside 2.8 to 4.5 V is reported as 255 (unknown). The percentage is a lithium cell's usual curve.
 - **Charging**: GPIO 2, taken as active low (a TP4056's CHRG pulls low while charging): `CONFIG_NIRO_CHARGING_ACTIVE_LOW`. If the device says it is charging when it is not, turn it off.
-- **Microphone**: I2S 4 / 5 / 6 at 16 kHz, 32-bit slot, left channel, `>> CONFIG_NIRO_MIC_SHIFT` (14) to 16 bits; `CONFIG_NIRO_MIC_RIGHT` if nothing is heard. It works: `hw` on the console heard the room (2026-12-25).
+- **Microphone**: I2S 4 / 5 / 6 at 16 kHz, 32-bit slot, left channel, `>> CONFIG_NIRO_MIC_SHIFT` (14) to 16 bits; `CONFIG_NIRO_MIC_RIGHT` if nothing is heard. `hw` on the console hears the room (2026-12-25), which shows that it is wired right, not that a voice can be understood: up to 0.7.0 both slots were read, so an empty sample followed every real one, as loud as the voice and without any speech in it for the PC (2027-01-01). `main/mic.c` now names the slot, as the factory firmware does; `test/host/mic_test.sh` checks it. The factory's setup, read from its code, is the same in all but one thing: it shifts by 12, four times as loud.
 - **Speaker**: I2S 7 / 15 / 16, as the factory firmware's log has it, at 16 kHz. `hw` plays a tone for a second and listens for it; the speaker was unplugged when this was tried (2026-12-25), so the sound itself is not tested yet.
 
 ## Heat
 
 The chip read 58 to 65 °C by its own thermometer (it is inside the chip; the case is cooler) with the clock at 240 MHz all the time and the screen drawn 28 times a second (firmware 0.3.0, 2026-12-25). With 0.4.0, left alone, it read 48 to 53 °C (the same evening, for eight minutes, the speaker unplugged). Since then:
 
-- The clock drops to 80 MHz whenever nothing runs (`CONFIG_PM_ENABLE`), a calm mascot is drawn 20 times a second, and after two minutes without news or a button 10 times, with the backlight at 40 %.
+- The clock drops to 80 MHz whenever nothing runs (`CONFIG_PM_ENABLE`), and after two minutes without news or a button the backlight is at 40 %.
+- Since 0.8.0 only the rows that change are drawn, up to 50 times a second, or 25 after those two minutes, and while nothing moves nothing is (about nine tenths of the
+  time at home, in the simulation on the PC; the temperature with it has not been measured yet). 0.7.0 drew the whole screen all the time: 17 times a second, 19 ms each, at 51 to 53 °C (2027-01-01).
 - `main/heat.h` has the limits, and the device goes back a step once it is 6 degrees cooler:
 
 | From | What it does |
