@@ -2001,13 +2001,12 @@ fn hold(command: Command, later: &mut VecDeque<Command>) {
 }
 
 /// The words in `audio` (16 kHz mono) for a Niro Device, which has no island to listen: the language is the device's
-/// (empty: any), `hint` text with a name that may be said (empty: none). Whisper runs for this one request and goes.
-pub async fn transcribe(audio: &[i16], language: &str, hint: &'static str) -> anyhow::Result<String> {
+/// (empty: any). Whisper runs for this one request and goes.
+pub async fn transcribe(audio: &[i16], language: &str) -> anyhow::Result<String> {
     if !whisper::installed() {
         anyhow::bail!("speech recognition is not set up");
     }
     let mut whisper = Whisper::start("small", language)?;
-    whisper.hint = hint;
     whisper.transcribe(audio).await
 }
 

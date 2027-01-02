@@ -155,10 +155,10 @@ fn main() -> ExitCode {
     for line in std::io::stdin().lock().lines() {
         let Ok(line) = line else { break };
         let reply = protocol::request(&line)
-            .and_then(|(path, hint)| {
-                let bytes = std::fs::read(&path).map_err(|err| format!("{}: {err}", path.display()))?;
-                model.transcribe(&protocol::samples(&bytes), &args.language, &hint)
-            });
+            .and_then(|path| {
+                std::fs::read(&path).map_err(|err| format!("{}: {err}", path.display()))
+            })
+            .and_then(|bytes| model.transcribe(&protocol::samples(&bytes), &args.language));
         say(&match reply {
             Ok(heard) => protocol::text(&heard),
             Err(err) => protocol::error(&err),

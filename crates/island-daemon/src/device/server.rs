@@ -21,7 +21,8 @@ use zbus::object_server::InterfaceRef;
 use super::avahi::{self, Publication};
 use super::enroll::{Offer, enroll};
 use super::link::{Error, Incoming, Link, Opening, accept_hello, open};
-use super::proto::{FromDevice, ToDevice};
+use super::lesson::{Lesson, Step};
+use super::proto::{Action, FromDevice, ToDevice};
 use super::service::{DeviceService, text};
 use super::{info, update};
 use super::voice::{self, Busy, Heard};
@@ -290,9 +291,9 @@ async fn session(iface: &InterfaceRef<DeviceService>, link: Link<TcpStream>) {
         let _ = reply_to.send(ToDevice::Face { name: super::proto::Face::Sleepy });
     }
     let mut heard: Option<Heard> = None;
-    // While it waits for its keyword the device sends its microphone: cut into utterances, each looked at once.
-    let mut waiting: Option<(super::wake::Cutter, bool)> = None;
-    let awake = super::wake::Awake::default();
+    // While it waits for its name the device sends its microphone, which is listened to as it comes.
+    let mut waiting: Option<(super::wake::Listener, bool)> = None;
+    let mut lesson: Option<Lesson> = None;
     let busy = Busy::default();
     // Firmware offered to this device, until it has taken or refused it.
     let firmware = iface.get().await.firmware.clone();
@@ -363,7 +364,7 @@ async fn session(iface: &InterfaceRef<DeviceService>, link: Link<TcpStream>) {
                         if mode == "wake" {
                             heard = None;
                             waiting = (matches!(codec.as_str(), "pcm" | "adpcm") && rate == 16_000 && iface.get().await.wants_wake(&device_id))
-                                .then(|| (super::wake::Cutter::default(), codec == "adpcm"));
+                                .then(|| (super::wake::Listener::default(), codec == "adpcm"));
                             debug!("{device_id} sends its microphone: {}", if waiting.is_some() { "listening for the name" } else { "not listened to" });
                         } else {
                             let lang = if lang.is_empty() { iface.get().await.language_for(&device_id) } else { lang };
@@ -374,26 +375,40 @@ async fn session(iface: &InterfaceRef<DeviceService>, link: Link<TcpStream>) {
                     Incoming::Audio(frame) => {
                         if let Some(heard) = heard.as_mut() {
                             heard.push(&frame);
-                        } else if let Some((cutter, adpcm)) = waiting.as_mut() {
+                        } else if let Some((listener, adpcm)) = waiting.as_mut() {
                             let samples = if *adpcm {
                                 super::adpcm::decode(&frame).unwrap_or_default()
                             } else {
                                 frame.as_chunks::<2>().0.iter().map(|pair| i16::from_le_bytes([pair[0], pair[1]])).collect()
                             };
-                            if let Some(utterance) = cutter.push(&samples) {
+                            if let Some(taught) = lesson.as_mut() {
+                                if !iface.get().await.lesson_wanted() || teach(taught, &samples, iface, &reply_to).await {
+                                    lesson = None;
+                                    iface.get_mut().await.end_lesson();
+                                }
+                            } else if let Some(said) = listener.push(&samples) {
                                 let lang = iface.get().await.language_for(&device_id);
-                                voice::hear(utterance, lang, &busy, &awake, reply_to.clone(), voice::assistant());
+                                voice::overhear(said, lang, &busy, &reply_to, voice::assistant());
                             }
                         }
                     }
                     Incoming::Control(FromDevice::ListenStop) if waiting.is_some() && heard.is_none() => {
                         waiting = None;
                         debug!("{device_id} stopped sending its microphone");
+                        // A lesson ends with it: it must not go on by itself when the microphone is on again.
+                        if lesson.take().is_some() {
+                            stop_lesson(iface, "the board stopped listening").await;
+                        }
                     }
                     Incoming::Control(FromDevice::ListenStop) => {
                         if let Some(heard) = heard.take() {
                             voice::answer(heard, &busy, reply_to.clone(), voice::assistant());
                         }
+                    }
+                    // VOL− held: the lesson the user asked for begins.
+                    Incoming::Control(FromDevice::Button { id: 2, action: Action::Long }) if waiting.is_some() && iface.get_mut().await.begin_lesson() => {
+                        info!("the user says \"Momo Niro\" to {device_id} twenty times");
+                        lesson = Some(Lesson::new(iface.get().await.clips.clone()));
                     }
                     Incoming::Control(FromDevice::Button { id, action }) => {
                         let action = serde_json::to_value(action).ok().and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_default();
@@ -444,11 +459,32 @@ async fn session(iface: &InterfaceRef<DeviceService>, link: Link<TcpStream>) {
             () = &mut idle => break,
         }
     }
+    if lesson.is_some() {
+        stop_lesson(iface, "the board went away").await;
+    }
     reading.abort();
     asking.abort();
     iface.get_mut().await.disconnected(connection);
     changed(iface).await;
     info!("{device_id} disconnected");
+}
+
+async fn stop_lesson(iface: &InterfaceRef<DeviceService>, why: &str) {
+    iface.get_mut().await.end_lesson();
+    let _ = DeviceService::lesson(iface.signal_emitter(), &serde_json::json!({"stopped": why}).to_string()).await;
+}
+
+/// A piece of the microphone for the lesson; whether it is over.
+async fn teach(lesson: &mut Lesson, samples: &[i16], iface: &InterfaceRef<DeviceService>, device: &mpsc::UnboundedSender<ToDevice>) -> bool {
+    for step in lesson.push(samples) {
+        match step {
+            Step::Face(name) => drop(device.send(ToDevice::Face { name })),
+            Step::Words(text) => voice::say(device, &text),
+            Step::Report(report) => drop(DeviceService::lesson(iface.signal_emitter(), &report.to_string()).await),
+            Step::Over => return true,
+        }
+    }
+    false
 }
 
 #[cfg(test)]
@@ -513,6 +549,84 @@ mod tests {
         avahi.object_server().at("/", Avahi(group)).await.unwrap();
         avahi.request_name("org.freedesktop.Avahi").await.unwrap();
         (avahi, asked)
+    }
+
+    /// The microphone is listened to all the time, but a clip is kept only once the user asked for a lesson and held VOL−.
+    #[tokio::test]
+    async fn nothing_is_recorded_before_the_user_asks_and_holds_the_button() {
+        let Some(bus) = crate::caller::test_bus::Bus::start() else {
+            eprintln!("no dbus-daemon: skipped");
+            return;
+        };
+        let dir = std::env::temp_dir().join(format!("niro-devices-lesson-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let daemon = bus.connect().await;
+        daemon.object_server().at(PATH, DeviceService::with_store(Store::at(dir.join("devices.json")))).await.unwrap();
+        let iface = daemon.object_server().interface::<_, DeviceService>(PATH).await.unwrap();
+        let key = {
+            let mut service = iface.get_mut().await;
+            service.open_pairing();
+            service.complete_pairing(MAC, "Desk").unwrap();
+            service.devices.set_wake(MAC, true);
+            service.devices.key_bytes(MAC).unwrap()
+        };
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let stream = TcpStream::connect(listener.local_addr().unwrap()).await.unwrap();
+        let (served, _) = listener.accept().await.unwrap();
+        let serving = { let iface = iface.clone(); tokio::spawn(async move { serve(&iface, served).await }) };
+        let mut device = connect(stream, MAC, &key).await.expect("connected");
+
+        let listen = FromDevice::ListenStart { lang: String::new(), codec: "pcm".into(), rate: 16_000, mode: "wake".into() };
+        let hold = FromDevice::Button { id: 2, action: Action::Long };
+        async fn say(device: &mut super::super::link::DeviceLink<TcpStream>, frames: usize, level: f32) {
+            for at in 0..frames {
+                let frame: Vec<u8> = (0..320).flat_map(|i| ((((at * 320 + i) as f32 * 0.3).sin() * level) as i16).to_le_bytes()).collect();
+                device.send_audio(&frame).await.unwrap();
+            }
+        }
+        // All that was sent is dealt with once the ping after it is answered.
+        async fn settled(device: &mut super::super::link::DeviceLink<TcpStream>) {
+            device.send(&FromDevice::Ping).await.unwrap();
+            while told(device).await != ToDevice::Pong {}
+        }
+        let clips = || std::fs::read_dir(dir.join(super::super::lesson::FOLDER)).map_or(0, Iterator::count);
+        let (quiet, voice) = (10.0, 500.0);
+
+        // Nobody asked: the button is only a button.
+        device.send(&listen).await.unwrap();
+        device.send(&hold).await.unwrap();
+        say(&mut device, 200, quiet).await;
+        say(&mut device, 40, voice).await;
+        say(&mut device, 60, quiet).await;
+        settled(&mut device).await;
+        assert_eq!(clips(), 0);
+        // Asked, and the button not held yet.
+        let name = daemon.unique_name().cloned();
+        bus.connect().await.call_method(name, PATH, Some("org.niro.island.Devices1"), "StartLesson", &()).await.unwrap();
+        say(&mut device, 200, quiet).await;
+        say(&mut device, 40, voice).await;
+        say(&mut device, 60, quiet).await;
+        settled(&mut device).await;
+        assert_eq!(clips(), 0);
+        // Held: a second to hear the room, the count, and then one clip for what is said.
+        device.send(&hold).await.unwrap();
+        say(&mut device, 200, quiet).await;
+        say(&mut device, 40, voice).await;
+        say(&mut device, 60, quiet).await;
+        settled(&mut device).await;
+        assert_eq!(clips(), 1);
+        // The microphone went off in between: it does not go on by itself.
+        device.send(&FromDevice::ListenStop).await.unwrap();
+        device.send(&listen).await.unwrap();
+        say(&mut device, 200, quiet).await;
+        say(&mut device, 40, voice).await;
+        say(&mut device, 60, quiet).await;
+        settled(&mut device).await;
+        assert_eq!(clips(), 1);
+
+        serving.abort();
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     /// Seen on 2026-12-30: Avahi went from fedora.local to fedora-2.local, the announcement kept naming fedora.local,

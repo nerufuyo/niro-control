@@ -160,8 +160,6 @@ pub struct Whisper {
     helper: PathBuf,
     model: String,
     language: String,
-    /// Text with a name that may be said and that Whisper would not know; empty for none. An older helper takes no notice of it.
-    pub hint: &'static str,
     /// `island-whisper` free to use the GPU, so falling back to the processor is still possible.
     on_gpu: bool,
     /// Where a recording waits for the helper; removed after each one, and on drop.
@@ -211,7 +209,6 @@ impl Whisper {
             helper,
             model: model.to_owned(),
             language: language.to_owned(),
-            hint: "",
             on_gpu: !cpu,
             audio,
         })
@@ -248,7 +245,6 @@ impl Whisper {
             result = match cpu {
                 Ok(mut cpu) => {
                     cpu.audio = self.audio.clone();
-                    cpu.hint = self.hint;
                     // The old helper (and its recording, removed on drop) goes.
                     *self = cpu;
                     self.attempt(audio).await
@@ -274,7 +270,6 @@ impl Whisper {
             match Self::start_with(self.helper.clone(), &self.model, &self.language, !self.on_gpu) {
                 Ok(mut fresh) => {
                     fresh.audio = self.audio.clone();
-                    fresh.hint = self.hint;
                     *self = fresh;
                 }
                 Err(err) => warn!("speech recognition could not start again: {err:#}"),
@@ -305,7 +300,7 @@ impl Whisper {
     async fn ask(&mut self, audio: &[i16]) -> anyhow::Result<String> {
         let bytes: Vec<u8> = audio.iter().flat_map(|s| s.to_le_bytes()).collect();
         write_private(&self.audio, &bytes)?;
-        let request = serde_json::json!({"audio": self.audio, "hint": self.hint});
+        let request = serde_json::json!({"audio": self.audio});
         self.stdin
             .write_all(format!("{request}\n").as_bytes())
             .await?;
@@ -384,15 +379,15 @@ mod tests {
     }
 
     /// A stand-in for `island-whisper` that crashes on the GPU, as a broken driver makes it.
-    fn crashing_helper(models: &[&str]) -> (PathBuf, PathBuf) {
-        let dir = folder(models);
+    fn crashing_helper() -> (PathBuf, PathBuf) {
+        let dir = folder(&["tiny"]);
         let script = dir.join("island-whisper");
         std::fs::write(
             &script,
             "#!/bin/sh\n\
              case \" $* \" in *\" --cpu \"*) ;; *) kill -KILL $$ ;; esac\n\
              echo '{\"ready\":true,\"device\":\"cpu\"}'\n\
-             read line; case $line in *Momo*) echo '{\"text\":\"hinted\"}' ;; *) echo '{\"text\":\"buka Files\"}' ;; esac\n",
+             read line && echo '{\"text\":\"buka Files\"}'\n",
         )
         .unwrap();
         let executable = std::os::unix::fs::PermissionsExt::from_mode(0o755);
@@ -402,7 +397,7 @@ mod tests {
 
     #[tokio::test]
     async fn falls_back_to_the_processor_when_the_gpu_crashes() {
-        let (dir, script) = crashing_helper(&["tiny"]);
+        let (dir, script) = crashing_helper();
         let mut whisper = Whisper::start_with(script, "tiny", "id", false).unwrap();
         whisper.audio = dir.join("voice.pcm");
         let text = whisper.transcribe(&[0; 1600]).await.unwrap();
@@ -411,16 +406,6 @@ mod tests {
         assert!(!whisper.on_gpu);
         // The recording is gone once heard.
         assert!(!dir.join("voice.pcm").exists());
-        std::fs::remove_dir_all(dir).ok();
-    }
-
-    #[tokio::test]
-    async fn the_hint_goes_with_the_recording_also_after_a_crash() {
-        let (dir, script) = crashing_helper(&["tiny", "small"]);
-        let mut whisper = Whisper::start_with(script, "tiny", "id", false).unwrap();
-        whisper.audio = dir.join("voice.pcm");
-        whisper.hint = "Momo Niro";
-        assert_eq!(whisper.transcribe(&[0; 1600]).await.unwrap(), "hinted");
         std::fs::remove_dir_all(dir).ok();
     }
 

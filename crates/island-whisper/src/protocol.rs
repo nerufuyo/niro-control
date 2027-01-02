@@ -2,21 +2,19 @@
 // Copyright (C) 2026 zickrian
 
 //! What island-daemon and the helper say to each other, one JSON object a line: `{"ready", "device"}` once
-//! the model is loaded, then for each request `{"audio": path}` a `{"text"}` or an `{"error"}`. A
-//! `"hint"` beside it is text that holds a name that may be said, which Whisper would not know how to write.
+//! the model is loaded, then for each request `{"audio": path}` a `{"text"}` or an `{"error"}`.
 
 use std::path::PathBuf;
 
 use serde_json::{Value, json};
 
-/// The recording a request names (raw 16 kHz mono s16le, in a private file island-daemon removes after) and its hint,
-/// empty for none.
-pub fn request(line: &str) -> Result<(PathBuf, String), String> {
+/// The recording a request names: raw 16 kHz mono s16le, in a private file island-daemon removes after.
+pub fn request(line: &str) -> Result<PathBuf, String> {
     let message: Value = serde_json::from_str(line).map_err(|err| format!("bad request: {err}"))?;
     message["audio"]
         .as_str()
         .filter(|path| !path.is_empty())
-        .map(|path| (PathBuf::from(path), message["hint"].as_str().unwrap_or_default().to_owned()))
+        .map(PathBuf::from)
         .ok_or_else(|| "bad request: no audio".to_owned())
 }
 
@@ -56,9 +54,8 @@ mod tests {
 
     #[test]
     fn reads_the_audio_path() {
-        let path = PathBuf::from("/run/user/1000/island-voice-7.pcm");
-        assert_eq!(request(r#"{"audio": "/run/user/1000/island-voice-7.pcm"}"#), Ok((path.clone(), String::new())));
-        assert_eq!(request(r#"{"audio": "/run/user/1000/island-voice-7.pcm", "hint": "Momo Niro"}"#), Ok((path, "Momo Niro".into())));
+        let path = request(r#"{"audio": "/run/user/1000/island-voice-7.pcm"}"#).unwrap();
+        assert_eq!(path, PathBuf::from("/run/user/1000/island-voice-7.pcm"));
     }
 
     #[test]
