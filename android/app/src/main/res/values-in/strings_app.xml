@@ -255,7 +255,7 @@
     <string name="icons_shortcut_note">Nambah ikon kedua yang buka %1$s. Ikon aslinya tetap ada, sama angka pesan barunya.</string>
     <string name="icons_badge">Launcher kamu mungkin naruh tanda kecil Niro di pojoknya.</string>
     <string name="icons_themed">Tema HP kamu bisa ngubah bentuknya.</string>
-    <string name="icons_silent">Layar utama kamu nggak jawab. Xiaomi nahan pintasan dari aplikasi baru: izinin pintasan layar utama, terus coba lagi.</string>
+    <string name="icons_silent">Layar utama kamu nggak jawab. Xiaomi nahan pintasan dari aplikasi baru: izinin “Pintasan Layar utama”, terus coba lagi.</string>
     <string name="icons_no_pin">Launcher kamu nggak nerima pintasan dari aplikasi.</string>
     <string name="icons_gone">Aplikasi ini udah nggak ada di HP</string>
     <string name="icons_credit">Tentang ikon ini</string>
@@ -275,9 +275,42 @@
     <string name="use_other">Layar utama lain</string>
     <string name="use_other_how">Lawnchair gratis dan bisa ganti semua ikon sekaligus.</string>
     <string name="use_other_here">%1$s udah ada di HP ini dan bisa pakai ikonnya: jadiin layar utama kamu.</string>
-    <string name="use_other_gestures">Tapi Xiaomi matiin gestur usapnya dan nampilin tombol.</string>
     <string name="use_single">Satu per satu</string>
     <string name="use_single_how">Pilih ikon di sini, terus Taruh di layar utama. Ikon asli aplikasinya tetap ada.</string>
-    <string name="use_single_drawer">Kalau laci aplikasinya nyala, ikon asli itu bisa dicopot dari layar utama.</string>
     <string name="use_steps">Layar utama kamu pakai %1$s. Kalau bisa paket ikon, di setelannya ada “Icon pack”: pilih Niro Control di sana. Kalau nggak, taruh ikon satu per satu: pilih di sini.</string>
+
+    <!-- Icons: all of them in one go, for Xiaomi's own home screens. The names in quotes are the phone's own. -->
+    <string name="all_title">Pasang semua ikon</string>
+    <string name="all_how">Yang dicentang ditaruh di layar utama, urut kayak di sini, setelah ikon terakhir. Kalau halamannya penuh, lanjut ke halaman berikutnya.</string>
+    <string name="all_there">Yang udah ada di sana: %1$d.</string>
+    <string name="all_chosen">%1$d dipilih</string>
+    <string name="all_clear">Kosongin</string>
+    <string name="all_choose">Pilih semua</string>
+    <plurals name="all_add">
+        <item quantity="other">Pasang %d ikon</item>
+    </plurals>
+    <string name="all_every">Semua ikon kamu udah di layar utama</string>
+    <string name="all_nothing">Belum ada aplikasi di HP ini yang punya ikon NOIR</string>
+    <string name="all_permit">Izinin pintasannya dulu</string>
+    <string name="all_permit_how">Xiaomi nahan pintasan dari aplikasi baru. Di halaman berikutnya pilih “Pintasan Layar utama”, terus “Izinkan”. Cukup sekali.</string>
+    <string name="all_adding">Masang %1$s</string>
+    <string name="all_removing">Nyopot %1$s</string>
+    <string name="all_of">%1$d dari %2$d</string>
+    <string name="all_stay">Tetap di halaman ini sampai beres, ya.</string>
+    <string name="all_stop">Berhenti</string>
+    <string name="all_added">%1$d dari %2$d ikon terpasang</string>
+    <string name="all_removed">%1$d dari %2$d ikon dicopot</string>
+    <string name="all_silent">Layar utama nggak jawab buat %1$d ikon.</string>
+    <string name="all_left">Belum dicoba: %1$d.</string>
+    <string name="all_add_more">Pasang %1$d lagi</string>
+    <string name="all_remove_more">Copot %1$d lagi</string>
+    <string name="all_see">Lihat layar utama</string>
+    <string name="old_title">Ikon lama kamu</string>
+    <string name="old_sub">Bisa dicopot tanpa hapus aplikasinya</string>
+    <string name="old_how">1. Di setelan layar utama pilih “Dengan Laci aplikasi”. Lakuin ini sebelum masang ikon.\n\n2. Habis itu cubit layar utama, centang ikon lama, terus tekan “Hapus”. Aplikasinya tetap ada di laci.\n\nDi “Klasik” ikon asli aplikasi nggak bisa dicopot. Kumpulin aja di folder.\n\nAngka pesan baru cuma muncul di ikon lama.</string>
+    <string name="old_open">Setelan layar utama</string>
+    <string name="away_title">Copot semua ikon NOIR</string>
+    <string name="away_how">Ikonnya hilang dari layar utama, aplikasinya tetap ada. Ikon lama yang udah kamu copot nggak balik sendiri: ambil lagi dari laci aplikasi.\n\nKalau Niro Control dihapus, ikon ini ikut hilang.</string>
+    <string name="away_yes">Copot</string>
+    <string name="away_by_hand">Tahan ikonnya di layar utama, terus pilih “Hapus”.</string>
 </resources>

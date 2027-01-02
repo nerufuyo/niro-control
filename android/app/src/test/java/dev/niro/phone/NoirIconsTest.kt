@@ -54,4 +54,28 @@ class NoirIconsTest {
         assertEquals("a/a.Main", IconMap.entry("ComponentInfo{a/a.Main}"))
         listOf(null, "", ":BROWSER", "ComponentInfo{a}", "a/a.Main").forEach { assertNull(it, IconMap.entry(it)) }
     }
+
+    @Test fun iconsAreAskedForOneAfterTheOther() {
+        val row = InARow(listOf("a", "b", "b", "c"))
+        assertEquals("a", row.now)
+        row.answered("c"); assertEquals("only its own answer moves it on", "a", row.now)
+        row.answered("a"); assertEquals("b", row.now)
+        row.silent(); assertNull("c is there already, so that was the last", row.now)
+        assertEquals(setOf("b"), row.failed); assertEquals(listOf("b"), row.rest)
+        row.answered("b"); assertEquals("a late answer counts", listOf("c", "a", "b"), row.done.toList())
+        assertTrue(row.failed.isEmpty() && row.rest.isEmpty())
+    }
+
+    @Test fun whenTheVeryFirstIsNotAnsweredTheRestIsNotTried() {
+        val row = InARow(listOf("a", "b", "c"))
+        row.silent()
+        assertNull(row.now); assertEquals(setOf("a"), row.failed); assertEquals(listOf("a", "b", "c"), row.rest)
+    }
+
+    @Test fun stoppedItSaysWhatIsLeft() {
+        val row = InARow(listOf("a", "b", "c"))
+        row.answered("a"); row.stop(); row.answered("b"); row.silent()
+        assertNull(row.now); assertEquals("the one on its way may still come", listOf("a", "b"), row.done.toList())
+        assertEquals(listOf("c"), row.rest); assertTrue(row.failed.isEmpty())
+    }
 }

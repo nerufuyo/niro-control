@@ -49,6 +49,9 @@
     <!-- Its next-meeting card, asked the same way. -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
 
+    <!-- "Remove all NOIR icons": Xiaomi's home screens take away a shortcut for the app that made it. Granted at install. -->
+    <uses-permission android:name="com.miui.home.launcher.permission.UNINSTALL_SHORTCUT" />
+
     <!-- The watch's name, link and battery on the computer; only the one picked in the app. -->
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
@@ -120,6 +123,9 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".AllIconsActivity"
+            android:exported="false" />
         <!-- A shortcut with one of them opens its app through this. -->
         <activity
             android:name=".OpenActivity"
