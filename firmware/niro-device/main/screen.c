@@ -269,7 +269,7 @@ static void clock_digits(uint16_t *px, int64_t local_ms) {
 typedef struct {
     rgb_t colour;
     bool counts;  // `value` is digits that run
-    char about[64], value[64];
+    char about[64], value[64];  // no `about`: the value stands alone
 } matter_t;
 static matter_t matter(const screen_t *s, int passed_s) {
     const info_t *i = &s->info;
@@ -291,9 +291,11 @@ static matter_t matter(const screen_t *s, int passed_s) {
         m.colour = PINK;
         strcpy(m.about, or_text(i->music.artist, "Now playing"));
         strcpy(m.value, or_text(i->music.title, "Unknown track"));
-    } else {
+    } else if (s->wake) {
         strcpy(m.about, "Ask Niro");
-        strcpy(m.value, s->wake ? "Say “Momo Niro”" : "Hold VOL+ to talk");
+        strcpy(m.value, "Say “Momo Niro”");
+    } else {
+        strcpy(m.value, "Ask Niro");
     }
     return m;
 }
@@ -317,7 +319,7 @@ static void home(uint16_t *px, const screen_t *s, int64_t now_ms, int passed_s) 
     matter_t m = matter(s, passed_s);
     centred(px, 172, &FONT_SMALL, m.colour, m.about);
     if (m.counts) draw_text(px, MARGIN, 185, WIDE, TEXT_CENTER, &FONT_NUMBER, PAPER, 1.f, m.value);
-    else if (text_width(&FONT_TITLE, m.value) <= WIDE) centred(px, 189, &FONT_TITLE, PAPER, m.value);
+    else if (text_width(&FONT_TITLE, m.value) <= WIDE) centred(px, m.about[0] ? 189 : 180, &FONT_TITLE, PAPER, m.value);
     else draw_paragraph(px, MARGIN, 189, WIDE, 19, 0, 2, true, TEXT_CENTER, &FONT_BODY, PAPER, 1.f, m.value);
 }
 

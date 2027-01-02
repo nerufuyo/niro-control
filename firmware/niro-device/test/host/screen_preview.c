@@ -123,6 +123,8 @@ static int sheet(const char *dir) {
     s.page = PAGE_SESSIONS; dump(dir, "No sessions", &s);
     s.page = PAGE_AI; dump(dir, "No limits", &s);
     s.page = PAGE_MUSIC; dump(dir, "No music", &s);
+    s.page = PAGE_HOME; dump(dir, "Nothing on", &s);
+    s.wake = true; dump(dir, "Waits for its name", &s);
     s = fresh(); s.view = VIEW_PAGES; s.page = PAGE_OWN;
     s.computer.own.high = true;
     strcpy(s.computer.own.text, "Dispatch queue needs attention");
@@ -334,6 +336,24 @@ static int test(void) {
     draw(&calm, 0, 0.f); memcpy(a, px, sizeof a);
     calm.computer.own.high = true;
     draw(&calm, 0, 0.f); EXPECT(memcmp(a, px, sizeof a));
+    // With nothing on, Home has one line, in the middle of the room that two take, and no empty line where the other was.
+    int middle[2] = {0};
+    for (int wake = 0; wake < 2; wake++) {
+        screen_t s = {.view = VIEW_PAGES, .page = PAGE_HOME, .progress = -1, .wake = wake};
+        check(&s, 5000, "nothing on");
+        screen_draw(px, &s, 5000, 5.f);
+        int from = 0, to = 0, lines = 0;
+        for (int y = 168, was = 0; y < 230; y++) {
+            int ink = 0;
+            for (int x = 0; x < CANVAS_W; x++) ink |= px[y * CANVAS_W + x];
+            if (ink && !was) lines++;
+            if (ink) from = from ? from : y, to = y;
+            was = ink;
+        }
+        EXPECT(lines == 1 + wake);
+        middle[wake] = from + to;
+    }
+    EXPECT(abs(middle[0] - middle[1]) <= 6);  // twice the middle; the "y" of "Say" reaches lower
     // Every page comes once round; the user's own only while it says something.
     for (int own = 0; own < 2; own++) {
         screen_t s = {.page = PAGE_HOME};
