@@ -812,6 +812,7 @@ internal class IslandOverlay(private val context: Context, private val events: E
         params.x = anchorX - metrics.bounds.centerX() // the window is centred across: this puts its middle on the camera's
         params.y = if (below) bars + dp(4) + dp(tune.y) else if (cut != null) (anchorY - tall() / 2).coerceAtLeast(dp(2)) else dp(6) + dp(tune.y)
         drop = if (below) 0 else (bars + dp(6) - params.y).coerceAtLeast(0)
+        Island.foot = params.y + tall()
         applyLook()
     }
 

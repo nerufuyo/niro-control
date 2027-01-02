@@ -33,6 +33,9 @@ object Watch {
         return paired(context).firstOrNull { it.address == address }
     }
 
+    /** What a paired device is called; null when it does not say, or may not be asked. */
+    fun name(device: BluetoothDevice): String? = runCatching { device.name }.getOrNull()
+
     fun read(context: Context): State? = runCatching {
         val device = chosen(context) ?: return null
         // isConnected and getBatteryLevel are hidden APIs: without them, the GATT list and no battery.
@@ -48,7 +51,7 @@ object Watch {
 
     /** The paired devices that say how full they are now: name and level, by address. */
     fun levels(context: Context): Map<String, Pair<String, Int>> =
-        paired(context).mapNotNull { d -> battery(d)?.let { d.address to (runCatching { d.name }.getOrNull().orEmpty() to it) } }.toMap()
+        paired(context).mapNotNull { d -> battery(d)?.let { d.address to (name(d).orEmpty() to it) } }.toMap()
 
     private fun hidden(device: BluetoothDevice, method: String): Any? =
         runCatching { BluetoothDevice::class.java.getMethod(method).invoke(device) }.getOrNull()

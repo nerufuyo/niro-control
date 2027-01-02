@@ -61,7 +61,7 @@ Niro is a drop of frosted glass with no colour of its own. It lives on the islan
 one comes online, sad when all are away, sleepy when a battery is low. Poke it and it boings. It is also a **Slime** shape for the island's assistant.
 
 It costs nothing out of view: no frames and no timers while the island is closed, and under 1% of a core while it is on screen and calm. The [Niro board](firmware/niro-device/MASCOT.md) and the phone app
-still draw the first version, in blue.
+each draw their own small Niro.
 
 ## Universal Appearance
 

@@ -1,12 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The Dynamic Island settings screen. -->
 <resources>
-    <item type="id" name="island_row_icon" />
-    <string name="set_title">Island</string>
     <string name="set_back">Back</string>
-    <string name="set_sec_preview">Preview</string>
-    <string name="set_preview_note">Tap one to see it on the real island for a few seconds.\n\nOn a card, a tap opens the app, a swipe down shows all of it, a swipe up puts it away and a swipe sideways goes to the next.\n\nOn the closed island, hold it for the quick actions. When two things go on, tap the circle beside it to swap them. A message you have not read waits there: tap to read, swipe up to put it away.</string>
-    <string name="chip_open">Open</string>
+    <string name="set_sec_preview">Try it</string>
+    <string name="gest_title">Touching the island</string>
+    <string name="gest_card">On an open card</string>
+    <string name="gest_closed">On the closed island</string>
+    <string name="gest_tap">Tap</string>
+    <string name="gest_tap_card">Opens the app</string>
+    <string name="gest_down">Swipe down</string>
+    <string name="gest_down_card">Shows all of it</string>
+    <string name="gest_up">Swipe up</string>
+    <string name="gest_up_card">Puts it away</string>
+    <string name="gest_side">Swipe sideways</string>
+    <string name="gest_side_card">Goes to the next one</string>
+    <string name="gest_hold">Touch and hold</string>
+    <string name="gest_hold_closed">Quick actions</string>
+    <string name="gest_circle">Tap the circle beside it</string>
+    <string name="gest_circle_closed">Swaps two things that go on at once</string>
+    <string name="gest_unread">A message waits there unread</string>
+    <string name="gest_unread_closed">Tap to read it, swipe up to put it away</string>
+    <string name="chip_open">Show them open</string>
     <string name="chip_idle">Idle</string>
     <string name="chip_music">Music</string>
     <string name="chip_charging">Charging</string>
@@ -23,8 +37,7 @@
     <string name="set_mode_native">Phone\'s own island</string>
     <string name="set_mode_overlay">On</string>
     <string name="set_mode_off">Off</string>
-    <string name="set_need_listener">Allow notification access</string>
-    <string name="set_need_overlay">Allow display over other apps</string>
+    <string name="set_need_listener">Allow notification access first</string>
     <string name="set_sec_appearance">Look and place</string>
     <string name="set_place">Place and size</string>
     <string name="set_matching">Status bar matching</string>
@@ -53,9 +66,10 @@
     <string name="set_start">Start</string>
     <string name="set_stop">Stop</string>
     <string name="set_apps">Apps</string>
-    <string name="set_apps_all">All may use the island</string>
-    <string name="set_apps_off">%d kept off the island</string>
+    <string name="set_apps_all">All</string>
+    <string name="set_apps_off">%d off</string>
     <string name="set_apps_note">Off: the app\'s notifications stay off the island. Bank apps start off. Touch and hold an app to choose what its notifications show.</string>
+    <string name="set_apps_looking">Looking at your apps…</string>
     <string name="set_banners">Phone\'s banners</string>
     <string name="set_banners_sub">The phone\'s own floating banner says the same thing again</string>
     <string name="set_banners_note">Android allows this only after one command from a computer, once:</string>
@@ -72,14 +86,14 @@
     <string name="smp_order">Order, stage by stage</string>
     <string name="set_sec_system">Help and permissions</string>
     <string name="set_stops">If the island stops</string>
-    <string name="set_stops_note">Some phones stop apps they think idle. Allow Niro to run in the background (Autostart, no battery limits).</string>
+    <string name="set_stops_note">Some phones stop apps they think are idle. Let Niro run in the background: turn on autostart and lift its battery limit.</string>
     <string name="set_app_info">App info</string>
     <string name="set_guide">Guide</string>
     <string name="set_permissions">Permissions</string>
     <string name="perm_listener">Notification access</string>
-    <string name="perm_listener_sub">To show calls, music and messages</string>
+    <string name="perm_listener_sub">So they can show on the island and your PC</string>
     <string name="perm_overlay">Display over other apps</string>
-    <string name="perm_overlay_sub">To draw the island at the top</string>
+    <string name="perm_overlay_sub">So the island can show at the top of the screen</string>
     <string name="perm_banners_sub">To hide the phone\'s own banners</string>
     <string name="set_allowed">Allowed</string>
     <string name="set_not_allowed">Not allowed</string>
@@ -133,7 +147,6 @@
     <string name="set_fs_apps_note">When an app goes full screen, Niro asks Android which app it is, at that moment only, and keeps nothing. Without usage access every app follows the choice for all apps. Games follow calls and alarms only unless you choose, and a game played 10 minutes or more gets a short card with the time when you leave it.</string>
     <string name="set_fs_ruled">With their own</string>
     <string name="set_fs_add">Tap an app to give it its own</string>
-    <string name="set_need_usage">Allow usage access</string>
     <string name="perm_usage">Usage access</string>
     <string name="perm_usage_sub">To tell which app went full screen</string>
     <string name="set_hide_codes">Hide codes</string>
@@ -166,7 +179,6 @@
     <string name="feat_torch">Flashlight</string>
     <string name="feat_delivery">Orders</string>
     <string name="feat_promos">Promos from delivery apps</string>
-    <string name="feat_promos_sub">Off unless you want them</string>
     <string name="feat_otp">Copy codes</string>
     <string name="feat_links">Open links</string>
     <string name="feat_phones">Call numbers</string>
@@ -204,13 +216,13 @@
     <string name="ob_next">Next</string>
     <string name="ob_done">Done</string>
     <string name="ob_allow">Allow</string>
-    <string name="ob_show">Show me</string>
+    <string name="ob_show">Show me one</string>
     <string name="ob1_title">Your island</string>
     <string name="ob1_body">Calls, music, timers and messages, live around the camera.</string>
     <string name="ob2_title">Display over other apps</string>
-    <string name="ob2_body">Lets Niro draw the island at the top of the screen.</string>
+    <string name="ob2_body">Lets the island show at the top of the screen, over any app.</string>
     <string name="ob3_title">Notification access</string>
-    <string name="ob3_body">Lets the island show calls, music and messages. It stays on this phone.</string>
+    <string name="ob3_body">Lets the island show calls, music and messages. They go nowhere but to a PC you connect yourself.</string>
     <string name="ob4_body">Fit the pill around the camera. The island moves as you change it.</string>
     <string name="ob5_title">What to show</string>
     <string name="ob5_body">You can change these any time.</string>
@@ -260,16 +272,13 @@
     <string name="steps_denied">Health Connect did not allow reading steps</string>
     <string name="steps_privacy">Steps: Niro reads today\'s total from Health Connect on this phone to show it on the island. It never sends, keeps or logs it.</string>
     <string name="sample">Sample</string>
-    <string name="set_always_sub">An empty drop when nothing is on</string>
     <string name="set_nights">Quiet at night</string>
     <string name="set_nights_sub">Calls and timers only, 22:00 to 06:00</string>
-    <string name="set_computer">Your computer</string>
+    <string name="set_computer">Your PC</string>
     <string name="set_computer_on">Connected</string>
     <string name="set_computer_off">Not connected</string>
     <string name="set_movement">Movement</string>
     <string name="set_full">Full</string>
     <string name="set_calm">Calm</string>
-    <string name="set_full_sub">It grows and slides</string>
-    <string name="set_calm_sub">It changes at once</string>
     <string name="set_drag">Drag it into place</string>
 </resources>

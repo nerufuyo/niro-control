@@ -58,11 +58,10 @@
         android:label="${appLabel}"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
-        android:theme="@android:style/Theme.DeviceDefault">
+        android:theme="@style/Theme.Niro">
 
         <activity
             android:name=".MainActivity"
-            android:theme="@style/Theme.Niro.Glass"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -70,14 +69,18 @@
             </intent-filter>
         </activity>
 
-        <!-- A computer's pairing link (from Niro's website, scanned from the computer's
-             screen): asks before pairing, every time. -->
-        <!-- Orca's agents on the computer, for the owner's phone. -->
+        <!-- What goes on with the computer, the files on their way to it, and what is done. -->
+        <activity
+            android:name=".WorkActivity"
+            android:exported="false" />
+        <!-- The computer, what the phone still has to allow, and what is set once. -->
+        <activity
+            android:name=".AccountActivity"
+            android:exported="false" />
         <!-- What the Dynamic Island shows and for which apps. -->
         <activity
             android:name=".IslandSettingsActivity"
-            android:exported="false"
-            android:theme="@style/Theme.Niro.Glass" />
+            android:exported="false" />
         <!-- Health Connect (Android 14) asks an app for this before it lets it ask for steps: why it reads them. Only the
              system's permission screens may open it. -->
         <activity-alias
@@ -91,23 +94,23 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- One of Orca's agents on the computer, for the owner's phone. -->
         <activity
-            android:name=".AgentsActivity"
+            android:name=".AgentActivity"
             android:exported="false"
-            android:windowSoftInputMode="adjustResize"
-            android:theme="@android:style/Theme.DeviceDefault.DayNight" />
+            android:windowSoftInputMode="stateHidden|adjustResize" />
 
         <!-- The meeting the computer is recording, for the owner's phone. -->
         <activity
             android:name=".MeetingActivity"
-            android:exported="false"
-            android:theme="@android:style/Theme.DeviceDefault.DayNight" />
+            android:exported="false" />
 
+        <!-- A computer's pairing link (from Niro's website, scanned from the computer's
+             screen): asks before pairing, every time. -->
         <activity
             android:name=".direct.PairActivity"
             android:exported="true"
-            android:excludeFromRecents="true"
-            android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar">
+            android:excludeFromRecents="true">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -115,7 +118,7 @@
                 <data android:scheme="niro" android:host="pair" />
             </intent-filter>
             <!-- The code itself, a link to Niro's website: opened here once the user allows it
-                 (the main screen's "Opens pairing codes"), in the browser otherwise. -->
+                 (Access.LINKS), in the browser otherwise. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -129,13 +132,14 @@
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
 
-        <!-- "To computer", under Niro in the share sheet: files to its Shelf, a link or some text to its clipboard. -->
+        <!-- "To PC", under Niro in the share sheet: files to its Shelf, a link or some text to its clipboard. Opened by
+             Niro itself it asks which files. -->
         <activity
             android:name=".ShareActivity"
             android:exported="true"
             android:excludeFromRecents="true"
             android:label="@string/share_label"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            android:theme="@style/Theme.Niro.Over">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <action android:name="android.intent.action.SEND_MULTIPLE" />

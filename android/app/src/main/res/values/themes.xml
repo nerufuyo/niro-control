@@ -1,11 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- A screen whose window shows what is behind it, frosted where the phone can blur (NiroScreen.glass). -->
-    <style name="Theme.Niro.Glass" parent="@android:style/Theme.DeviceDefault.DayNight">
-        <item name="android:windowIsTranslucent">true</item>
-        <item name="android:windowBackground">@android:color/transparent</item>
-        <item name="android:backgroundDimEnabled">false</item>
-        <item name="android:windowActionBar">false</item>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Light or dark as the phone is set (DayNight, and values-night for the colours). -->
+    <style name="Theme.Niro" parent="@android:style/Theme.DeviceDefault.DayNight">
         <item name="android:windowNoTitle">true</item>
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowBackground">@color/page</item>
+        <item name="android:colorBackground">@color/page</item>
+        <item name="android:colorAccent">@color/main</item>
+        <item name="android:colorControlActivated">@color/main</item>
+        <item name="android:textColorHighlight">#59E8472B</item>
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/page</item>
+    </style>
+    <!-- Over another app or one of Niro's own screens: clear, with a sheet of its own. -->
+    <style name="Theme.Niro.Over" parent="Theme.Niro">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:colorBackgroundCacheHint">@null</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowAnimationStyle">@android:style/Animation</item>
+    </style>
+    <style name="Theme.Niro.Sheet" parent="Theme.Niro.Over">
+        <item name="android:windowAnimationStyle">@style/Sheet</item>
+    </style>
+    <!-- Up from the foot of the screen, and down again (not while the phone's own animations are off). -->
+    <style name="Sheet" parent="@android:style/Animation">
+        <item name="android:windowEnterAnimation">@anim/sheet_in</item>
+        <item name="android:windowExitAnimation">@anim/sheet_out</item>
     </style>
 </resources>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The island at the top of a phone, drawn for Niro to stand beside the pictures of drawable-nodpi. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp" android:height="48dp" android:viewportWidth="96" android:viewportHeight="96">
+    <path android:pathData="M35,6h26a13,13 0,0 1,13 13v58a13,13 0,0 1,-13 13h-26a13,13 0,0 1,-13 -13v-58a13,13 0,0 1,13 -13z">
+        <aapt:attr name="android:fillColor"><gradient android:startX="22" android:startY="6" android:endX="74" android:endY="90" android:startColor="#FF6B5B8F" android:endColor="#FF3A2F55" /></aapt:attr>
+    </path>
+    <path android:pathData="M36,11h24a9,9 0,0 1,9 9v56a9,9 0,0 1,-9 9h-24a9,9 0,0 1,-9 -9v-56a9,9 0,0 1,9 -9z">
+        <aapt:attr name="android:fillColor"><gradient android:startX="48" android:startY="11" android:endX="48" android:endY="85" android:startColor="#FF8FD3FF" android:endColor="#FF3F8DF0" /></aapt:attr>
+    </path>
+    <path android:fillColor="#2EFFFFFF" android:pathData="M27,66L69,40v36a9,9 0,0 1,-9 9h-24a9,9 0,0 1,-9 -9z" />
+    <path android:fillColor="#381B1030" android:pathData="M21.5,20h53a13.5,13.5 0,0 1,0 27h-53a13.5,13.5 0,0 1,0 -27z" />
+    <path android:pathData="M21.5,17h53a13.5,13.5 0,0 1,0 27h-53a13.5,13.5 0,0 1,0 -27z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="48" android:startY="17" android:endX="48" android:endY="44">
+                <item android:offset="0" android:color="#FF4A4450" /><item android:offset="0.45" android:color="#FF17141B" /><item android:offset="1" android:color="#FF050506" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#29FFFFFF" android:pathData="M18.5,19.5h59a3.5,3.5 0,0 1,0 7h-59a3.5,3.5 0,0 1,0 -7z" />
+    <path android:fillColor="#FFFF5A36" android:pathData="M22,24.5a6,6 0,1 1,0 12a6,6 0,1 1,0 -12z" />
+    <path android:strokeColor="#FF46E08A" android:strokeWidth="3.6" android:strokeLineCap="round" android:pathData="M61,27.5v6M67.5,24.5v12M74,27.5v6" />
+</vector>

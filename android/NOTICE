@@ -110,13 +110,33 @@ The Windows app also includes the following (as separate files next to it).
     https://github.com/codebude/QRCoder)
 
 -------------------------------------------------------------------------------
-The phone island's and its settings' pictures (android/app/src/main/res/drawable/ic_island_*,
-ic_set_*, ic_turn_*) are Niro's glass icons: most are cut into a frosted part and a solid one from
+The phone island's pictures (android/app/src/main/res/drawable/ic_island_*, ic_turn_*, ic_set_bell,
+ic_set_check) are Niro's glass icons: most are cut into a frosted part and a solid one from
 
   Material Symbols (Rounded, filled)
   Copyright Google LLC
   Licensed under the Apache License, Version 2.0 (LICENSES/Apache-2.0.txt)
   https://github.com/google/material-design-icons
+
+-------------------------------------------------------------------------------
+The app's own pictures, but for pic_island and ph_island, which are Niro's, are
+
+  Fluent Emoji (android/app/src/main/res/drawable-nodpi/pic_*, its 3D pictures, made smaller)
+  Copyright (c) Microsoft Corporation
+  Licensed under the MIT License (LICENSES/MIT-Fluent-Emoji.txt)
+  https://github.com/microsoft/fluentui-emoji
+
+  Phosphor Icons (android/app/src/main/res/drawable/ph_*, as vector drawables)
+  Copyright (c) 2023 Phosphor Icons
+  Licensed under the MIT License (LICENSES/MIT-Phosphor.txt)
+  https://phosphoricons.com
+
+-------------------------------------------------------------------------------
+The app is set in
+
+  Hanken Grotesk (android/app/src/main/res/font/hanken_grotesk.ttf, Latin only)
+  Copyright 2021 The Hanken Grotesk Project Authors (https://github.com/marcologous/hanken-grotesk)
+  Licensed under the SIL Open Font License, Version 1.1 (LICENSES/OFL-1.1-Hanken-Grotesk.txt)
 
 -------------------------------------------------------------------------------
 Techniques (no code copied)

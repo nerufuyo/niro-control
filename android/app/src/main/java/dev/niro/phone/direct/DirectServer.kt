@@ -366,7 +366,8 @@ class DirectServer : Service() {
                 if (session != null && sessions.remove(session)) {
                     refreshNotification(context)
                     if (sessions.isEmpty()) {
-                        DirectServers.list = org.json.JSONArray() // its readings are not news any more
+                        DirectServers.list = org.json.JSONArray() // its readings are not news any more, and its agents neither
+                        DirectAgents.view = null
                         Features.computersChanged(context, false)
                         // No computer left: wait at the relay, if one was named.
                         DirectRelay.kick()

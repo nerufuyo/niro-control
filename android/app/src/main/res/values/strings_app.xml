@@ -1,0 +1,237 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Niro's own screens. The island's are in strings_island, what goes to and from the computer in strings_files. -->
+<resources>
+    <!-- The bar at the foot. -->
+    <string name="tab_home">Home</string>
+    <string name="tab_work">Activity</string>
+    <string name="tab_island">Island</string>
+
+    <!-- Home: the computer in a few words. -->
+    <string name="hello">Hi!</string>
+    <string name="home_on">Your PC is on</string>
+    <string name="home_away">Your PC isn\'t connected</string>
+    <string name="home_pair">Let\'s connect your PC</string>
+    <string name="home_pair_how">Just scan the code on your PC</string>
+    <string name="home_pairing">Connecting…</string>
+    <string name="home_pairing_how">Keep both on the same Wi-Fi. It takes a few seconds.</string>
+    <string name="home_quiet">Nothing running, all quiet</string>
+    <string name="home_now">Running now</string>
+    <string name="checking">Just a moment…</string>
+    <string name="see_all">See all</string>
+    <plurals name="sum_servers">
+        <item quantity="one">%d server fine</item>
+        <item quantity="other">%d servers fine</item>
+    </plurals>
+    <plurals name="sum_down">
+        <item quantity="one">%d server down</item>
+        <item quantity="other">%d servers down</item>
+    </plurals>
+    <plurals name="sub_asks">
+        <item quantity="one">%d agent asks</item>
+        <item quantity="other">%d agents ask</item>
+    </plurals>
+    <plurals name="sum_busy">
+        <item quantity="one">%d agent at work</item>
+        <item quantity="other">%d agents at work</item>
+    </plurals>
+    <string name="sum_meeting">recording a meeting</string>
+
+    <!-- Over a picture: as short as can be. -->
+    <plurals name="tag_asks">
+        <item quantity="one">%d ASKS</item>
+        <item quantity="other">%d ASK</item>
+    </plurals>
+    <string name="tag_down">%1$d DOWN</string>
+    <string name="tag_live">REC</string>
+
+    <!-- The computer. -->
+    <string name="pc_here">On this Wi-Fi</string>
+    <string name="pc_relay">Through your relay</string>
+    <string name="pc_away">Not connected</string>
+    <string name="pc_joining">Connecting…</string>
+    <string name="pc_joins">It joins by itself when it\'s on and on the same Wi-Fi.</string>
+    <string name="pc_joins_far">It joins by itself once it\'s on, from anywhere.</string>
+    <string name="pc_none">No PC yet</string>
+    <string name="pc_none_how">Connect one first</string>
+    <string name="pc_owner">Connected, you own it</string>
+    <string name="pc_guest">Connected as a guest</string>
+    <string name="pc_screen">Screen</string>
+    <string name="pc_send">Send</string>
+    <string name="pc_more">More</string>
+    <string name="pc_more_of">More for %1$s</string>
+    <string name="pc_which">Which PC?</string>
+    <string name="pc_connect">Connect a PC</string>
+    <string name="pc_other">Connect another PC</string>
+    <string name="pc_unpair">Disconnect this PC</string>
+    <string name="guest_how">This phone is a guest. Agents, meetings, servers, files and the PC\'s screen are only for its owner\'s phone.</string>
+    <string name="unpair_title">Disconnect %1$s?</string>
+    <string name="unpair_how">It can\'t reach this phone any more, and if it\'s connected now it forgets the phone too. To use it again, scan its code once more.</string>
+
+    <!-- What Niro has. -->
+    <string name="do_agents">Agents</string>
+    <string name="do_meeting">Meeting</string>
+    <string name="do_servers">Servers</string>
+    <string name="do_away">Remote</string>
+    <string name="do_screen">PC screen</string>
+    <string name="do_send">Send files</string>
+    <string name="more_title">Everything in Niro</string>
+    <string name="more_watch">Watch</string>
+    <string name="more_watch_title">Your watch</string>
+    <string name="more_watch_how">Its battery shows on your PC.</string>
+    <string name="more_watch_none">None</string>
+    <string name="more_problem">Report a problem</string>
+    <string name="relay_on">It\'s on. Your PC and phone find each other from anywhere, through your relay.</string>
+    <string name="relay_off">For now they only meet on the same Wi-Fi. To connect from anywhere, set a relay on your PC. Type this there:</string>
+    <string name="screen_off">The screen isn\'t shared yet</string>
+    <string name="screen_how">Type this in the terminal of your PC. It needs a relay, so set that one first.</string>
+    <string name="screen_app">To see the screen, install Windows App by Microsoft. It\'s free.</string>
+    <string name="screen_app_get">Get it</string>
+
+    <!-- What waits for the person. -->
+    <string name="asks_title">Someone\'s asking</string>
+    <string name="down_title">%1$s is down</string>
+    <string name="failed_title">The meeting notes didn\'t work</string>
+    <string name="answer">Answer</string>
+    <string name="view">View</string>
+    <string name="cancel">Cancel</string>
+    <string name="again">Try again</string>
+
+    <!-- What goes on: what it is, and how it is. -->
+    <string name="kind_agent">agent</string>
+    <string name="kind_meeting">meeting</string>
+    <string name="kind_server">server</string>
+    <string name="kind_files">files</string>
+    <string name="kind_music">music</string>
+    <string name="is_asking">Waiting for your answer</string>
+    <string name="is_working">Working on it</string>
+    <string name="is_done">Done</string>
+    <string name="is_up">Up</string>
+    <string name="is_close">Needs a look</string>
+    <string name="is_down">Down</string>
+    <string name="is_failed">Didn\'t work</string>
+    <string name="is_sending">Sending…</string>
+    <string name="is_sending_at">Sending, %1$d%%</string>
+    <string name="is_there">It\'s there</string>
+    <string name="is_cancelled">Cancelled</string>
+    <string name="doing_edit">Editing %1$s</string>
+    <string name="doing_read">Reading %1$s</string>
+    <string name="doing_run">Running %1$s</string>
+    <string name="doing_search">Looking for %1$s</string>
+    <string name="doing_open">Opening %1$s</string>
+    <string name="doing_asks">Asks to use %1$s</string>
+    <string name="time_now">Now</string>
+    <string name="time_today">Today, %1$s</string>
+    <string name="time_yesterday">Yesterday, %1$s</string>
+
+    <!-- Activity. -->
+    <string name="work_now">Ongoing</string>
+    <string name="work_done">Done</string>
+    <string name="work_status">Status</string>
+    <string name="work_any">All</string>
+    <string name="work_waits">Waiting for me</string>
+    <string name="work_goes">Just running</string>
+    <string name="work_files">%1$d files to %2$s</string>
+    <string name="work_pair">Connect it, and what it\'s working on shows up here.</string>
+    <string name="work_none_how">What your PC is working on shows up here.</string>
+    <string name="work_none_done">Nothing finished yet</string>
+    <string name="work_none_waits">Nothing\'s waiting for you</string>
+    <string name="servers_fine">Servers: %1$d up, all fine</string>
+    <string name="servers_down">Servers: %1$d up, %2$d down</string>
+    <string name="servers_check">Servers: %1$d up, %2$d to check</string>
+    <string name="servers_none">No servers yet</string>
+    <string name="servers_how">Add yours on the PC, in %1$s</string>
+
+    <!-- An agent. -->
+    <string name="agents_failed">Couldn\'t read the agents</string>
+    <string name="agents_none">No agents running</string>
+    <string name="agents_none_how">The ones you run in Orca on your PC show up here.</string>
+    <string name="agents_away">This shows on the owner\'s phone while the PC is connected.</string>
+    <string name="agents_gone">This agent is gone</string>
+    <string name="agents_chat">This one runs as a chat on your PC. You can read it here, not write to it.</string>
+    <string name="agents_you">You</string>
+    <string name="agents_reply">Agent</string>
+    <string name="agents_terminal">Terminal</string>
+    <string name="agents_prompt">Write to it…</string>
+    <string name="agents_send">Send</string>
+    <string name="agents_no_answer">No answer. Look at the terminal before you send it again.</string>
+
+    <!-- A meeting. -->
+    <string name="meeting_on">Meeting on %1$s</string>
+    <string name="meeting_none">No meeting being recorded</string>
+    <string name="meeting_none_how">Start one on your PC, on the Meeting page of its island.</string>
+    <string name="meeting_recording">Recording</string>
+    <string name="meeting_writing">Writing the notes</string>
+    <string name="meeting_done">The notes are ready</string>
+    <string name="meeting_later">The notes come when the meeting ends</string>
+    <string name="meeting_answer">Answer</string>
+    <string name="meeting_thinking">Thinking…</string>
+    <string name="meeting_summary">Summary</string>
+    <string name="meeting_decisions">Decisions</string>
+    <string name="meeting_actions">To do</string>
+    <string name="meeting_email">Follow-up email</string>
+    <string name="meeting_heard">What was said</string>
+    <string name="meeting_me">Me</string>
+    <string name="meeting_them">Them</string>
+
+    <!-- Connecting a computer. -->
+    <string name="pair_go">Connect</string>
+    <string name="pair_title">Connect your PC</string>
+    <string name="pair_step_1">On your PC, open Niro Devices.</string>
+    <string name="pair_step_2">Press Add my phone. A code comes up.</string>
+    <string name="pair_step_3">Scan that code with this phone, on the same Wi-Fi.</string>
+    <string name="pair_scan">Scan the code</string>
+    <string name="pair_replaces">It takes the place of %1$s: a phone keeps one PC.</string>
+    <string name="pair_with">Connect to %1$s?</string>
+    <string name="pair_owner">Connect to %1$s as its owner?</string>
+    <string name="pair_check">Your PC shows this beside the code. Connect only if it\'s the same, and you scanned it there just now.</string>
+    <string name="pair_owner_gets">This phone gets the PC\'s own things too: its screen, servers and clipboard, from anywhere through its relay.</string>
+    <string name="pair_guest_gets">%1$s shows this phone\'s notifications and status. As a guest, this phone gets nothing from the PC.</string>
+    <string name="pair_yes">Connect</string>
+    <string name="pair_bad">This code doesn\'t work</string>
+    <string name="pair_bad_how">Scan the code on your PC once more.</string>
+    <string name="pair_ok">OK</string>
+
+    <!-- What the phone still has to allow: what is so, and the key. -->
+    <string name="step_listener">Niro can\'t see your notifications yet</string>
+    <string name="step_held">Your phone stopped Niro. Let\'s get it going again.</string>
+    <string name="step_overlay">The island can\'t show over other apps yet</string>
+    <string name="step_background">Your phone can stop Niro to save battery</string>
+    <string name="step_links">Codes from your PC don\'t open in Niro yet</string>
+    <string name="step_links_how">On the page that opens, choose Add link, then tick %1$s.</string>
+    <string name="step_notices">Niro\'s own notifications are off</string>
+    <string name="step_autostart">Xiaomi can quietly stop Niro. Let\'s prevent that.</string>
+    <string name="step_looked">Is the switch for Niro on now?</string>
+    <string name="step_looked_yes">Yes, it\'s on</string>
+    <string name="step_set">Set it up</string>
+    <string name="denied_how">Your phone doesn\'t let Niro do this yet. On the page that opens, go to Permissions and allow “%s”.</string>
+    <string name="step_open">Open</string>
+    <string name="step_close">Put away</string>
+
+    <!-- Xiaomi's switch, by the name it has on the phone in that language. -->
+    <string name="autostart_title">Background autostart</string>
+    <string name="autostart_how">In the list that opens, find %1$s and turn its switch on. On older phones the page is called Autostart. Without it the phone doesn\'t start Niro again after a restart or an update.</string>
+    <string name="autostart_other">On the page that opens, let Niro run in the background, then come back here.</string>
+    <string name="autostart_look">Check it there</string>
+    <string name="autostart_why">So the phone starts Niro again after a restart or an update</string>
+    <string name="access_more">Optional</string>
+    <string name="perm_background">Run in the background</string>
+    <string name="perm_background_sub">So the phone doesn\'t stop Niro to save battery</string>
+    <string name="perm_links">Codes from your PC</string>
+    <string name="perm_links_sub">So a scanned code opens in Niro</string>
+    <string name="perm_notices">Niro\'s notifications</string>
+    <string name="perm_notices_sub">For files, the connection and Xiaomi\'s own island</string>
+
+    <!-- The account. -->
+    <string name="account">Account</string>
+    <string name="account_pc">Computer</string>
+    <string name="account_phone">Phone</string>
+    <string name="account_help">Help</string>
+    <string name="about">About Niro</string>
+    <string name="about_text">Based on Nearside, © The Nearside contributors. Free software under AGPL-3.0. The pictures, symbols and letters in the app come from:</string>
+
+    <!-- Sending files. -->
+    <string name="send_cannot">Can\'t send from this phone</string>
+    <string name="send_hide">Hide</string>
+    <string name="send_pick">Pick again</string>
+    <string name="send_no_picker">This phone has no file picker</string>
+</resources>

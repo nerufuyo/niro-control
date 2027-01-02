@@ -23,7 +23,15 @@ Where the code lives, under `android/app/src/main/java/dev/niro/phone/`:
 | `IslandSources.kt` | What the phone itself says, each off until turned on: network speed, volume, screenshots, the next meeting. |
 | `IslandWellness.kt` | Prayer times, water and stand-up reminders, Health Connect steps: when each is due, and its cards. |
 | `bridge/*.kt` | Pure logic with JVM tests: settings, calibration, look, activity order, live notification kinds, delivery stages, masking, the messages that wait (`Waiting.kt`), charge sums, speed, meeting links and the next event (`Sources.kt`), prayer times and reminder hours, rain (`Rain.kt`). |
-| `IslandSettingsActivity.kt` | The settings screen and its "Try it" samples. |
+| `IslandSettingsActivity.kt` | The Island tab: its settings and its "Try it" samples. |
+
+![The phone app, light above and dark below: Home, Activity, Island and Account](images/niro-phone-screens.webp)
+
+The app's other tabs are Home (`MainActivity.kt`: the computer, what Niro has, what waits), Activity
+(`WorkActivity.kt`: agents, the meeting, servers and files, going on and done) and Account (`AccountActivity.kt`: the
+computer, permissions, help). `NiroScreen.kt` holds what they share: the type, the spacing, the keys, cards and sheets,
+and the colours of `res/values/colors.xml`, with their dark versions in `values-night`. The app is light or dark as the
+phone is; the island is black in both.
 
 ## Capability matrix
 
@@ -175,8 +183,12 @@ steps).
   Changes settle for 150 ms, so a swipe that shows the bars for a moment or a video's controls do not flicker it.
 - A window with `FLAG_NOT_TOUCHABLE` is drawn at 80% opacity, so the overlay always takes touches in its own
   frame and only changes size before and after a move.
-- HyperOS stops apps it thinks idle. Turn on Autostart, set Battery saver to No restrictions and lock Niro in
-  Recents (Island settings > If the island stops). The menus differ between HyperOS versions.
+- HyperOS stops apps it thinks idle. Turn on autostart, set Battery saver to No restrictions and lock Niro in
+  Recents (Island > If the island stops). The menus differ between HyperOS versions.
+- With Xiaomi's "Background autostart" (older: "Autostart") off, as it is for most new apps, the phone starts Niro
+  neither after a reboot nor after an update. Android has no public way to read that switch. So Home asks the person to
+  look, opens the page (`AutoStartManagementActivity` of the security app, else the app's own page) and lets them say
+  that it is done, or put the question away; the permissions page keeps a row for it that never says "on".
 - HyperOS draws its own islands for some things: the clock's timer, Do Not Disturb, charging. Niro steps aside
   for focus notifications (the closed pill hides while one is up) and skips Do Not Disturb there. Its charging
   card (off by default) still shows next to the system's.

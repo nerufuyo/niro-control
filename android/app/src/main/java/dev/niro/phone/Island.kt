@@ -81,6 +81,9 @@ class Island(private val service: NotificationMirror) {
     enum class Mode { NATIVE, OVERLAY, OFF }
 
     companion object {
+        /** Where the closed pill ends, in px from the top of the screen (0: it has had no place yet): Niro's own pages begin under it. */
+        var foot = 0
+
         /** How the island shows on this phone: the system's own (Xiaomi), a window of ours, or not until allowed. */
         fun mode(context: android.content.Context) = when {
             IslandSettings(context).system && HyperIsland.ready(context) -> Mode.NATIVE
@@ -968,12 +971,12 @@ class Island(private val service: NotificationMirror) {
             app = "Battery", accent = DONE, fraction = level / 100f, level = level))
     }
 
-    /** A computer connected to the phone: said once a minute at most. */
+    /** A computer connected to the phone: said once a minute at most, and not over Niro's own screen that shows it. */
     fun linked() {
         val now = SystemClock.uptimeMillis()
         if (now - lastLinked < LINKED_EVERY_MS) return
         lastLinked = now
-        alert(IslandCard("niro", appIcon(service.packageName), "Niro Control", "Connected to your computer"))
+        if (!PcScreen.open) alert(IslandCard("niro", appIcon(service.packageName), "Niro Control", "Connected to your computer"))
     }
 
     private fun call(sbn: StatusBarNotification) {
@@ -1364,8 +1367,8 @@ class Island(private val service: NotificationMirror) {
         if (opened() && (card.player?.playing == true || counts)) main.postDelayed(tick, 1000) else if (counts) main.postDelayed(tick, 10_000)
     }
 
-    /** The screen turned or the settings changed: the window is made again for what is there now. */
-    fun redraw() { overlay.detach(); sources.watch(); again(); update() }
+    /** The screen turned, the settings changed or the island may show at last: the window is made again for what is there now. */
+    fun redraw() { quiet(); overlay.detach(); sources.watch(); again(); update() }
 
     /** What goes on, and the messages that wait, are read once more: the profile, or the lock screen, may hide now what it showed. */
     private fun again() = runCatching { service.activeNotifications }.getOrNull().orEmpty().filter { it.key in lives || "n:${it.key}" in waiting }.forEach { posted(it, again = true) }

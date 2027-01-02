@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same names as in values, for the phone's dark mode. -->
+<resources>
+    <color name="page">#0E0E10</color>
+    <color name="ground">#0E0E10</color>
+    <color name="card">#1B1B1E</color>
+    <color name="pale">#1F1F23</color>
+    <color name="round">#29292E</color>
+    <color name="edge">#313137</color>
+    <color name="phone">#5C5C64</color>
+    <color name="shade">#000000</color>
+    <color name="touch">#29FFFFFF</color>
+
+    <color name="ink">#F5F5F6</color>
+    <color name="ink_2">#CDCDD2</color>
+    <color name="grey">#A9A9B1</color>
+
+    <color name="main">#D23A1C</color>
+    <color name="on_main">#FFFFFF</color>
+    <color name="link">#FF9478</color>
+    <color name="soft">#3D2018</color>
+    <color name="accent">#FF6A48</color>
+    <color name="accent_pale">#4A2217</color>
+
+    <color name="good">#3FCB86</color>
+    <color name="busy">#74B6F6</color>
+    <color name="warn">#FFB057</color>
+    <color name="bad">#FF7A82</color>
+    <color name="lilac">#B6ABFF</color>
+
+    <color name="note">#2C2313</color>
+    <color name="note_edge">#4C3C1D</color>
+    <color name="note_ink">#FFD08F</color>
+
+    <color name="tint_lilac">#2C2842</color>
+    <color name="tint_sky">#1B2D40</color>
+    <color name="tint_sand">#3A2C18</color>
+    <color name="tint_mint">#1B3128</color>
+
+    <color name="head_1">#8E2813</color>
+    <color name="head_2">#7F2512</color>
+    <color name="head_3">#511C11</color>
+    <color name="head_4">#25130F</color>
+    <color name="hill_sky">#2A1610</color>
+    <color name="hill_1">#3B1E15</color>
+    <color name="hill_2">#64291A</color>
+    <color name="hill_3">#8A3219</color>
+</resources>
