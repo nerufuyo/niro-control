@@ -50,6 +50,8 @@ void mic_stop(void) {
     running = false;
 }
 
+bool mic_on(void) { return running; }
+
 int mic_read(int16_t *out, size_t samples, int timeout_ms) {
     if (!rx || !running || samples > 480) return -1;
     int32_t raw[480];

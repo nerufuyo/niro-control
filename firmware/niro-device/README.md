@@ -14,24 +14,24 @@ one user's Niro by a six-digit code and shows the notifications Niro sends it. T
    daemon's pings, reports its signal strength every 30 seconds, and shows a notification (any button dismisses it).
 4. If the daemon stops knowing it (it was forgotten on the PC), the screen says so and a long BOOT forgets the pairing here too.
 
-The screen shows [Niro, a little drop of glass](MASCOT.md), whose face follows what the device is doing (waking, looking for Wi-Fi, curious when it is not
+The screen shows [Niro, a little drop of glass with an ember in it](MASCOT.md), whose face follows what the device is doing (waking, looking for Wi-Fi, curious when it is not
 paired, happy when it is connected, alert for an urgent notification, sad when offline, sleepy when left alone) and what the daemon sets.
 
 ## The screen
 
 ![The screens](../../docs/images/niro-device-screens.png)
 
-One thing at a time, in Niro's look: the same margin on every side, dark words on glass, one orange. A tap on **VOL+** slides to
-the next page, like a move between virtual desktops (about 60 frames a second on the board):
+One thing at a time, on black with nothing behind the words. Each page has its own colour, so that it is known at a glance; red is kept for what needs you.
+Niro stands on the dot of the page that is on, and goes along when a tap on **VOL+** brings the next one:
 
 | Page | What it shows |
 |---|---|
-| Home | the date, the device's own temperature (orange when it runs warm), a large clock, and the one thing that matters most now: the focus timer, else what comes next, else the music |
-| Computer | the paired computer's processor, GPU, memory and disk: how busy or full, the temperature or the room left, orange from 90 % or 90 °C. The GPU is the AMD or NVIDIA one that draws the screen |
-| Your own line | what your own program at `~/.config/niro-control/corner` says, the same as in the corners of the screen: `text` large, the parts of `detail` (split at ` · `) under each other, and `title` above, orange when its `tone` is `warn` or `bad`; no program, no page |
+| Home | the date, the device's own temperature (red when it runs warm), a large clock, and the one thing that matters most now: the focus timer, else what comes next, else the music |
+| Computer | the paired computer's processor, GPU, memory and disk: how busy or full, the temperature or the room left, red from 90 % or 90 °C. The GPU is the AMD or NVIDIA one that draws the screen |
+| Your own line | what your own program at `~/.config/niro-control/corner` says, the same as in the corners of the screen: `text` large, the parts of `detail` (split at ` · `) under each other, and `title` above, red when its `tone` is `warn` or `bad`; no program, no page |
 | AI sessions | what Claude, ChatGPT, OpenCode or DeepSeek did last: the session's name, the result or what it asks, and how long ago; **VOL−** shows an older one, of three |
 | Next up | the next three of Island's own events and reminders |
-| AI limits | the three fullest limits, when each starts over, orange from 80 % |
+| AI limits | the three fullest limits, when each starts over, red from 80 % |
 | Now playing | title, artist and place in the song; **BOOT** pauses, **VOL−** goes to the next. While a song with timed lyrics plays, its words instead: the line sung now large, those before and after it around it, gliding up with the song |
 | Device | Wi-Fi, power, temperature, version |
 
@@ -40,6 +40,20 @@ takes the whole screen until it is dealt with. Holding **VOL+** asks a question.
 
 The screen dims after two minutes without news or a button (that, and which way up it is, is set in Island: Controls, Phones, **Settings** on the board's card), and the device slows down, dims and at last switches itself off when it runs
 hot: see "Heat" in [the board](../../docs/device-hardware.md).
+
+### How it moves
+
+- A page slides in row by row, like cloth in water, in one of five ways and never the same one twice in a row. What comes over the pages (a notification, an
+  answer, the code) opens out of Niro in a circle, and closes into it.
+- Niro jumps along to its place on the next screen. At home it mostly walks under the clock before a full minute and knocks the new digit in with its head.
+- The bars hold a liquid that swashes when a page comes to a stop. What has been played of a song is a wave that runs while the song does.
+- A press is felt at once, whatever moves, and the next one cuts a running turn short: it goes on from the very picture that is on.
+- It is all worked out from the time that has passed. There are no stored pictures, nothing is allocated while it draws (two pictures in the PSRAM, 230 KB, are
+  kept for the turns), only the rows that change are drawn and sent, and while nothing moves nothing is.
+
+There is no setting for less motion yet: it would have to come from the computer, with the device's other settings.
+
+### To change it
 
 `main/screen.c` draws every one of them from a plain description and runs on the PC too, so a change is looked at and tested there first:
 
@@ -50,7 +64,25 @@ mkdir -p /tmp/frames && /tmp/screens sheet /tmp/frames && test/host/screen_sheet
 /tmp/screens test       # every screen and mood, with the longest and the oddest texts: nothing cut off, nothing outside
 ```
 
-`main/ui.c` holds the description on the board and draws it. The letters are Niro's own Inter, made by `tools/make_font.py`.
+`main/ui.c` holds the description on the board, moves Niro and decides what is drawn when. It runs on the PC as well, with a made-up clock and display:
+
+```sh
+gcc -O2 -DNIRO_CLOCK -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=free -o /tmp/ui_test \
+    test/host/ui_test.c main/screen.c main/face.c main/draw.c $J/cJSON.c -Imain -Itest/host/stub -I$J -lm
+for t in shows presses lasts rests; do /tmp/ui_test $t & done; wait   # the display is right, presses at any time, 2000 pages without a leak or a slowdown, rest
+mkdir -p /tmp/film && /tmp/ui_test film /tmp/film && ffmpeg -framerate 50 -i /tmp/film/%05d.ppm -pix_fmt yuv420p /tmp/film.mp4   # a tour of how it moves
+```
+
+The times that it prints are estimates. On the board, `hw` on the console says how long a frame takes and how much memory is left.
+
+`main/main.c` says what the buttons and the computer's messages do; `main_test` presses every button and plays the computer:
+
+```sh
+gcc -O2 -DNIRO_CLOCK -ffunction-sections -Wl,--gc-sections -o /tmp/main_test \
+    test/host/main_test.c main/screen.c main/face.c main/draw.c main/adpcm.c $J/cJSON.c -Imain -Itest/host/stub -I$J -lm && /tmp/main_test
+```
+
+The letters are Niro's own Inter, made by `tools/make_font.py`.
 
 ## Build
 

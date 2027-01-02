@@ -79,6 +79,7 @@ static int recv_exact(int fd, uint8_t *bytes, size_t len, int timeout_ms) {
         int n = recv(fd, bytes + got, len - got, 0);
         if (n > 0) {
             got += (size_t)n;
+            timeout_ms = 5000;  // the rest of it is on its way
         } else if (n == 0) {
             return -1;
         } else if (errno == EAGAIN || errno == EWOULDBLOCK) {

@@ -61,7 +61,9 @@ The display:
 
 The chip read 58 to 65 °C by its own thermometer (it is inside the chip; the case is cooler) with the clock at 240 MHz all the time and the screen drawn 28 times a second (firmware 0.3.0, 2026-12-25). With 0.4.0, left alone, it read 48 to 53 °C (the same evening, for eight minutes, the speaker unplugged). Since then:
 
-- The clock drops to 80 MHz whenever nothing runs (`CONFIG_PM_ENABLE`), a calm mascot is drawn 20 times a second, and after two minutes without news or a button 10 times, with the backlight at 40 %.
+- The clock drops to 80 MHz whenever nothing runs (`CONFIG_PM_ENABLE`), and after two minutes without news or a button the backlight is at 40 %.
+- Since 0.8.0 only the rows that change are drawn, up to 50 times a second, or 25 after those two minutes, and while nothing moves nothing is (about nine tenths of the
+  time at home, in the simulation on the PC; the temperature with it has not been measured yet). 0.7.0 drew the whole screen all the time: 17 times a second, 19 ms each, at 51 to 53 °C (2027-01-01).
 - `main/heat.h` has the limits, and the device goes back a step once it is 6 degrees cooler:
 
 | From | What it does |
