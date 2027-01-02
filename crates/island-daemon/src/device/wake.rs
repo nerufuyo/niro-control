@@ -14,8 +14,9 @@ use log::debug;
 const FRAME: usize = 320;
 /// Quiet for this long ends an utterance (0.7 s).
 const HANG: usize = 35;
-/// The sound just before the gate opened is kept (0.2 s): a word's first sound is soft.
-const PRE_ROLL: usize = 10;
+/// Sound kept from before the gate opened (0.6 s): from a metre away only the loudest part of the name opens it, and the name
+/// must not lose its start.
+const PRE_ROLL: usize = 30;
 /// Shorter than this much speech is a click or a cough (0.3 s): "Momo Niro" said fast from afar has little more above the gate.
 const MIN_VOICED: usize = 15;
 /// An utterance past this is not a wake phrase and a question: it is let go (8 s).
@@ -26,7 +27,7 @@ const GATE: f32 = 50.0;
 /// How far above the room's own noise a sound must be. On the user's desk the room is at about 115, 70 without its rumble
 /// (measured 2027-01-02): three times that shut out everybody who was not right at the microphone.
 const MARGIN: f32 = 1.6;
-/// How often the log is told of a sound that stayed below the gate (3 s).
+/// How often the log is told of a sound that came near the gate and stayed below it (3 s).
 const LOOK: usize = 150;
 /// The most letters before the keyword ("halo", "hey"). Told of the name, Whisper now and then puts it in the middle of
 /// other talk; a call starts with it.
@@ -103,7 +104,7 @@ impl Cutter {
                 self.shut += 1;
                 self.loudest = self.loudest.max(energy);
                 if self.shut >= LOOK {
-                    if self.loudest > self.floor * 2.0 {
+                    if self.loudest > gate * 0.8 {
                         debug!("a sound stayed below the gate: loudest {:.0}, gate {gate:.0}, room {:.0}", self.loudest, self.floor);
                     }
                     self.shut = 0;
