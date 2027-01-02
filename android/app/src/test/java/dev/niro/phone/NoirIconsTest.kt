@@ -3,6 +3,7 @@
 package dev.niro.phone
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -81,4 +82,7 @@ class NoirIconsTest {
 
     /** Icons on a home screen carry this name: another one would leave them there without an app that knows them. */
     @Test fun aShortcutKeepsItsName() = assertEquals("noir:com.example/com.example.Main", NoirIcons.App("com.example", "com.example.Main", "Example", null).shortcut)
+
+    /** HyperOS 4 draws an app's single-colour layer on all its shortcuts, where icons are tinted: every NOIR icon would be Niro's. */
+    @Test fun niroHasNoSingleColourLayer() = assertFalse("<monochrome" in File("src/main/res/mipmap-anydpi/ic_launcher.xml").readText())
 }
