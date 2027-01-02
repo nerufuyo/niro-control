@@ -1,0 +1,203 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by android/icons/build.py. Credits in android/NOTICE. -->
+<resources>
+<version>1</version>
+<category title="System"/>
+<item drawable="noir_calculator" name="Calculator"/>
+<item drawable="noir_calendar" name="Calendar"/>
+<item drawable="noir_camera" name="Camera"/>
+<item drawable="noir_carrier_services" name="Carrier Services" package="com.google.android.ims"/>
+<item drawable="noir_clock" name="Clock"/>
+<item drawable="noir_compass" name="Compass"/>
+<item drawable="noir_contacts" name="Contacts"/>
+<item drawable="noir_downloads" name="Downloads"/>
+<item drawable="noir_facemoji" name="Facemoji Keyboard" package="com.preff.kb.xm"/>
+<item drawable="noir_files" name="File Manager"/>
+<item drawable="noir_gallery" name="Gallery"/>
+<item drawable="noir_gallery_editor" name="Gallery Editor" package="com.miui.mediaeditor"/>
+<item drawable="noir_messages" name="Google Messages"/>
+<item drawable="noir_mi_mover" name="Mi Mover"/>
+<item drawable="noir_mi_remote" name="Mi Remote"/>
+<item drawable="noir_niro" name="Niro"/>
+<item drawable="noir_niro_glass" name="Niro Glass Icons" package="dev.niro.glassicons"/>
+<item drawable="noir_notes" name="Notes"/>
+<item drawable="noir_phone" name="Phone"/>
+<item drawable="noir_scanner" name="Scanner"/>
+<item drawable="noir_screen_recorder" name="Screen Recorder"/>
+<item drawable="noir_security" name="Security"/>
+<item drawable="noir_settings" name="Settings"/>
+<item drawable="noir_shareme" name="ShareMe"/>
+<item drawable="noir_sim_toolkit" name="SIM Toolkit"/>
+<item drawable="noir_themes" name="Themes"/>
+<item drawable="noir_voice_recorder" name="Voice Recorder"/>
+<item drawable="noir_wallpaper_carousel" name="Wallpaper Carousel" package="com.miui.android.fashiongallery"/>
+<item drawable="noir_weather" name="Weather"/>
+<item drawable="noir_xiaomi_community" name="Xiaomi Community"/>
+<category title="Google"/>
+<item drawable="noir_arcore" name="ARCore" package="com.google.ar.core"/>
+<item drawable="noir_chrome" name="Chrome"/>
+<item drawable="noir_files_by_google" name="Files by Google"/>
+<item drawable="noir_find_hub" name="Find Hub"/>
+<item drawable="noir_gmail" name="Gmail"/>
+<item drawable="noir_google_search" name="Google"/>
+<item drawable="noir_google_authenticator" name="Google Authenticator"/>
+<item drawable="noir_google_calendar" name="Google Calendar"/>
+<item drawable="noir_google_docs" name="Google Docs"/>
+<item drawable="noir_drive" name="Google Drive"/>
+<item drawable="noir_google_home" name="Google Home"/>
+<item drawable="noir_maps" name="Google Maps"/>
+<item drawable="noir_meet" name="Google Meet"/>
+<item drawable="noir_google_news" name="Google News"/>
+<item drawable="noir_google_photos" name="Google Photos"/>
+<item drawable="noir_google_sheets" name="Google Sheets"/>
+<item drawable="noir_google_slides" name="Google Slides"/>
+<item drawable="noir_google_wallet" name="Google Wallet"/>
+<item drawable="noir_keep" name="Keep"/>
+<item drawable="noir_key_verifier" name="Key Verifier" package="com.google.android.contactkeys"/>
+<item drawable="noir_lens" name="Lens"/>
+<item drawable="noir_play_games" name="Play Games"/>
+<item drawable="noir_play_store" name="Play Store"/>
+<item drawable="noir_safetycore" name="SafetyCore" package="com.google.android.safetycore"/>
+<item drawable="noir_translate" name="Translate"/>
+<item drawable="noir_youtube" name="YouTube"/>
+<category title="Messages and social"/>
+<item drawable="noir_bereal" name="BeReal"/>
+<item drawable="noir_bluesky" name="Bluesky"/>
+<item drawable="noir_discord" name="Discord"/>
+<item drawable="noir_facebook" name="Facebook"/>
+<item drawable="noir_fomo_indonesia" name="FOMO Indonesia"/>
+<item drawable="noir_instagram" name="Instagram"/>
+<item drawable="noir_lark" name="Lark"/>
+<item drawable="noir_line" name="LINE"/>
+<item drawable="noir_linkedin" name="LinkedIn"/>
+<item drawable="noir_mastodon" name="Mastodon"/>
+<item drawable="noir_messenger" name="Messenger"/>
+<item drawable="noir_outlook" name="Outlook"/>
+<item drawable="noir_pinterest" name="Pinterest"/>
+<item drawable="noir_reddit" name="Reddit"/>
+<item drawable="noir_signal" name="Signal"/>
+<item drawable="noir_skype" name="Skype"/>
+<item drawable="noir_slack" name="Slack"/>
+<item drawable="noir_snapchat" name="Snapchat"/>
+<item drawable="noir_teams" name="Teams"/>
+<item drawable="noir_telegram" name="Telegram"/>
+<item drawable="noir_threads" name="Threads"/>
+<item drawable="noir_tiktok" name="TikTok"/>
+<item drawable="noir_tumblr" name="Tumblr"/>
+<item drawable="noir_wechat" name="WeChat"/>
+<item drawable="noir_whatsapp" name="WhatsApp"/>
+<item drawable="noir_whatsapp_business" name="WhatsApp Business"/>
+<item drawable="noir_x" name="X"/>
+<item drawable="noir_zoom" name="Zoom"/>
+<category title="Music and video"/>
+<item drawable="noir_apple_music" name="Apple Music"/>
+<item drawable="noir_audible" name="Audible"/>
+<item drawable="noir_disney_plus" name="Disney Plus"/>
+<item drawable="noir_hotplot" name="HotPlot" package="net.hotplot.app"/>
+<item drawable="noir_idlix" name="IDLIX"/>
+<item drawable="noir_netflix" name="Netflix"/>
+<item drawable="noir_podcasts" name="Podcasts"/>
+<item drawable="noir_prime_video" name="Prime Video"/>
+<item drawable="noir_shazam" name="Shazam"/>
+<item drawable="noir_soundcloud" name="SoundCloud"/>
+<item drawable="noir_spotify" name="Spotify"/>
+<item drawable="noir_tix_id" name="TIX ID"/>
+<item drawable="noir_twitch" name="Twitch"/>
+<item drawable="noir_vlc" name="VLC"/>
+<item drawable="noir_youtube_music" name="YouTube Music"/>
+<category title="Work and tools"/>
+<item drawable="noir_adobe_acrobat" name="Adobe Acrobat"/>
+<item drawable="noir_asana" name="Asana"/>
+<item drawable="noir_canva" name="Canva"/>
+<item drawable="noir_capcut" name="CapCut"/>
+<item drawable="noir_chatgpt" name="ChatGPT"/>
+<item drawable="noir_claude" name="Claude"/>
+<item drawable="noir_cloudflare_1111" name="Cloudflare 1.1.1.1"/>
+<item drawable="noir_evernote" name="Evernote"/>
+<item drawable="noir_excel" name="Excel"/>
+<item drawable="noir_figma" name="Figma"/>
+<item drawable="noir_gemini" name="Gemini"/>
+<item drawable="noir_github" name="GitHub"/>
+<item drawable="noir_glints" name="Glints"/>
+<item drawable="noir_huma" name="Huma"/>
+<item drawable="noir_jobstreet" name="JobStreet"/>
+<item drawable="noir_lightroom" name="Lightroom"/>
+<item drawable="noir_remote_desktop" name="Microsoft Remote Desktop"/>
+<item drawable="noir_nosa" name="NOSA"/>
+<item drawable="noir_notion" name="Notion"/>
+<item drawable="noir_ntfy" name="ntfy"/>
+<item drawable="noir_obsidian" name="Obsidian"/>
+<item drawable="noir_orca" name="Orca"/>
+<item drawable="noir_photoshop" name="Photoshop"/>
+<item drawable="noir_pintarnya" name="Pintarnya"/>
+<item drawable="noir_powerpoint" name="PowerPoint"/>
+<item drawable="noir_snapseed" name="Snapseed"/>
+<item drawable="noir_speedtest" name="Speedtest"/>
+<item drawable="noir_tailscale" name="Tailscale"/>
+<item drawable="noir_todoist" name="Todoist"/>
+<item drawable="noir_tozed" name="Tozed"/>
+<item drawable="noir_trello" name="Trello"/>
+<item drawable="noir_vs_code" name="VS Code"/>
+<item drawable="noir_word" name="Word"/>
+<category title="Travel and shopping"/>
+<item drawable="noir_kai" name="Access by KAI"/>
+<item drawable="noir_agoda" name="Agoda"/>
+<item drawable="noir_amazon" name="Amazon"/>
+<item drawable="noir_booking" name="Booking"/>
+<item drawable="noir_ebay" name="eBay"/>
+<item drawable="noir_famigo" name="FamiGO!"/>
+<item drawable="noir_gojek" name="Gojek"/>
+<item drawable="noir_grab" name="Grab"/>
+<item drawable="noir_klik_indomaret" name="Klik Indomaret"/>
+<item drawable="noir_kopi_kenangan" name="Kopi Kenangan"/>
+<item drawable="noir_lalamove" name="Lalamove"/>
+<item drawable="noir_lazada" name="Lazada"/>
+<item drawable="noir_mamikos" name="Mamikos"/>
+<item drawable="noir_midi_kriing" name="Midi Kriing"/>
+<item drawable="noir_mypertamina" name="MyPertamina"/>
+<item drawable="noir_shopee" name="Shopee"/>
+<item drawable="noir_tokopedia" name="Tokopedia"/>
+<item drawable="noir_traveloka" name="Traveloka"/>
+<item drawable="noir_uber" name="Uber"/>
+<item drawable="noir_waze" name="Waze"/>
+<category title="Money"/>
+<item drawable="noir_bank_mega" name="Bank Mega M-Smile"/>
+<item drawable="noir_bca" name="BCA"/>
+<item drawable="noir_binance" name="Binance"/>
+<item drawable="noir_bni" name="BNI"/>
+<item drawable="noir_bri" name="BRI" package="id.co.bri.bricreditcard"/>
+<item drawable="noir_brimo" name="BRImo"/>
+<item drawable="noir_bybit" name="Bybit"/>
+<item drawable="noir_cimb_niaga" name="CIMB Niaga (OCTO)"/>
+<item drawable="noir_dana" name="DANA"/>
+<item drawable="noir_gopay" name="GoPay"/>
+<item drawable="noir_jenius" name="Jenius"/>
+<item drawable="noir_linkaja" name="LinkAja" package="com.telkom.mwallet"/>
+<item drawable="noir_mandiri" name="Mandiri"/>
+<item drawable="noir_ovo" name="OVO"/>
+<item drawable="noir_paypal" name="PayPal"/>
+<item drawable="noir_permata" name="PermataMobile X"/>
+<item drawable="noir_shopeepay" name="ShopeePay"/>
+<item drawable="noir_tradingview" name="TradingView"/>
+<item drawable="noir_wondr" name="wondr by BNI"/>
+<category title="Health, home and leisure"/>
+<item drawable="noir_al_quran" name="Al-Qur'an"/>
+<item drawable="noir_bima_plus" name="bima+"/>
+<item drawable="noir_chess" name="Chess"/>
+<item drawable="noir_duolingo" name="Duolingo"/>
+<item drawable="noir_fitbit" name="Fitbit"/>
+<item drawable="noir_flo" name="Flo"/>
+<item drawable="noir_game_center" name="Game Center"/>
+<item drawable="noir_halodoc" name="Halodoc"/>
+<item drawable="noir_health" name="Health" package="com.google.android.apps.healthdata"/>
+<item drawable="noir_jmo" name="JMO (BPJS TK)"/>
+<item drawable="noir_kindle" name="Kindle"/>
+<item drawable="noir_mobile_jkn" name="Mobile JKN"/>
+<item drawable="noir_myfitnesspal" name="MyFitnessPal"/>
+<item drawable="noir_mytelkomsel" name="MyTelkomsel"/>
+<item drawable="noir_myxl" name="myXL"/>
+<item drawable="noir_nike_run" name="Nike Run"/>
+<item drawable="noir_steam" name="Steam"/>
+<item drawable="noir_strava" name="Strava"/>
+<item drawable="noir_tapo" name="TP-Link Tapo"/>
+</resources>

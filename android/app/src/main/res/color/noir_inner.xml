@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The frosted line inside the edge of a NOIR icon. -->
+<gradient xmlns:android="http://schemas.android.com/apk/res/android" android:type="linear" android:startX="3.45" android:startY="3.45" android:endX="3.45" android:endY="60.55">
+    <item android:offset="0" android:color="#1FFFFFFF" />
+    <item android:offset=".36" android:color="#00FFFFFF" />
+    <item android:offset="1" android:color="#06FFFFFF" />
+</gradient>

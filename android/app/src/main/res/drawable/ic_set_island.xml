@@ -1,9 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Niro's glass icons: a frosted part and a solid one. Drawn for Niro Control, 2026 (AGPL-3.0-or-later). -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp" android:viewportWidth="960" android:viewportHeight="960">
-    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.5"
-        android:pathData="M220,340H740A140,140 0 0,1 880,480V480A140,140 0 0,1 740,620H220A140,140 0 0,1 80,480V480A140,140 0 0,1 220,340Z" />
-    <path android:fillColor="#FFFFFFFF"
-        android:pathData="M480,400H480A80,80 0 0,1 560,480V480A80,80 0 0,1 480,560H480A80,80 0 0,1 400,480V480A80,80 0 0,1 480,400Z" />
+<!-- The island: a pill around the camera. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#fff" android:fillType="evenOdd" android:pathData="M7,7h10a5,5 0,0 1,0 10h-10a5,5 0,0 1,0 -10zM12,10.2a1.8,1.8 0,1 0,0 3.6a1.8,1.8 0,1 0,0 -3.6z" />
 </vector>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The NOIR icons' tile: matte black, lit from the top left. -->
+<gradient xmlns:android="http://schemas.android.com/apk/res/android" android:type="linear" android:startX="2" android:startY="2" android:endX="51.2" android:endY="62">
+    <item android:offset="0" android:color="#ED292929" />
+    <item android:offset=".28" android:color="#F5171717" />
+    <item android:offset="1" android:color="#FA090909" />
+</gradient>
