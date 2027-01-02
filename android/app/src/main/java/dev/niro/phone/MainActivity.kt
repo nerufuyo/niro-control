@@ -178,7 +178,7 @@ class MainActivity : PcScreen() {
                     addView(words(name, Ui.NAME, weight = 700).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(-2, -2, 0f))
                     if (pc?.connected == true) addView(glyph(R.drawable.ph_check_circle, R.color.good), square(16).apply { marginStart = dp(5) })
                 })
-                addView(words(how, Ui.SMALL, R.color.grey).apply { maxLines = if (large) 2 else 1; ellipsize = TextUtils.TruncateAt.END }, wide(1))
+                addView(words(how, Ui.SMALL, R.color.grey).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }, wide(1))
             }, rest())
             taps("$name. $how", Ui.CORNER) { startActivity(Intent(context, AccountActivity::class.java)) }
         }
