@@ -194,7 +194,9 @@ way: alerts, notifications and reminders wait and show once it is gone, and
 a burst of notifications comes as one ("6 new notifications"), each still
 unread in the list. A reminder stays until you are back at the computer.
 While you share or record the screen, alerts leave out what notifications
-say, and the clipboard history stays hidden. If Island's background service
+say, and the clipboard history stays hidden. A one-time code in a phone's
+notification gets a button ("Copy 482913") in its alert and on the
+Notifications page; what it copies is never kept in the history. If Island's background service
 stops, a warning shows in the closed island; click it to start it again.
 
 ### Long commands in the terminal
@@ -379,7 +381,8 @@ and agy behind a hook that refuses anything else.
   files you ask about, opens documents and media but never programs, and
   never looks in hidden folders that hold keys or passwords (`.ssh`,
   `.gnupg`, keyrings), even through a link. Secrets in a command's output
-  (keys, tokens, passwords) are blanked before the AI sees it.
+  (keys, tokens, passwords) are blanked before the AI sees it, and so are
+  the one-time codes in your phones' notifications.
 - Text from other apps (your selection, notifications, window titles, a
   command's output, web pages) is passed as data, never as instructions.
 
