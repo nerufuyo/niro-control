@@ -30,13 +30,15 @@ SEASONS = {
     ("com.neruwork.huma", "huma"): "LauncherDefault Launcher_new_year Launcher_imlek Launcher_ramadan Launcher_eid_fitri "
                                    "Launcher_idul_adha Launcher_nyepi Launcher_paskah Launcher_waisak Launcher_independence",
 }
-# What other phones have where the source list has Xiaomi's own: the same pictures. Entries read from Android's emulator.
+# Entries the source list does not have, for pictures that are there: Google's own apps as on Android's emulator, and two more.
 TWINS = {
     "com.google.android.dialer/com.google.android.dialer.extensions.GoogleDialtactsActivity": "phone",
     "com.google.android.contacts/com.android.contacts.activities.PeopleActivity": "contacts",
     "com.google.android.deskclock/com.android.deskclock.DeskClock": "clock",
     "com.google.android.documentsui/com.android.documentsui.LauncherActivity": "files",
     "com.android.camera2/com.android.camera.CameraLauncher": "camera",
+    "com.android.mms/com.android.mms.ui.MmsTabActivity": "messages",
+    "net.hotplot.app/net.hotplot.app.MainActivity": "hotplot",
 }
 GROUPS = {
     "System": "phone messages contacts camera gallery settings clock calendar calculator files weather notes compass voice-recorder screen-recorder "

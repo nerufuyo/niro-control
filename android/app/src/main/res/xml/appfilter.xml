@@ -82,6 +82,7 @@
 <item component="ComponentInfo{com.android.deskclock/com.hisense.timetools.TimeToolsMainActivity}" drawable="noir_clock"/>
 <item component="ComponentInfo{com.android.deskclock/com.jrdcom.timetool.TimeToolActivity}" drawable="noir_clock"/>
 <item component="ComponentInfo{com.android.deskclock/com.pantech.app.clock.ClockLauncher}" drawable="noir_clock"/>
+<item component="ComponentInfo{com.android.mms/com.android.mms.ui.MmsTabActivity}" drawable="noir_messages"/>
 <item component="ComponentInfo{com.android.providers.downloads.ui/com.android.providers.downloads.ui.DownloadActivity}" drawable="noir_downloads"/>
 <item component="ComponentInfo{com.android.providers.downloads.ui/com.android.providers.downloads.ui.DownloadList}" drawable="noir_downloads"/>
 <item component="ComponentInfo{com.android.providers.downloads.ui/com.android.providers.downloads.ui.DownloadListStock}" drawable="noir_downloads"/>
@@ -1235,6 +1236,7 @@
 <item component="ComponentInfo{jp.naver.line.android/jp.naver.line.android.promotion_cherry_blossom}" drawable="noir_line"/>
 <item component="ComponentInfo{jp.naver.line.android/jp.naver.line.android.special_glass_4}" drawable="noir_line"/>
 <item component="ComponentInfo{md.obsidian/md.obsidian.MainActivity}" drawable="noir_obsidian"/>
+<item component="ComponentInfo{net.hotplot.app/net.hotplot.app.MainActivity}" drawable="noir_hotplot"/>
 <item component="ComponentInfo{net.myinfosys.PermataMobileX/com.apps.N23}" drawable="noir_permata"/>
 <item component="ComponentInfo{notion.id/notion.id.MainActivity}" drawable="noir_notion"/>
 <item component="ComponentInfo{notion.id/notion.local.id.MainActivity}" drawable="noir_notion"/>
