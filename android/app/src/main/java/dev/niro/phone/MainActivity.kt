@@ -55,11 +55,12 @@ class MainActivity : PcScreen() {
             }, wide())
             addView(pc, inset(Ui.GAP))
         }
-        // Red at the top, the page's own colour where the computer's card lies over its end.
+        // Red at the top, the page's own colour where the computer's card lies over its end. Larger words make it all higher, not the red they would lie on.
+        val red = 1 / resources.configuration.fontScale.coerceAtLeast(1f)
         val hill = capped(head).apply {
             background = LayerDrawable(arrayOf(GradientDrawable().apply {
                 orientation = GradientDrawable.Orientation.TOP_BOTTOM
-                setColors(listOf(R.color.head_1, R.color.head_2, R.color.head_3, R.color.head_4, R.color.page).map(::getColor).toIntArray(), floatArrayOf(0f, 0.32f, 0.58f, 0.84f, 1f))
+                setColors(listOf(R.color.head_1, R.color.head_2, R.color.head_3, R.color.head_4, R.color.page).map(::getColor).toIntArray(), floatArrayOf(0f, 0.32f * red, 0.58f * red, 0.84f * red, 1f))
             })).apply { setLayerInsetBottom(0, dp(20)) }
         }
         asks.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
