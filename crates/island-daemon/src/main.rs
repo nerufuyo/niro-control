@@ -112,6 +112,8 @@ async fn run() -> anyhow::Result<()> {
             agents::hook::run(&args[2..]).await;
             return Ok(());
         }
+        // The user's own "Momo Niro", said twenty times to a Niro Device: recorded, checked or deleted.
+        Some("--momo") => return device::lesson(args.get(2).map(String::as_str)).await,
         // The assistant's way into Niro's action registry, by hand: for checks and scripts.
         Some("--niro-action") => {
             let Some(id) = args.get(2) else { bail!("--niro-action needs an action id (or \"list\")") };

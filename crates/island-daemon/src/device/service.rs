@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
 
-use log::warn;
+use log::{info, warn};
 use serde_json::{Value, json};
 use tokio::sync::{Notify, mpsc, oneshot};
 use zbus::message::Header;
@@ -68,6 +68,10 @@ pub struct DeviceService {
     quiet: bool,
     /// The AIs' last reports, one for each session, oldest first, with when they came: for a device that connects later.
     told: Vec<(Instant, ToDevice)>,
+    /// Until when the user may start the lesson they asked for, or while it goes on (see `lesson.rs`).
+    lesson: Option<Instant>,
+    /// Where the clips of a lesson are kept.
+    pub(super) clips: PathBuf,
     /// Where new firmware is put for the devices (see `update.rs`).
     pub(super) firmware: PathBuf,
 }
@@ -82,6 +86,7 @@ impl DeviceService {
         let devices = store.load();
         Self {
             firmware: store.path().with_file_name(super::update::FILE),
+            clips: store.path().with_file_name(super::lesson::FOLDER),
             devices,
             store,
             pairing: None,
@@ -91,6 +96,7 @@ impl DeviceService {
             next_connection: 0,
             quiet: false,
             told: Vec::new(),
+            lesson: None,
             port: None,
             wake: Arc::default(),
             hub: Arc::default(),
@@ -259,6 +265,24 @@ impl DeviceService {
     /// Whether a device may wait for the keyword (and send its microphone for it).
     pub(super) fn wants_wake(&self, device_id: &str) -> bool {
         self.devices.find(device_id).is_some_and(|device| device.wake)
+    }
+
+    /// Whether the user asked for a lesson and may still start it. Once it goes on it stays wanted until `end_lesson`.
+    pub(super) fn begin_lesson(&mut self) -> bool {
+        let begins = self.lesson.is_some_and(|until| Instant::now() < until);
+        if begins {
+            self.lesson = Some(Instant::now() + super::lesson::ARMED * 30);
+        }
+        begins
+    }
+
+    /// Whether the lesson that goes on is still wanted.
+    pub(super) fn lesson_wanted(&self) -> bool {
+        self.lesson.is_some()
+    }
+
+    pub(super) fn end_lesson(&mut self) {
+        self.lesson = None;
     }
 
     /// The language a device's questions are heard in when it names none.
@@ -574,12 +598,33 @@ impl DeviceService {
         if !self.devices.set_wake(device_id, on) {
             return Err(fdo::Error::InvalidArgs(format!("no device `{device_id}` is paired")));
         }
+        info!("{device_id} is {} to wait for \"Momo Niro\"", if on { "asked" } else { "no longer asked" });
         self.store.save(&self.devices);
         if let Some(config) = self.config_for(device_id) {
             self.send_to(device_id, &config);
         }
         Ok(self.devices_changed(&emitter).await?)
     }
+
+    /// Asks for a lesson: the user says "Momo Niro" twenty times and the clips are kept for them alone (see `lesson.rs`).
+    /// Any program may ask, for asking records nothing: it starts when the user holds VOL− on the device, within two minutes.
+    async fn start_lesson(&mut self) -> fdo::Result<()> {
+        let listening = self.connections.iter().any(|connection| self.wants_wake(&connection.device_id));
+        if !listening {
+            return Err(fdo::Error::Failed("no Niro Device is listening: connect it, and turn on Momo Niro in Island".into()));
+        }
+        self.lesson = Some(Instant::now() + super::lesson::ARMED);
+        Ok(())
+    }
+
+    /// Ends the lesson, started or not.
+    async fn stop_lesson(&mut self) {
+        self.end_lesson();
+    }
+
+    /// How a lesson goes: JSON, numbers only.
+    #[zbus(signal)]
+    pub(super) async fn lesson(emitter: &SignalEmitter<'_>, report: &str) -> zbus::Result<()>;
 
     /// Do Not Disturb, from the island: every device's slime goes to sleep (and wakes when it ends), and notifications that
     /// are not urgent are not shown meanwhile. GNOME Shell only.

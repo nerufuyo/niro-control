@@ -15,6 +15,7 @@ use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 use tokio::time::timeout;
 
 use super::proto::{Face, ToDevice};
+use super::wake::Said;
 use crate::assistant::Command;
 
 /// The longest question: 30 seconds at 16 kHz. The rest is let go.
@@ -33,6 +34,7 @@ const NOTHING_HEARD: &str = "I did not catch that. Try again.";
 const NOT_SET_UP: &str = "Voice is not set up on the computer yet.";
 const NO_ASSISTANT: &str = "The assistant is not running.";
 const SLOW: &str = "That took too long. Try again.";
+const TOO_LOUD: &str = "I heard my name, but it is too loud here for a question. Pause the sound, or hold VOL+ and ask.";
 
 static ASSISTANT: std::sync::OnceLock<UnboundedSender<Command>> = std::sync::OnceLock::new();
 
@@ -137,80 +139,20 @@ fn answer_with<F, Fut, S, Spoken>(
     });
 }
 
-/// An utterance heard while the device waits for its keyword: nothing happens unless it holds "Momo Niro". What follows
-/// the keyword is the question; the keyword alone wakes the device, and the next utterance is the question.
-pub fn hear(utterance: Vec<i16>, lang: String, busy: &Busy, awake: &super::wake::Awake, outbox: UnboundedSender<ToDevice>, assistant: Option<UnboundedSender<Command>>) {
-    hear_with(
-        utterance,
-        lang,
-        busy,
-        awake,
-        outbox,
-        assistant,
-        |audio, lang| async move { crate::assistant::transcribe(&audio, &lang).await },
-        |text, lang| async move { super::tts::speak(&text, &lang).await },
-    );
-}
-
-#[allow(clippy::too_many_arguments)]
-fn hear_with<F, Fut, S, Spoken>(
-    utterance: Vec<i16>,
-    lang: String,
-    busy: &Busy,
-    awake: &super::wake::Awake,
-    outbox: UnboundedSender<ToDevice>,
-    assistant: Option<UnboundedSender<Command>>,
-    transcribe: F,
-    speak: S,
-) where
-    F: FnOnce(Vec<i16>, String) -> Fut + Send + 'static,
-    Fut: Future<Output = anyhow::Result<String>> + Send,
-    S: FnOnce(String, String) -> Spoken + Send + 'static,
-    Spoken: Future<Output = Option<Vec<Vec<u8>>>> + Send,
-{
-    // One at a time; what is said while the last is being answered is let go.
-    if !busy.take() {
+/// What the room came to while the device waits for its name. The name is answered with a face at once, so the user sees that
+/// it was heard; what follows it is a question like one asked by button.
+pub fn overhear(said: Said, lang: String, busy: &Busy, outbox: &UnboundedSender<ToDevice>, assistant: Option<UnboundedSender<Command>>) {
+    // While a question is being answered its faces and words stay, and another is let go.
+    if busy.is_taken() {
         return;
     }
-    let (busy, awake) = (busy.clone(), awake.clone());
-    tokio::spawn(async move {
-        let text = match timeout(HEARING, transcribe(utterance, lang.clone())).await {
-            Ok(Ok(text)) => text.trim().to_owned(),
-            Ok(Err(err)) => {
-                debug!("could not hear a device's room: {err:#}");
-                String::new()
-            }
-            Err(_) => String::new(),
-        };
-        let was_awake = awake.take();
-        let question = match super::wake::after_keyword(&text) {
-            Some(rest) => Some(rest),
-            None if was_awake => Some(text),
-            None => None,
-        };
-        match question {
-            None => {}
-            Some(question) if question.chars().filter(|c| c.is_alphanumeric()).count() < 2 => {
-                // Only the keyword: it is listening.
-                awake.wake();
-                say_face(&outbox, Face::Listening);
-                // Nothing said in time: back to calm.
-                let (awake, busy_after, outbox) = (awake.clone(), busy.clone(), outbox.clone());
-                tokio::spawn(async move {
-                    tokio::time::sleep(super::wake::AWAKE + Duration::from_millis(500)).await;
-                    if !awake.active() && !busy_after.is_taken() {
-                        say_face(&outbox, Face::Idle);
-                    }
-                });
-            }
-            Some(question) => {
-                say_face(&outbox, Face::Thinking);
-                let words = ask(question, lang, &outbox, assistant, speak).await;
-                say_face(&outbox, if words { Face::Happy } else { Face::Curious });
-            }
-        }
-        busy.free();
-    });
+    match said {
+        Said::Called => say_face(outbox, Face::Listening),
+        Said::Almost => say_face(outbox, Face::Curious),
+        Said::Calm | Said::Nothing { loud: false } => say_face(outbox, Face::Idle),
+        Said::Nothing { loud: true } => say(outbox, TOO_LOUD),
+        Said::Question(samples) => answer(Heard { samples, lang, adpcm: false }, busy, outbox.clone(), assistant),
+    }
 }
 
 /// The whole turn; whether it ended in an answer.
@@ -232,6 +174,7 @@ where
         return false;
     }
     say_face(outbox, Face::Thinking);
+    debug!("a question: {:.1} s", heard.samples.len() as f32 / 16_000.0);
     let lang = heard.lang.clone();
     let text = match timeout(HEARING, transcribe(heard.samples, heard.lang)).await {
         Ok(Ok(text)) => text.trim().to_owned(),
@@ -298,7 +241,7 @@ where
     }
 }
 
-fn say(outbox: &UnboundedSender<ToDevice>, text: &str) {
+pub(super) fn say(outbox: &UnboundedSender<ToDevice>, text: &str) {
     send_answer(outbox, &fit(text), false);
 }
 
@@ -369,44 +312,28 @@ mod tests {
         all
     }
 
-    async fn overheard(words: &'static str, awake: &super::super::wake::Awake) -> Vec<ToDevice> {
+    #[tokio::test]
+    async fn the_name_is_answered_with_a_face_at_once_and_not_while_it_answers() {
         let (outbox, mut out) = unbounded_channel();
         let busy = Busy::default();
-        let (ask, mut commands) = unbounded_channel();
-        tokio::spawn(async move {
-            while let Some(Command::FromDevice(text, reply)) = commands.recv().await {
-                let _ = reply.send(format!("You said: {text}"));
-            }
-        });
-        hear_with(vec![1; 8000], String::new(), &busy, awake, outbox, Some(ask), move |_, _| async move { Ok(words.to_owned()) }, |_, _| async { None });
-        let mut all = Vec::new();
-        while let Ok(Some(message)) = timeout(Duration::from_millis(300), out.recv()).await {
-            all.push(message);
+        for (said, shown) in [
+            (Said::Called, Face::Listening),
+            (Said::Almost, Face::Curious),
+            (Said::Calm, Face::Idle),
+            (Said::Nothing { loud: false }, Face::Idle),
+        ] {
+            overhear(said, String::new(), &busy, &outbox, None);
+            assert_eq!(out.try_recv().unwrap(), ToDevice::Face { name: shown });
         }
-        all
-    }
-
-    #[tokio::test]
-    async fn the_keyword_and_a_question_in_one_breath_is_answered() {
-        let all = overheard("Momo Niro, what is two and two", &super::super::wake::Awake::default()).await;
-        assert!(all.iter().any(|m| matches!(m, ToDevice::Answer { text, .. } if text == "You said: what is two and two")), "{all:?}");
-    }
-
-    #[tokio::test]
-    async fn the_keyword_alone_wakes_it_and_the_next_thing_said_is_the_question() {
-        let awake = super::super::wake::Awake::default();
-        let all = overheard("momo niro", &awake).await;
-        assert_eq!(all, [ToDevice::Face { name: Face::Listening }]);
-        let all = overheard("what time is it", &awake).await;
-        assert!(all.iter().any(|m| matches!(m, ToDevice::Answer { text, .. } if text == "You said: what time is it")), "{all:?}");
-        // Awake lasted one question.
-        assert!(overheard("and the weather", &awake).await.is_empty());
-    }
-
-    #[tokio::test]
-    async fn talk_without_the_keyword_is_not_heard_at_all() {
-        let all = overheard("so then I told him the memo was late", &super::super::wake::Awake::default()).await;
-        assert!(all.is_empty(), "{all:?}");
+        overhear(Said::Nothing { loud: true }, String::new(), &busy, &outbox, None);
+        assert!(matches!(out.try_recv(), Ok(ToDevice::Answer { text, .. }) if text == TOO_LOUD));
+        // What was said after the name is a question like any other: this one is too short to be one.
+        overhear(Said::Question(vec![0; 100]), String::new(), &busy, &outbox, None);
+        assert!(matches!(out.recv().await, Some(ToDevice::Answer { text, .. }) if text == NOTHING_HEARD));
+        assert_eq!(out.recv().await, Some(ToDevice::Face { name: Face::Curious }));
+        assert!(busy.take());
+        overhear(Said::Called, String::new(), &busy, &outbox, None);
+        assert!(out.try_recv().is_err());
     }
 
     #[test]
