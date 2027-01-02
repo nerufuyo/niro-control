@@ -624,6 +624,17 @@ mod tests {
         say(&mut device, 60, quiet).await;
         settled(&mut device).await;
         assert_eq!(clips(), 1);
+        // And the name is answered with a face, with nothing kept of it.
+        let name = include_bytes!("momo-niro.s16").as_chunks::<2>().0;
+        for frame in name.chunks(320) {
+            // As loud as a voice close by.
+            let frame: Vec<u8> = frame.iter().flat_map(|pair| (i16::from_le_bytes(*pair) / 10).to_le_bytes()).collect();
+            device.send_audio(&frame).await.unwrap();
+        }
+        say(&mut device, 20, quiet).await;
+        device.send(&FromDevice::Ping).await.unwrap();
+        assert_eq!(told(&mut device).await, ToDevice::Face { name: super::super::proto::Face::Listening });
+        assert_eq!(clips(), 1);
 
         serving.abort();
         let _ = std::fs::remove_dir_all(dir);
