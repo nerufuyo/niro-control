@@ -18,8 +18,8 @@ each launcher cuts its own shape from it: a circle on a Pixel, for example.
 | Smart Launcher | Icons asks it (`ginlemon.smartlauncher.setGSLTHEME`) | From [Smart Launcher's docs](https://docs.smartlauncher.net/work-with-smart-launcher/icon-packs); not tried |
 | Action Launcher | Opened with `apply_icon_pack` | From [its author's note](https://gist.github.com/chrislacy/5646240); not tried |
 | Others that take ADW or Nova packs | Their own setting called "Icon pack" | Not tried |
-| Xiaomi's own launcher (HyperOS, MIUI) | **No icon packs.** All the icons in one go, as shortcuts: **Icons > Use these icons** | Read from the launcher's code, below, and tried with a stand-in for it on an emulator; not yet on a phone |
-| POCO's launcher (`com.mi.android.globallauncher`) | The same as Xiaomi's | It names the same doors for shortcuts; its code is not read, and it is not tried |
+| Xiaomi's own launcher up to HyperOS 2 (`com.miui.home`) | **No icon packs.** All the icons in one go, as shortcuts: **Icons > Use these icons** | On a phone with HyperOS 2: 40 icons added in 12 seconds and taken away again by Niro in 13, the page that was there before unchanged |
+| Xiaomi's launcher of HyperOS 4 (`com.mi.android.globallauncher`) | The same | On a phone with HyperOS 4: one icon added, drawn anew after an update of Niro, and taken away by Niro. All of them in one go: not tried |
 | Pixel Launcher | **No icon packs.** A shortcut per app, or another home screen | Shortcut seen on an emulator |
 
 A launcher finds an icon by the exact name of an app's entry ("package/activity") in
@@ -55,13 +55,25 @@ the rest on the home screen. In the launcher's code:
   page). Without it nothing happens, and the app is told nothing. Niro looks at that switch first, says what it is for and
   opens its page. When the launcher does not answer even for the first icon, Niro stops and says so.
 - The same shortcut is not added twice, and Android's limit of 100 counts only those that are not on the home screen.
-- It has no small app mark in its corner. A theme may still change its shape.
+- It has no small app mark in its corner.
 - It never shows a count or a dot of new messages. The app's first icon keeps those.
+- After an update of Niro the icons on the home screen are drawn anew where they are (seen on HyperOS 4).
+
+**How they look there.** The picture is a plain full square, and the launcher cuts its own shape from it. An adaptive
+picture, as other launchers want it, gets a white plate on HyperOS 2 and a black rim on HyperOS 4. The square is seen on
+HyperOS 4; on HyperOS 2 it is read from the code only. Two settings of the phone change the look:
+
+- A theme with icons of its own puts its plate round every icon it does not know, these too. With the icon style
+  "Default" (Themes > My account > Icons) there is none.
+- With **Icon background colour** on, HyperOS 4 draws every shortcut with the single-colour layer of the app it belongs
+  to. The icon tried there became Niro's "N.", so Niro's own icon has no such layer now. After an update from a Niro that
+  had one, the "N." stays until the launcher starts again.
 
 **The apps' first icons.** With **With app drawer** chosen for the home screen they can be taken off it and stay in the
 drawer: pinch the home screen, tick them, **Remove**. In **Classic** an app's icon goes only with the app, so there a folder
-is the place for them. Choose this before adding the icons: after a change the launcher sets its pages anew, and it puts
-the shortcuts back in an order of its own.
+is the place for them. On HyperOS 4 the key for ticked icons may say **Uninstall** with the drawer too, so the word alone
+does not tell which of the two is chosen. Each of the two keeps its own pages: the other one starts with Xiaomi's
+arrangement and has the shortcuts in an order of its own, and after going back the former page is as it was (seen on both).
 
 **Taking them away.** **Remove all NOIR icons**, on the same page, asks the launcher for it and counts what Android says is
 gone. One alone: hold it, **Remove**. They go with Niro too when it is uninstalled.
