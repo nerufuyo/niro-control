@@ -50,6 +50,11 @@ android {
         buildConfig = true
     }
 
+    // The phone's own settings can give Niro another language than the rest (res/resources.properties says which is the main one).
+    androidResources {
+        generateLocaleConfig = true
+    }
+
     // The licences of what the app carries travel with it: "About these icons" shows them.
     sourceSets["main"].assets.srcDir("../LICENSES")
 
