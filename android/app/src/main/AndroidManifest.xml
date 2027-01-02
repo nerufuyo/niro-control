@@ -126,8 +126,7 @@
         <activity
             android:name=".direct.PairActivity"
             android:exported="true"
-            android:excludeFromRecents="true"
-            android:theme="@style/Theme.Niro.Over">
+            android:excludeFromRecents="true">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

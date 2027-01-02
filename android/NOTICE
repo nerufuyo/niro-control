@@ -138,7 +138,8 @@ owner who wants one taken out can ask at https://github.com/nerufuyo/niro-contro
       disclaimer on trademarks applies:
       https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md
     DejaVu Sans Bold, as outlines of letters (LICENSES/DejaVu-fonts.txt), https://dejavu-fonts.github.io
-    Drawings made for the NOIR / 120 set, which states no licence for them, and for Niro
+    Drawings made for the NOIR / 120 set, published here with the permission of the project owner, and
+      for Niro
 
   Which launcher entry gets which icon (android/app/src/main/res/xml/appfilter.xml) is partly from
     Arcticons, its app list only and none of its artwork

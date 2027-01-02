@@ -7,10 +7,10 @@
     <string name="home_scan">Pindai kode</string>
     <string name="home_pairing">Menyambungkan ke %1$s</string>
     <string name="home_pairing_how">Tetap di Wi-Fi yang sama. Perlu beberapa detik.</string>
-    <string name="home_here">Terhubung di jaringan ini</string>
-    <string name="home_relay">Terhubung lewat relay Anda</string>
-    <string name="home_shared">Notifikasi, musik, clipboard, dan status ikut dibagikan.</string>
-    <string name="home_guest">Notifikasi dan status ikut dibagikan. Ponsel ini tamu: tidak menerima apa pun milik komputer.</string>
+    <string name="home_here">Di Wi-Fi ini</string>
+    <string name="home_relay">Lewat relay Anda</string>
+    <string name="home_guest">Ponsel tamu</string>
+    <string name="home_guest_how">Komputer menerima notifikasi dan status ponsel ini. Ponsel ini tidak menerima apa pun milik komputer.</string>
     <string name="home_away">Tidak terhubung</string>
     <string name="home_away_how">Tersambung sendiri di Wi-Fi yang sama.</string>
     <string name="home_away_relay">Tersambung sendiri, dari mana saja.</string>
@@ -18,6 +18,8 @@
     <string name="home_several_on">%1$d terhubung</string>
     <string name="home_screen">Buka layar</string>
     <string name="home_screen_of">Buka layar %1$s</string>
+    <string name="home_answer">Jawab</string>
+    <string name="home_agents">%1$d agen</string>
     <string name="home_unpair">Putuskan</string>
     <string name="home_unpair_of">Putuskan %1$s</string>
     <string name="unpair_title">Putuskan %1$s?</string>
@@ -25,17 +27,12 @@
 
     <!-- The main screen: what Niro has. -->
     <string name="key_island">Island</string>
-    <string name="key_on">Aktif</string>
     <string name="key_needs">Perlu izin</string>
     <string name="key_icons">Ikon</string>
-    <string name="key_icons_count">%1$d dari %2$d aplikasi</string>
     <string name="key_agents">Agen</string>
-    <string name="key_agents_sub">Di komputer Anda</string>
     <string name="key_meeting">Rapat</string>
-    <string name="home_servers">Server</string>
 
     <!-- The main screen: what is left to allow, and the rest. -->
-    <string name="steps_title">Yang belum</string>
     <string name="step_notifications">Notifikasi</string>
     <string name="step_notifications_how">Agar island dan komputer bisa menampilkannya.</string>
     <string name="step_notifications_held">Sudah diizinkan, tetapi dihentikan ponsel. Aktifkan Autostart untuk Niro.</string>
@@ -43,10 +40,9 @@
     <string name="step_overlay_how">Agar bisa tampil di atas aplikasi lain.</string>
     <string name="step_links">Kode sambungan</string>
     <string name="step_links_how">Agar kode yang dipindai membuka Niro. Pilih Tambahkan link, lalu centang %1$s.</string>
-    <string name="step_background">Latar belakang</string>
-    <string name="step_background_how">Tanpa ini Android menjeda Niro dan komputer kehilangan ponsel.</string>
+    <string name="step_background">Jalan di latar belakang</string>
+    <string name="step_background_how">Tanpa ini Android menjeda Niro, dan komputer kehilangan ponsel ini.</string>
     <string name="step_open">Buka</string>
-    <string name="more_title">Lainnya</string>
     <string name="more_watch">Jam tangan</string>
     <string name="more_watch_how">Baterainya tampil di komputer</string>
     <string name="more_watch_none">Tidak ada</string>
@@ -55,11 +51,10 @@
     <string name="more_away_on">Relay Anda menjangkau ponsel ini di jaringan mana pun</string>
     <string name="more_away_off">Hanya di Wi-Fi yang sama. Untuk jaringan lain, atur relay di komputer: niro-phone relay set</string>
     <string name="more_problem">Laporkan masalah</string>
-    <string name="more_problem_how">Di GitHub, lewat browser</string>
     <string name="home_version">%1$s %2$s. Berbasis Nearside, © The Nearside contributors. AGPL-3.0.</string>
 
     <!-- Icons. -->
-    <string name="icons_have">%1$d dari %2$d aplikasi di ponsel ini punya</string>
+    <string name="icons_have">%1$d dari %2$d aplikasi di sini punya</string>
     <string name="icons_looking">Melihat aplikasi Anda…</string>
     <string name="icons_use">Pakai ikon ini</string>
     <string name="icons_search">Cari ikon</string>
@@ -71,30 +66,38 @@
     <string name="icons_every">Semua aplikasi di ponsel ini sudah punya.</string>
     <string name="icons_absent">Tidak ada di ponsel ini</string>
     <string name="icons_plain">Belum ada ikon NOIR</string>
-    <string name="icons_found">Launcher yang mendukung paket ikon menemukannya sendiri.</string>
-    <string name="icons_by_hand">Versi aplikasi ini memakai nama launcher lain, jadi paket ikon bisa melewatkannya. Pintasan tetap bisa.</string>
+    <string name="icons_by_hand">Paket ikon bisa melewatkan versi aplikasi ini. Pintasan tetap bisa.</string>
     <string name="icons_add">Tambahkan ke layar utama</string>
     <string name="icons_added">%1$s ada di layar utama Anda</string>
     <string name="icons_already">Pintasan dengan ikon ini sudah ada di layar utama Anda.</string>
-    <string name="icons_shortcut_note">Ini menambah ikon kedua yang membuka aplikasinya. Ikon pertama tetap ada, dan angka pesan baru tetap di sana. Launcher Anda bisa menaruh tanda kecil Niro di sudutnya.</string>
+    <string name="icons_shortcut_note">Menambah ikon kedua yang membuka %1$s. Ikon pertama tetap ada, bersama angka pesan barunya.</string>
+    <string name="icons_badge">Launcher Anda bisa menaruh tanda kecil Niro di sudutnya.</string>
+    <string name="icons_themed">Tema ponsel Anda bisa mengubah bentuknya.</string>
+    <string name="icons_silent">Layar utama Anda tidak menjawab. Xiaomi memblokir pintasan dari aplikasi baru: izinkan pintasan layar utama, lalu tambahkan lagi.</string>
     <string name="icons_no_pin">Launcher Anda tidak menerima pintasan dari aplikasi.</string>
     <string name="icons_gone">Aplikasi ini sudah tidak ada di ponsel</string>
     <string name="icons_credit">Tentang ikon ini</string>
-    <string name="icons_credit_text">Set tidak resmi. Nama dan logo milik pemiliknya masing-masing, yang tidak terlibat di sini.\n\nGambar: Material Design Icons dari Pictogrammers (Apache 2.0), Simple Icons (CC0), dan gambar buatan sendiri. Huruf: DejaVu Sans. Nama launcher: sebagian dari Arcticons (GPL 3.0). Keterangan lengkap ada di kode sumber Niro.</string>
+    <string name="icons_credit_text">Set tidak resmi. Nama dan logo milik pemiliknya masing-masing, yang tidak terlibat di sini.\n\nGambar NOIR diterbitkan dengan izin pemilik proyek ini. Gambar lain, huruf, dan nama launcher berasal dari:</string>
+    <string name="icons_credit_names">Nama launcher</string>
 
     <!-- Icons: how each launcher takes them. -->
     <string name="use_title">Pakai ikon ini</string>
-    <string name="use_now">Layar utama Anda sekarang: %1$s</string>
-    <string name="use_lawnchair">Tahan tempat kosong di layar utama, lalu Home settings, General, Icon pack, Niro.</string>
+    <string name="use_choose">Ponsel Anda selalu bertanya layar utama mana yang dibuka. Pilih satu dulu.</string>
+    <string name="use_ask">Layar utama Anda memakai %1$s. Semua ikon bisa diganti sekaligus.</string>
+    <string name="use_lawnchair">Layar utama Anda memakai %1$s. Di setelannya buka General, lalu Icon pack, dan pilih Niro Control.</string>
     <string name="use_open">Buka setelannya</string>
-    <string name="use_apply">Terapkan di %1$s</string>
-    <string name="use_sent">%1$s sudah diminta memakai ikon ini. Lihat layar utama Anda untuk memastikan.</string>
-    <string name="use_steps">Tahan tempat kosong di layar utama, buka setelannya, lalu Icon pack atau Look, dan pilih Niro.</string>
-    <string name="use_stock">%1$s tidak menerima paket ikon. Ada dua cara:</string>
-    <string name="use_stock_pack">Launcher lain</string>
-    <string name="use_stock_pack_how">Lawnchair gratis dan mengganti semua ikon sekaligus, juga di daftar aplikasinya.</string>
-    <string name="use_stock_pin">Pintasan, satu per satu</string>
-    <string name="use_stock_pin_how">Ketuk ikon di sini, lalu Tambahkan ke layar utama. Ikon asli aplikasinya tetap ada.</string>
+    <string name="use_hold">Untuk menemukannya, tahan tempat kosong di layar utama.</string>
+    <string name="use_apply">Minta ke %1$s</string>
+    <string name="use_sent">%1$s sudah diminta. Niro tidak bisa melihat hasilnya: lihat layar utama Anda.</string>
+    <string name="use_none">%1$s tidak menerima paket ikon. Ada dua cara.</string>
+    <string name="use_other">Layar utama lain</string>
+    <string name="use_other_how">Lawnchair gratis dan mengganti semua ikon sekaligus.</string>
+    <string name="use_other_here">%1$s ada di ponsel ini dan menerimanya: jadikan layar utama Anda.</string>
+    <string name="use_other_gestures">Xiaomi lalu mematikan gestur usapnya dan menampilkan tombol.</string>
+    <string name="use_single">Satu per satu</string>
+    <string name="use_single_how">Pilih ikon di sini, lalu Tambahkan ke layar utama. Ikon pertama aplikasinya tetap ada.</string>
+    <string name="use_single_drawer">Dengan Laci aplikasi aktif, ikon itu bisa dikeluarkan dari layar utama.</string>
+    <string name="use_steps">Layar utama Anda memakai %1$s. Jika mendukung paket ikon, setelannya punya “Icon pack”: pilih Niro Control di sana. Jika tidak, tambahkan ikon satu per satu: pilih di sini.</string>
 
     <!-- Agents and meeting. -->
     <string name="agents_asking">Menanyakan ke komputer…</string>

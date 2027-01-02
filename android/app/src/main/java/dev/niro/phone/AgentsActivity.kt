@@ -7,11 +7,14 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.text.Editable
 import android.text.InputType
 import android.text.TextUtils
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -21,8 +24,8 @@ import dev.niro.phone.direct.DirectAgents
 import org.json.JSONObject
 
 /**
- * Orca's agents on the computer: the list, and one agent (a second instance of this screen, so Back
- * works) with its last prompt and reply, its terminal, and a prompt and keys to it.
+ * Orca's agents on the computer: the list, and one agent (a second instance of this screen, so Back works): the
+ * computer's screen with its last prompt, its reply and its terminal, and under it a keyboard to it.
  */
 class AgentsActivity : NiroScreen() {
     /** The agent shown; empty for the list. */
@@ -36,46 +39,56 @@ class AgentsActivity : NiroScreen() {
     private var sentAt = 0L
     private var sentText: String? = null
 
-    private lateinit var title: TextView
-    private lateinit var subtitle: TextView
-    private lateinit var mark: View
-    private lateinit var under: View
-    private lateinit var scroll: ScrollView
     private lateinit var notice: Notice
-    private lateinit var readOnly: TextView
     private lateinit var list: LinearLayout
+
+    private lateinit var title: TextView
+    private lateinit var state: TextView
+    private lateinit var niro: Drop
+    private lateinit var edge: Edge
+    private lateinit var scroll: ScrollView
+    private lateinit var only: TextView
     private lateinit var asked: TextView
     private lateinit var reply: TextView
     private lateinit var terminal: TextView
     private lateinit var bar: LinearLayout
     private lateinit var input: EditText
+    private lateinit var send: TextView
 
     /** An agent in the list. Kept and filled in again, so what is read aloud or held is not taken away every two seconds. */
     private inner class Line(pane: String) {
-        val name = name("").apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
-        val mark = stop(Stop.NOW)
-        val state = text(Noir.SMALL).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-        val about = text(Noir.SMALL, Noir.GREY).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-        val said = text(Noir.SMALL, Noir.GREY).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
-        val tile = column().apply {
-            setPadding(dp(20), dp(Noir.EDGE), dp(20), dp(Noir.EDGE))
-            addView(name)
-            addView(line().apply { addView(mark, LinearLayout.LayoutParams(dp(10), dp(10)).apply { marginEnd = dp(8) }); addView(state, rest()) }, wide(top = 4))
-            addView(about, wide(top = 2)); addView(said, wide(top = 8))
-            taps(surface = Tile(context)) { go(it, AgentsActivity::class.java) { putExtra(PANE, pane) } }.button().sinks()
+        private val name = name("")
+        private val how = text(Noir.BODY, Noir.GREY)
+        private val said = text().apply { ellipsize = TextUtils.TruncateAt.END }
+        private val about = text(Noir.SMALL, Noir.GREY).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        private val light = beam(Light.REST)
+        val view = column().apply {
+            setPadding(dp(Noir.EDGE), dp(12), dp(Noir.EDGE), dp(12))
+            addView((if (large) column() else line()).apply { addView(name, if (large) wide() else rest()); addView(how, LinearLayout.LayoutParams(-2, -2).apply { if (!large) marginStart = dp(16) }) })
+            addView(said, wide(top = 4)); addView(about, wide(top = 4)); addView(light, LinearLayout.LayoutParams(-1, dp(2)).apply { topMargin = dp(12) })
+            taps { go(it, AgentsActivity::class.java) { putExtra(PANE, pane) } }.button()
         }
 
         fun fill(agent: JSONObject) {
-            name.text = agent.optString("name")
-            val needs = needs(agent)
-            mark.visibility = if (needs) View.VISIBLE else View.GONE
-            state.text = status(agent); state.setTextColor(if (needs) Noir.WHITE else Noir.GREY)
-            about.text = listOf(agent.optString("project"), agent.optString("branch")).filter { it.isNotEmpty() }.joinToString(" · ")
-            said.text = agent.optString("snippet"); said.visibility = if (said.text.isEmpty()) View.GONE else View.VISIBLE
-            (tile.background as Tile).light = if (needs) Light.ON else if (agent.optString("state") == "working") Light.RUNNING else Light.REST
+            val waits = DirectAgents.waits(agent); val works = agent.optString("state") == "working"
+            val called = agent.optString("name")
+            name.text = if (waits) Noir.due(called) else called
+            name.textSize = if (waits) Noir.HEAD else Noir.NAME
+            // The full stop and its question say it where it waits.
+            how.text = if (waits) "" else s(if (works) R.string.agents_working else R.string.agents_done)
+            how.visibility = if (waits) View.GONE else View.VISIBLE
+            (light.background as Edge).light = if (works) Light.RUNNING else Light.REST
+            light.visibility = if (works) View.VISIBLE else View.GONE
+            said.text = if (waits) DirectAgents.asks(agent) else if (works) DirectAgents.tool(agent) else agent.optString("snippet")
+            said.setTextColor(if (waits) Noir.WHITE else Noir.GREY); said.maxLines = if (waits) 4 else 2
+            said.visibility = if (said.text.isEmpty()) View.GONE else View.VISIBLE
+            about.text = listOf(agent.optString("project"), agent.optString("branch")).filter { it.isNotEmpty() }.joinToString(", ")
+            about.visibility = if (waits && about.text.isNotEmpty()) View.VISIBLE else View.GONE
+            view.contentDescription = listOf(called, status(agent), said.text, about.text).filter { it.isNotEmpty() }.joinToString(". ")
         }
     }
-    private val lines = LinkedHashMap<String, Line>()
+    private val lines = HashMap<String, Line>()
+    private var order = emptyList<Pair<String, Int>>()
 
     private val tick = object : Runnable {
         override fun run() {
@@ -91,46 +104,69 @@ class AgentsActivity : NiroScreen() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        title = name(s(R.string.key_agents), Noir.TITLE).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-        subtitle = text(Noir.SMALL, Noir.GREY).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
-        mark = stop(Stop.NOW)
-        under = line().apply { visibility = View.GONE; addView(mark, LinearLayout.LayoutParams(dp(10), dp(10)).apply { marginEnd = dp(8) }); addView(subtitle, rest()) }
-        notice = Notice()
-        readOnly = note(s(R.string.agents_chat))
-        list = column()
-        asked = card(s(R.string.agents_you), Noir.SMALL)
-        reply = card(s(R.string.agents_reply))
-        terminal = card(s(R.string.agents_terminal), 12f).apply { typeface = Typeface.MONOSPACE }
+        if (pane.isEmpty()) {
+            notice = Notice(); list = column()
+            return setContentView(page(column().apply { addView(top(name(s(R.string.key_agents), Noir.TITLE))); addView(notice); addView(list); setPadding(0, 0, 0, dp(Noir.EDGE)) }))
+        }
+        title = name("").apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END; isAccessibilityHeading = true }
+        state = text(Noir.SMALL, Noir.GREY).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
+        niro = Drop(this, 0.38f)
+        // Niro stands on the edge of the screen under it.
+        val head = line().apply {
+            gravity = Gravity.BOTTOM; clipChildren = false
+            addView(back().apply { (layoutParams as LinearLayout.LayoutParams).gravity = Gravity.TOP })
+            addView(column().apply { setPadding(dp(2), dp(14), 0, dp(12)); addView(title); addView(state, wide(top = 2)) }, rest())
+            addView(niro, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(20); topMargin = dp(8); bottomMargin = -niro.below })
+        }
+        only = name("")
+        asked = reading(s(R.string.agents_you))
+        reply = reading(s(R.string.agents_reply))
+        terminal = reading(s(R.string.agents_terminal), 12f).apply { typeface = Typeface.MONOSPACE }
         scroll = ScrollView(this).apply {
-            isVerticalScrollBarEnabled = false; clipToPadding = false
+            isVerticalScrollBarEnabled = false; isVerticalFadingEdgeEnabled = true; setFadingEdgeLength(dp(20))
             addView(column().apply {
-                setPadding(dp(Noir.EDGE), 0, dp(Noir.EDGE), dp(Noir.EDGE))
-                addView(notice, wide(top = Noir.GAP)); addView(readOnly); addView(list)
-                for (card in listOf(asked, reply, terminal)) addView(card.parent as View, wide(top = Noir.GAP))
+                setPadding(0, dp(18), 0, dp(18))
+                addView(only)
+                for (part in listOf(asked, reply, terminal)) addView(part.parent as View, wide().apply { bottomMargin = dp(18) })
             })
         }
-
+        edge = Edge(this, 20, null, bezelDp = 9)
+        val screen = FrameLayout(this).apply {
+            background = edge; setPadding(dp(9 + 16), dp(9), dp(9 + 16), dp(9)); addView(scroll)
+            addOnLayoutChangeListener { _, l, _, r, _, _, _, _, _ -> edge.from = (r - l - dp(12) - niro.width / 2).toFloat() }
+        }
         input = field(s(R.string.agents_prompt)).apply {
             // A fixed id, so a half-typed prompt survives turning the phone.
             id = android.R.id.input
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             maxLines = 5
+            addTextChangedListener(object : TextWatcher {
+                override fun afterTextChanged(words: Editable) = ready()
+                override fun beforeTextChanged(words: CharSequence, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(words: CharSequence, start: Int, before: Int, count: Int) = Unit
+            })
         }
+        send = button(s(R.string.agents_send)) { input.text.toString().takeIf { it.isNotBlank() }?.let { send("text", it) } }
+        ready()
         bar = column().apply {
-            setPadding(dp(Noir.EDGE), dp(8), dp(Noir.EDGE), dp(8))
+            setPadding(0, dp(10), 0, dp(10)); visibility = View.GONE
             addView(HorizontalScrollView(context).apply {
-                isHorizontalScrollBarEnabled = false
+                isHorizontalScrollBarEnabled = false; clipToPadding = false; setPadding(dp(12), 0, dp(12), 0)
                 addView(line().apply {
-                    for ((label, key, spoken) in KEYS) addView(button(label) { send("key", key) }.apply { contentDescription = spoken }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+                    for ((label, key, spoken) in KEYS) addView(button(label) { send("key", key) }.apply {
+                        contentDescription = spoken; minWidth = dp(48); setPadding(dp(14), 0, dp(14), 0)
+                        if (label.length == 1) { textSize = Noir.NAME; paint.isFakeBoldText = true } // an arrow is small and thin in the phone's font
+                    },
+                        LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
                 })
             })
             addView(line().apply {
                 gravity = Gravity.BOTTOM
                 addView(input, rest())
-                addView(button(s(R.string.agents_send), main = true) { input.text.toString().takeIf { it.isNotBlank() }?.let { send("text", it) } }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
-            }, wide(top = 8))
+                addView(send, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(16) })
+            }, inset(top = 8))
         }
-        setContentView(frame(top(title, under), scroll, bar))
+        setContentView(frame(head, column().apply { addView(screen, LinearLayout.LayoutParams(-1, 0, 1f).apply { marginStart = dp(12); marginEnd = dp(12) }) }, bar))
     }
 
     override fun onResume() {
@@ -154,7 +190,7 @@ class AgentsActivity : NiroScreen() {
         if (sentAt != 0L) return
         if (!DirectAgents.send(this, pane, field, value)) return toast(s(R.string.agents_not_sent))
         sentAt = SystemClock.elapsedRealtime()
-        (input.background as Tile).light = Light.RUNNING
+        (input.background as Edge).light = Light.RUNNING
         sentText = value.takeIf { field == "text" }
     }
 
@@ -173,79 +209,92 @@ class AgentsActivity : NiroScreen() {
         askedAt = 0
     }
 
-    private fun arrived() { sentAt = 0; (input.background as Tile).light = Light.REST }
+    private fun arrived() { sentAt = 0; (input.background as Edge).light = Light.REST }
+
+    /** Send is white once there is something to send. */
+    private fun ready() {
+        val can = input.text.isNotBlank()
+        send.isEnabled = can
+        send.setTextColor(if (can) Noir.BLACK else Noir.GREY)
+        send.background = Edge(this, fill = if (can) Noir.WHITE else 0)
+    }
 
     private fun render() {
         if (!DirectAgents.reachable(this)) return say(s(R.string.agents_away), Light.OFF, Drop.Mood.ASLEEP)
         val view = DirectAgents.view
         // An answer about another agent is from the screen just left.
-        if (view == null || view.optString("pane") != pane) return say(s(R.string.agents_asking), Light.RUNNING, Drop.Mood.WATCHING)
+        if (view == null || view.optString("pane") != pane) return say(s(R.string.agents_asking), Light.RUNNING, Drop.Mood.LOOKING)
         if (view === shown) return
         shown = view
-        if (view.has("error")) return say(view.optString("error"))
+        if (view.has("error")) return say(view.optString("error"), Light.REST, Drop.Mood.SAD)
         val list = view.optJSONArray("list") ?: org.json.JSONArray()
         val agents = (0 until list.length()).mapNotNull { list.optJSONObject(it) }
         if (pane.isEmpty()) showList(agents) else showAgent(view, agents.firstOrNull { it.optString("pane") == pane })
     }
 
     /** Only a sentence: nothing that could be typed into stays on screen. */
-    private fun say(message: String, light: Light = Light.REST, mood: Drop.Mood = Drop.Mood.CURIOUS) {
-        notice.say(message, light, mood)
+    private fun say(message: String, light: Light, mood: Drop.Mood) {
         shown = null
-        for (view in listOf(readOnly, list, asked.parent as View, reply.parent as View, terminal.parent as View, bar)) view.visibility = View.GONE
+        if (pane.isEmpty()) { list.visibility = View.GONE; return notice.say(message, light, mood) }
+        only.text = message; only.visibility = View.VISIBLE
+        edge.light = light; niro.mood = mood
+        for (view in listOf(asked.parent as View, reply.parent as View, terminal.parent as View, bar)) view.visibility = View.GONE
     }
 
+    /** Those that wait come first and large; then those at work, each on a running light; then those that are done. */
     private fun showList(agents: List<JSONObject>) {
-        if (agents.isEmpty()) return say(s(R.string.agents_none), mood = Drop.Mood.AWAKE)
-        for (view in listOf(notice, readOnly, bar)) view.visibility = View.GONE
+        if (agents.isEmpty()) return say(s(R.string.agents_none), Light.REST, Drop.Mood.CALM)
+        notice.visibility = View.GONE
         list.visibility = View.VISIBLE
-        val panes = agents.map { it.optString("pane") }
-        if (lines.keys.toList() != panes) {
-            val had = HashMap(lines)
-            lines.clear(); list.removeAllViews()
-            for (pane in panes.distinct()) list.addView((had[pane] ?: Line(pane)).also { lines[pane] = it }.tile, wide(top = Noir.GAP))
+        val now = agents.distinctBy { it.optString("pane") }.map { it.optString("pane") to if (DirectAgents.waits(it)) 0 else if (it.optString("state") == "working") 1 else 2 }.sortedBy { it.second }
+        if (now != order) {
+            order = now
+            list.removeAllViews(); lines.keys.retainAll(now.map { it.first }.toSet())
+            for (part in 0..2) {
+                val panes = now.filter { it.second == part }.ifEmpty { continue }
+                list.addView(View(this), LinearLayout.LayoutParams(1, dp(16)))
+                for ((pane, _) in panes) list.addView(lines.getOrPut(pane) { Line(pane) }.view, wide())
+            }
         }
         agents.forEach { lines[it.optString("pane")]?.fill(it) }
     }
 
     private fun showAgent(view: JSONObject, agent: JSONObject?) {
-        if (agent == null) return say(s(R.string.agents_gone))
-        title.text = agent.optString("name")
-        subtitle.text = status(agent)
-        mark.visibility = if (needs(agent)) View.VISIBLE else View.GONE
-        under.visibility = View.VISIBLE
+        if (agent == null) return say(s(R.string.agents_gone), Light.OFF, Drop.Mood.SAD)
+        val waits = DirectAgents.waits(agent); val works = agent.optString("state") == "working"
+        title.text = if (waits) Noir.due(agent.optString("name")) else agent.optString("name")
+        edge.light = if (waits) Light.ON else if (works) Light.RUNNING else Light.REST
+        niro.mood = if (waits) Drop.Mood.NEEDED else if (works) Drop.Mood.THINKING else Drop.Mood.CALM
         // Stays at the newest line, unless the reader has scrolled up.
         val atEnd = !scroll.canScrollVertically(1)
+        only.visibility = View.GONE
         fill(asked, view.optString("prompt"))
         fill(reply, view.optString("last"))
         fill(terminal, view.optString("screen"))
         val typable = view.has("screen")
         bar.visibility = if (typable) View.VISIBLE else View.GONE
-        readOnly.visibility = if (typable) View.GONE else View.VISIBLE
-        notice.visibility = View.GONE
-        list.visibility = View.GONE
+        // The full stop says that it waits; a screen reader hears it.
+        state.text = if (!typable) s(R.string.agents_chat) else if (waits) DirectAgents.tool(agent).ifEmpty { s(R.string.agents_needs) } else status(agent)
+        state.contentDescription = if (typable) status(agent) else null
         // scrollTo, not fullScroll: that would take the focus out of the prompt being typed.
         if (atEnd) scroll.post { scroll.scrollTo(0, scroll.getChildAt(0).height) }
     }
 
     private fun status(agent: JSONObject): String {
-        val state = s(when (agent.optString("state")) { "blocked", "waiting" -> R.string.agents_needs; "working" -> R.string.agents_working; else -> R.string.agents_done })
-        val tool = if (agent.isNull("tool")) "" else agent.optString("tool")
-        if (state == s(R.string.agents_done) || tool.isEmpty()) return state
-        return "$state · $tool ${agent.optString("input")}".trim().take(120)
+        val state = s(if (DirectAgents.waits(agent)) R.string.agents_needs else if (agent.optString("state") == "working") R.string.agents_working else R.string.agents_done)
+        val tool = DirectAgents.tool(agent)
+        return if (agent.optString("state") == "done" || tool.isEmpty()) state else "$state. $tool".take(120)
     }
-
-    private fun needs(agent: JSONObject) = agent.optString("state") in listOf("blocked", "waiting")
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
 
-    private companion object {
+    companion object {
         const val PANE = "pane"
         /** Label, orca.rs's name for it, and what a screen reader says. */
-        val KEYS = listOf(
-            Triple("Esc", "esc", "Escape"), Triple("⇧Tab", "shift-tab", "Shift Tab"), Triple("Tab", "tab", "Tab"),
+        private val KEYS = listOf(
+            Triple("Esc", "esc", "Escape"), Triple("Tab", "tab", "Tab"), Triple("Shift Tab", "shift-tab", "Shift Tab"),
             Triple("↑", "up", "Up"), Triple("↓", "down", "Down"), Triple("Enter", "enter", "Enter"),
-            Triple("Ctrl+C", "ctrl-c", "Control C"),
+            Triple("Ctrl C", "ctrl-c", "Control C"),
         )
     }
 }

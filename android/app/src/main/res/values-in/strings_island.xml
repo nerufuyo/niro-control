@@ -5,8 +5,7 @@
     <string name="island_on_top_about">Menggambar Dynamic Island di atas bilah status, sehingga ikon yang tertutup tidak terlihat dan pil menerima ketukan Anda. Tidak dipakai untuk hal lain: Niro tidak meminta Android menunjukkan isi layar, apa yang Anda ketik, atau apa yang Anda lakukan di aplikasi lain.</string>
     <string name="set_title">Island</string>
     <string name="set_back">Kembali</string>
-    <string name="set_sec_preview">Pratinjau</string>
-    <string name="set_preview_note">Ketuk untuk melihatnya di island asli selama beberapa detik.</string>
+    <string name="set_sec_preview">Coba</string>
     <string name="gest_title">Menyentuh island</string>
     <string name="gest_card">Pada kartu yang terbuka</string>
     <string name="gest_closed">Pada island yang tertutup</string>
@@ -24,7 +23,7 @@
     <string name="gest_circle_closed">Menukar dua hal yang sedang berjalan</string>
     <string name="gest_unread">Pesan yang belum dibaca menunggu di sana</string>
     <string name="gest_unread_closed">Ketuk untuk membaca, usap ke atas untuk menyingkirkannya</string>
-    <string name="chip_open">Terbuka</string>
+    <string name="chip_open">Tampilkan terbuka</string>
     <string name="chip_idle">Diam</string>
     <string name="chip_music">Musik</string>
     <string name="chip_charging">Mengisi daya</string>
@@ -71,8 +70,8 @@
     <string name="set_start">Mulai</string>
     <string name="set_stop">Berhenti</string>
     <string name="set_apps">Aplikasi</string>
-    <string name="set_apps_all">Semua boleh memakai island</string>
-    <string name="set_apps_off">%d tidak memakai island</string>
+    <string name="set_apps_all">Semua</string>
+    <string name="set_apps_off">%d mati</string>
     <string name="set_apps_note">Mati: notifikasi aplikasi itu tidak tampil di island. Aplikasi bank mati sejak awal. Sentuh lama sebuah aplikasi untuk memilih isi notifikasinya yang tampil.</string>
     <string name="set_banners">Banner ponsel</string>
     <string name="set_banners_sub">Banner bawaan ponsel mengulang hal yang sama</string>
@@ -184,7 +183,6 @@
     <string name="feat_torch">Senter</string>
     <string name="feat_delivery">Pesanan</string>
     <string name="feat_promos">Promo aplikasi pesan-antar</string>
-    <string name="feat_promos_sub">Mati kecuali Anda mau</string>
     <string name="feat_otp">Salin kode</string>
     <string name="feat_links">Buka tautan</string>
     <string name="feat_phones">Telepon nomor</string>
@@ -278,7 +276,6 @@
     <string name="steps_denied">Health Connect tidak mengizinkan membaca langkah</string>
     <string name="steps_privacy">Langkah: Niro membaca jumlah hari ini dari Health Connect di ponsel ini untuk ditampilkan di island. Tidak pernah dikirim, disimpan, atau dicatat.</string>
     <string name="sample">Contoh</string>
-    <string name="set_always_sub">Tetesan kosong saat tidak ada apa-apa</string>
     <string name="set_nights">Tenang di malam hari</string>
     <string name="set_nights_sub">Hanya panggilan dan timer, 22:00 sampai 06:00</string>
     <string name="set_computer">Komputer Anda</string>
@@ -287,7 +284,5 @@
     <string name="set_movement">Gerakan</string>
     <string name="set_full">Penuh</string>
     <string name="set_calm">Tenang</string>
-    <string name="set_full_sub">Membesar dan bergeser</string>
-    <string name="set_calm_sub">Langsung berubah</string>
     <string name="set_drag">Geser ke tempatnya</string>
 </resources>

@@ -8,6 +8,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.Bitmap
@@ -17,6 +18,7 @@ import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.text.Editable
 import android.text.InputType
 import android.text.TextUtils
@@ -50,19 +52,22 @@ class IconsActivity : NiroScreen() {
     private var places = emptyList<Place>()
     private lateinit var count: TextView
     private lateinit var search: EditText
-    private lateinit var chips: Map<Show, TextView>
+    private lateinit var which: LinearLayout
     private lateinit var notice: Notice
     private lateinit var list: ListView
-    private val columns by lazy { (resources.configuration.screenWidthDp.coerceAtMost(640) / (if (large) 120 else 84)).coerceIn(2, 7) }
+    private val across by lazy { resources.configuration.screenWidthDp.coerceAtMost(640) }
+    private val columns by lazy { (across / (if (large) 120 else 84)).coerceIn(2, 7) }
+    /** Beside the grid, so its first and last icons end where the page's words do. */
+    private val side by lazy { (Noir.EDGE - ((across - 2 * Noir.EDGE - ICON) / (columns - 1) - ICON) / 2).coerceAtLeast(0) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         show = Show.entries[savedInstanceState?.getInt(SHOW) ?: 0]
-        count = text(Noir.SMALL, Noir.GREY).apply { text = s(R.string.icons_looking); accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        count = text(Noir.BODY, Noir.GREY).apply { text = s(R.string.icons_looking); accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         search = field(s(R.string.icons_search)).apply {
             id = android.R.id.input
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS; imeOptions = EditorInfo.IME_ACTION_SEARCH; maxLines = 1
-            setPadding(dp(48), dp(12), dp(48), dp(12))
+            setPadding(0, dp(12), dp(48), dp(12))
             addTextChangedListener(object : TextWatcher {
                 override fun afterTextChanged(words: Editable) = fill()
                 override fun beforeTextChanged(words: CharSequence, start: Int, count: Int, after: Int) = Unit
@@ -71,45 +76,33 @@ class IconsActivity : NiroScreen() {
         }
         clear = icon(R.drawable.ic_set_close, Noir.GREY).apply {
             setPadding(dp(14), dp(14), dp(14), dp(14)); visibility = View.GONE
-            taps(s(R.string.icons_clear), Tile(context, 99, 0, rim = false)) { search.text.clear() }.button()
+            taps(s(R.string.icons_clear), Edge(context, rim = false)) { search.text.clear() }.button()
         }
-        chips = mapOf(Show.MINE to s(R.string.icons_mine), Show.ALL to s(R.string.icons_all, icons.size), Show.WITHOUT to s(R.string.icons_without))
-            .mapValues { (which, name) -> chip(name, which == show) { show = which; fill(); list.setSelection(0) } }
-        notice = Notice().apply { setPadding(dp(Noir.EDGE), dp(Noir.GAP), dp(Noir.EDGE), 0) }
+        which = choice(listOf(Show.MINE to s(R.string.icons_mine), Show.ALL to s(R.string.icons_all, icons.size), Show.WITHOUT to s(R.string.icons_without)), show, Noir.NAME) { show = it; fill(); list.setSelection(0) }
+        notice = Notice()
         list = ListView(this).apply {
             divider = null; isVerticalScrollBarEnabled = false; itemsCanFocus = true; clipToPadding = false
             selector = getDrawable(android.R.color.transparent)
-            setPadding(dp(8), 0, dp(8), dp(Noir.GAP))
+            setPadding(dp(side), dp(Noir.GAP), dp(side), dp(Noir.GAP)); isVerticalFadingEdgeEnabled = true; setFadingEdgeLength(dp(Noir.EDGE))
             adapter = grid
         }
         val head = column().apply {
             addView(top(name(s(R.string.key_icons), Noir.TITLE), count))
             addView(FrameLayout(context).apply {
                 addView(search, FrameLayout.LayoutParams(-1, -2))
-                addView(icon(R.drawable.ic_set_search, Noir.GREY), FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER_VERTICAL or Gravity.START).apply { marginStart = dp(18) })
-                addView(clear, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.CENTER_VERTICAL or Gravity.END))
-            }, wide(top = 4).apply { marginStart = dp(Noir.EDGE); marginEnd = dp(Noir.EDGE) })
+                addView(clear, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.CENTER_VERTICAL or Gravity.END).apply { marginEnd = -dp(14) })
+            }, inset(top = 8))
             addView(HorizontalScrollView(context).apply {
-                isHorizontalScrollBarEnabled = false; clipToPadding = false; setPadding(dp(Noir.EDGE), dp(4), dp(8), dp(4))
-                addView(line().apply { chips.values.forEach { addView(it, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) }) } })
+                isHorizontalScrollBarEnabled = false; clipToPadding = false; setPadding(dp(Noir.EDGE), dp(4), dp(Noir.EDGE), dp(4)); addView(which)
             })
         }
-        val foot = line().apply {
-            setPadding(dp(Noir.EDGE), dp(4), dp(Noir.EDGE), dp(8))
-            addView(button(s(R.string.icons_use), main = true) { use() }, rest())
-            addView(icon(R.drawable.ic_set_info, Noir.GREY).apply { setPadding(dp(12), dp(12), dp(12), dp(12)); taps(s(R.string.icons_credit), Tile(context, 99, 0, rim = false)) { credits() }.button() },
-                LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginStart = dp(8) })
-        }
-        val middle = FrameLayout(this).apply { addView(notice); addView(list) }
-        frame = frame(head, middle, foot)
-        setContentView(frame)
+        val foot = keys(button(s(R.string.icons_use), main = true) { use() }, word(s(R.string.icons_credit)) { credits() }).apply { setPadding(dp(Noir.EDGE), dp(8), dp(Noir.EDGE), dp(8)) }
+        setContentView(frame(head, FrameLayout(this).apply { addView(notice); addView(list) }, foot))
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(pinned, IntentFilter(PINNED), Context.RECEIVER_NOT_EXPORTED)
         else @Suppress("UnspecifiedRegisterReceiverFlag") registerReceiver(pinned, IntentFilter(PINNED))
         fill()
-        pass(frame as ViewGroup)
     }
 
-    private lateinit var frame: View
     private lateinit var clear: View
 
     override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); out.putInt(SHOW, show.ordinal) }
@@ -127,7 +120,7 @@ class IconsActivity : NiroScreen() {
     }
 
     private fun fill() {
-        chips.forEach { (which, chip) -> dress(chip, which == show) }
+        which.chosen(show)
         val words = search.text.toString().trim()
         clear.visibility = if (search.text.isEmpty()) View.GONE else View.VISIBLE
         val apps = NoirIcons.apps
@@ -141,7 +134,7 @@ class IconsActivity : NiroScreen() {
         list.visibility = if (places.isEmpty()) View.GONE else View.VISIBLE
         when {
             places.isNotEmpty() -> notice.visibility = View.GONE
-            apps == null && show != Show.ALL -> notice.say(s(R.string.icons_looking), Light.RUNNING, Drop.Mood.WATCHING)
+            apps == null && show != Show.ALL -> notice.say(s(R.string.icons_looking), Light.RUNNING, Drop.Mood.LOOKING)
             words.isNotEmpty() -> notice.say(s(R.string.icons_nothing, words), Light.REST, Drop.Mood.CURIOUS)
             else -> notice.say(s(R.string.icons_every), Light.ON, Drop.Mood.HAPPY)
         }
@@ -169,7 +162,7 @@ class IconsActivity : NiroScreen() {
                     val label = text(Noir.SMALL).apply { gravity = Gravity.CENTER_HORIZONTAL; maxLines = 2; ellipsize = TextUtils.TruncateAt.END; setLineSpacing(0f, 1f); setPadding(0, dp(8), 0, 0) }
                     val cell = column().apply {
                         gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(4), dp(10), dp(4), dp(10))
-                        addView(picture, LinearLayout.LayoutParams(dp(56), dp(56))); addView(label)
+                        addView(picture, LinearLayout.LayoutParams(dp(ICON), dp(ICON))); addView(label)
                     }
                     addView(cell, LinearLayout.LayoutParams(0, -2, 1f))
                     Cell(cell, picture, label)
@@ -185,7 +178,7 @@ class IconsActivity : NiroScreen() {
         view.visibility = if (place == null) View.INVISIBLE else View.VISIBLE
         if (place == null) return
         label.text = place.label
-        view.taps(if (place.app?.icon?.launcher == true) place.label else "${place.label}. ${about(place)}", view.background ?: Tile(view.context, 20, 0, rim = false)) { look(place) }.button()
+        view.taps(listOfNotNull(place.label, about(place)).joinToString(". "), view.background ?: Edge(view.context, 20, rim = false)) { look(place) }.button()
         val now = place.drawable ?: place.app!!.id
         if (key == now) return
         key = now
@@ -197,16 +190,17 @@ class IconsActivity : NiroScreen() {
         }
     }
 
-    private fun draw(place: Place): Bitmap? = (place.drawable?.let { NoirIcons.picture(this, it) } ?: appIcon(place))?.let { bitmap(it, dp(56)) }
+    private fun draw(place: Place): Bitmap? = (place.drawable?.let { NoirIcons.picture(this, it) } ?: appIcon(place))?.let { bitmap(it, dp(ICON)) }
     private fun appIcon(place: Place): Drawable? = place.app?.let { runCatching { packageManager.getActivityIcon(ComponentName(it.id, it.activity)) }.getOrNull() }
     private fun bitmap(picture: Drawable, size: Int) = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).also { picture.setBounds(0, 0, size, size); picture.draw(Canvas(it)) }
 
-    private fun about(place: Place) = s(when {
+    /** What is not as it should be with it; null when an icon pack finds it. */
+    private fun about(place: Place) = when {
         place.app == null -> R.string.icons_absent
         place.drawable == null -> R.string.icons_plain
         place.app.icon?.launcher == false -> R.string.icons_by_hand
-        else -> R.string.icons_found
-    })
+        else -> null
+    }?.let(::getString)
 
     // MARK: One icon
 
@@ -216,20 +210,35 @@ class IconsActivity : NiroScreen() {
     private val pinned = object : BroadcastReceiver() { override fun onReceive(context: Context, intent: Intent) { intent.getStringExtra(APP)?.let { added?.invoke(it) } } }
 
     private fun look(place: Place) = over(place.label, about(place)) {
-        addView(ImageView(context).apply { setImageDrawable(place.drawable?.let { NoirIcons.picture(context, it) } ?: appIcon(place)) },
-            LinearLayout.LayoutParams(dp(112), dp(112)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(8); bottomMargin = dp(Noir.EDGE) })
+        addView(ImageView(context).apply { setImageDrawable(place.drawable?.let { NoirIcons.picture(context, it) } ?: appIcon(place)) }, 0,
+            LinearLayout.LayoutParams(dp(96), dp(96)).apply { marginStart = dp(Noir.EDGE); bottomMargin = dp(16) })
         val app = place.app ?: return@over
         val drawable = place.drawable ?: return@over
-        val say = text(Noir.SMALL, Noir.GREY).apply { setPadding(dp(20), 0, dp(20), dp(Noir.GAP)); accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        val say = text(Noir.BODY, Noir.GREY).apply { setPadding(dp(Noir.EDGE), dp(4), dp(Noir.EDGE), dp(4)); accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         addView(say)
         val id = "noir:${app.id}/${app.activity}"
         if (shortcuts.pinnedShortcuts.any { it.id == id }) return@over say.setText(R.string.icons_already)
         if (!shortcuts.isRequestPinShortcutSupported) return@over say.setText(R.string.icons_no_pin)
-        say.setText(R.string.icons_shortcut_note)
-        val add = button(s(R.string.icons_add), main = true) { pin(app, drawable, id) }
-        addView(add, wide().apply { marginStart = dp(20); marginEnd = dp(20) })
-        added = { if (it == id) { say.text = s(R.string.icons_added, app.label); say.setTextColor(Noir.WHITE); add.visibility = View.GONE } }
+        val xiaomi = home()?.packageName in XIAOMI
+        say.text = "${s(R.string.icons_shortcut_note, app.label)} ${s(if (xiaomi) R.string.icons_themed else R.string.icons_badge)}"
+        val allow = button(s(R.string.ob_allow)) { permissions() }.apply { visibility = View.GONE }
+        // Xiaomi's launcher adds it at once, or says nothing at all when it may not.
+        val silent = Runnable { say.setText(R.string.icons_silent); allow.visibility = View.VISIBLE }
+        val add = button(s(R.string.icons_add), main = true) { pin(app, drawable, id); if (xiaomi) { say.removeCallbacks(silent); say.postDelayed(silent, 3000) } }
+        addView(keys(add, allow), inset(top = 12))
+        added = {
+            if (it == id) {
+                say.removeCallbacks(silent)
+                say.text = s(R.string.icons_added, app.label); say.setTextColor(Noir.WHITE); add.visibility = View.GONE; allow.visibility = View.GONE
+            }
+        }
     }.setOnDismissListener { added = null }
+
+    /** Xiaomi's own list of what an app may do, where "Home screen shortcuts" is; the app's settings elsewhere. */
+    private fun permissions() {
+        runCatching { startActivity(Intent("miui.intent.action.APP_PERM_EDITOR").putExtra("extra_pkgname", packageName)) }
+            .onFailure { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))) }
+    }
 
     /** The launcher asks, and tells [pinned] when it was taken. */
     private fun pin(app: NoirIcons.App, drawable: String, id: String) {
@@ -245,14 +254,70 @@ class IconsActivity : NiroScreen() {
 
     // MARK: How the home screen gets them
 
+    private val homes get() = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+
+    /** The home screen in use; null while the phone asks each time which. */
+    private fun home() = packageManager.resolveActivity(homes, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.takeIf { it.packageName != "android" }
+
+    private fun opens(intent: Intent) = packageManager.resolveActivity(intent, 0) != null
+
+    /** What asks a launcher to take a whole icon pack, for those that can be asked (docs/phone-icons.md says where each is from). */
+    private fun request(launcher: String): Intent? = when (launcher) {
+        "com.teslacoilsw.launcher" -> Intent("com.teslacoilsw.launcher.APPLY_ICON_THEME").putExtra("com.teslacoilsw.launcher.extra.ICON_THEME_TYPE", "GO").putExtra("com.teslacoilsw.launcher.extra.ICON_THEME_PACKAGE", packageName)
+        "bitpit.launcher" -> Intent("bitpit.launcher.APPLY_ICONS").putExtra("packageName", packageName)
+        "ginlemon.flowerfree", "ginlemon.flowerpro" -> Intent("ginlemon.smartlauncher.setGSLTHEME").putExtra("package", packageName)
+        "com.actionlauncher.playstore" -> packageManager.getLaunchIntentForPackage(launcher)?.putExtra("apply_icon_pack", packageName)
+        else -> null
+    }?.setPackage(launcher)?.takeIf(::opens)
+
+    /** The way that works with this phone's home screen. Niro cannot see what a launcher did with the icons, so it never says that it is done. */
     private fun use() {
-        val now = packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)?.activityInfo
-        over(s(R.string.use_title), now?.let { s(R.string.use_now, it.loadLabel(packageManager)) }) { }
+        val title = s(R.string.use_title)
+        val home = home() ?: return ask(title, s(R.string.use_choose), s(R.string.step_open)) { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }.let {}
+        val id = home.packageName; val called = home.applicationInfo.loadLabel(packageManager).toString()
+        val request = request(id)
+        val settings = Intent(Intent.ACTION_APPLICATION_PREFERENCES).setPackage(id).takeIf(::opens)
+        when {
+            request != null -> over(title, s(R.string.use_ask, called)) {
+                val said = text().apply { visibility = View.GONE; setPadding(dp(Noir.EDGE), dp(4), dp(Noir.EDGE), dp(4)); accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+                addView(said)
+                addView(keys(button(s(R.string.use_apply, called), main = true) {
+                    runCatching { startActivity(request) }.onSuccess { said.text = s(R.string.use_sent, called); said.visibility = View.VISIBLE }
+                }), inset(top = 12))
+            }
+            id in XIAOMI || id == "com.google.android.apps.nexuslauncher" -> over(title, s(R.string.use_none, called)) { dialog ->
+                val other = packageManager.queryIntentActivities(homes, 0).map { it.activityInfo }.firstOrNull { it.packageName.startsWith(LAWNCHAIR) || request(it.packageName) != null }
+                val how = listOfNotNull(if (other == null) s(R.string.use_other_how) else s(R.string.use_other_here, other.applicationInfo.loadLabel(packageManager)), if (id in XIAOMI) s(R.string.use_other_gestures) else null)
+                addView(thing(s(R.string.use_other), sub = how.joinToString(" ")) { dialog.dismiss(); if (other == null) store() else startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) })
+                addView(thing(s(R.string.use_single), sub = listOfNotNull(s(R.string.use_single_how), if (id in XIAOMI) s(R.string.use_single_drawer) else null).joinToString(" ")) { dialog.dismiss() })
+            }
+            else -> over(title, listOfNotNull(s(if (id.startsWith(LAWNCHAIR)) R.string.use_lawnchair else R.string.use_steps, called), if (settings == null) s(R.string.use_hold) else null).joinToString(" ")) { dialog ->
+                if (settings != null) addView(keys(button(s(R.string.use_open), main = true) { dialog.dismiss(); runCatching { startActivity(settings) } }), inset(top = 12))
+            }
+        }
     }
 
-    private fun credits() = over(s(R.string.icons_credit), s(R.string.icons_credit_text)) { }
+    private fun store() {
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$LAWNCHAIR.play"))) }
+            .onFailure { web("https://play.google.com/store/apps/details?id=$LAWNCHAIR.play") }
+    }
+
+    private fun web(link: String) = runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }
+
+    private fun credits() = over(s(R.string.icons_credit), s(R.string.icons_credit_text)) {
+        for ((what, licence, file) in LICENCES) addView(nav(what, licence) {
+            over("$what, $licence") { addView(text(Noir.SMALL, Noir.GREY).apply { text = assets.open(file).bufferedReader().use { it.readText() }; setPadding(dp(Noir.EDGE), dp(8), dp(Noir.EDGE), 0) }) }
+        })
+        addView(nav(s(R.string.icons_credit_names), "Arcticons, GPL 3.0") { web("https://github.com/Arcticons-Team/Arcticons") })
+    }
 
     private companion object {
+        /** Xiaomi's and POCO's own home screens: they take no icon packs, and add a shortcut without asking. */
+        val XIAOMI = setOf("com.miui.home", "com.mi.android.globallauncher")
+        const val LAWNCHAIR = "app.lawnchair"
+        val LICENCES = listOf(Triple("Material Design Icons", "Apache 2.0", "Apache-2.0.txt"), Triple("Simple Icons", "CC0 1.0", "CC0-1.0-Simple-Icons.txt"), Triple("DejaVu Sans", "Bitstream Vera", "DejaVu-fonts.txt"))
+        /** An icon's size in the grid, in dp: as on a home screen. */
+        const val ICON = 56
         const val SHOW = "show"
         const val PINNED = "dev.niro.phone.PINNED"
         const val APP = "app"

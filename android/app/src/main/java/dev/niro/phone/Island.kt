@@ -968,12 +968,12 @@ class Island(private val service: NotificationMirror) {
             app = "Battery", accent = DONE, fraction = level / 100f, level = level))
     }
 
-    /** A computer connected to the phone: said once a minute at most. */
+    /** A computer connected to the phone: said once a minute at most, and not over Niro's own screen that shows it. */
     fun linked() {
         val now = SystemClock.uptimeMillis()
         if (now - lastLinked < LINKED_EVERY_MS) return
         lastLinked = now
-        alert(IslandCard("niro", appIcon(service.packageName), "Niro Control", "Connected to your computer"))
+        if (!MainActivity.open) alert(IslandCard("niro", appIcon(service.packageName), "Niro Control", "Connected to your computer"))
     }
 
     private fun call(sbn: StatusBarNotification) {

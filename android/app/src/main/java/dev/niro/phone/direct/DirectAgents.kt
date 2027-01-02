@@ -21,6 +21,18 @@ object DirectAgents {
 
     fun reachable(context: Context) = computer(context) != null
 
+    /** It waits for the person: held at a tool it may not use yet, or done with its turn. */
+    fun waits(agent: JSONObject) = agent.optString("state") in listOf("blocked", "waiting")
+
+    /** What it uses now or asks to use; empty when nothing. */
+    fun tool(agent: JSONObject) = if (agent.isNull("tool")) "" else listOf(agent.optString("tool"), agent.optString("input")).filter { it.isNotBlank() }.joinToString(": ")
+
+    /** What one that waits asks: for the tool it is held at, else what it said last. */
+    fun asks(agent: JSONObject): String {
+        val said = agent.optString("snippet")
+        return if (agent.optString("state") == "blocked") tool(agent).ifEmpty { said } else said.ifEmpty { tool(agent) }
+    }
+
     fun ask(context: Context, pane: String) {
         computer(context)?.send(JSONObject().put("t", "agents-get").put("pane", pane))
     }

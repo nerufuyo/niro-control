@@ -3,10 +3,6 @@
 // Modified for Niro Control, 2026: rebranded as Niro. See android/NOTICE.
 package dev.niro.phone
 
-import android.animation.AnimatorSet
-import android.animation.ObjectAnimator
-import android.animation.StateListAnimator
-import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.ActivityOptions
 import android.app.Dialog
@@ -20,17 +16,15 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.StateListDrawable
-import android.os.Build
+import android.graphics.text.LineBreaker
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.view.Window
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
-import android.view.animation.OvershootInterpolator
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -39,7 +33,7 @@ import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 
-/** What the app's screens share: plain black, and the few views they are built of ([Noir] says how those look). */
+/** What the app's screens share: words on plain black, and the few things they are built of ([Noir] says how those look). */
 abstract class NiroScreen : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,38 +58,30 @@ abstract class NiroScreen : Activity() {
         if (strong) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
 
-    /** A name: of a page, the computer, a tile. */
+    /** The name of a thing or a place, in the display face. */
     protected fun name(words: CharSequence, size: Float = Noir.NAME) = text(size).apply {
-        text = words; typeface = resources.getFont(R.font.niro_display); setLineSpacing(0f, 1.05f)
+        text = words; typeface = resources.getFont(R.font.niro_display); setLineSpacing(0f, 1f)
+        letterSpacing = if (size > Noir.NAME) -0.015f else 0f
+        breakStrategy = LineBreaker.BREAK_STRATEGY_BALANCED
     }
 
     /** What is under it belongs to it, for a screen reader too. */
-    protected fun section(title: String) = name(title).apply { isAccessibilityHeading = true; setPadding(dp(Noir.EDGE), dp(28), dp(Noir.EDGE), dp(Noir.GAP)) }
+    protected fun section(title: String) = name(title).apply { isAccessibilityHeading = true; setPadding(dp(Noir.EDGE), dp(32), dp(Noir.EDGE), dp(4)) }
 
-    protected fun note(words: CharSequence) = text(Noir.SMALL, Noir.GREY).apply { text = words; setPadding(dp(Noir.EDGE), dp(10), dp(Noir.EDGE), 0) }
+    protected fun note(words: CharSequence) = text(Noir.SMALL, Noir.GREY).apply { text = words; setPadding(dp(Noir.EDGE), dp(8), dp(Noir.EDGE), dp(4)) }
 
     protected fun icon(id: Int, color: Int = Noir.WHITE) = ImageView(this).apply { setImageResource(id); imageTintList = ColorStateList.valueOf(color) }
 
-    /** A full stop: white for on or fine, half for nearly full, a ring for off, and the logo's ember for what needs the person. */
-    protected fun stop(state: Stop) = View(this).apply {
-        val line = Math.round(1.5f * resources.displayMetrics.density)
-        val ring = GradientDrawable().apply { shape = GradientDrawable.OVAL; setStroke(line, if (state == Stop.OFF) Noir.GREY else Noir.WHITE) }
-        background = when (state) {
-            Stop.OFF -> ring
-            Stop.HALF -> LayerDrawable(arrayOf(GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Noir.WHITE, Noir.WHITE, 0, 0))
-                .apply { shape = GradientDrawable.OVAL; if (Build.VERSION.SDK_INT >= 29) setColors(intArrayOf(Noir.WHITE, Noir.WHITE, 0, 0), floatArrayOf(0f, 0.5f, 0.5f, 1f)) }, ring))
-            else -> GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(if (state == Stop.NOW) Noir.EMBER else Noir.WHITE) }
-        }
-        layoutParams = LinearLayout.LayoutParams(dp(10), dp(10))
-    }
-
-    protected enum class Stop { ON, HALF, OFF, NOW }
+    /** A light that goes along a line, or lies on it: what is over it is at work, or chosen. */
+    protected fun beam(state: Light) = View(this).apply { background = Edge(context, lineDp = 0).apply { light = state } }
 
     // MARK: Places
 
     protected fun column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     protected fun line() = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
     protected fun wide(top: Int = 0) = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(top) }
+    /** As wide as the page, in from its edges as its words are. */
+    protected fun inset(top: Int = 0) = wide(top).apply { marginStart = dp(Noir.EDGE); marginEnd = dp(Noir.EDGE) }
     protected fun rest() = LinearLayout.LayoutParams(0, -2, 1f)
 
     /** A column no wider than a phone's reading width, centred on a wider screen. */
@@ -106,7 +92,7 @@ abstract class NiroScreen : Activity() {
         }
     }
 
-    protected fun capped(view: View): View = Capped(this, dp(640)).apply { addView(view) }
+    protected fun capped(view: View): View = Capped(this, dp(640)).apply { clipChildren = false; addView(view) }
 
     /** The page: [column] scrolling on black. It stops at the clock and the camera, and runs on under the gesture bar. */
     protected fun page(column: View) = ScrollView(this).apply {
@@ -123,10 +109,13 @@ abstract class NiroScreen : Activity() {
     }
 
     /** A screen whose [top] stays, [middle] filling the rest, and [under] it what has to stay in reach. */
-    protected fun frame(top: View, middle: View, under: View? = null): View = FrameLayout(this).apply {
+    protected fun frame(top: View?, middle: View, under: View? = null): View = FrameLayout(this).apply {
         setBackgroundColor(Noir.BLACK)
         addView(capped(column().apply {
-            addView(top)
+            clipChildren = false
+            if (top != null) addView(top)
+            // What scrolls in it ends at its own edges, though Niro may stand over those of its place.
+            middle.outlineProvider = ViewOutlineProvider.BOUNDS; middle.clipToOutline = true
             addView(middle, LinearLayout.LayoutParams(-1, 0, 1f))
             if (under != null) addView(under)
         }), FrameLayout.LayoutParams(-1, -1, Gravity.CENTER_HORIZONTAL))
@@ -141,105 +130,92 @@ abstract class NiroScreen : Activity() {
         }
     }
 
-    /** Niro on a tile, watching its running light; what it has to say goes under it. */
-    protected fun niro(drop: Drop, size: Int) = column().apply {
-        gravity = Gravity.CENTER_HORIZONTAL
-        setPadding(dp(24), dp(28), dp(24), dp(20))
-        background = Tile(context).also { it.watcher = drop::follow }
-        addView(drop, LinearLayout.LayoutParams(dp(size), dp(size)).apply { bottomMargin = dp(20) })
-    }
-
-    /** Where there is nothing else to show: Niro and a sentence. The edge and the eyes say which: looking, away, or just nothing there. */
-    protected inner class Notice : FrameLayout(this@NiroScreen) {
-        private val drop = Drop(context)
-        private val words = text(color = Noir.GREY).apply { gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(8)) }
-        private val tile = niro(drop, 72).apply { addView(words) }
-        init { addView(tile, LayoutParams(-1, -2)) }
+    /**
+     * Niro on a line, where the page has nothing else to show or something is going on: the light on the line and its
+     * face say how it is, [words] say what.
+     */
+    protected inner class Notice : LinearLayout(this@NiroScreen) {
+        private val drop = Drop(context, 0.5f)
+        private val line = beam(Light.REST)
+        private val words = name("").apply { setLineSpacing(0f, 1.1f); setPadding(dp(Noir.EDGE), dp(18), dp(Noir.EDGE), dp(8)) }
+        init {
+            orientation = VERTICAL
+            addView(drop, LayoutParams(-2, -2).apply { marginStart = dp(Noir.EDGE - 16); topMargin = dp(32) })
+            addView(line, LayoutParams(-1, dp(2)).apply { topMargin = -drop.below; marginStart = dp(Noir.EDGE); marginEnd = dp(Noir.EDGE) })
+            addView(words)
+            (line.background as Edge).watcher = { x, _ -> drop.follow((x - dp(44)) / dp(120), 0.5f) }
+        }
 
         fun say(what: CharSequence, light: Light, mood: Drop.Mood) {
             if (words.text.toString() != what.toString()) words.text = what
-            (tile.background as Tile).light = light; drop.mood = mood
+            (line.background as Edge).apply { from = dp(44).toFloat(); this.light = light }
+            drop.mood = mood
             visibility = View.VISIBLE
         }
     }
 
+    /** The way back, its arrow over the page's words. */
+    protected fun back(go: () -> Unit = { finish() }) = icon(R.drawable.ic_set_back).apply {
+        setPadding(dp(12), dp(12), dp(12), dp(12))
+        taps(s(R.string.set_back), Edge(context, rim = false)) { go() }.button()
+        layoutParams = LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginStart = dp(Noir.EDGE - 14); topMargin = dp(4) }
+    }
+
     /** A screen's top: the way back, its name, and a line under it that is filled in later. */
-    protected fun top(title: TextView, under: View? = null, back: () -> Unit = { finish() }) = line().apply {
-        minimumHeight = dp(64)
-        setPadding(dp(4), dp(8), dp(Noir.EDGE), dp(8))
-        addView(icon(R.drawable.ic_set_back).apply {
-            setPadding(dp(12), dp(12), dp(12), dp(12)); background = Tile(context, 99, 0, rim = false)
-            contentDescription = s(R.string.set_back); isClickable = true; isFocusable = true
-            setOnClickListener { back() }
-        }, LinearLayout.LayoutParams(dp(48), dp(48)))
-        addView(column().apply {
-            setPadding(dp(4), 0, 0, 0)
-            addView(title.apply { isAccessibilityHeading = true })
-            if (under != null) addView(under)
-        }, rest())
+    protected fun top(title: TextView, under: View? = null, back: () -> Unit = { finish() }) = column().apply {
+        addView(back(back))
+        addView(title.apply { isAccessibilityHeading = true; setPadding(dp(Noir.EDGE), dp(6), dp(Noir.EDGE), 0) })
+        if (under != null) addView(under, inset(top = 6))
     }
 
-    /** Rows on one tile under their name; a missing row (null) is left out. */
+    /** Rows under their name; a missing row (null) is left out. */
     protected fun group(title: String?, vararg rows: View?): View = column().apply {
-        if (title != null) addView(section(title)) else addView(View(context), LinearLayout.LayoutParams(1, dp(Noir.GAP)))
-        addView(rows(*rows))
+        if (title != null) addView(section(title)) else setPadding(0, dp(Noir.EDGE), 0, 0)
+        rows.forEach { if (it != null) addView(it) }
     }
 
-    protected fun rows(vararg rows: View?) = column().apply {
-        background = Tile(context)
-        outlineProvider = ViewOutlineProvider.BACKGROUND; clipToOutline = true
-        rows.forEach { if (it != null) addRow(it) }
-    }
-
-    /** One more row, with a fine line over it. */
-    protected fun LinearLayout.addRow(row: View) {
-        if (childCount > 0) addView(View(context).apply { setBackgroundColor(Noir.LINE) },
-            LinearLayout.LayoutParams(-1, 1).apply { marginStart = dp(if (row.getTag(R.id.island_row_icon) == true) 56 else Noir.EDGE); marginEnd = dp(Noir.EDGE) })
-        addView(row)
-    }
-
-    /** Something to read and copy, on a tile (its parent) under a small name; [fill] shows it once there is something in it. */
-    protected fun card(title: String, size: Float = Noir.BODY) = text(size).also { words ->
+    /** Something to read and copy under a small name (both in its parent); [fill] shows it once there is something in it. */
+    protected fun reading(title: String, size: Float = Noir.BODY) = text(size).also { words ->
         words.setTextIsSelectable(true); words.setLineSpacing(0f, 1.3f)
         column().apply {
-            background = Tile(context); setPadding(dp(20), dp(Noir.EDGE), dp(20), dp(18)); visibility = View.GONE
-            addView(text(Noir.SMALL, Noir.GREY).apply { text = title; isAccessibilityHeading = true; setPadding(0, 0, 0, dp(6)) })
+            visibility = View.GONE
+            addView(text(Noir.SMALL, Noir.GREY).apply { text = title; isAccessibilityHeading = true; setPadding(0, 0, 0, dp(4)) })
             addView(words)
         }
     }
 
     /** Set only when it changed, so text being selected stays selected. */
-    protected fun fill(card: TextView, words: String) {
-        (card.parent as View).visibility = if (words.isEmpty()) View.GONE else View.VISIBLE
-        if (card.text.toString() != words) card.text = words
+    protected fun fill(reading: TextView, words: String) {
+        (reading.parent as View).visibility = if (words.isEmpty()) View.GONE else View.VISIBLE
+        if (reading.text.toString() != words) reading.text = words
     }
 
-    /** A row: an icon or a picture, the words with an optional short line under them, and [end] at the right. */
-    protected fun row(iconId: Int?, title: String, sub: String? = null, end: View? = null, picture: Drawable? = null, lead: View? = null) = line().apply {
-        minimumHeight = dp(56)
+    /** A row: its words with an optional short line under them, a [picture] before and [end] after them. White can be pressed; grey only tells. */
+    protected fun row(title: View, sub: String? = null, end: View? = null, picture: Drawable? = null) = line().apply {
+        minimumHeight = dp(54)
         setPadding(dp(Noir.EDGE), dp(10), dp(Noir.EDGE), dp(10))
-        if (iconId != null || picture != null) {
-            setTag(R.id.island_row_icon, true)
-            addView(if (picture != null) ImageView(context).apply { setImageDrawable(picture) } else icon(iconId!!),
-                LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(Noir.EDGE) })
-        }
-        if (lead != null) addView(lead, LinearLayout.LayoutParams(dp(10), dp(10)).apply { marginEnd = dp(14) })
+        if (picture != null) addView(ImageView(context).apply { setImageDrawable(picture) }, LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginEnd = dp(16) })
         addView(column().apply {
-            addView(text().apply { text = title })
+            addView(title)
             if (!sub.isNullOrBlank()) addView(text(Noir.SMALL, Noir.GREY).apply { text = sub; setPadding(0, dp(2), 0, 0) })
         }, rest())
-        if (end != null) addView(end)
+        if (end != null) addView(end, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(16) })
     }
 
+    protected fun row(title: String, sub: String? = null, end: View? = null, picture: Drawable? = null) = row(text().apply { text = title }, sub, end, picture)
+
+    /** What something is set to, or how it is. */
+    protected fun value(words: String) = text(Noir.BODY, Noir.GREY).apply { text = words; maxWidth = dp(170); gravity = Gravity.END }
+
     /** [this] does [go] when tapped, and the finger's light shows where. */
-    protected fun <T : View> T.taps(spoken: String? = null, surface: Drawable? = Tile(context, 0, 0, rim = false), go: (View) -> Unit): T = apply {
+    protected fun <T : View> T.taps(spoken: String? = null, surface: Drawable? = Edge(context, 0, rim = false), go: (View) -> Unit): T = apply {
         if (surface != null) background = surface
         isClickable = true; isFocusable = true
         if (spoken != null) contentDescription = spoken
         setOnClickListener { go(it) }
     }
 
-    /** What else a tile says when it is a button: TalkBack names it one. */
+    /** What else can be pressed: TalkBack names it a button. */
     protected fun <T : View> T.button(): T = apply {
         accessibilityDelegate = object : View.AccessibilityDelegate() {
             override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
@@ -248,62 +224,68 @@ abstract class NiroScreen : Activity() {
         }
     }
 
-    /** A tile goes down a little under the finger and comes back with a small bounce. */
-    protected fun <T : View> T.sinks(): T = apply {
-        fun to(scale: Float, ms: Long, bounce: Boolean) = AnimatorSet().apply {
-            playTogether(ObjectAnimator.ofFloat(this@sinks, View.SCALE_X, scale), ObjectAnimator.ofFloat(this@sinks, View.SCALE_Y, scale))
-            duration = ms; interpolator = if (bounce) OvershootInterpolator(3f) else Noir.EASE
-        }
-        stateListAnimator = StateListAnimator().apply { addState(intArrayOf(android.R.attr.state_pressed), to(0.975f, Noir.TOUCH, false)); addState(intArrayOf(), to(1f, Noir.CHANGE, true)) }
-    }
+    /** A row that leads somewhere, with what is set there. */
+    protected fun nav(title: String, value: String? = null, sub: String? = null, picture: Drawable? = null, go: (View) -> Unit) = pressed(text().apply { text = title }, title, value, sub, picture, go)
 
-    protected fun nav(iconId: Int?, title: String, value: String? = null, sub: String? = null, chevron: Boolean = true, picture: Drawable? = null, lead: View? = null, go: (View) -> Unit): View {
-        val under = !value.isNullOrBlank() && large
-        val end = line().apply {
-            if (!under && !value.isNullOrBlank()) addView(text(Noir.SMALL, Noir.GREY).apply { text = value; maxWidth = dp(150); gravity = Gravity.END; setPadding(dp(12), 0, dp(4), 0) })
-            if (chevron) addView(icon(R.drawable.ic_set_chevron, Noir.GREY), LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = -dp(6) }) // the arrow itself at the edge, not its box
+    /** A thing of its own name and how it is; what it says under that is read before the rest when it [waits] for the person. */
+    protected fun thing(title: String, value: String? = null, sub: String? = null, waits: Boolean = false, go: ((View) -> Unit)?) =
+        pressed(name(if (waits) Noir.due(title) else title), if (waits) "$title. ${s(R.string.agents_needs)}" else title, value, sub, null, go)
+
+    private fun pressed(title: TextView, spoken: String, value: String?, sub: String?, picture: Drawable?, go: ((View) -> Unit)?): View {
+        // Beside the name while both fit, else under it.
+        val under = !value.isNullOrBlank() && (large || value.length > 24)
+        val said = listOfNotNull(spoken, value, sub).filter { it.isNotBlank() }.joinToString(". ")
+        return row(title, if (under) listOfNotNull(value, sub).joinToString("\n") else sub, if (under || value.isNullOrBlank()) null else value(value), picture).also {
+            if (go != null) it.taps(said, go = go).button() else { it.isScreenReaderFocusable = true; it.contentDescription = said }
         }
-        return row(iconId, title, if (under) listOfNotNull(value, sub).joinToString("\n") else sub, end, picture, lead)
-            .taps(listOfNotNull(title, value, sub).joinToString(". "), go = go).button()
     }
 
     // MARK: Things to press
 
-    /** A button: [main] is the one white thing on a screen, any other an edge around its word. 48 dp to touch, 40 to see. */
+    /** A key: the [main] one on a screen is white, any other an edge around its word. */
     protected fun button(label: String, main: Boolean = false, go: (View) -> Unit) = text(Noir.BODY, if (main) Noir.BLACK else Noir.WHITE, strong = true).apply {
-        text = label; gravity = Gravity.CENTER
-        minHeight = dp(48); minWidth = dp(64); setPadding(dp(18), dp(10), dp(18), dp(10))
-        taps(surface = Tile(context, 99, if (main) Noir.WHITE else 0, insetDp = 4), go = go).button()
+        text = label; gravity = Gravity.CENTER; setLineSpacing(0f, 1f)
+        minHeight = dp(48); minWidth = dp(64); setPadding(dp(20), dp(10), dp(20), dp(10))
+        taps(surface = Edge(context, fill = if (main) Noir.WHITE else 0), go = go).button()
     }
 
-    /** A word to press, for what is done seldom. */
-    protected fun word(label: String, color: Int = Noir.GREY, go: (View) -> Unit) = button(label, go = go).apply { setTextColor(color); background = Tile(context, 99, 0, rim = false, insetDp = 4) }
+    /** A word to press, for the way out and what is done seldom. */
+    protected fun word(label: String, go: (View) -> Unit) = button(label, go = go).apply { background = Edge(context, rim = false) }
 
-    /** A short choice beside others, white when it is the chosen one. */
-    protected fun chip(title: String, on: Boolean, go: (View) -> Unit) = button(title, go = go).apply { dress(this, on) }
-
-    protected fun dress(chip: TextView, on: Boolean) {
-        chip.setTextColor(if (on) Noir.BLACK else Noir.WHITE)
-        chip.background = Tile(this, 99, if (on) Noir.WHITE else 0, insetDp = 4)
-        chip.isSelected = on
+    /** Keys beside each other from the left, the first one first; under each other when the words are large. */
+    protected fun keys(vararg keys: View?) = (if (large) column() else line()).apply {
+        keys.filterNotNull().forEachIndexed { i, key -> addView(key, LinearLayout.LayoutParams(-2, -2).apply { if (i > 0) if (large) topMargin = dp(8) else marginStart = dp(8) }) }
     }
 
-    /** A line to write in. */
+    /** A line to write in, lit while it is written in. */
     protected fun field(hint: String? = null) = EditText(this).apply {
         textSize = Noir.BODY; setTextColor(Noir.WHITE); setHintTextColor(Noir.GREY); this.hint = hint
-        background = Tile(context, 24, 0); minHeight = dp(48); setPadding(dp(18), dp(12), dp(18), dp(12))
+        background = Edge(context, lineDp = 0); minHeight = dp(48); setPadding(0, dp(12), 0, dp(12))
     }
 
-    /** Two or three short choices beside each other. */
-    protected fun <T> segment(options: List<Pair<T, String>>, now: T, pick: (T) -> Unit) = line().apply {
-        background = Tile(context, 99, 0, insetDp = 4)
-        options.forEach { (value, name) -> addView(chip(name, value == now) { if (value != now) pick(value) }.apply { if (value != now) background = Tile(context, 99, 0, rim = false, insetDp = 4) }) }
+    /** Words to choose from: the chosen one is white with light under it. [chosen] moves that, for choices that stay on the page. */
+    protected fun <T> choice(options: List<Pair<T, String>>, now: T, size: Float = Noir.BODY, pick: (T) -> Unit) = line().apply {
+        options.forEachIndexed { i, (value, label) ->
+            addView((if (size > Noir.BODY) name(label, size) else text(size).apply { text = label }).apply {
+                tag = value; gravity = Gravity.CENTER; minHeight = dp(48)
+                taps(surface = null) { pick(value) }.button()
+            }, LinearLayout.LayoutParams(-2, -2).apply { if (i > 0) marginStart = dp(20) })
+        }
+        chosen(now)
+    }
+
+    protected fun LinearLayout.chosen(now: Any?) {
+        for (i in 0 until childCount) (getChildAt(i) as TextView).apply {
+            isSelected = tag == now
+            setTextColor(if (isSelected) Noir.WHITE else Noir.GREY)
+            background = if (isSelected) Edge(context, lineDp = 7).apply { light = Light.ON } else Edge(context, rim = false)
+        }
     }
 
     /** A switch row: the whole row turns it, and it reads as one switch to TalkBack. */
-    protected fun toggle(iconId: Int?, title: String, sub: String?, on: Boolean, picture: Drawable? = null, change: (Boolean) -> Unit): View {
+    protected fun toggle(title: String, sub: String?, on: Boolean, picture: Drawable? = null, change: (Boolean) -> Unit): View {
         val sw = switch(on, change)
-        return row(iconId, title, sub, sw, picture).taps(listOfNotNull(title, sub).joinToString(". ")) { sw.isChecked = !sw.isChecked }.apply {
+        return row(title, sub, sw, picture).taps(listOfNotNull(title, sub).joinToString(". ")) { sw.isChecked = !sw.isChecked }.apply {
             accessibilityDelegate = object : View.AccessibilityDelegate() {
                 override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
                     super.onInitializeAccessibilityNodeInfo(host, info)
@@ -313,21 +295,22 @@ abstract class NiroScreen : Activity() {
         }
     }
 
-    /** On is a light: white all over. Off is only its edge. */
+    /** A key that slides in its bed: white all over when on, only its edge when off. */
     private fun switch(on: Boolean, change: (Boolean) -> Unit) = Switch(this).apply {
         isChecked = on
         isClickable = false; isFocusable = false // the row turns it
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         val checked = intArrayOf(android.R.attr.state_checked)
+        fun box(radius: Int, width: Int, height: Int) = GradientDrawable().apply { cornerRadius = dp(radius).toFloat(); setSize(dp(width), dp(height)) }
         trackDrawable = StateListDrawable().apply {
             setEnterFadeDuration(Noir.TOUCH.toInt()); setExitFadeDuration(Noir.TOUCH.toInt())
-            addState(checked, GradientDrawable().apply { setColor(Noir.WHITE); cornerRadius = dp(99).toFloat(); setSize(dp(44), dp(24)) })
-            addState(intArrayOf(), GradientDrawable().apply { setColor(0); setStroke(dp(1), 0x73FFFFFF); cornerRadius = dp(99).toFloat(); setSize(dp(44), dp(24)) })
+            addState(checked, box(8, 46, 26).apply { setColor(Noir.WHITE) })
+            addState(intArrayOf(), box(8, 46, 26).apply { setColor(0); setStroke(dp(1), 0x80FFFFFF.toInt()) })
         }
         // Its knob stays inside the track, so on or off the switch ends at the same edge. (Not an InsetDrawable: Switch takes its insets off the track.)
-        fun knob(color: Int) = LayerDrawable(arrayOf(GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color); setSize(dp(16), dp(16)) })).apply { setLayerInset(0, dp(4), dp(4), dp(4), dp(4)) }
+        fun knob(color: Int) = LayerDrawable(arrayOf(box(5, 18, 18).apply { setColor(color) })).apply { setLayerInset(0, dp(4), dp(4), dp(4), dp(4)) }
         thumbDrawable = StateListDrawable().apply { addState(checked, knob(Noir.BLACK)); addState(intArrayOf(), knob(Noir.GREY)) }
-        thumbTextPadding = 0; switchMinWidth = dp(44)
+        thumbTextPadding = 0; switchMinWidth = dp(46)
         setOnCheckedChangeListener { _, value -> change(value) }
     }
 
@@ -340,20 +323,19 @@ abstract class NiroScreen : Activity() {
         dialog.setTitle(title)
         val list = column().apply {
             // Its lower corners are under the screen's edge.
-            background = Tile(context).apply { light = Light.ON }
+            background = Edge(context, CORNER, Noir.BLACK)
             outlineProvider = ViewOutlineProvider.BACKGROUND; clipToOutline = true
-            setPadding(0, dp(20), 0, dp(Noir.RADIUS + 12))
-            addView(name(title, Noir.TITLE).apply { isAccessibilityHeading = true; setPadding(dp(20), 0, dp(20), dp(if (note == null) 8 else 0)) })
-            if (note != null) addView(text(Noir.BODY, Noir.GREY).apply { text = note; setPadding(dp(20), dp(6), dp(20), dp(10)) })
+            addView(name(title, Noir.HEAD).apply { isAccessibilityHeading = true; setPadding(dp(Noir.EDGE), 0, dp(Noir.EDGE), dp(4)) })
+            if (note != null) addView(text(Noir.BODY, Noir.GREY).apply { text = note; setPadding(dp(Noir.EDGE), dp(4), dp(Noir.EDGE), dp(8)) })
             fill(dialog)
         }
         val scroll = ScrollView(this).apply {
             isVerticalScrollBarEnabled = false
-            addView(capped(list), FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_HORIZONTAL).apply { bottomMargin = -dp(Noir.RADIUS) })
+            addView(capped(list), FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_HORIZONTAL).apply { bottomMargin = -dp(CORNER) })
             setOnApplyWindowInsetsListener { view, insets ->
                 val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
                 view.setPadding(0, dp(24), 0, 0)
-                list.setPadding(0, dp(20), 0, dp(Noir.RADIUS + 12) + bars.bottom)
+                list.setPadding(0, dp(Noir.EDGE), 0, dp(CORNER + Noir.EDGE) + bars.bottom)
                 insets
             }
         }
@@ -376,55 +358,22 @@ abstract class NiroScreen : Activity() {
     protected fun <T> sheet(title: String, note: String?, options: List<T>, now: T, name: (T) -> String, about: (T) -> String? = { null }, pick: (T) -> Unit) = over(title, note) { dialog ->
         options.forEach { option ->
             val chosen = option == now
-            addView(row(null, name(option), about(option), if (chosen) icon(R.drawable.ic_set_check).apply { layoutParams = LinearLayout.LayoutParams(dp(24), dp(24)) } else null)
-                .taps(listOfNotNull(name(option), about(option), if (chosen) s(R.string.set_selected) else null).joinToString(". ")) { pick(option); dialog.dismiss() }
-                .button().apply { setPadding(dp(20), dp(10), dp(20), dp(10)) })
+            addView(row(name(option), about(option), if (chosen) icon(R.drawable.ic_set_check) else null)
+                .taps(listOfNotNull(name(option), about(option), if (chosen) s(R.string.set_selected) else null).joinToString(". ")) { pick(option); dialog.dismiss() }.button())
         }
     }
 
     /** A question with one thing to do and the way out. */
-    protected fun ask(title: String, words: CharSequence, yes: String, no: String? = s(R.string.set_cancel), go: () -> Unit) = over(title, words) { answers(it, yes, no, go) }
-
-    /** What can be said to a question: the way out (left out when [no] is null), and [yes], which is given back. */
-    protected fun LinearLayout.answers(dialog: Dialog, yes: String, no: String? = s(R.string.set_cancel), go: () -> Unit): View {
-        val sure = button(yes, main = true) { dialog.dismiss(); go() }
-        addView(line().apply {
-            gravity = Gravity.END; setPadding(dp(20), dp(Noir.EDGE), dp(20), 0)
-            if (no != null) addView(word(no) { dialog.cancel() })
-            addView(sure, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
-        })
-        return sure
+    protected fun ask(title: String, words: CharSequence, yes: String, no: String? = s(R.string.set_cancel), go: () -> Unit) = over(title, words) { dialog ->
+        addView(keys(button(yes, main = true) { dialog.dismiss(); go() }, no?.let { word(it) { dialog.cancel() } }), inset(top = 16))
     }
 
-    // MARK: Light
-
-    /**
-     * A light passes down over the page once and every tile catches it on its edge. Nothing else moves, so what is
-     * written can be read from the first moment.
-     */
-    protected fun pass(root: ViewGroup) {
-        if (!Noir.moves) return
-        root.post {
-            val place = IntArray(2)
-            root.getLocationInWindow(place)
-            val top = place[1]
-            val tiles = ArrayList<Pair<Tile, Int>>()
-            fun find(view: View) {
-                if (!view.isShown) return
-                (view.background as? Tile)?.let { view.getLocationInWindow(place); if (place[1] < top + root.height) tiles += it to place[1] - top }
-                if (view is ViewGroup) for (i in 0 until view.childCount) find(view.getChildAt(i))
-            }
-            find(root)
-            val band = dp(110).toFloat()
-            ValueAnimator.ofFloat(-band, root.height + band).apply {
-                duration = Noir.PASS; interpolator = Noir.EASE
-                addUpdateListener { a -> tiles.forEach { (tile, y) -> tile.pass = if (a.animatedFraction < 1f) a.animatedValue as Float - y else Float.NaN } }
-                start()
-            }
-        }
-    }
-
-    /** Another of the app's screens, opening out of the tile that was tapped. */
+    /** Another of the app's screens, opening out of what was tapped. */
     protected fun go(from: View, to: Class<*>, fill: Intent.() -> Unit = {}) =
         startActivity(Intent(this, to).apply(fill), if (Noir.moves) ActivityOptions.makeClipRevealAnimation(from, 0, 0, from.width, from.height).toBundle() else null)
+
+    private companion object {
+        /** A sheet's corner, in dp: the computer's. */
+        const val CORNER = 20
+    }
 }

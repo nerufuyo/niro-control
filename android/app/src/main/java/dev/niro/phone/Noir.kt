@@ -19,73 +19,97 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.os.SystemClock
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ReplacementSpan
 import android.view.animation.LinearInterpolator
 import android.view.animation.PathInterpolator
 
 /**
- * The app's look, in one place. Everything is the same matte-black tile on plain black, as the NOIR icons are, and is
- * seen by the light on its edge. The light says something: dim is off, full is on, running is at work. One white thing
- * on a screen is what to do next, and the one colour is the full stop of Niro's logo: what needs the person now.
+ * The app's look, in one place. Words lie on plain black; only real things have an edge: the computer, this phone, a
+ * key. Light on an edge says that thing is on or at work, and it comes from where Niro is. One white key on a screen is
+ * what to do next, and the one colour is the full stop of Niro's logo: what waits for the person ends in it.
  * (The island over other apps has its own, [IslandTokens].)
  */
 object Noir {
     const val BLACK = 0xFF000000.toInt()
     const val WHITE = 0xFFFFFFFF.toInt()
-    /** Second words: over 7:1 on a tile. */
+    /** What only tells, where white can be pressed: 8.8:1 on black. */
     const val GREY = 0xFFA8A8A8.toInt()
-    const val LINE = 0x17FFFFFF
     const val EMBER = Brand.BRICK
 
-    // Words, in sp: a page or the computer, a tile, what is read, what is beside it.
-    const val TITLE = 24f
-    const val NAME = 17f
-    const val BODY = 15f
-    const val SMALL = 13f
+    // Words, in sp. The display face names things, the larger the more they matter now; the phone's own face says the rest.
+    const val NOW = 40f
+    const val TITLE = 32f
+    const val HEAD = 26f
+    const val NAME = 21f
+    const val BODY = 16f
+    const val SMALL = 14f
 
-    // Steps and corners, in dp. Between tiles [GAP], around and inside them [EDGE].
+    // Steps and corners, in dp: around a page, between things that belong together, a key.
+    const val EDGE = 24
     const val GAP = 12
-    const val EDGE = 16
-    const val RADIUS = 28
+    const val KEY = 12
 
-    // Movement, in ms: a finger's light, a change of light, the light that passes over a page, one round of a running light.
+    // Movement, in ms: a finger's light, a change, Niro's hop, one round of a running light.
     const val TOUCH = 140L
     const val CHANGE = 420L
-    const val PASS = 900L
+    const val HOP = 620L
     const val LAP = 1900L
     /** Quick away, long to settle. */
     val EASE = PathInterpolator(0.2f, 0f, 0f, 1f)
 
     /** False when the phone's animations are off: then everything is at once where it ends. */
     val moves get() = ValueAnimator.areAnimatorsEnabled()
+
+    /** [words] with the ember's full stop: they wait for the person. */
+    fun due(words: CharSequence): CharSequence = SpannableString("$words.").apply { setSpan(Due(), length - 1, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+}
+
+/** The full stop of Niro's logo, round, in place of the typeface's square one. */
+class Due : ReplacementSpan() {
+    /** 0 while a drop of the ember is still on its way to become it. */
+    var size = 1f
+
+    override fun getSize(paint: Paint, text: CharSequence?, start: Int, end: Int, metrics: Paint.FontMetricsInt?) = Math.round(paint.textSize * 0.28f)
+
+    override fun draw(canvas: Canvas, text: CharSequence?, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
+        val r = paint.textSize * 0.105f
+        val was = paint.color
+        paint.color = Noir.EMBER
+        canvas.drawCircle(x + paint.textSize * 0.04f + r, y - r, r * size, paint)
+        paint.color = was
+    }
 }
 
 /** How much light is on an edge. */
 enum class Light { OFF, REST, ON, RUNNING }
 
 /**
- * The one surface. [fill] is its colour, null for the matte black; without a [rim] it is a row of a tile, seen only under
- * a finger. Under a finger the light gathers there, as on a polished edge: a background gets its touches from its view.
+ * An edge that light falls on: around something of a [fill] (null: the NOIR icons' matte black, 0: nothing), or only a
+ * line, so many dp above the bottom ([lineDp]). With a [bezelDp] there is a black screen in it. Without a [rim] it is
+ * seen only under a finger, whose light gathers there: a background gets its touches from its view.
  */
-class Tile(context: Context, radiusDp: Int = Noir.RADIUS, private val fill: Int? = null, private val rim: Boolean = true, insetDp: Int = 0) : Drawable() {
+class Edge(context: Context, radiusDp: Int = Noir.KEY, private val fill: Int? = 0, private val rim: Boolean = true, bezelDp: Int = 0, private val lineDp: Int? = null) : Drawable() {
+    private val line = lineDp != null
     private val dp = context.resources.displayMetrics.density
     private val corner = radiusDp * dp
-    private val inset = insetDp * dp
-    private val line = dp
+    private val bezel = bezelDp * dp
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val box = RectF()
     private val edge = RectF()
+    private val inner = RectF()
     private val path = Path()
     private val along = PathMeasure()
     private val part = Path()
     private val at = Matrix()
     private var matte: Shader? = null
     private var rest: Shader? = null
-    private var lit: Shader? = null
-    private val band by lazy(LazyThreadSafetyMode.NONE) { LinearGradient(0f, -BAND * dp, 0f, BAND * dp, intArrayOf(0, Noir.WHITE, 0), null, Shader.TileMode.CLAMP) }
+    private val lit by lazy(LazyThreadSafetyMode.NONE) { RadialGradient(0f, 0f, 1f, intArrayOf(0xF5FFFFFF.toInt(), 0x8CFFFFFF.toInt(), 0x40FFFFFF, 0x26FFFFFF), floatArrayOf(0f, 0.25f, 0.6f, 1f), Shader.TileMode.CLAMP) }
     private val spot by lazy(LazyThreadSafetyMode.NONE) { RadialGradient(0f, 0f, SPOT * dp, Noir.WHITE, 0x00FFFFFF, Shader.TileMode.CLAMP) }
 
-    /** From dim (0) over resting (0.5) to on (1). */
-    private var level = 0.5f
+    /** How far the light has spread, 0 to 1. */
+    private var level = 0f
     private var changing: ValueAnimator? = null
     private var touch = 0f
     private var touching: ValueAnimator? = null
@@ -96,22 +120,22 @@ class Tile(context: Context, radiusDp: Int = Noir.RADIUS, private val fill: Int?
     private var lap: ValueAnimator? = null
     private val head = FloatArray(2)
 
-    /** Called with where the running light is, from the middle of the tile in parts of its half size: for eyes that follow it. */
-    var watcher: ((Float, Float) -> Unit)? = null
-
-    /** Where a passing light is, from this tile's top in px; NaN when none passes. */
-    var pass = Float.NaN
+    /** Where the light comes from, in px from the left; from the corner when nobody stands there. */
+    var from = 0f
         set(value) { field = value; invalidateSelf() }
+
+    /** Called with where the running light is, in px from this edge's top left: for eyes that follow it. */
+    var watcher: ((Float, Float) -> Unit)? = null
 
     var light = Light.REST
         set(value) {
             if (field == value) return
             val first = bounds.isEmpty
             field = value
-            val to = when (value) { Light.OFF, Light.RUNNING -> 0f; Light.REST -> 0.5f; Light.ON -> 1f }
+            val to = if (value == Light.ON) 1f else 0f
             changing?.cancel()
             if (first) level = to else changing = ValueAnimator.ofFloat(level, to).apply {
-                duration = Noir.CHANGE; interpolator = Noir.EASE
+                duration = Noir.CHANGE * 2; interpolator = Noir.EASE
                 addUpdateListener { level = it.animatedValue as Float; invalidateSelf() }; start()
             }
             run()
@@ -152,66 +176,76 @@ class Tile(context: Context, radiusDp: Int = Noir.RADIUS, private val fill: Int?
     override fun setHotspot(x: Float, y: Float) { this.x = x; this.y = y; if (pressed) invalidateSelf() }
 
     override fun onBoundsChange(bounds: Rect) {
-        box.set(bounds); box.inset(0f, inset)
-        edge.set(box); edge.inset(line / 2, line / 2)
-        val l = box.left; val t = box.top; val r = box.right; val b = box.bottom
-        if (fill == null) matte = LinearGradient(l, t, l + box.width() * 0.5f, b, intArrayOf(0xFF1D1D1D.toInt(), 0xFF131313.toInt(), 0xFF0B0B0B.toInt()), floatArrayOf(0f, 0.3f, 1f), Shader.TileMode.CLAMP)
+        box.set(bounds)
+        edge.set(box); edge.inset(dp / 2, dp / 2); edge.bottom -= (lineDp ?: 0) * dp
+        inner.set(box); inner.inset(bezel, bezel)
+        if (fill == null) matte = LinearGradient(box.left, box.top, box.left + box.width() * 0.5f, box.bottom,
+            intArrayOf(0xFF262626.toInt(), 0xFF161616.toInt(), 0xFF0B0B0B.toInt()), floatArrayOf(0f, 0.3f, 1f), Shader.TileMode.CLAMP)
         if (!rim) return
-        path.reset(); path.addRoundRect(edge, radius(), radius(), Path.Direction.CW)
-        along.setPath(path, true)
+        path.reset()
+        if (line) { path.moveTo(edge.left, edge.bottom); path.lineTo(edge.right, edge.bottom) }
+        else path.addRoundRect(edge, radius(), radius(), Path.Direction.CW)
+        along.setPath(path, !line)
         // As on the icons: bright where the light comes from, gone on the far side, a last glint at the end.
-        rest = LinearGradient(l, t, r, b, intArrayOf(0x7AFFFFFF, 0x26FFFFFF, 0x12FFFFFF, 0x3BFFFFFF), floatArrayOf(0f, 0.38f, 0.7f, 1f), Shader.TileMode.CLAMP)
-        lit = LinearGradient(l, t, l, b, intArrayOf(0xF2FFFFFF.toInt(), 0x99FFFFFF.toInt(), 0xCCFFFFFF.toInt()), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+        rest = LinearGradient(box.left, box.top, box.right, box.bottom, intArrayOf(0x7AFFFFFF, 0x33FFFFFF, 0x1FFFFFFF, 0x47FFFFFF), floatArrayOf(0f, 0.38f, 0.7f, 1f), Shader.TileMode.CLAMP)
     }
 
     private fun radius() = minOf(corner, minOf(edge.width(), edge.height()) / 2)
 
     override fun draw(canvas: Canvas) {
         val r = minOf(corner, minOf(box.width(), box.height()) / 2)
-        paint.style = Paint.Style.FILL
-        if (fill == null) surface(canvas, matte, 1f, r)
-        else if (fill != 0) { paint.shader = null; paint.color = fill; canvas.drawRoundRect(box, r, r, paint) }
-        if (fill != Noir.WHITE) {
-            if (!pass.isNaN()) surface(canvas, band.moved(0f, pass), 0.05f, r)
-            if (touch > 0) surface(canvas, spot.moved(x, y), 0.14f * touch, r)
-        } else if (touch > 0) { paint.shader = null; paint.color = Noir.BLACK; paint.alpha = (40 * touch).toInt(); canvas.drawRoundRect(box, r, r, paint) }
-        if (focused) { stroke(canvas, null, 1f, 2 * line) }
+        if (!line) {
+            if (fill == null) surface(canvas, matte, 1f, r)
+            else if (fill != 0) { paint.style = Paint.Style.FILL; paint.shader = null; paint.color = fill; canvas.drawRoundRect(box, r, r, paint) }
+            if (bezel > 0) {
+                paint.style = Paint.Style.FILL; paint.shader = null; paint.color = Noir.BLACK
+                canvas.drawRoundRect(inner, r - bezel * 0.9f, r - bezel * 0.9f, paint)
+            }
+            if (touch > 0) if (fill == Noir.WHITE) { paint.shader = null; paint.color = Noir.BLACK; paint.alpha = (40 * touch).toInt(); canvas.drawRoundRect(box, r, r, paint) }
+                else surface(canvas, spot.placed(x, y, 1f), 0.16f * touch, r)
+        }
+        if (focused) stroke(canvas, null, 1f, 2 * dp)
         if (!rim) return
-        if (level < 1f) stroke(canvas, rest, if (level < 0.5f) 0.35f + 1.3f * level else 2 * (1 - level))
-        if (level > 0.5f) stroke(canvas, lit, 2 * level - 1)
-        if (!pass.isNaN()) stroke(canvas, band.moved(0f, pass), 0.9f)
-        if (touch > 0) stroke(canvas, spot.moved(x, y), touch, 1.5f * line)
+        stroke(canvas, rest, if (light == Light.OFF) 0.5f else 1f)
+        if (level > 0) stroke(canvas, lit.placed(from, if (line) edge.bottom else box.top, maxOf(1f, box.width() * (if (line) 2f else 1.15f) * level)), 1f, 1.5f * dp)
+        if (touch > 0 && fill != Noir.WHITE) stroke(canvas, spot.placed(x, y, 1f), touch, 1.5f * dp)
         if (light == Light.RUNNING) running(canvas)
     }
 
-    /** A light with a tail going round the edge; with the phone's animations off, half the edge stays lit. */
+    /** A light with a tail going along the edge; with the phone's animations off, a part of the edge stays lit. */
     private fun running(canvas: Canvas) {
-        val length = along.length
-        // By the clock, so lights that run at the same time run together, also on a tile that was just made again.
-        val at = (if (lap == null) 0.25f else (SystemClock.uptimeMillis() % Noir.LAP).toFloat() / Noir.LAP) * length
-        for ((tail, alpha) in TAIL) {
+        val length = along.length; val piece = length * TAIL / PIECES
+        // By the clock, so lights that run at the same time run together, also on an edge that was just made again.
+        val round = if (lap == null) 0.4f else (SystemClock.uptimeMillis() % Noir.LAP).toFloat() / Noir.LAP
+        // Off a line it runs with all of its tail before it starts again.
+        val now = round * length * if (line) 1 + TAIL else 1f
+        paint.style = Paint.Style.STROKE; paint.strokeWidth = 2 * dp; paint.shader = null; paint.color = Noir.WHITE
+        for (i in 0 until PIECES) {
+            val end = now - i * piece; val start = end - piece
             part.rewind()
-            val from = at - tail * length
-            if (from < 0) { along.getSegment(length + from, length, part, true); along.getSegment(0f, at, part, true) } else along.getSegment(from, at, part, true)
-            paint.style = Paint.Style.STROKE; paint.strokeWidth = 1.5f * line; paint.strokeCap = Paint.Cap.ROUND
-            paint.shader = null; paint.color = Noir.WHITE; paint.alpha = (255 * alpha).toInt()
+            if (start >= 0 || line) along.getSegment(start, end, part, true)
+            else { along.getSegment(length + start, length + minOf(end, 0f), part, true); if (end > 0) along.getSegment(0f, end, part, true) }
+            val near = 1 - i / PIECES.toFloat()
+            paint.alpha = (255 * near * near).toInt()
             canvas.drawPath(part, paint)
         }
-        watcher?.let { along.getPosTan(at, head, null); it((head[0] - box.centerX()) / (box.width() / 2), (head[1] - box.centerY()) / (box.height() / 2)) }
+        watcher?.let { along.getPosTan(minOf(now, length), head, null); it(head[0] - box.left, head[1] - box.top) }
     }
 
     private fun surface(canvas: Canvas, shader: Shader?, alpha: Float, r: Float) {
-        paint.shader = shader; paint.color = Noir.BLACK; paint.alpha = (255 * alpha).toInt()
+        paint.style = Paint.Style.FILL; paint.shader = shader; paint.color = Noir.BLACK; paint.alpha = (255 * alpha).toInt()
         canvas.drawRoundRect(box, r, r, paint)
     }
 
-    private fun stroke(canvas: Canvas, shader: Shader?, alpha: Float, width: Float = line) {
+    private fun stroke(canvas: Canvas, shader: Shader?, alpha: Float, width: Float = dp) {
         paint.style = Paint.Style.STROKE; paint.strokeWidth = width
-        paint.shader = shader; paint.color = Noir.WHITE; paint.alpha = (255 * alpha.coerceIn(0f, 1f)).toInt()
-        canvas.drawRoundRect(edge, radius(), radius(), paint)
+        paint.shader = shader; paint.color = Noir.WHITE; paint.alpha = (255 * alpha).toInt()
+        if (line) canvas.drawLine(edge.left, edge.bottom, edge.right, edge.bottom, paint)
+        else if (fill == 0 && !rim) canvas.drawRoundRect(edge, corner, corner, paint)
+        else canvas.drawPath(path, paint)
     }
 
-    private fun Shader.moved(x: Float, y: Float) = apply { at.setTranslate(x, y); setLocalMatrix(at) }
+    private fun Shader.placed(x: Float, y: Float, scale: Float) = apply { at.setScale(scale, scale); at.postTranslate(x, y); setLocalMatrix(at) }
 
     override fun getOutline(outline: Outline) = outline.setRoundRect(box.left.toInt(), box.top.toInt(), box.right.toInt(), box.bottom.toInt(), minOf(corner, box.height() / 2))
     override fun setAlpha(alpha: Int) {}
@@ -220,10 +254,10 @@ class Tile(context: Context, radiusDp: Int = Noir.RADIUS, private val fill: Int?
     override fun getOpacity() = PixelFormat.TRANSLUCENT
 
     private companion object {
-        /** Half the height of the passing light, and how far a finger's light reaches, in dp. */
-        const val BAND = 110f
+        /** How far a finger's light reaches, in dp. */
         const val SPOT = 130f
-        /** The running light: how long each part of its tail is, of the whole edge, and how bright. */
-        val TAIL = listOf(0.3f to 0.12f, 0.23f to 0.18f, 0.16f to 0.26f, 0.1f to 0.4f, 0.05f to 0.7f)
+        /** The running light's tail: how much of the edge, and of how many pieces, each a little darker. */
+        const val TAIL = 0.34f
+        const val PIECES = 24
     }
 }

@@ -7,10 +7,10 @@
     <string name="home_scan">Scan the code</string>
     <string name="home_pairing">Pairing with %1$s</string>
     <string name="home_pairing_how">Keep both on the same Wi-Fi. It takes a few seconds.</string>
-    <string name="home_here">Connected on this network</string>
-    <string name="home_relay">Connected through your relay</string>
-    <string name="home_shared">Notifications, music, clipboard and status are shared.</string>
-    <string name="home_guest">Notifications and status are shared. This phone is a guest: it gets nothing of the computer\'s own.</string>
+    <string name="home_here">On this Wi-Fi</string>
+    <string name="home_relay">Through your relay</string>
+    <string name="home_guest">Guest phone</string>
+    <string name="home_guest_how">The computer gets this phone\'s notifications and status. This phone gets nothing of the computer\'s own.</string>
     <string name="home_away">Not connected</string>
     <string name="home_away_how">It joins by itself on the same Wi-Fi.</string>
     <string name="home_away_relay">It joins by itself, from anywhere.</string>
@@ -18,6 +18,8 @@
     <string name="home_several_on">%1$d connected</string>
     <string name="home_screen">Open screen</string>
     <string name="home_screen_of">Open the screen of %1$s</string>
+    <string name="home_answer">Answer</string>
+    <string name="home_agents">%1$d agents</string>
     <string name="home_unpair">Unpair</string>
     <string name="home_unpair_of">Unpair %1$s</string>
     <string name="unpair_title">Unpair %1$s?</string>
@@ -25,17 +27,12 @@
 
     <!-- The main screen: what Niro has. -->
     <string name="key_island">Island</string>
-    <string name="key_on">On</string>
     <string name="key_needs">Needs access</string>
     <string name="key_icons">Icons</string>
-    <string name="key_icons_count">%1$d of %2$d apps</string>
     <string name="key_agents">Agents</string>
-    <string name="key_agents_sub">On your computer</string>
     <string name="key_meeting">Meeting</string>
-    <string name="home_servers">Servers</string>
 
     <!-- The main screen: what is left to allow, and the rest. -->
-    <string name="steps_title">Left to do</string>
     <string name="step_notifications">Notifications</string>
     <string name="step_notifications_how">So the island and your computer can show them.</string>
     <string name="step_notifications_held">Allowed, but the phone stopped it. Turn on Autostart for Niro.</string>
@@ -43,10 +40,9 @@
     <string name="step_overlay_how">So it can show over other apps.</string>
     <string name="step_links">Pairing codes</string>
     <string name="step_links_how">So a scanned code opens Niro. Choose Add link, then tick %1$s.</string>
-    <string name="step_background">Background</string>
-    <string name="step_background_how">Or Android pauses Niro and the computer loses it.</string>
+    <string name="step_background">Run in the background</string>
+    <string name="step_background_how">Without it Android pauses Niro, and the computer loses this phone.</string>
     <string name="step_open">Open</string>
-    <string name="more_title">More</string>
     <string name="more_watch">Watch</string>
     <string name="more_watch_how">Its battery shows on your computer</string>
     <string name="more_watch_none">None</string>
@@ -55,11 +51,10 @@
     <string name="more_away_on">Your relay reaches this phone on any network</string>
     <string name="more_away_off">Same Wi-Fi only. For other networks, set a relay on the computer: niro-phone relay set</string>
     <string name="more_problem">Report a problem</string>
-    <string name="more_problem_how">On GitHub, in your browser</string>
     <string name="home_version">%1$s %2$s. Based on Nearside, © The Nearside contributors. AGPL-3.0.</string>
 
     <!-- Icons. -->
-    <string name="icons_have">%1$d of %2$d apps on this phone have one</string>
+    <string name="icons_have">%1$d of %2$d apps here have one</string>
     <string name="icons_looking">Looking at your apps…</string>
     <string name="icons_use">Use these icons</string>
     <string name="icons_search">Search icons</string>
@@ -71,30 +66,38 @@
     <string name="icons_every">Every app on this phone has one.</string>
     <string name="icons_absent">Not on this phone</string>
     <string name="icons_plain">No NOIR icon yet</string>
-    <string name="icons_found">Launchers with icon packs find it by themselves.</string>
-    <string name="icons_by_hand">This version of the app has another launcher name, so an icon pack may miss it. A shortcut works.</string>
+    <string name="icons_by_hand">An icon pack may miss this version of the app. A shortcut works.</string>
     <string name="icons_add">Add to home screen</string>
     <string name="icons_added">%1$s is on your home screen</string>
     <string name="icons_already">A shortcut with this icon is already on your home screen.</string>
-    <string name="icons_shortcut_note">This adds a second icon that opens the app. The first one stays, and the number of new messages stays on it. Your launcher may put a small Niro mark in the corner.</string>
+    <string name="icons_shortcut_note">Adds a second icon that opens %1$s. The first one stays, with its count of new messages.</string>
+    <string name="icons_badge">Your launcher may put a small Niro mark in its corner.</string>
+    <string name="icons_themed">Your phone\'s theme may change its shape.</string>
+    <string name="icons_silent">Your home screen did not answer. Xiaomi blocks shortcuts from new apps: allow “Home screen shortcuts”, then add it again.</string>
     <string name="icons_no_pin">Your launcher does not take shortcuts from apps.</string>
     <string name="icons_gone">This app is not on the phone any more</string>
     <string name="icons_credit">About these icons</string>
-    <string name="icons_credit_text">An unofficial set. Names and logos belong to their owners, who have no part in it.\n\nMarks: Material Design Icons by Pictogrammers (Apache 2.0), Simple Icons (CC0) and drawings of our own. Letters: DejaVu Sans. Launcher names: partly from Arcticons (GPL 3.0). The full notice is in Niro\'s source.</string>
+    <string name="icons_credit_text">An unofficial set. Names and logos belong to their owners, who have no part in it.\n\nThe NOIR drawings are published with the permission of the project owner. The other marks, the letters and the launcher names come from:</string>
+    <string name="icons_credit_names">Launcher names</string>
 
     <!-- Icons: how each launcher takes them. -->
     <string name="use_title">Use these icons</string>
-    <string name="use_now">Your home screen now: %1$s</string>
-    <string name="use_lawnchair">Hold an empty place on the home screen, then Home settings, General, Icon pack, Niro.</string>
+    <string name="use_choose">Your phone asks each time which home screen to open. Choose one first.</string>
+    <string name="use_ask">%1$s is your home screen. It can change every icon at once.</string>
+    <string name="use_lawnchair">%1$s is your home screen. In its settings open General, then Icon pack, and choose Niro Control.</string>
     <string name="use_open">Open its settings</string>
-    <string name="use_apply">Apply in %1$s</string>
-    <string name="use_sent">%1$s was asked to use the icons. Look at your home screen to see if it did.</string>
-    <string name="use_steps">Hold an empty place on the home screen, open its settings, then Icon pack or Look, and choose Niro.</string>
-    <string name="use_stock">%1$s takes no icon packs. Two ways work:</string>
-    <string name="use_stock_pack">Another launcher</string>
-    <string name="use_stock_pack_how">Lawnchair is free and changes every icon at once, also in its app list.</string>
-    <string name="use_stock_pin">Shortcuts, one app at a time</string>
-    <string name="use_stock_pin_how">Tap an icon here, then Add to home screen. The app\'s own icon stays.</string>
+    <string name="use_hold">To find them, hold an empty place on the home screen.</string>
+    <string name="use_apply">Ask %1$s</string>
+    <string name="use_sent">%1$s was asked. Niro cannot see what it did: look at your home screen.</string>
+    <string name="use_none">%1$s takes no icon packs. Two ways work.</string>
+    <string name="use_other">Another home screen</string>
+    <string name="use_other_how">Lawnchair is free and changes every icon at once.</string>
+    <string name="use_other_here">%1$s is on this phone and takes them: make it your home screen.</string>
+    <string name="use_other_gestures">Xiaomi then turns its swipe gestures off and shows buttons.</string>
+    <string name="use_single">One app at a time</string>
+    <string name="use_single_how">Choose an icon here, then Add to home screen. The app\'s first icon stays.</string>
+    <string name="use_single_drawer">With the app drawer on, you can take that one off the home screen.</string>
+    <string name="use_steps">%1$s is your home screen. If it takes icon packs, its settings have “Icon pack”: choose Niro Control there. If not, add icons one app at a time: choose one here.</string>
 
     <!-- Agents and meeting. -->
     <string name="agents_asking">Asking your computer…</string>
